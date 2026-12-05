@@ -127,7 +127,11 @@ const KNOWN_FAKE = {
 function selfCheck(run, out, err) {
   const dir = mkdtempSync(path.join(tmpdir(), 'secret-scan-check-'))
   try {
-    const key = randomBytes(30).toString('base64url').replace(/[-_]/g, 'x')
+    // A GitHub token's shape, which the scan's own rule for those tokens
+    // always catches. A plain random key was missed about once in 200 runs,
+    // whenever it happened to hold a word the scan skips as harmless
+    // ("next", "like").
+    const key = `ghp_${randomBytes(36).toString('base64url').replace(/[-_]/g, 'x').slice(0, 36)}`
     const file = path.join(dir, KNOWN_FAKE.file)
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileSync(file, `${KNOWN_FAKE.line}\nconst api_key = "${key}"\n`)
