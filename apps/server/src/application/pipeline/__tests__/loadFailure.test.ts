@@ -1,0 +1,67 @@
+/**
+ * Locks the load-failure classifier: a run that couldn't LOAD/collect
+ * its tests is an infrastructure error (loud + Sentry), while a run that RAN
+ * and had assertion failures is normal (silent — never Sentry).
+ */
+import { describe, it, expect } from 'vitest'
+import { classifyLoadFailure } from '../loadFailure.js'
+
+const cleanExit = { exitCode: 0, signal: null, stderrTail: '' }
+
+describe('classifyLoadFailure', () => {
+  it('returns null when nothing was prepared (the plan/generate-only path owns that)', () => {
+    expect(classifyLoadFailure({ prepared: 0, collected: 0, result: cleanExit })).toBeNull()
+  })
+
+  it('returns null for a normal run where tests RAN — even when some failed', () => {
+    // prepared 3, collected 3, exit 1 (assertion failures). This is the
+    // load-bearing case: assertion failures MUST classify as null so they
+    // never become Sentry noise.
+    expect(
+      classifyLoadFailure({ prepared: 3, collected: 3, result: { exitCode: 1, signal: null, stderrTail: '' } }),
+    ).toBeNull()
+  })
+
+  it('flags a spawn error — the runner never started', () => {
+    const f = classifyLoadFailure({
+      prepared: 2, collected: 0,
+      result: { exitCode: null, signal: null, spawnError: new Error('ENOENT: npx'), stderrTail: '' },
+    })
+    expect(f).not.toBeNull()
+    expect(f!.logDetail).toMatch(/failed to spawn/i)
+  })
+
+  it('flags prepared ≥1 but 0 collected — nothing loaded (the wrong-depth shared-set import symptom)', () => {
+    const f = classifyLoadFailure({
+      prepared: 2, collected: 0,
+      result: { exitCode: 1, signal: null, stderrTail: "Error: Cannot find module '../shared-set'" },
+    })
+    expect(f).not.toBeNull()
+    expect(f!.operatorMessage).toMatch(/failed to load/i)
+  })
+
+  it('flags a PARTIAL collection failure when stderr shows a load/compile error', () => {
+    const f = classifyLoadFailure({
+      prepared: 5, collected: 3,
+      result: { exitCode: 1, signal: null, stderrTail: 'SyntaxError: Unexpected token' },
+    })
+    expect(f).not.toBeNull()
+    expect(f!.operatorMessage).toMatch(/failed to load/i)
+  })
+
+  it('detects 0-collected even with a null result (count-based; a pass we did not capture)', () => {
+    // A multi-row / healer re-run may not be the captured `result`, but the
+    // count signal (prepared >=1, collected 0) still fires.
+    const f = classifyLoadFailure({ prepared: 2, collected: 0, result: null })
+    expect(f).not.toBeNull()
+    expect(f!.operatorMessage).toMatch(/failed to load/i)
+  })
+
+  it('does NOT flag a partial gap with a clean stderr — likely skips/filtering', () => {
+    // prepared 5, collected 3, no load error in stderr → could be legitimate
+    // skips; must NOT false-positive into Sentry.
+    expect(
+      classifyLoadFailure({ prepared: 5, collected: 3, result: { exitCode: 0, signal: null, stderrTail: '' } }),
+    ).toBeNull()
+  })
+})

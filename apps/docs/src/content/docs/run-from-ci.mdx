@@ -1,0 +1,149 @@
+---
+title: Run OttoTester from your CI
+description: Trigger an OttoTester run from your build pipeline, gate the next stage on pass/fail, and read results back — without installing the GitHub App.
+summary: |
+  The **Any CI** option of an app's **CI integration** lets your CI start OttoTester directly.
+  Your workflow makes one HTTP call, OttoTester runs the suite you
+  named, and the call returns pass/fail — so the build step exits
+  red when a regression slips through.
+
+  It works with any CI that can make an HTTP request — GitHub
+  Actions, GitLab CI, Jenkins, CircleCI, and the rest. Generate a
+  personal access token, paste the snippet OttoTester builds for
+  you, and the pipeline is wired.
+---
+
+An app's **CI integration** card on the Apps page has two options. **GitHub (native)** needs no code changes: pick the repository, and every deployment GitHub records for it can start a run. **Any CI** is a step you copy into your pipeline. This page covers Any CI; [Connect to CI/CD](/connect-ci-cd) compares the two, and you can use both.
+
+**Any CI** is the path to take when your CI workflow should explicitly start OttoTester — instead of OttoTester listening for deploys via the GitHub App. Your pipeline is the actor; OttoTester is the callee. The call goes to the public API, authenticated with a personal access token; OttoTester runs what your snippet tells it to run, against the URL your snippet tells it to test.
+
+This is the right shape when:
+
+- Your deploy platform doesn't post `deployment_status` events to GitHub, or you're not on GitHub at all.
+- You want OttoTester to gate the **next** stage of a release — after a preview deploy, gate the merge to main; after a staging deploy, gate the promotion to production; after a production deploy, fail the pipeline if tests regressed so your rollback or alerting kicks in.
+- You want to wire OttoTester into pipeline logic that doesn't reduce to "fire on every deploy" — for example, only run the full regression on the release branch, or chain an OttoTester run after a database migration step.
+
+For the alternative — OttoTester listening for GitHub deployment events and firing runs automatically — see the GitHub App half of [Connect to CI/CD](/connect-ci-cd). The two paths coexist; teams use either or both per app.
+
+## Set it up in four steps
+
+The setup runs end-to-end in about five minutes.
+
+### 1. Generate a personal access token
+
+The pipeline authenticates with a [personal access token](/api-tokens) (PAT) you generate from **Settings → Account → Access tokens**. Give it a name (`CI: production-deploys` or similar) and scope it to the workspace that holds the variant you want to test. OttoTester shows the full token once — copy it then.
+
+A token acts as you: it carries whatever permissions your account has on that workspace. If your role changes, every token you hold changes with it. See [API tokens](/api-tokens) for the full lifecycle (name, expiry, last-used, revoke).
+
+### 2. Store the token as a CI secret
+
+Add the token to your CI provider's secrets store under the name **`OTTOTESTER_API_TOKEN`**. That name matches what the snippet OttoTester generates expects — keep it consistent so the snippet works without edits.
+
+- **GitHub Actions** — repository or organization secret.
+- **GitLab CI** — CI/CD variable, masked.
+- **Jenkins, CircleCI, others** — their equivalent secret store.
+
+Never commit the token. Give each integration its own token so a leak revokes cleanly without disturbing the rest.
+
+### 3. Build the snippet in OttoTester
+
+On the **Apps** page, find the **application** that owns the variant you want to test. On that variant's row, click **Configure** next to **CI step**. A drawer slides in.
+
+In the drawer:
+
+- **Pick a suite.** This is the [Replay template](/replay-templates) the snippet will run — the named selection of tests plus run settings (browser, headless, retries) the operator saved earlier. The drawer pre-fills the variant's first template; switch it if you have several.
+- **Pick a target-URL strategy.** Three options; pick the one that matches how your pipeline knows the URL.
+- **Pick an output format.** The mode tabs — GitHub Actions, curl, GitLab CI — render the same call in three CI flavors. The drawer's code block updates live as you change suite, URL strategy, or mode.
+
+Copy the snippet.
+
+### 4. Paste it into your repo
+
+Paste the snippet into the file the drawer's filename header suggests — `.github/workflows/ottotester.yml`, `.gitlab-ci.yml`, or a shell script. Commit, push, and the next time the workflow runs the OttoTester step fires.
+
+## The three target-URL strategies
+
+The URL OttoTester tests against is the one piece of data that's different on every run — yesterday's preview deploy lives at a different URL than today's. The drawer offers three patterns; the right pick depends on how your pipeline knows the URL.
+
+### From an env var passed by your pipeline
+
+Best when each run's URL is unique — preview deploys, ephemeral environments, branch-named URLs. Your pipeline writes the URL into a variable (`DEPLOY_URL`) before the OttoTester step runs, and the snippet picks it up.
+
+The snippet expands `$DEPLOY_URL` at call time, so the JSON body sent to OttoTester carries the real URL. Your job is to make sure the variable is set before the OttoTester step — usually one line in the step before it (the deploy step's output, an environment write, a `${{ steps.deploy.outputs.url }}` reference).
+
+### Hardcode a URL
+
+Best for fixed environments — a staging URL that never moves, a long-lived QA environment. Type the URL into the drawer, and the snippet literal-strings it. Change it any time by editing the snippet.
+
+### Use the variant's configured URL
+
+Best when this variant exists specifically for one environment — the variant's own configured URL **is** the URL to test. The snippet omits `target_url` entirely; OttoTester uses the variant's configured URL on the run.
+
+This is the simplest snippet and the right default for a variant set up as "production" with prod's URL baked in.
+
+### What opens the URL you send
+
+Your saved tests name the app's pages by path, so a run with `target_url` opens every page there, from the first page to each sign-in step. A sign-in page under the variant's base URL opens under `target_url`; one on another site, such as an outside sign-in provider, opens where it was saved. Since every page opens as a path under it, the URL you send can't end with a `?` or `#` part. See [How tests name the variant's pages](/variants#how-tests-name-the-variants-pages).
+
+## Sync vs async — wait or poll
+
+The snippet defaults to **sync** mode (`wait_for_completion: true`) — the API holds the connection open until the run finishes and returns the pass/fail summary in one response. When any test failed, `fail_on_test_failure: true` makes the API answer with HTTP `422` instead of `200`. The snippet's `curl --fail-with-body` turns that `422` into a non-zero exit, so the step goes red, and it still prints the summary into the CI log.
+
+`--fail-with-body` needs curl 7.76.0 or newer. GitHub's `ubuntu-latest` runners and the `curlimages/curl` image used in the GitLab CI snippet already have it. If you copied a snippet before the flag was added, your copy calls plain `curl -X POST`, which exits 0 even when tests fail. Add `--fail-with-body` after `curl` in your copy, or copy the snippet again.
+
+Sync is the right default for short runs (under fifteen minutes) where the lowest-latency feedback matters. Past that, your CI provider's idle-connection timeout may close the connection before OttoTester is done; the server's own hold timeout caps at fifteen minutes by default (operator-tunable). When the server's timeout fires before the run finishes, the response is a `504` carrying the run id — you can fall back to polling by run id.
+
+For long runs, switch to **async** mode: edit the snippet to set `wait_for_completion: false`. The call returns the run id immediately; your pipeline polls the API for the terminal status.
+
+## Troubleshooting
+
+### `401 Unauthorized`
+
+The token is missing, malformed, or revoked. Check the secret is set in your CI environment and the request is sending `Authorization: Bearer <token>` (not just `<token>`). If the token was deleted from **Settings → Account → Access tokens**, the next call gets a `401` — generate a new one and update the secret.
+
+### `403 Forbidden`
+
+The token is valid but doesn't have access to the workspace named in the request. PATs are scoped at creation time; if the token doesn't list the target workspace in its scope, every call to that workspace returns `403`. Either generate a new token scoped to the right workspace, or — if your account doesn't have access either — ask a workspace admin to add you.
+
+### `429 Too Many Requests`
+
+Two different limits can return `429` on this endpoint; the response body names which one. Both include a `Retry-After` header (in seconds) — wait at least that long before retrying.
+
+- **Per-token request rate** — your token has fired too many calls in the current minute. The default cap is 30 requests per minute per token; that's plenty for a normal CI workflow that fires a handful of runs a day, but a workflow that retries aggressively on every transient failure can trip it. Back off the retry rate, or split into multiple tokens scoped to different workspaces.
+- **Concurrent runs in flight** — your workspace has a limit on how many runs can be active at once, and your call would push you over. This isn't a request-rate problem; it's a *parallelism* problem. Either reduce how many pipelines invoke OttoTester in parallel, serialize the calls, or raise the limit if it is consistently the bottleneck. On our hosted service the limit comes with your plan; on your own copy, ask whoever runs it.
+
+The right mitigation depends on which limit you hit — back-off helps the first, reducing parallel runs (or raising the limit) helps the second. Check the response body before changing anything.
+
+### `504 Gateway Timeout` (sync mode)
+
+Sync mode held the connection open until the server's hold timeout fired (fifteen minutes by default) and the run still hadn't finished. The response includes the run id. Fall back to polling the run by id, or switch the snippet to `wait_for_completion: false` and use async mode going forward.
+
+### The run started, but tests run against the wrong URL
+
+Check the snippet's `target_url` value. In env-var mode, the issue is usually that `DEPLOY_URL` isn't set when the OttoTester step runs — either the deploy step didn't export it, or it's named something else. Add an `echo "$DEPLOY_URL"` to the step right before the OttoTester step to confirm the value the snippet will see. In variant-default mode, the URL comes from the variant's configured URL in OttoTester — open the variant and check the **Base URL** field.
+
+## What the API call looks like
+
+For reference (and for non-GitHub / non-GitLab CIs), the call the snippet makes is:
+
+```http
+POST /api/v1/pipelines/runs
+Authorization: Bearer <your-token>
+Content-Type: application/json
+
+{
+  "workspace_id": "<workspace-id>",
+  "template_id": "<template-id>",
+  "target_url": "https://your-deploy-url",
+  "wait_for_completion": true,
+  "fail_on_test_failure": true
+}
+```
+
+The response is the run summary — status, per-test counts, a link to the run's page (`runUrl`), and the report URL. Without `wait_for_completion`, the response is the run's id, the address to check it at, and the same link as `run_url`. The drawer hides all of this behind the snippet builder; this is the underlying shape if you need to wire it by hand into a CI that isn't on the mode-tab list.
+
+## Related
+
+- Workflow → [Connect to CI/CD](/connect-ci-cd), [Schedule recurring runs](/schedule-recurring-runs), [Read a run report](/read-run-report)
+- Reference → [API tokens](/api-tokens)
+- Concept → [Variants](/variants), [Test suites](/test-suites), [Replay templates](/replay-templates)

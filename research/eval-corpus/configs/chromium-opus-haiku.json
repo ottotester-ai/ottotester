@@ -1,0 +1,9 @@
+{
+  "id": "opus-haiku",
+  "models": {
+    "planner": "claude-opus-4-7",
+    "generator": "claude-haiku-4-5",
+    "healer": "claude-opus-4-7",
+    "auditor": "claude-haiku-4-5"
+  }
+}

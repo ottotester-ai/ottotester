@@ -1,0 +1,538 @@
+/**
+ * Filter bar for the Analytics page.
+ *
+ * **Cross-org mode (admin tier)** — the mount today at
+ * `/admin/analytics`. Renders a cascade of admin-tier picker
+ * endpoints: org → workspace → app → variant → typeahead test case.
+ * Each level fetches lazily; clearing a parent clears every child.
+ * Plus a date-range picker (preset chips + custom from/to) and an
+ * optional run-id input that path-redirects to the existing drill-
+ * down.
+ *
+ * **Single-org mode** — reserved for the future per-customer mount.
+ * Hides the org picker (scope is locked) but otherwise reuses the
+ * same cascade against the same admin endpoints. Not mounted today.
+ *
+ * **Per-tab visibility** — `supportedDims` (when supplied) gates
+ * which pickers render. Dims set in the URL but unsupported by the
+ * active tab persist (URL state isn't lost on tab switch), they're
+ * just hidden until the operator moves to a tab that supports them.
+ * `null` / omitted = render everything (full FilterBar).
+ *
+ * Filter state lives in `useSearchParams` upstream (Analytics.tsx).
+ * This component is controlled — every `onChange` is bidirectional
+ * with the URL.
+ */
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Input, Select } from '@/components/ui'
+import { useAnalyticsScope } from './scope'
+import {
+  adminBiPickersAPI,
+  adminOrgsAPI,
+  runTypeDisplayLabel,
+  type BiFilter,
+} from '@/lib/api'
+import { formatRelativeTime } from '@/lib/utils'
+import { useUserTimezone } from '@/hooks/useUserTimezone'
+import { DateRangePicker } from './DateRangePicker'
+
+/** Dimensions a tab can declare it supports. FilterBar hides pickers
+ * for dims absent from the set. `null` (or omitted) renders every
+ * dim. */
+export type SupportedDim =
+  | 'org'
+  | 'workspace'
+  | 'application'
+  | 'variant'
+  | 'testCase'
+  | 'dateRange'
+  | 'runType'
+  | 'agent'
+  | 'model'
+  | 'runId'
+
+export const ALL_DIMS: ReadonlySet<SupportedDim> = new Set([
+  'org', 'workspace', 'application', 'variant', 'testCase', 'dateRange',
+  'runType', 'agent', 'model', 'runId',
+])
+
+interface Props {
+  filter: BiFilter
+  onChange: (next: BiFilter) => void
+  /** Per-tab dim allowlist. Pass null/omit to render every dim.  */
+  supportedDims?: ReadonlySet<SupportedDim> | null
+  /** Open a run's drill-down. The host (Analytics.tsx) wires this into
+   * the `?run=<id>` URL param so the drill-down slides in as a right
+   * Drawer over the dashboard — no navigation away, filters
+   * stay put. */
+  onOpenRun?: (runId: string) => void
+  /** What the Model filter means on the active tab: `'row'` on the
+   * quality tabs ("rows produced by this model"), `'run'` on the usage
+   * charts ("runs that used this model"). Drives the picker's tooltip so
+   * the tab-dependent meaning is discoverable. Defaults to `'run'`. */
+  modelScope?: 'row' | 'run'
+}
+
+export function FilterBar({ filter, onChange, supportedDims = null, onOpenRun, modelScope = 'run' }: Props) {
+  const scope = useAnalyticsScope()
+  const crossOrg = scope === null || scope.orgId === null
+
+  // Dims the current tab supports. `null` = render everything.
+  const renders = (dim: SupportedDim): boolean =>
+    supportedDims === null || supportedDims.has(dim)
+
+  return (
+    <div className="flex flex-wrap items-end gap-3 mb-4">
+      {crossOrg && renders('org') && (
+        <OrgPicker filter={filter} onChange={onChange} />
+      )}
+      {renders('workspace') && filter.orgId && (
+        <WorkspacePicker filter={filter} onChange={onChange} />
+      )}
+      {renders('application') && (filter.workspaceId || filter.orgId) && (
+        <ApplicationPicker filter={filter} onChange={onChange} />
+      )}
+      {renders('variant') && filter.applicationId && (
+        <VariantPicker filter={filter} onChange={onChange} />
+      )}
+      {renders('testCase') && filter.variantId && (
+        <TestCasePickerTypeahead filter={filter} onChange={onChange} />
+      )}
+      {renders('dateRange') && (
+        <DateRangePicker filter={filter} onChange={onChange} />
+      )}
+      {renders('runType') && (
+        <RunTypePicker filter={filter} onChange={onChange} />
+      )}
+      {renders('agent') && (
+        <AgentPicker filter={filter} onChange={onChange} />
+      )}
+      {renders('model') && (
+        <ModelPicker filter={filter} onChange={onChange} scope={modelScope} />
+      )}
+      {renders('runId') && (
+        <RunPicker filter={filter} onOpenRun={onOpenRun} />
+      )}
+    </div>
+  )
+}
+
+// ── Run / agent / model filters — WHERE-narrow the run set ──
+
+// The values are the encoded filter the server decodes; the labels are
+// the run kinds' names everywhere else in the app (`runTypeDisplayLabel`).
+// "Resumed" is a run started by Resume Tests.
+const RUN_TYPE_OPTIONS = [
+  { value: '', label: 'All run types' },
+  { value: 'discovery', label: runTypeDisplayLabel('discovery') },
+  { value: 'discovery_resume', label: `${runTypeDisplayLabel('discovery')} (resumed)` },
+  { value: 'replay', label: runTypeDisplayLabel('replay') },
+]
+
+function RunTypePicker({ filter, onChange }: Props) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-xs text-muted-foreground">Run type</label>
+      <Select
+        value={filter.runType ?? ''}
+        options={RUN_TYPE_OPTIONS}
+        onChange={e =>
+          onChange({ ...filter, runType: (e.target.value || undefined) as BiFilter['runType'] })
+        }
+      />
+    </div>
+  )
+}
+
+/** The five agents that fire inside a run (scanner + proposer run
+ * out-of-run and aren't in the run-grained data). */
+const AGENT_OPTIONS = [
+  { value: '', label: 'All agents' },
+  { value: 'planner', label: 'Planner' },
+  { value: 'generator', label: 'Generator' },
+  { value: 'healer', label: 'Healer' },
+  { value: 'extractor', label: 'Extractor' },
+  { value: 'auditor', label: 'Auditor' },
+]
+
+function AgentPicker({ filter, onChange }: Props) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-xs text-muted-foreground">Agent</label>
+      <Select
+        value={filter.agent ?? ''}
+        options={AGENT_OPTIONS}
+        onChange={e => onChange({ ...filter, agent: e.target.value || undefined })}
+      />
+    </div>
+  )
+}
+
+/** Model picker. Options are the distinct specs that actually appear in
+ * the scoped data — fetched with every active filter EXCEPT `modelSpec`
+ * itself, so picking a model never collapses its own dropdown. */
+function ModelPicker({ filter, onChange, scope = 'run' }: Props & { scope?: 'row' | 'run' }) {
+  // The Model filter means different things per tab; the tooltip
+  // makes that discoverable so moving between tabs isn't misleading.
+  const tip =
+    scope === 'row'
+      ? 'Filters to the tests, plans, or heals produced by this model.'
+      : 'Filters to runs that used this model.'
+  const modelsQuery = useQuery({
+    queryKey: [
+      'admin-bi-pickers', 'models',
+      filter.orgId, filter.workspaceId, filter.applicationId, filter.variantId,
+      filter.from, filter.to, filter.sinceDays, filter.runType, filter.agent,
+    ],
+    queryFn: () => adminBiPickersAPI.listModels({
+      orgId: filter.orgId,
+      workspaceId: filter.workspaceId,
+      applicationId: filter.applicationId,
+      variantId: filter.variantId,
+      from: filter.from,
+      to: filter.to,
+      sinceDays: filter.sinceDays,
+      runType: filter.runType,
+      agent: filter.agent,
+    }),
+  })
+  const options = [
+    { value: '', label: 'All models' },
+    ...(modelsQuery.data ?? []).map(m => ({ value: m, label: m })),
+  ]
+  return (
+    <div className="flex flex-col gap-1" title={tip}>
+      <label className="text-xs text-muted-foreground">Model</label>
+      <Select
+        value={filter.modelSpec ?? ''}
+        options={options}
+        onChange={e => onChange({ ...filter, modelSpec: e.target.value || undefined })}
+      />
+    </div>
+  )
+}
+
+// ── Pickers ────────────────────────────────────────────────────────
+
+function OrgPicker({ filter, onChange }: Props) {
+  const orgsQuery = useQuery({
+    queryKey: ['admin-orgs', 'picker'],
+    queryFn: () => adminOrgsAPI.list(),
+  })
+  const options = [
+    { value: '', label: 'All organizations' },
+    ...(orgsQuery.data ?? []).map(o => ({
+      value: o.id,
+      label: `${o.name}${o.workspaceCount > 1 ? ` (${o.workspaceCount} workspaces)` : ''}`,
+    })),
+  ]
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-xs text-muted-foreground">Organization</label>
+      <Select
+        value={filter.orgId ?? ''}
+        options={options}
+        onChange={e => {
+          // Clear every narrower scope when org changes — stale child
+          // ids would filter to zero rows.
+          onChange({
+            ...filter,
+            orgId: e.target.value || undefined,
+            workspaceId: undefined,
+            applicationId: undefined,
+            variantId: undefined,
+            testCaseId: undefined,
+          })
+        }}
+      />
+    </div>
+  )
+}
+
+function WorkspacePicker({ filter, onChange }: Props) {
+  const workspacesQuery = useQuery({
+    queryKey: ['admin-bi-pickers', 'workspaces', filter.orgId],
+    queryFn: () => adminBiPickersAPI.listWorkspaces(filter.orgId!),
+    enabled: !!filter.orgId,
+  })
+  const options = [
+    { value: '', label: 'All workspaces' },
+    ...(workspacesQuery.data ?? []).map(w => ({ value: w.id, label: w.name })),
+  ]
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-xs text-muted-foreground">Workspace</label>
+      <Select
+        value={filter.workspaceId ?? ''}
+        options={options}
+        onChange={e => {
+          onChange({
+            ...filter,
+            workspaceId: e.target.value || undefined,
+            applicationId: undefined,
+            variantId: undefined,
+            testCaseId: undefined,
+          })
+        }}
+      />
+    </div>
+  )
+}
+
+function ApplicationPicker({ filter, onChange }: Props) {
+  const appsQuery = useQuery({
+    queryKey: ['admin-bi-pickers', 'apps', filter.workspaceId, filter.orgId],
+    queryFn: () => adminBiPickersAPI.listApplications({
+      workspaceId: filter.workspaceId,
+      orgId: filter.workspaceId ? undefined : filter.orgId,
+    }),
+    enabled: !!(filter.workspaceId || filter.orgId),
+  })
+  const options = [
+    { value: '', label: 'All applications' },
+    ...(appsQuery.data ?? []).map(a => ({ value: a.id, label: a.name })),
+  ]
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-xs text-muted-foreground">Application</label>
+      <Select
+        value={filter.applicationId ?? ''}
+        options={options}
+        onChange={e => {
+          onChange({
+            ...filter,
+            applicationId: e.target.value || undefined,
+            variantId: undefined,
+            testCaseId: undefined,
+          })
+        }}
+      />
+    </div>
+  )
+}
+
+function VariantPicker({ filter, onChange }: Props) {
+  const variantsQuery = useQuery({
+    queryKey: ['admin-bi-pickers', 'variants', filter.applicationId],
+    queryFn: () => adminBiPickersAPI.listVariants(filter.applicationId!),
+    enabled: !!filter.applicationId,
+  })
+  const options = [
+    { value: '', label: 'All variants' },
+    ...(variantsQuery.data ?? []).map(v => ({ value: v.id, label: v.name })),
+  ]
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-xs text-muted-foreground">Variant</label>
+      <Select
+        value={filter.variantId ?? ''}
+        options={options}
+        onChange={e => {
+          onChange({
+            ...filter,
+            variantId: e.target.value || undefined,
+            testCaseId: undefined,
+          })
+        }}
+      />
+    </div>
+  )
+}
+
+/** Typeahead test-case picker. Empty input shows the first 50
+ * alphabetically (typical pattern for "tell me what's here without
+ * committing to a search"). The chosen case's name is shown in the
+ * input even after the dropdown closes; backspace + retype filters
+ * again. */
+function TestCasePickerTypeahead({ filter, onChange }: Props) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  // Debounce the regex query so a fast typist doesn't fan out N
+  // Mongo regex queries per word — and so out-of-order responses
+  // can't race the user's final keystroke. 250ms is the typical
+  // typeahead debounce window.
+  const [debouncedQ, setDebouncedQ] = useState(q)
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(q), 250)
+    return () => clearTimeout(t)
+  }, [q])
+  const optionsQuery = useQuery({
+    queryKey: ['admin-bi-pickers', 'test-cases', filter.variantId, debouncedQ],
+    queryFn: () => adminBiPickersAPI.listTestCases(filter.variantId!, debouncedQ),
+    enabled: !!filter.variantId && open,
+  })
+  // Resolve the chosen id to its display name. Passes `pinnedId` so
+  // the server pins the chosen case to the response even when it
+  // sorts past the 50-row alphabetical window. Previously a case sorting past index 50
+  // would render as an 8-char id prefix.
+  const chosenQuery = useQuery({
+    queryKey: ['admin-bi-pickers', 'test-case-resolve', filter.testCaseId, filter.variantId],
+    queryFn: () => adminBiPickersAPI.listTestCases(filter.variantId!, '', filter.testCaseId),
+    enabled: !!filter.testCaseId && !!filter.variantId,
+  })
+  const chosenName = filter.testCaseId
+    ? chosenQuery.data?.find(c => c.id === filter.testCaseId)?.name
+        ?? filter.testCaseId.slice(0, 8)
+    : ''
+
+  return (
+    <div className="flex flex-col gap-1 relative">
+      <label className="text-xs text-muted-foreground">Test case</label>
+      <Input
+        value={open ? q : chosenName}
+        onChange={e => setQ(e.target.value)}
+        onFocus={() => {
+          setOpen(true)
+          setQ('')
+        }}
+        onBlur={() => {
+          // Defer to allow click-to-pick handlers below to fire first.
+          setTimeout(() => setOpen(false), 150)
+        }}
+        placeholder={filter.testCaseId ? '' : 'All test cases'}
+        className="text-xs h-8 w-56"
+      />
+      {open && (
+        <div className="absolute top-full left-0 z-10 mt-1 w-72 max-h-72 overflow-y-auto bg-card border rounded-md shadow-lg">
+          <button
+            type="button"
+            className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50 italic text-muted-foreground"
+            onMouseDown={e => {
+              e.preventDefault()
+              onChange({ ...filter, testCaseId: undefined })
+              setOpen(false)
+            }}
+          >
+            All test cases
+          </button>
+          {(optionsQuery.data ?? []).map(c => (
+            <button
+              key={c.id}
+              type="button"
+              className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50"
+              onMouseDown={e => {
+                e.preventDefault()
+                onChange({ ...filter, testCaseId: c.id })
+                setOpen(false)
+              }}
+            >
+              {c.name}
+            </button>
+          ))}
+          {optionsQuery.data?.length === 0 && (
+            <p className="px-3 py-2 text-xs text-muted-foreground italic">No matches</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Run picker. A searchable dropdown of recent runs scoped to
+ * the active filter — replaces the old "paste a runId" field so an
+ * operator selects instead of hunting for and pasting a UUID. Picking a
+ * run (or pressing Enter on a pasted id) opens the per-run drill-down in
+ * a right Drawer over the dashboard — the filters stay put.
+ * Options are labeled by run type + pass/fail + relative time + short
+ * id; the BI store has no run name (surfacing one would need a BI→OLTP
+ * join, deferred).
+ *
+ * Paste fallback is preserved: type/paste a full id and press Enter to
+ * open it directly, even if it isn't in the recent list (deep-link). */
+function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId: string) => void }) {
+  const tz = useUserTimezone()
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+
+  const runsQuery = useQuery({
+    queryKey: [
+      'admin-bi-pickers', 'runs',
+      filter.orgId, filter.workspaceId, filter.applicationId, filter.variantId,
+      // Both the preset (sinceDays) and the custom range (from/to) key
+      // the query so the recent list re-fetches and re-scopes when the
+      // operator changes the date window — matching the charts.
+      filter.from, filter.to, filter.sinceDays,
+    ],
+    queryFn: () => adminBiPickersAPI.listRuns({
+      orgId: filter.orgId,
+      workspaceId: filter.workspaceId,
+      applicationId: filter.applicationId,
+      variantId: filter.variantId,
+      from: filter.from,
+      to: filter.to,
+      sinceDays: filter.sinceDays,
+    }),
+    enabled: open,
+  })
+
+  // The BI store has no run name to match on, so typing filters the
+  // recent list by run-id substring. (A full pasted id that isn't in
+  // the list still navigates via the Enter handler below.)
+  const all = runsQuery.data ?? []
+  const needle = q.trim().toLowerCase()
+  const visible = needle ? all.filter(r => r.runId.toLowerCase().includes(needle)) : all
+
+  function go(runId: string) {
+    // Open the drill-down Drawer over the current (filtered) dashboard
+    // via the host's `?run=<id>` handler — no navigation, so the
+    // operator's filters survive.
+    onOpenRun?.(runId)
+    setOpen(false)
+    setQ('')
+  }
+
+  return (
+    <div className="flex flex-col gap-1 relative">
+      <label className="text-xs text-muted-foreground">Run</label>
+      <Input
+        value={q}
+        onChange={e => setQ(e.target.value)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={e => {
+          if (e.key !== 'Enter') return
+          // Paste fallback: a full id typed/pasted navigates directly.
+          // Reject obvious garbage (whitespace, > 64 chars) so a stray
+          // paste doesn't break the destination route match.
+          const trimmed = q.trim()
+          if (!trimmed || trimmed.length > 64 || /\s/.test(trimmed)) return
+          go(trimmed)
+        }}
+        placeholder="Search recent runs…"
+        className="text-xs h-8 w-56 font-mono"
+      />
+      {open && (
+        <div className="absolute top-full left-0 z-10 mt-1 w-80 max-h-72 overflow-y-auto bg-card border rounded-md shadow-lg">
+          {runsQuery.isLoading && (
+            <p className="px-3 py-2 text-xs text-muted-foreground italic">Loading…</p>
+          )}
+          {!runsQuery.isLoading && visible.length === 0 && (
+            <p className="px-3 py-2 text-xs text-muted-foreground italic">
+              {needle ? 'No matching recent run — press Enter to open this id' : 'No recent runs'}
+            </p>
+          )}
+          {visible.map(r => {
+            const total = r.testsPassed + r.testsFailed + r.testsSkipped
+            const ok = r.testsFailed === 0
+            return (
+              <button
+                key={r.runId}
+                type="button"
+                className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50 flex items-center gap-2"
+                onMouseDown={e => { e.preventDefault(); go(r.runId) }}
+              >
+                <span className="font-medium">{r.runType ? runTypeDisplayLabel(r.runType) : 'Run'}</span>
+                <span className={ok ? 'text-success' : 'text-destructive'}>
+                  {ok ? '✓' : '✕'} {r.testsPassed}/{total}
+                </span>
+                <span className="text-muted-foreground">{formatRelativeTime(new Date(r.completedAt), tz)}</span>
+                <span className="ml-auto font-mono text-muted-foreground">{r.runId.slice(0, 8)}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

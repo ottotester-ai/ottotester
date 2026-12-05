@@ -1,0 +1,31 @@
+# Shell scripts and container config must keep Unix line endings.
+#
+# Contributors here work on Windows; the containers run Linux. Without this,
+# git checks these out with CRLF, and a shebang line ending in \r makes the
+# kernel look for an interpreter named "bash\r" — the script fails with a
+# message naming a file that plainly exists.
+#
+# tools/demo-app/Dockerfile already strips CRLF at build time for exactly this
+# reason. That defense stays, because it also covers a file arriving by some
+# path git never touched, but it should not be the only one: delete that line
+# and nothing would tell you until a container refused to start.
+*.sh text eol=lf
+*.conf text eol=lf
+
+# The installer bootstrap and its source. Hand-written, run on a fresh
+# clone before `pnpm install`. Keep them LF: the bootstrap carries a `#!/usr/bin/env node`
+# shebang, so a CRLF checkout would break it if run directly (the trap
+# above), and the whole installer stays one line-ending across the Windows dev
+# machines and the Linux containers.
+install-otto.mjs text eol=lf
+scripts/installer/** text eol=lf
+
+# The self-host installer and helper. The bash ones run inside and beside
+# Linux containers, and the image carries them, so they must be LF however
+# they were checked out. The PowerShell ones are LF too, which PowerShell
+# reads fine, so the image never carries a mix.
+scripts/install/** text eol=lf
+
+# The text people sign. Each signature keeps the fingerprint of these exact
+# bytes, so line endings must not change with the machine that edits it.
+CONTRIBUTOR-AGREEMENT.md text eol=lf

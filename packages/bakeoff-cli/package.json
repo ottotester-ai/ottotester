@@ -1,0 +1,33 @@
+{
+  "name": "@ottotester/bakeoff-cli",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Standalone operator CLI that runs the same OttoTester tests under different LLM models and reports the optimal model on quality, cost, and speed.",
+  "bin": {
+    "otto-bakeoff": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev:cli": "tsx src/cli.ts",
+    "run-isolated": "node run-isolated.mjs",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@ottotester/shared-config": "workspace:*",
+    "@ottotester/shared-types": "workspace:*",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,52 @@
+/* ottotester brand theme overrides for Starlight.
+   Empty placeholder for v1; one-time theming pass deferred per ADR 0013. */
+
+/* Task-card grid used on /how-to. Plain HTML + CSS (no component
+   import) because the MDX content lives at repo root per ADR 0013
+   and can't resolve `@astrojs/starlight/components` from there. */
+.how-to-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 16px 0 28px;
+}
+.how-to-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 8px;
+  text-decoration: none;
+  color: inherit;
+  background: var(--sl-color-bg-nav);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.how-to-card:hover {
+  border-color: var(--sl-color-accent);
+  background: var(--sl-color-bg);
+}
+.how-to-card-icon {
+  /* SVG sized via width/height attrs on the element itself (22×22).
+   * `currentColor` on the svg + this color rule lets the icon pick
+   * up the accent so it reads as a unit with the title below. The
+   * 2px bottom margin gives a hair of breathing room before the
+   * title without disrupting the parent flex column's gap.
+   *
+   * SVG path data comes inlined per card from Starlight's bundled
+   * Icons.ts — see comment at the top of apps/docs/src/content/docs/how-to.mdx for
+   * why we don't use the <Icon> component import. */
+  color: var(--sl-color-text-accent);
+  margin-bottom: 2px;
+}
+.how-to-card-title {
+  font-weight: 600;
+  font-size: var(--sl-text-lg);
+  color: var(--sl-color-text-accent);
+  line-height: 1.3;
+}
+.how-to-card-desc {
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-text);
+  line-height: 1.45;
+}

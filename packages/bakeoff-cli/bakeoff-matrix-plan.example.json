@@ -1,0 +1,12 @@
+[
+  { "label": "planner-hy3",           "planner": "openrouter:tencent/hy3" },
+  { "label": "planner-gpt-oss-120b",  "planner": "openrouter:openai/gpt-oss-120b" },
+  { "label": "planner-v4-pro",        "planner": "openrouter:deepseek/deepseek-v4-pro" },
+  { "label": "planner-haiku-4-5",     "planner": "openrouter:anthropic/claude-haiku-4-5" },
+  { "label": "planner-sonnet-4.6",    "planner": "openrouter:anthropic/claude-sonnet-4.6" },
+
+  { "label": "full-hy3-v4pro-kimi",
+    "planner":   "openrouter:tencent/hy3",
+    "generator": "openrouter:deepseek/deepseek-v4-pro",
+    "healer":    "openrouter:moonshotai/kimi-k2.7-code" }
+]

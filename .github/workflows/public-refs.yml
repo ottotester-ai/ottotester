@@ -1,0 +1,97 @@
+name: Public refs
+
+# Fails a change that would put a private name or one of our issue numbers
+# into the public repo, or publish a private email address in a commit. See
+# scripts/check-public-repo-refs.mjs.
+#
+# Its own workflow, with no path filters, because it must scan every pull
+# request, docs-only and Markdown-only ones included: docs are where most of
+# these names turn up. Zero dependencies, so there is no install step.
+#
+# The private names and addresses come from the PUBLIC_REFS_PRIVATE_NAMES
+# secret (base64 of the JSON list). A fork's run gets no secrets, so there
+# that part says it was skipped; the maintainer runs the commit check with
+# the list before merging one. On a branch or on main, a missing secret
+# fails the check.
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  # The squash message GitHub would write for the pull request.
+  pull-requests: read
+
+concurrency:
+  group: public-refs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-refs:
+    name: Public refs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Every commit of the pull request or the push, for the commit check.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Where the change comes from
+        id: from
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then from=main
+          elif [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then from=branch
+          else from=fork
+          fi
+          echo "from=$from" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the files for private names and issue numbers
+        env:
+          PUBLIC_REFS_PRIVATE_NAMES: ${{ secrets.PUBLIC_REFS_PRIVATE_NAMES }}
+          FROM: ${{ steps.from.outputs.from }}
+        run: node scripts/check-public-repo-refs.mjs --from "$FROM"
+
+      # Only in the public repo: the private one's own commits carry the
+      # company address, which is fine there.
+      - name: Read the squash message
+        if: github.repository == 'ottotester-ai/ottotester' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh api graphql \
+            -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){viewerMergeHeadlineText viewerMergeBodyText}}}' \
+            -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -F number="$NUMBER" \
+            --jq '.data.repository.pullRequest | .viewerMergeHeadlineText + "\n\n" + .viewerMergeBodyText' \
+            > "$RUNNER_TEMP/squash-message.txt"
+
+      - name: Check the commits for private addresses
+        if: github.repository == 'ottotester-ai/ottotester'
+        env:
+          PUBLIC_REFS_PRIVATE_NAMES: ${{ secrets.PUBLIC_REFS_PRIVATE_NAMES }}
+          FROM: ${{ steps.from.outputs.from }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: |
+          set -euo pipefail
+          # The first push to main has no commit before it: check all of it.
+          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then range="$HEAD"
+          else range="$BASE..$HEAD"
+          fi
+          squash=()
+          if [ -f "$RUNNER_TEMP/squash-message.txt" ]; then squash=(--squash-message "$RUNNER_TEMP/squash-message.txt"); fi
+          node scripts/check-public-repo-refs.mjs --commits "$range" --from "$FROM" "${squash[@]}"

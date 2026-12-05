@@ -1,0 +1,89 @@
+---
+title: Settings
+description: Where to find account, workspace, and organization settings — and which role can change what.
+summary: |
+  OttoTester's settings are organized by scope. **Account
+  settings** are per-user — profile, password, API tokens,
+  notification preferences. **Workspace settings** cover the
+  operational surface — members, auth fixtures, integrations.
+  **Organization settings** cover governance — members, teams,
+  billing, the audit log.
+
+  Settings open from one place — **Settings** in the sidebar —
+  and you see only the sections your roles let you change.
+---
+
+Everything configurable lives behind **Settings** in the sidebar. The page is organized into three scopes, and you see only what your [role](/roles-and-permissions) lets you act on.
+
+## Account
+
+Per-user, available to everyone:
+
+- **Profile** — your name and details.
+- **Password and sessions** — change your password, review active sessions.
+- **Access tokens** — your [API tokens](/api-tokens).
+- **Notifications** — which events notify you, in-app and by email.
+
+## Workspace
+
+The operational settings for the active workspace — visible to workspace **admins** (and, for some tabs, **testers**):
+
+- **General** — the workspace name and description.
+- **Members & teams** — who's in the workspace, and their roles.
+- **Auth fixtures** — how OttoTester signs in to test ([set up authentication](/set-up-authentication)).
+- **Integrations** — provider connections (GitHub for deployment-driven trigger rules and PR Check Runs, Slack for run notifications, and a [test mailbox](#connect-a-test-mailbox) for the emails your app sends). Connect or disconnect each provider here; pick which repo or default channel each application uses in the application's **Integrations** section on the Apps page.
+
+A workspace **reviewer** doesn't see the Workspace section at all — read-only roles get account settings only, by design.
+
+## Organization
+
+The governance settings for the active organization — **owners** and **admins** edit, **billing** sees billing, **members** get a read-only view:
+
+- **General** — the organization name.
+- **Members** and **Teams** — org membership and groups.
+- **Workspaces** — the list of workspaces; create new ones here.
+- **Billing** — payment and plan (owner and the billing role).
+- **Audit log** — a record of significant actions.
+- **Recovery** — restore a recently deleted workspace or org.
+
+## Connect a test mailbox
+
+Many flows end in an email: a password reset, a sign-up confirmation, a receipt. A test mailbox is a mailbox your team owns, where OttoTester reads those emails. A workspace admin connects one per workspace, in **Workspace Settings → Integrations → Test mailbox**. OttoTester reads it over IMAP, the standard way mail programs read a mailbox.
+
+Select **Connect a mailbox** and fill in:
+
+- **Email address**: the mailbox's own address, such as `casey@acme.com`, without a `+` part. Each run sends mail to its own copy of it, such as `casey+a1f3@acme.com`, so runs never read each other's mail.
+- **Mail server** and **Port**: the mailbox's IMAP server, such as `imap.gmail.com` on port `993`. Your mail provider's help pages list them.
+- **Use a secure connection (SSL/TLS)**: leave it on for most servers. Turned off, OttoTester still secures the connection if the server offers it. It signs in without encryption only to a mail server on your own network, never across the internet.
+- **Username**: usually the email address.
+- **Password**: for Gmail, an app password. See below.
+
+OttoTester signs in before it saves anything. If it can't, it says why and saves nothing. The password is saved encrypted and is never shown again, and only workspace admins can see or change the mailbox.
+
+Once it's connected, the card's menu has:
+
+- **Test connection**: signs in again and shows whether it worked. If a later test fails, the card says **Can't sign in** and why, and keeps the details.
+- **Update credentials**: change the details. Leave the password blank to keep the saved one.
+- **Disconnect**: deletes the saved details and password. Your mailbox and its emails aren't touched.
+
+### Gmail app passwords
+
+Gmail doesn't let other programs sign in with your normal password. Make an app password instead:
+
+1. Turn on 2-Step Verification for the Google account.
+2. Open the account's **App passwords** page, at `myaccount.google.com/apppasswords`, and create one named "OttoTester".
+3. Paste the 16 letters it shows into **Password**.
+
+On a Google Workspace account, your Google admin may need to allow app passwords first.
+
+### Microsoft 365 and Outlook.com
+
+These only allow sign-in through Microsoft, which OttoTester doesn't support yet. Use a mailbox from another mail provider, or your own mail server, for now.
+
+## "I can't see a setting"
+
+If a tab or control you expect isn't there, it's a role limit, not a bug — OttoTester hides what you can't change. Check your role against [Roles and permissions](/roles-and-permissions), and ask an admin if you need more access.
+
+## Related
+
+- Reference → [Roles and permissions](/roles-and-permissions), [API tokens](/api-tokens), [Environment variables](/environment-variables)

@@ -1,0 +1,149 @@
+/**
+ * What happens to a written spec whose steps the writer could not all see
+ * working: the spec is deleted, a test with no saved script is removed
+ * (so its proposed test returns to Proposed), a test that had a script
+ * keeps it and is blocked, and the proposed test records the reason. A
+ * setup step is never removed, since other tests link to it by id.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+
+const repo = vi.hoisted(() => ({
+  deleteById: vi.fn(async () => undefined),
+  markBlocked: vi.fn(async () => undefined),
+  recordWriteProblem: vi.fn(async () => undefined),
+  findById: vi.fn(async (): Promise<unknown> => null),
+}))
+vi.mock('@server/domain/testCases/index.js', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  testCaseRepo: { deleteById: repo.deleteById, markBlocked: repo.markBlocked },
+}))
+vi.mock('@server/domain/candidateTests/index.js', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  recordWriteProblem: repo.recordWriteProblem,
+  findById: repo.findById,
+}))
+
+const { sendBackNotSeenWorking } = await import('@server/application/agents/generator.js')
+
+const unseen = [{
+  id: 'p4', category: 'navigation', status: 'tried', mcpVerifiedDuringExploration: false,
+  hypothesis: 'Preview opens the document viewer',
+  approach: 'click Preview',
+  outcomeNotes: 'Preview only shows a thumbnail; the Open text link opens the document.',
+}] as never
+
+function specFile(): string {
+  const p = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'notseen-')), 'a.spec.ts')
+  fs.writeFileSync(p, 'test()')
+  return p
+}
+
+beforeEach(() => {
+  Object.values(repo).forEach(f => f.mockClear())
+  repo.findById.mockImplementation(async () => null)
+})
+
+describe("the step a sent-back reason names", () => {
+  const freeform = (text: string) => ({ kind: 'freeform', text })
+  /** A proposed test of two steps, and the five the writer was given for it. */
+  const proposed = {
+    _id: 'cand-1', name: 'Finds a stopword',
+    steps: [
+      { perform: 'Search for "the"', expect: [{ kind: 'freeform', description: 'Three results show' }] },
+      { perform: 'Open the first result and read the highlighted match there', expect: [{ kind: 'freeform', description: 'The match is highlighted' }] },
+    ],
+  }
+  const testCase = {
+    _id: 'tc-1', name: 'Finds a stopword', candidateTestId: 'cand-1',
+    mcpSteps: [
+      { perform: 'Type "the"', expect: [] },
+      { perform: 'Press Enter', expect: [freeform('Three results show')] },
+      { perform: 'Click the first result', expect: [] },
+      { perform: 'Scroll to the match', expect: [] },
+      { perform: 'Read it', expect: [freeform('The match is highlighted')] },
+    ],
+  } as never
+  const note = [{ ...(unseen as unknown as Array<Record<string, unknown>>)[0], outcomeNotes: 'A count of 2 at step 4 needs the result open; step 1 typed fine.' }] as never
+
+  it("names the proposed test's own steps on it, and keeps the writer's numbers on the test and in the log", async () => {
+    repo.findById.mockImplementation(async () => proposed)
+    const log = vi.fn()
+    await sendBackNotSeenWorking({ testCase, notSeen: note, hadScript: true, scriptPath: specFile(), runId: 'run-1', log })
+    expect(repo.findById).toHaveBeenCalledWith('cand-1')
+    expect(repo.recordWriteProblem).toHaveBeenCalledWith('cand-1', expect.objectContaining({
+      steps: ['A count of 2 at step 2 ("Open the first result and read the highlighted…") needs the result open; step 1 ("Search for "the"") typed fine.'],
+    }))
+    expect(repo.markBlocked).toHaveBeenCalledWith('tc-1', expect.stringContaining('A count of 2 at step 4 needs the result open; step 1 typed fine.'), 'generation')
+    expect(log).toHaveBeenCalledWith('warn', expect.stringContaining('A count of 2 at step 4 needs the result open; step 1 typed fine.'))
+  })
+
+  it('saves the reason as the writer wrote it when the proposed test cannot be read', async () => {
+    repo.findById.mockImplementation(async () => { throw new Error('down') })
+    await sendBackNotSeenWorking({ testCase, notSeen: note, hadScript: false, scriptPath: specFile(), runId: 'run-1', log: vi.fn() })
+    expect(repo.recordWriteProblem).toHaveBeenCalledWith('cand-1', expect.objectContaining({
+      steps: ['A count of 2 at step 4 needs the result open; step 1 typed fine.'],
+    }))
+  })
+})
+
+describe('sendBackNotSeenWorking', () => {
+  it('removes a test with no saved script and records the reason on its proposed test', async () => {
+    const scriptPath = specFile()
+    const log = vi.fn()
+    await sendBackNotSeenWorking({
+      testCase: { _id: 'tc-1', name: 'Open a result', candidateTestId: 'cand-1' } as never,
+      notSeen: unseen, hadScript: false, scriptPath, runId: 'run-1', log,
+    })
+    expect(fs.existsSync(scriptPath)).toBe(false)
+    expect(repo.deleteById).toHaveBeenCalledWith('tc-1')
+    expect(repo.markBlocked).not.toHaveBeenCalled()
+    expect(repo.recordWriteProblem).toHaveBeenCalledWith('cand-1', {
+      reason: "OttoTester couldn't see one step working in the app, so it didn't save a test with guessed checks.",
+      steps: ['Preview only shows a thumbnail; the Open text link opens the document.'],
+      runId: 'run-1',
+    })
+    expect(log).toHaveBeenCalledWith('warn', expect.stringMatching(/^Didn't write "Open a result".*Sent back to Proposed tests/))
+  })
+
+  it('keeps a test that already had a script, marking it blocked with the reason', async () => {
+    await sendBackNotSeenWorking({
+      testCase: { _id: 'tc-1', name: 'Open a result', candidateTestId: 'cand-1' } as never,
+      notSeen: unseen, hadScript: true, scriptPath: specFile(), runId: 'run-1', log: vi.fn(),
+    })
+    expect(repo.deleteById).not.toHaveBeenCalled()
+    expect(repo.markBlocked).toHaveBeenCalledWith('tc-1', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
+  })
+
+  it('keeps a sign-in step with no saved script, marking it blocked, since other tests link to it', async () => {
+    const log = vi.fn()
+    await sendBackNotSeenWorking({
+      testCase: { _id: 'fx-1', name: 'Login as Workspace Admin', type: 'fixture', role: 'Workspace Admin' } as never,
+      notSeen: unseen, hadScript: false, scriptPath: specFile(), runId: 'run-1', log,
+    })
+    expect(repo.deleteById).not.toHaveBeenCalled()
+    expect(repo.markBlocked).toHaveBeenCalledWith('fx-1', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
+    expect(log).toHaveBeenCalledWith('warn', expect.stringMatching(/^Didn't write "Login as Workspace Admin".*Kept this setup step and marked it blocked/))
+  })
+
+  it('keeps a prerequisite test with no saved script, marking it blocked, since tests that require it link to it', async () => {
+    const log = vi.fn()
+    await sendBackNotSeenWorking({
+      testCase: { _id: 'tc-active', name: 'Make the employee active', type: 'test', stateId: 'employee:active' } as never,
+      notSeen: unseen, hadScript: false, scriptPath: specFile(), runId: 'run-1', log,
+    })
+    expect(repo.deleteById).not.toHaveBeenCalled()
+    expect(repo.markBlocked).toHaveBeenCalledWith('tc-active', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
+  })
+
+  it('records nothing on a proposed test when the test did not come from one', async () => {
+    await sendBackNotSeenWorking({
+      testCase: { _id: 'tc-1', name: 'Typed in a prompt' } as never,
+      notSeen: unseen, hadScript: false, scriptPath: specFile(), runId: 'run-1', log: vi.fn(),
+    })
+    expect(repo.recordWriteProblem).not.toHaveBeenCalled()
+    expect(repo.deleteById).toHaveBeenCalledWith('tc-1')
+  })
+})

@@ -1,0 +1,165 @@
+/**
+ * Org Settings → Members, on an installation that can't send email.
+ *
+ * The invite form says so and hands back the invitation link instead of
+ * pretending an email went out, and every pending invitation offers its
+ * link again. With email on, the form is the one that shipped before.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+
+const h = vi.hoisted(() => ({
+  emailStatus: 'off' as 'loading' | 'on' | 'off',
+  listMembers: vi.fn(),
+  listInvitations: vi.fn(),
+  createInvitation: vi.fn(),
+}))
+
+vi.mock('@/hooks/usePublicSettings', () => ({ useEmailStatus: () => h.emailStatus }))
+vi.mock('@/hooks/useIdentity', () => ({
+  useIdentity: () => ({
+    state: { status: 'ready', identity: { user: { id: 'u-owner' } } },
+    refreshIdentity: vi.fn(),
+  }),
+}))
+vi.mock('@/hooks/useCanI', () => ({ useCanI: () => true }))
+vi.mock('@/hooks/useUserTimezone', () => ({ useUserTimezone: () => 'UTC' }))
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>()
+  return {
+    ...actual,
+    orgsAPI: {
+      listMembers: h.listMembers,
+      listInvitations: h.listInvitations,
+      createInvitation: h.createInvitation,
+    },
+  }
+})
+
+import { OrgMembers } from '../Members'
+import type { OrgWithRole } from '@/lib/api'
+
+const org = { _id: 'org-1', name: 'Acme QA', role: 'owner' } as unknown as OrgWithRole
+
+const samInvite = {
+  id: 'inv-sam',
+  email: 'sam@acme.test',
+  role: 'member',
+  status: 'pending',
+  expiresAt: '2026-10-18T12:00:00.000Z',
+  organizationId: 'org-1',
+  inviterId: 'u-owner',
+}
+
+const writeText = vi.fn<(s: string) => Promise<void>>()
+
+beforeEach(() => {
+  h.emailStatus = 'off'
+  h.listMembers.mockResolvedValue({ members: [] })
+  h.listInvitations.mockResolvedValue([])
+  h.createInvitation.mockResolvedValue(samInvite)
+  writeText.mockReset().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+function renderMembers() {
+  return render(
+    <MemoryRouter>
+      <OrgMembers org={org} />
+    </MemoryRouter>,
+  )
+}
+
+async function invite(email: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }))
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } })
+}
+
+describe('Members with email off', () => {
+  it('says no email can be sent and offers a link instead', async () => {
+    renderMembers()
+    await invite('sam@acme.test')
+
+    expect(screen.getByText('Invite a teammate')).toBeTruthy()
+    expect(screen.getByText(/This installation can't send email/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Send invitation' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Create invite link' }))
+
+    const link = (await screen.findByLabelText('Invitation link')) as HTMLInputElement
+    expect(link.value).toBe(`${window.location.origin}/accept-invitation/inv-sam`)
+    expect(screen.getByText('Invitation created for sam@acme.test')).toBeTruthy()
+    expect(screen.getByText(/No email was sent/)).toBeTruthy()
+  })
+
+  it('copies the link and reads "Copied"', async () => {
+    renderMembers()
+    await invite('sam@acme.test')
+    fireEvent.click(screen.getByRole('button', { name: 'Create invite link' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy link' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy())
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/accept-invitation/inv-sam`)
+  })
+
+  it('closes the panel and reloads the list on Done', async () => {
+    renderMembers()
+    await invite('sam@acme.test')
+    fireEvent.click(screen.getByRole('button', { name: 'Create invite link' }))
+    h.listInvitations.mockResolvedValue([samInvite])
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+
+    await waitFor(() => expect(screen.queryByLabelText('Invitation link')).toBeNull())
+    expect(await screen.findByRole('button', { name: 'Copy link for sam@acme.test' })).toBeTruthy()
+  })
+
+  it('offers Copy link on every pending invitation', async () => {
+    h.listInvitations.mockResolvedValue([
+      samInvite,
+      { ...samInvite, id: 'inv-priya', email: 'priya@acme.test' },
+    ])
+    renderMembers()
+
+    expect(await screen.findByRole('button', { name: 'Copy link for sam@acme.test' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy link for priya@acme.test' })).toBeTruthy()
+  })
+})
+
+describe('Members when the clipboard is refused', () => {
+  it('shows the pending invitation link as selectable text', async () => {
+    h.emailStatus = 'off'
+    writeText.mockRejectedValue(new Error('denied'))
+    h.listInvitations.mockResolvedValue([samInvite])
+    renderMembers()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy link for sam@acme.test' }))
+
+    const field = (await screen.findByLabelText(/Link to copy by hand/)) as HTMLInputElement
+    expect(field.value).toBe(`${window.location.origin}/accept-invitation/inv-sam`)
+  })
+})
+
+describe('Members with email on', () => {
+  beforeEach(() => {
+    h.emailStatus = 'on'
+  })
+
+  it('sends the invitation and shows no link', async () => {
+    h.listInvitations.mockResolvedValue([samInvite])
+    renderMembers()
+    await invite('sam@acme.test')
+
+    expect(screen.getByText('Invite by email')).toBeTruthy()
+    expect(screen.queryByText(/This installation can't send email/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+
+    await waitFor(() => expect(screen.queryByLabelText('Email')).toBeNull())
+    expect(screen.queryByLabelText('Invitation link')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Copy link/ })).toBeNull()
+  })
+})

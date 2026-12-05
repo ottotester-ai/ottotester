@@ -1,0 +1,111 @@
+---
+/**
+ * Cookie-consent bar for the docs site — the Starlight-themed mirror of the
+ * company website's consent bar. Same behavior, same
+ * shared `lib/consent.ts` contract; only the styling differs (Starlight
+ * `--sl-color-*` tokens here vs the marketing palette there).
+ *
+ * Rendered from the `DocsFooter` override, which gates it on the same build
+ * condition as GA — so an analytics-off build shows no bar. Server-rendered
+ * HIDDEN and revealed by the client script only when the visitor is undecided,
+ * so a returning/decided visitor never sees a flash. Consent Mode itself is
+ * wired in `astro.config.mjs`; this component only records the choice.
+ */
+---
+<div id="cookie-consent" class="consent" role="region" aria-label="Cookie notice" hidden>
+  <div class="consent-inner">
+    <p class="consent-text">
+      <strong>We use cookies to measure site traffic.</strong> They help us see which pages
+      are useful so we can improve the docs. You can accept or reject analytics cookies —
+      rejecting won't change how the site works. See our
+      <a href="https://www.ottotester.ai/privacy">Privacy Policy</a>.
+    </p>
+    <div class="consent-actions">
+      <button type="button" class="consent-btn" data-consent="denied">Reject</button>
+      <button type="button" class="consent-btn consent-accept" data-consent="granted">Accept</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .consent {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 100;
+    background: var(--sl-color-bg-nav);
+    border-top: 1px solid var(--sl-color-hairline);
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.18);
+  }
+  .consent[hidden] { display: none; }
+  .consent-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+  .consent-text {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+    flex: 1;
+  }
+  .consent-text strong { color: var(--sl-color-white); font-weight: 600; }
+  .consent-text a { color: var(--sl-color-text-accent); }
+  .consent-actions { display: flex; gap: 10px; flex-shrink: 0; }
+  /* Reject and Accept carry equal weight — same size, shape, placement — so
+     rejecting is exactly as easy as accepting. Accept gets an accent tint only
+     to read as the affirmative, never a size or prominence advantage. */
+  .consent-btn {
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--sl-color-gray-5);
+    background: transparent;
+    color: var(--sl-color-white);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    cursor: pointer;
+  }
+  .consent-btn:hover { background: var(--sl-color-gray-6); }
+  .consent-accept {
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-text-accent);
+  }
+  .consent-accept:hover { background: var(--sl-color-accent-low); }
+  @media (max-width: 720px) {
+    .consent-inner { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 16px; }
+    .consent-actions .consent-btn { flex: 1; }
+  }
+</style>
+
+<script>
+  import { readConsent, writeConsent, clearGaCookies, type ConsentChoice } from '../lib/consent';
+
+  const bar = document.getElementById('cookie-consent');
+  if (bar) {
+    const show = () => bar.removeAttribute('hidden');
+    const hide = () => bar.setAttribute('hidden', '');
+
+    const apply = (choice: ConsentChoice) => {
+      window.gtag?.('consent', 'update', { analytics_storage: choice });
+      writeConsent(choice);
+      if (choice === 'denied') clearGaCookies();
+      window.gtag?.('event', 'consent_choice', { choice: choice === 'granted' ? 'accept' : 'reject' });
+      hide();
+    };
+
+    if (!readConsent()) show();
+
+    for (const btn of bar.querySelectorAll<HTMLButtonElement>('[data-consent]')) {
+      btn.addEventListener('click', () => apply(btn.dataset.consent as ConsentChoice));
+    }
+
+    // The footer "Cookie settings" link reopens the bar. Wired here so this
+    // script only ships when analytics is on (same gate as the banner + link).
+    document.getElementById('cookie-settings')?.addEventListener('click', () => {
+      window.gtag?.('event', 'consent_choice', { choice: 'reopen' });
+      show();
+    });
+  }
+</script>

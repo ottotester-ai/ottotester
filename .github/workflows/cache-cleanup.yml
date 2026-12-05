@@ -1,0 +1,54 @@
+name: Cache cleanup
+
+# Deletes the Actions caches scoped to a PR's ref when the PR closes
+# (merged or not). Without this, every PR's `setup-node` pnpm cache
+# (~220 MB) lingers on `refs/pull/<N>/merge` until GitHub's LRU
+# evicts it — and the per-repo cache pool fills fast (50 PRs × 220 MB
+# = 11 GB, which is over the 10 GB free-tier quota).
+#
+# Documented pattern from GitHub:
+#   https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows#managing-caches
+#
+# Cost: ~5 sec per PR close. No impact on open-PR or main caches —
+# the ref filter scopes deletion to this PR's caches only.
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  cleanup:
+    name: Delete this PR's caches
+    runs-on: ubuntu-latest
+    # Not for a fork's pull request: its token can't delete caches, and its
+    # runs saved theirs under the fork's own scope.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+
+    # `actions: write` is what `gh cache delete` requires; `contents:
+    # read` is the minimum the rest of the toolchain expects. No other
+    # scopes — this workflow only touches the caches API.
+    permissions:
+      actions: write
+      contents: read
+
+    steps:
+      - name: Prune caches for this PR's ref
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        # `gh cache list --ref` filters server-side to exactly this
+        # PR's caches; the per-ref limit (100) is well over any
+        # realistic per-PR cache count. An explicit empty-check is the
+        # quiet path when a PR closed without ever running CI — we
+        # exit 0 instead of piping nothing into a deletion loop.
+        run: |
+          set -euo pipefail
+          ids=$(gh cache list -R "$REPO" --ref "$REF" --limit 100 --json id --jq '.[].id')
+          if [ -z "$ids" ]; then
+            echo "No caches found for $REF — nothing to delete."
+            exit 0
+          fi
+          echo "$ids" | while read -r id; do
+            [ -n "$id" ] && gh cache delete "$id" -R "$REPO" && echo "deleted $id"
+          done

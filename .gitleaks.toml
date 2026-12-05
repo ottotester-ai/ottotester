@@ -1,0 +1,67 @@
+# Secret scan settings for gitleaks, run by .github/workflows/secret-scan.yml.
+#
+# gitleaks' own rules find the keys, tokens and private keys it knows the
+# shape of. The entries below are known fakes: values that look like secrets
+# but were made up for a test or an example. Each says why it is fake. Add
+# an entry only for a value that is fake; a real key is removed from the tree
+# and rotated where it is used.
+#
+# A pull request is scanned with main's copy of this file, so a change to it
+# counts only once it is on main: add a new fake here in its own pull request
+# first. The scan reads no `.gitleaksignore` and ignores `gitleaks:allow`
+# comments, so this file is the only list of fakes.
+#
+# Run it locally with: node scripts/scan-secrets.mjs
+
+title = "Secret scan"
+
+[extend]
+useDefault = true
+
+# Git's own files, which the scan of the tree would otherwise read.
+[[allowlists]]
+description = "Git's own files are not part of the tree"
+paths = ['''(^|/)\.git/''']
+
+# Each entry below allows only the named values, and only in the named
+# file, for the one rule that flagged them (targetRules with condition AND).
+# A top-level entry that names a file skips the whole file, so every entry
+# names its rule; a real key beside a fake is still found.
+
+[[allowlists]]
+description = "Made-up login secrets a test saves and reads back"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)apps/server/src/domain/credentials/__tests__/credentialRoles\.integration\.test\.ts$''']
+regexes = ['''^hunter2-saved$''', '''^tok-1234567890$''', '''^client-secret-value-1$''', '''^JBSWY3DPEHPK3PXP$''']
+
+[[allowlists]]
+description = "A test account's password, on a throwaway test database"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)apps/server/src/infrastructure/auth/__tests__/existingAccountSignUp\.integration\.test\.ts$''']
+regexes = ['''^a-long-test-passphrase-9431$''']
+
+[[allowlists]]
+description = "A test account's password, on a throwaway test database; the scan's self-check copies it to prove a known fake hides only itself"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''(^|/)apps/server/src/infrastructure/auth/__tests__/firstGlobalAdmin\.integration\.test\.ts$''',
+  '''(^|/)scripts/scan-secrets\.mjs$''',
+]
+regexes = ['''^correct-horse-battery-staple-9$''']
+
+[[allowlists]]
+description = "Made-up secrets the output cleaner's test checks it hides"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)packages/mcp-server/src/__tests__/output\.test\.ts$''']
+regexes = ['''^AKIA1234567890$''']
+
+[[allowlists]]
+description = "A made-up pass in a test: its payload names no account, and its signature is the word 'signature'"
+targetRules = ["jwt"]
+condition = "AND"
+paths = ['''(^|/)apps/server/src/infrastructure/telemetry/__tests__/sender\.test\.ts$''']
+regexes = ['''^eyJhbGciOiJIUzI1NiJ9\.eyJpc3MiOiJvdHRvY2xvdWQifQ\.c2lnbmF0dXJl$''']

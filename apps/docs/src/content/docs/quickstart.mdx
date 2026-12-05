@@ -1,0 +1,52 @@
+---
+title: Quickstart
+description: From a fresh account to your first passing test in about ten minutes.
+summary: |
+  The fastest path into OttoTester: get into a workspace, add the
+  app you want to test, point OttoTester at it, and launch a run.
+  The agents explore the app, write the tests, and run them — you
+  read the report.
+
+  No scripts to write. If your app needs a login, you supply
+  credentials once and OttoTester handles the sign-in.
+---
+
+OttoTester tests web apps with AI agents — they explore your app, write the tests, and run them. This walkthrough takes you from a fresh account to a first passing test. It's about ten minutes, most of which is the agents working.
+
+## 1. Get into a workspace
+
+Work in OttoTester happens inside a **workspace**. If a teammate invited you, you already have one — open it. If not, create one: see [Set up a workspace](/set-up-a-workspace).
+
+## 2. Add your application
+
+On the **Apps** page, click **New App**. Step 1 names the **[application](/applications)**, the product you want to test. Step 2 adds its first **[variant](/variants)**: the environment to test against, with its URL. **Create & Scan** saves both and scans the URL.
+
+That's the minimum OttoTester needs: something to point at.
+
+## 3. Set up sign-in (if your app needs it)
+
+If the part of your app you want to test sits behind a login, set up a **[fixture](/fixtures-and-test-data)** so the agents can sign in. You provide credentials once; OttoTester handles the rest. See [Set up authentication](/set-up-authentication).
+
+If the pages you're testing are public, skip this step.
+
+## 4. Run the agents
+
+Open the **Tests** page and press **New Test** on the **Active** tab. If you already have [proposed tests](/candidate-tests), you can instead select some on the **Proposed** tab and press **Create tests**. Either way, the run's settings open first, from a **[Test Authoring Template](/test-authoring-templates)**; the default template is fine for a first run. With nothing selected, describe what to test in the **Agent Prompt**, for example "test the checkout flow".
+
+Launch it. Now the agents work:
+
+- the **planner** explores the app and decides what to test,
+- the **generator** writes a Playwright script for each test,
+- the **executor** runs them.
+
+## 5. Read the result
+
+When the run finishes, open its **report**. You'll see each test and whether it passed. Open a test to see its steps; open a failed one to see exactly where it broke. See [Read a run report](/read-run-report).
+
+That's a working test suite — generated, run, and reported, without writing a line of code.
+
+## Where to go next
+
+- New to the ideas behind OttoTester? Start with [What is OttoTester](/what-is-ottotester).
+- Want tests to run on their own? [Schedule recurring runs](/schedule-recurring-runs).
+- A test failed and you're not sure why? [Fix a failing test](/fix-failing-test).

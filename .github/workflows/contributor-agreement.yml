@@ -1,0 +1,123 @@
+name: Contributor agreement
+
+# Fails a pull request until everyone whose work is in it has signed
+# CONTRIBUTOR-AGREEMENT.md. The rules are in
+# scripts/check-contributor-agreement.mjs. This file holds when it runs, what
+# it may touch, and the two lists.
+#
+# When: a pull request for main opens, changes or closes, or someone posts the
+# signing sentence on one. Closing counts because GitHub keeps the answer on a
+# commit, and another open pull request can have the same one. Every open
+# pull request is checked again when the agreement, the script or this file
+# changes on main, and when someone starts this by hand.
+#
+# After a new version of the agreement reaches main, merge nothing until that
+# push's run has finished. It marks every open pull request as waiting
+# first, but it takes some seconds to start. If it was canceled or failed,
+# start this workflow by hand from the Actions tab, on main.
+#
+# It always runs main's copy of this file and the script
+# (`pull_request_target`, `issue_comment`), so a pull request can't change
+# the check it must pass. Those events hand a run the repository's secrets
+# even for a pull request from a fork, so no step checks out, builds or runs
+# a pull request's code, and nothing a person wrote reaches a shell. The
+# script reads commits and comments through GitHub's API. The run may write
+# comments and commit statuses, and nothing else here.
+#
+# The result is a commit status named "Contributor agreement", not this job:
+# a job started by a comment shows on main, not on the pull request. Branch
+# protection must require the status.
+#
+# Signatures go to the repository the variable CONTRIBUTOR_SIGNATURES_REPO
+# names (owner/name), with the secret CONTRIBUTOR_SIGNATURES_TOKEN, a token
+# that can write that repository's contents and nothing else. With the
+# variable unset nothing runs, so where the status is required nothing can
+# merge.
+
+on:
+  pull_request_target:
+    branches:
+      - main
+    # `edited` also fires when a pull request is pointed at main instead of
+    # another branch.
+    types: [opened, synchronize, reopened, edited, closed]
+  issue_comment:
+    types: [created]
+  push:
+    branches:
+      - main
+    paths:
+      - CONTRIBUTOR-AGREEMENT.md
+      - scripts/check-contributor-agreement.mjs
+      - .github/workflows/contributor-agreement.yml
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check who has signed
+    if: >-
+      vars.CONTRIBUTOR_SIGNATURES_REPO != '' &&
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.pull_request && contains(github.event.comment.body, 'OttoTester Contributor Agreement')))
+    runs-on: ubuntu-latest
+    # One at a time, so an older run can't overwrite a newer answer or post a
+    # second comment, and the rest wait in line. GitHub cancels runs past 100
+    # waiting. After a canceled run, start this workflow by hand before merging
+    # anything. Otherwise its pull request waits for its own next event, or for
+    # the next new signature on any pull request, and until then its old answer
+    # stands.
+    concurrency:
+      group: contributor-agreement
+      queue: max
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Check out main's copy of the script
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check who has signed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SIGNATURES_REPO: ${{ vars.CONTRIBUTOR_SIGNATURES_REPO }}
+          SIGNATURES_TOKEN: ${{ secrets.CONTRIBUTOR_SIGNATURES_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # What to check: every open pull request when main changed or a
+          # person started this, else the commits this pull request has now
+          # and had before, or the pull request that got a comment.
+          EVERY: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+          COMMITS: ${{ github.event.pull_request.head.sha }} ${{ github.event_name == 'pull_request_target' && github.event.before || '' }}
+          PULL_REQUEST: ${{ github.event.issue.number }}
+          # Bots that can't sign, one to a line: the account number, then a
+          # note on which bot it is. People are never listed: everyone signs,
+          # the maintainers included. `gh api users/<username> --jq .id`
+          # prints a number.
+          SKIPPED_ACCOUNTS: |
+            29139614   Renovate, which sends the dependency updates
+          # AI tools that may be named as a co-author, one to a line: the
+          # account number, or the email address for a tool with no account,
+          # then a note on which tool it is. A tool missing from here blocks
+          # the pull requests that name it.
+          AI_TOOLS: |
+            198982749  Copilot
+            175728472  Copilot Autofix
+            81847      Claude
+            209825114  Claude's app
+            199175422  Codex's app
+            199161495  Cursor
+            206951365  Cursor's app
+            161369871  Jules
+            158243242  Devin
+            176961590  Gemini Code Assist
+        run: node scripts/check-contributor-agreement.mjs

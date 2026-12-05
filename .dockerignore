@@ -1,0 +1,9 @@
+# Every node_modules, not only the root one: an image installs its own,
+# and a host copy (on Windows, full of junctions) copied over it breaks
+# the install. Same for build output and TypeScript's incremental files.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+server
+.env
+*.md

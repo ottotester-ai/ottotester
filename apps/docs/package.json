@@ -1,0 +1,23 @@
+{
+  "name": "@ottotester/docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node ../../scripts/install/publish-to-docs.mjs",
+    "dev": "astro dev --port 4321",
+    "prebuild": "node ../../scripts/install/publish-to-docs.mjs && node ../../scripts/check-licenses.mjs notices public/third-party-notices.txt",
+    "build": "astro build",
+    "preview": "astro preview --port 4321",
+    "typecheck": "astro check",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^5.9.3"
+  }
+}

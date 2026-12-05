@@ -1,0 +1,106 @@
+/**
+ * Tabs: what a screen reader and a keyboard user get. The row is a
+ * tablist, the selected tab says so, the shown panel is named by its tab,
+ * and the arrow keys, Home and End move between tabs and open them.
+ */
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../tabs'
+import { Tooltip } from '../tooltip'
+
+function renderTabs() {
+  return render(
+    <Tabs defaultValue="one">
+      <TabsList>
+        <TabsTrigger value="one">One</TabsTrigger>
+        <TabsTrigger value="two">Two</TabsTrigger>
+        <TabsTrigger value="three">Three</TabsTrigger>
+      </TabsList>
+      <TabsContent value="one">First panel</TabsContent>
+      <TabsContent value="two">Second panel</TabsContent>
+      <TabsContent value="three">Third panel</TabsContent>
+    </Tabs>,
+  )
+}
+
+describe('Tabs', () => {
+  it('marks the selected tab, names its panel, and keeps only that tab in the Tab-key order', () => {
+    renderTabs()
+    expect(screen.getByRole('tablist')).toBeInTheDocument()
+    const one = screen.getByRole('tab', { name: 'One' })
+    expect(one).toHaveAttribute('aria-selected', 'true')
+    expect(one).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('tab', { name: 'Two' })).toHaveAttribute('tabindex', '-1')
+    const panel = screen.getByRole('tabpanel', { name: 'One' })
+    expect(panel).toHaveTextContent('First panel')
+    expect(one).toHaveAttribute('aria-controls', panel.id)
+  })
+
+  it('opens a tab when clicked', () => {
+    renderTabs()
+    fireEvent.click(screen.getByRole('tab', { name: 'Two' }))
+    expect(screen.getByRole('tab', { name: 'Two' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'One' })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Second panel')
+  })
+
+  it.each([
+    ['ArrowRight', 'Two'],
+    ['ArrowLeft', 'Three'],
+    ['End', 'Three'],
+  ])('moves to and opens the next tab with %s', (key, expected) => {
+    renderTabs()
+    const one = screen.getByRole('tab', { name: 'One' })
+    one.focus()
+    fireEvent.keyDown(one, { key })
+    const target = screen.getByRole('tab', { name: expected })
+    expect(target).toHaveFocus()
+    expect(target).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('goes back to the first tab with Home', () => {
+    renderTabs()
+    fireEvent.click(screen.getByRole('tab', { name: 'Three' }))
+    const three = screen.getByRole('tab', { name: 'Three' })
+    three.focus()
+    fireEvent.keyDown(three, { key: 'Home' })
+    expect(screen.getByRole('tab', { name: 'One' })).toHaveFocus()
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('First panel')
+  })
+})
+
+describe('Tabs, each inside a hover tip', () => {
+  function renderTipped() {
+    return render(
+      <Tabs defaultValue="one">
+        <TabsList>
+          <Tooltip wrap content="About one"><TabsTrigger value="one">One</TabsTrigger></Tooltip>
+          <Tooltip wrap content="About two"><TabsTrigger value="two">Two</TabsTrigger></Tooltip>
+        </TabsList>
+        <TabsContent value="one">First panel</TabsContent>
+        <TabsContent value="two">Second panel</TabsContent>
+      </Tabs>,
+    )
+  }
+
+  it('still opens by click and moves with the arrow keys, with no other control in the row', () => {
+    renderTipped()
+    expect(within(screen.getByRole('tablist')).queryAllByRole('button')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('tab', { name: 'Two' }))
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Second panel')
+    const two = screen.getByRole('tab', { name: 'Two' })
+    act(() => two.focus())
+    fireEvent.keyDown(two, { key: 'ArrowLeft' })
+    expect(screen.getByRole('tab', { name: 'One' })).toHaveFocus()
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('First panel')
+  })
+
+  it('shows the tip on keyboard focus, and the tab is described by it', () => {
+    renderTipped()
+    const one = screen.getByRole('tab', { name: 'One' })
+    expect(one).not.toHaveAttribute('aria-describedby')
+    act(() => one.focus())
+    expect(screen.getByRole('tooltip')).toHaveTextContent('About one')
+    expect(one).toHaveAccessibleDescription('About one')
+  })
+})

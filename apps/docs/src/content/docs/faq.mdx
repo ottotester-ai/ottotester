@@ -1,0 +1,61 @@
+---
+title: FAQ
+description: Quick answers to the most common OttoTester questions — creating your first test, what happens when a test fails, running from CI, adding teammates, and how your data is handled.
+summary: |
+  Short answers to the questions we hear most: how to create your
+  first test, what the core words mean (application, variant, test),
+  what happens when a test fails and what healing does, how to run
+  tests from your CI pipeline, whether it can use your Jira or GitHub
+  issues, how to add teammates and set their roles, and how your data
+  and credentials are handled.
+
+  Each answer links to the fuller guide.
+---
+
+Short answers to the questions we hear most. Each one links to the fuller guide if you want more.
+
+## How do I create my first test?
+
+Point OttoTester at your app, describe what you want to check in plain English, and it plans, writes, and runs the test for you — no code to write by hand. The fastest path is the guided walkthrough.
+
+**Learn more:** [Quickstart](/quickstart)
+
+## What's the difference between an application, a variant, and a test?
+
+They nest. An **application** is the product you're testing. A **variant** is one running copy of it — say your staging and production environments are two variants of the same application. A **test** checks one behavior, and it runs against whichever variant you choose. So you write a test once and run it against every environment.
+
+**Learn more:** [Glossary](/glossary) · [Applications](/applications) · [Variants](/variants)
+
+## My test failed — what happened, and what is "healing"?
+
+A failure usually means one of two things: the app genuinely behaves differently than the test expects (a real bug worth looking at), or the page changed in a harmless way — a button moved or got renamed — and the test's steps no longer line up. For that second case, **healing** automatically repairs the test's steps so it keeps working, instead of failing on a cosmetic change. You can review what it healed.
+
+**Learn more:** [Fix a failing test](/fix-failing-test) · [Healing and hints](/healing-and-hints)
+
+## How do I run tests from my CI pipeline?
+
+Connect your CI provider once, then trigger runs from your pipeline (for example, on every pull request) and get the results back automatically. It works alongside your existing checks.
+
+**Learn more:** [Run from CI](/run-from-ci) · [Connect CI/CD](/connect-ci-cd)
+
+## Can OttoTester use my Jira or GitHub issues?
+
+Yes. A workspace admin connects Jira or GitHub Issues, and each application picks which projects or repositories it reads and which issues count as requirements and as defects. The issues you import become proposed tests, and the coverage cards show which requirements and defects have a passing test. A failing test can also open an issue on GitHub.
+
+**Learn more:** [Issue trackers](/issue-tracking) · [Proposed tests](/candidate-tests)
+
+## How do I add a teammate or change someone's role?
+
+Invite people to your workspace by email, and give each person a role that decides what they can do — from viewing results to managing billing. You can change a role at any time.
+
+**Learn more:** [Roles and permissions](/roles-and-permissions) · [Managing users](/managing-users)
+
+## How are my data and credentials handled?
+
+Sign-in details — usernames, passwords, and any two-factor secret — are saved as **credentials**, encrypted on the variant. They're never written into a test script, and never shown back in plain text once saved. A **fixture** (a small sign-in helper) reads them at run time so your tests start already signed in. The values your tests type in are kept separately as Test Data.
+
+**Learn more:** [Set up authentication](/set-up-authentication) · [Fixtures and test data](/fixtures-and-test-data)
+
+## Still stuck?
+
+If your question isn't here, email the team at [support@ottotester.ai](mailto:support@ottotester.ai) and a real person will help.

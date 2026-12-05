@@ -1,0 +1,43 @@
+{
+  "name": "ottotester",
+  "private": true,
+  "license": "BUSL-1.1",
+  "version": "0.1.0",
+  "scripts": {
+    "predev": "node scripts/check-master-key.mjs",
+    "dev": "turbo run dev",
+    "dev:frontend": "pnpm --filter @ottotester/frontend dev",
+    "predev:backend": "node scripts/check-master-key.mjs",
+    "dev:backend": "pnpm --filter @ottotester/server dev",
+    "prerebuild": "node scripts/check-master-key.mjs",
+    "rebuild": "node scripts/docker-compose-dev.mjs up --build -d --remove-orphans",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test && pnpm test:scripts",
+    "test:scripts": "node --test scripts/__tests__/*.test.mjs",
+    "restart": "node scripts/docker-compose-dev.mjs up -d --force-recreate",
+    "reset-password-link": "node scripts/docker-compose-dev.mjs exec backend pnpm exec tsx src/scripts/resetPasswordLink.ts",
+    "stop": "node scripts/docker-compose-dev.mjs down",
+    "preview": "pnpm --filter @ottotester/frontend preview",
+    "check:env": "node scripts/check-master-key.mjs",
+    "check:stateid": "node scripts/check-stateid-discipline.mjs",
+    "check:public-refs": "node scripts/check-public-repo-refs.mjs",
+    "check:ui-refs": "node scripts/check-ui-internal-refs.mjs",
+    "demo": "pnpm --filter @ottotester/server exec tsx src/scripts/seedWorkspace.ts --app-name \"OrangeHRM demo\" --base-url http://demo --password Ohrm@1423",
+    "env:sync": "node scripts/sync-local-env.mjs",
+    "env:sync:dry-run": "node scripts/sync-local-env.mjs --dry-run"
+  },
+  "devDependencies": {
+    "@inkjs/ui": "^2.0.0",
+    "ink": "^8.0.0",
+    "ink-testing-library": "^4.0.0",
+    "react": "^19.3.1",
+    "tsx": "^4.23.15",
+    "turbo": "^2.11.13"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}

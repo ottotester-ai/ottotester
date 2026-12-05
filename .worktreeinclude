@@ -1,0 +1,4 @@
+# Ignored files Claude Code copies into each new worktree. A worktree gets
+# none of a clone's uncommitted files otherwise, and this one imports the
+# internal agent rules (see .gitignore).
+CLAUDE.local.md

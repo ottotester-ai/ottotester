@@ -1,0 +1,20 @@
+{
+  "extends": "@ottotester/shared-config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  // vitest.setup.ts brings in `@testing-library/jest-dom/vitest`, which
+  // type-augments Vitest's `Assertion` interface with matchers like
+  // toBeInTheDocument. Without including the setup file in the
+  // typecheck scope, tsc never sees the augmentation and every screen
+  // test fails on those matchers.
+  "include": ["src", "vitest.setup.ts"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}

@@ -1,0 +1,65 @@
+{
+  "extends": "@ottotester/shared-config/tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    // No `declaration`. This package is an application, not a library:
+    // it has no `main`, `types` or `exports`, nothing imports it, the
+    // build is esbuild via scripts/build.mjs, and `typecheck` runs
+    // `tsc --noEmit`. So no .d.ts was ever produced. What the setting
+    // still did was make tsc run its declaration-emit checks, and on
+    // Better Auth 1.7 those fail: the inferred type of
+    // `createBetterAuth` names types from paths inside .pnpm and
+    // exceeds what the compiler will serialize (TS2883, TS7056). The
+    // checks guard portability of output we do not emit, so they cost
+    // us and protect nothing. No other app or the shared base sets it.
+    // DOM is here on purpose. The text extractor walks pages parsed by
+    // linkedom, whose own types are the DOM's (parseHTML returns a
+    // `Window`), and tests read `fetch` responses as the DOM types them.
+    // Until samlify 2.15 these types came in by accident, through a
+    // `/// <reference lib="dom" />` in xmldom 0.8. Naming them here
+    // keeps them when a dependency stops leaking them.
+    "lib": ["ES2022", "DOM"],
+    // Path aliases for the layered architecture. Every
+    // import inside apps/server/src/ should use the alias rather than
+    // relative `../../foo` paths so future module moves don't ripple
+    // depth changes through hundreds of import sites.
+    //
+    // Runtime resolution:
+    //   - tsx (dev): reads tsconfig `paths` natively
+    //   - vitest: matched by `resolve.alias` in vitest.config.ts
+    //   - esbuild build: reads tsconfig `paths` via the `tsconfig`
+    //     option in scripts/build.mjs
+    //   - tsc (typecheck): handled here
+    //
+    // No `baseUrl` — TS 7 deprecates it. With `moduleResolution:
+    // "bundler"` (inherited from shared-config base), `paths` entries
+    // resolve relative to the tsconfig file itself, so values like
+    // `./src/*` resolve correctly.
+    //
+    // See docs/ARCHITECTURE.md for the layering rules and
+    // docs/adrs/README.md#0008-layered-architecture-for-the-server for the rationale.
+    "paths": {
+      "@server/*": ["./src/*"]
+    },
+    // Server previously tolerated unused locals/params; preserve that so
+    // monorepo migration doesn't surface a backlog of pre-existing
+    // cruft as build failures. Tighten in a follow-up cleanup PR.
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    // Mongoose's class fields work better with the Babel-style class-field
+    // semantics. The shared base sets useDefineForClassFields: true (TS
+    // 4.0+ default) which assigns through Object.defineProperty. Keep
+    // that — it's the modern correct behavior and Mongoose handles it.
+    // Server doesn't use class fields anyway.
+    "isolatedModules": false,
+    // React JSX needed for the email templates under
+    // infrastructure/email/templates/ (React Email components, rendered
+    // server-side to HTML strings — never hydrated). The `react-jsx`
+    // runtime avoids the boilerplate React import in every .tsx file.
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "tmp", "test-results"]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "sonnet-haiku",
+  "models": {
+    "planner": "claude-sonnet-4-6",
+    "generator": "claude-haiku-4-5",
+    "healer": "claude-sonnet-4-6",
+    "auditor": "claude-haiku-4-5"
+  }
+}

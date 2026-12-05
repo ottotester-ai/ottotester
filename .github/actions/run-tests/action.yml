@@ -1,0 +1,437 @@
+name: 'OttoTester run'
+description: 'Trigger an OttoTester run via /api/v1/pipelines/runs and wait for the result. Exits 0 (passed), 1 (failed), 2 (errored/cancelled), or 124 (timeout).'
+author: 'OttoTester'
+branding:
+  icon: 'play'
+  color: 'blue'
+
+inputs:
+  host:
+    description: 'Base URL of the OttoTester instance, e.g. https://ottotester.example.com — NO trailing slash.'
+    required: true
+  api-key:
+    description: 'Personal access token (Bearer). Store as a repository or organization secret.'
+    required: true
+  workspace-id:
+    description: 'Workspace to spawn the run in. Must be inside the token''s scope.'
+    required: true
+  template-id:
+    description: 'Replay template (suite) to execute.'
+    required: true
+  target-url:
+    description: 'Optional URL to test against; becomes targetUrlOverride on the run. If omitted, falls back to the variant''s configured baseUrl.'
+    required: false
+    default: ''
+  wait-for-completion:
+    description: 'When true, the server holds the connection until the run finishes and returns the summary directly (sync mode). When false (default), the action polls the status URL until terminal.'
+    required: false
+    default: 'false'
+  fail-on-test-failure:
+    description: 'When true (default), the action exits non-zero when tests fail. Only meaningful with wait-for-completion=true; in async mode the action exits per the polled terminal status.'
+    required: false
+    default: 'true'
+  timeout-seconds:
+    description: 'Wall-clock cap on the run. In async mode (wait-for-completion=false) this is the polling deadline. In sync mode (wait-for-completion=true) this caps the trigger call''s curl wait via --max-time (with a small buffer). Exit 124 if exceeded. Default 30 minutes.'
+    required: false
+    default: '1800'
+  poll-interval-seconds:
+    description: 'Seconds between GET polls. Default 10. Going below 5 is wasted I/O — the orchestrator state transitions are not sub-second. Only used when wait-for-completion=false.'
+    required: false
+    default: '10'
+
+outputs:
+  run-id:
+    description: 'The runId of the triggered run. Useful for cross-step references / surfacing in build notes.'
+    value: ${{ steps.ottotester.outputs.run-id }}
+  status:
+    description: 'Final status: passed / failed / errored / cancelled — OR `timeout` if the wall-clock cap fired before a terminal status. Mirrors the exit code semantics.'
+    value: ${{ steps.ottotester.outputs.status }}
+  passed:
+    description: 'Number of tests that passed.'
+    value: ${{ steps.ottotester.outputs.passed }}
+  failed:
+    description: 'Number of tests that failed.'
+    value: ${{ steps.ottotester.outputs.failed }}
+  skipped:
+    description: 'Number of tests that were skipped.'
+    value: ${{ steps.ottotester.outputs.skipped }}
+  total:
+    description: 'Total tests in the run.'
+    value: ${{ steps.ottotester.outputs.total }}
+  report-url:
+    description: 'Path to the Playwright HTML report, relative to host. Resolve with host to share.'
+    value: ${{ steps.ottotester.outputs.report-url }}
+
+runs:
+  using: 'composite'
+  steps:
+    - id: ottotester
+      # bash explicitly so windows-* runners (default shell: pwsh) work
+      # too. jq is pre-installed on every GitHub-hosted runner image
+      # (ubuntu-*, macos-*, windows-*) — no setup step needed.
+      shell: bash
+      env:
+        OTTOTESTER_HOST: ${{ inputs.host }}
+        OTTOTESTER_API_KEY: ${{ inputs.api-key }}
+        WORKSPACE_ID: ${{ inputs.workspace-id }}
+        TEMPLATE_ID: ${{ inputs.template-id }}
+        TARGET_URL: ${{ inputs.target-url }}
+        WAIT_FOR_COMPLETION: ${{ inputs.wait-for-completion }}
+        FAIL_ON_TEST_FAILURE: ${{ inputs.fail-on-test-failure }}
+        TIMEOUT_SECONDS: ${{ inputs.timeout-seconds }}
+        POLL_INTERVAL_SECONDS: ${{ inputs.poll-interval-seconds }}
+      run: |
+        set -euo pipefail
+
+        # ── Validate inputs ──────────────────────────────────────
+        if [ -z "$WORKSPACE_ID" ]; then
+          echo "::error::workspace-id is required"
+          exit 2
+        fi
+        if [ -z "$TEMPLATE_ID" ]; then
+          echo "::error::template-id is required"
+          exit 2
+        fi
+        # Numeric inputs are user-supplied — validate before they go
+        # into arithmetic / `sleep`. Negative or non-integer breaks
+        # the loop math; `poll-interval-seconds=0` would spin the
+        # loop tight enough to DOS our own backend.
+        if ! [[ "$TIMEOUT_SECONDS" =~ ^[0-9]+$ ]] || [ "$TIMEOUT_SECONDS" -le 0 ]; then
+          echo "::error::timeout-seconds must be a positive integer (got '$TIMEOUT_SECONDS')"
+          exit 2
+        fi
+        if ! [[ "$POLL_INTERVAL_SECONDS" =~ ^[0-9]+$ ]] || [ "$POLL_INTERVAL_SECONDS" -lt 1 ]; then
+          echo "::error::poll-interval-seconds must be a positive integer >= 1 (got '$POLL_INTERVAL_SECONDS')"
+          exit 2
+        fi
+
+        # Normalize boolean-ish string inputs (GitHub Actions inputs
+        # are always strings even when default is `'true'`). Accept
+        # the values the server's permissive bool parser accepts —
+        # see `parseBool` in routes/v1/pipelinesRuns.ts.
+        #
+        # Inlined (rather than a helper called via command
+        # substitution) because `exit` inside `$(...)` would only
+        # leave the subshell — the surrounding script would silently
+        # continue with an empty value. Same reason for not piping
+        # `::error::` through a captured command substitution: it
+        # would land in the variable, not in the Actions log
+        # (Copilot review).
+        normalize_bool_var() {
+          local _name=$1 _raw=$2
+          local _lower
+          _lower=$(echo "$_raw" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+          case "$_lower" in
+            true|1)     printf -v "$_name" '%s' true ;;
+            false|0|'') printf -v "$_name" '%s' false ;;
+            *)
+              # Error annotation goes to STDERR so it surfaces in
+              # the Actions log even though we're using a function;
+              # command substitution wouldn't have captured stderr.
+              echo "::error::$_name must be true/false (got '$_raw')" >&2
+              return 1
+              ;;
+          esac
+        }
+        normalize_bool_var WAIT_FOR_COMPLETION "$WAIT_FOR_COMPLETION" || exit 2
+        normalize_bool_var FAIL_ON_TEST_FAILURE "$FAIL_ON_TEST_FAILURE" || exit 2
+
+        # ── Build the POST body ──────────────────────────────────
+        # snake_case per the /api/v1/pipelines/runs contract. The
+        # server translates to its internal camelCase shape.
+        # `target_url` only included when supplied; the server
+        # defaults to the variant's configured baseUrl.
+        # `wait_for_completion` and `fail_on_test_failure` are sent
+        # as booleans (jq's --argjson preserves the type).
+        if [ -n "$TARGET_URL" ]; then
+          BODY=$(jq -nc \
+            --arg ws "$WORKSPACE_ID" \
+            --arg tpl "$TEMPLATE_ID" \
+            --arg url "$TARGET_URL" \
+            --argjson wait "$WAIT_FOR_COMPLETION" \
+            --argjson failon "$FAIL_ON_TEST_FAILURE" \
+            '{workspace_id: $ws, template_id: $tpl, target_url: $url, wait_for_completion: $wait, fail_on_test_failure: $failon}')
+        else
+          BODY=$(jq -nc \
+            --arg ws "$WORKSPACE_ID" \
+            --arg tpl "$TEMPLATE_ID" \
+            --argjson wait "$WAIT_FOR_COMPLETION" \
+            --argjson failon "$FAIL_ON_TEST_FAILURE" \
+            '{workspace_id: $ws, template_id: $tpl, wait_for_completion: $wait, fail_on_test_failure: $failon}')
+        fi
+
+        # Capture HTTP status + body separately. We DON'T use `curl
+        # -f` here because that exits with curl's own status (e.g.
+        # 22 for HTTP errors) and set -e immediately propagates
+        # without us getting a chance to surface the API's error
+        # body to the operator — which is the entire contract this
+        # action promises. Append the status code on its own line
+        # via -w; tail -1 + sed '$d' splits them back apart.
+        #
+        # Sync-mode trigger calls may legitimately take many
+        # minutes — the server holds the connection until the run
+        # finishes or its hold timeout (MAX_PIPELINE_API_SYNC_HOLD_MS,
+        # server default 15 min) fires. `--max-time` is set to the
+        # action's wall-clock budget plus a small buffer so curl
+        # doesn't abandon a healthy hold prematurely; the server-side
+        # timeout fires first and returns a 504 we surface as exit 124.
+        #
+        # `set -e` + `_raw=$(curl ...)` would exit the entire script
+        # with curl's raw exit code (e.g. 28 on --max-time, 6 on
+        # DNS failure) — bypassing our 0/1/2/124 contract and
+        # leaving `status` unwritten. We capture the exit code
+        # explicitly into CURL_EXIT_CODE and let each caller decide
+        # how to surface it (Copilot review).
+        http_call() {
+          local _method=$1 _url=$2 _data=${3:-}
+          local _raw _max_time _ec
+          CURL_EXIT_CODE=0
+          HTTP_STATUS=''
+          HTTP_BODY=''
+          # `|| _ec=$?` swallows the non-zero status before `set -e`
+          # sees it. `_raw` is still populated with whatever curl
+          # managed to write to stdout before failing.
+          if [ "$_method" = "POST" ]; then
+            _max_time=$(( TIMEOUT_SECONDS + 30 ))
+            _raw=$(curl -sS --max-time "$_max_time" -X POST "$_url" \
+              -H "Authorization: Bearer $OTTOTESTER_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d "$_data" -w $'\n%{http_code}') || _ec=$?
+          else
+            _raw=$(curl -sS -X GET "$_url" \
+              -H "Authorization: Bearer $OTTOTESTER_API_KEY" \
+              -w $'\n%{http_code}') || _ec=$?
+          fi
+          CURL_EXIT_CODE=${_ec:-0}
+          if [ "$CURL_EXIT_CODE" -eq 0 ]; then
+            HTTP_STATUS=$(echo "$_raw" | tail -1)
+            HTTP_BODY=$(echo "$_raw" | sed '$d')
+          fi
+        }
+
+        # ── Trigger ──────────────────────────────────────────────
+        echo "Triggering OttoTester run against $OTTOTESTER_HOST (wait-for-completion=$WAIT_FOR_COMPLETION)..."
+        http_call POST "$OTTOTESTER_HOST/api/v1/pipelines/runs" "$BODY"
+
+        # Handle curl-side transport failure (DNS, refused connection,
+        # --max-time elapsed before any response, TLS error, etc.)
+        # before inspecting HTTP_STATUS — those exit non-zero with
+        # HTTP_STATUS empty. Exit 28 specifically means the
+        # `--max-time` cap fired client-side; in sync mode that
+        # functionally equals "we waited the full budget and got no
+        # answer" so it maps to exit 124. Everything else is exit 2
+        # (errored).
+        if [ "$CURL_EXIT_CODE" -ne 0 ]; then
+          if [ "$CURL_EXIT_CODE" -eq 28 ] && [ "$WAIT_FOR_COMPLETION" = "true" ]; then
+            echo "::error::Sync-mode trigger exceeded the client wall-clock budget (curl --max-time fired before the server returned)."
+            echo "status=timeout" >> "$GITHUB_OUTPUT"
+            exit 124
+          fi
+          echo "::error::Trigger failed: curl exit $CURL_EXIT_CODE (no HTTP response). Body: $HTTP_BODY"
+          echo "status=errored" >> "$GITHUB_OUTPUT"
+          exit 2
+        fi
+
+        # Sync mode: 200 (all good) and 422 (some test failed +
+        # fail_on_test_failure=true) BOTH carry a CiRunSummary body
+        # and BOTH count as a successful return from the server's
+        # POV — we map status field → exit code at the end. 504 is
+        # the sync-mode hold-timeout from the server (it gave up
+        # waiting for terminal). Everything else is an error.
+        case "$HTTP_STATUS" in
+          200)
+            ;;
+          422)
+            if [ "$WAIT_FOR_COMPLETION" = "false" ]; then
+              echo "::error::Got HTTP 422 in async mode (unexpected). Body: $HTTP_BODY"
+              echo "status=errored" >> "$GITHUB_OUTPUT"
+              exit 2
+            fi
+            ;;
+          429)
+            echo "::error::Trigger rejected with 429 (concurrency or per-token rate limit reached). Body: $HTTP_BODY"
+            echo "status=errored" >> "$GITHUB_OUTPUT"
+            exit 2
+            ;;
+          504)
+            if [ "$WAIT_FOR_COMPLETION" = "true" ]; then
+              SYNC_RUN_ID=$(echo "$HTTP_BODY" | jq -r '.run_id // ""')
+              if [ -n "$SYNC_RUN_ID" ] && [ "$SYNC_RUN_ID" != "null" ]; then
+                echo "run-id=$SYNC_RUN_ID" >> "$GITHUB_OUTPUT"
+              fi
+              echo "::error::Server-side sync hold timed out before the run reached a terminal state. Body: $HTTP_BODY"
+              echo "status=timeout" >> "$GITHUB_OUTPUT"
+              exit 124
+            fi
+            echo "::error::Trigger failed (HTTP $HTTP_STATUS). Body: $HTTP_BODY"
+            echo "status=errored" >> "$GITHUB_OUTPUT"
+            exit 2
+            ;;
+          *)
+            echo "::error::Trigger failed (HTTP $HTTP_STATUS). Body: $HTTP_BODY"
+            echo "status=errored" >> "$GITHUB_OUTPUT"
+            exit 2
+            ;;
+        esac
+
+        # ── Branch on mode ───────────────────────────────────────
+        # Sync mode (wait_for_completion=true): the trigger response
+        # IS the CiRunSummary — no polling. The run_id lives on
+        # `.runId` (camelCase, identical to the legacy
+        # /api/v1/runs/:id response shape; same `toCiSummary`
+        # transformer in the server).
+        #
+        # Async mode (wait_for_completion=false): the trigger
+        # response is `{ run_id, status_url }`. We poll `status_url`
+        # (which the server returns as a path relative to the
+        # OttoTester host, e.g. `/api/v1/pipelines/runs/<id>`) until
+        # terminal or until timeout-seconds elapses.
+        SUMMARY_JSON=''
+        FINAL_STATUS=''
+        RUN_ID=''
+        # The run's page in the web app, absolute, as the server gives it:
+        # `runUrl` on a run summary, `run_url` on the async trigger reply.
+        # The web app's page paths, and the host it is served from, are the
+        # server's to know, so the action never builds this itself. Empty
+        # when the server sent none; the run id is then shown with no link.
+        RUN_URL=''
+
+        if [ "$WAIT_FOR_COMPLETION" = "true" ]; then
+          SUMMARY_JSON=$HTTP_BODY
+          RUN_ID=$(echo "$SUMMARY_JSON" | jq -r '.runId // ""')
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "::error::Sync-mode response did not include a runId: $HTTP_BODY"
+            echo "status=errored" >> "$GITHUB_OUTPUT"
+            exit 2
+          fi
+          echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          RUN_URL=$(echo "$SUMMARY_JSON" | jq -r '.runUrl // ""')
+          echo "::notice::Completed run $RUN_ID${RUN_URL:+ — $RUN_URL}"
+          FINAL_STATUS=$(echo "$SUMMARY_JSON" | jq -r '.status // ""')
+        else
+          RUN_ID=$(echo "$HTTP_BODY" | jq -r '.run_id // ""')
+          STATUS_URL_PATH=$(echo "$HTTP_BODY" | jq -r '.status_url // ""')
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "::error::Trigger response did not include a run_id: $HTTP_BODY"
+            echo "status=errored" >> "$GITHUB_OUTPUT"
+            exit 2
+          fi
+          if [ -z "$STATUS_URL_PATH" ] || [ "$STATUS_URL_PATH" = "null" ]; then
+            # Defensive fallback — the server always returns
+            # status_url, but if a future revision drops it we can
+            # still poll by constructing the canonical path.
+            STATUS_URL_PATH="/api/v1/pipelines/runs/$RUN_ID"
+          fi
+          echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          RUN_URL=$(echo "$HTTP_BODY" | jq -r '.run_url // ""')
+          echo "::notice::Started run $RUN_ID${RUN_URL:+ — $RUN_URL}"
+
+          # ── Poll until terminal or timeout ───────────────────────
+          DEADLINE=$(( $(date +%s) + TIMEOUT_SECONDS ))
+          while :; do
+            NOW=$(date +%s)
+            REMAINING=$(( DEADLINE - NOW ))
+            if [ "$REMAINING" -le 0 ]; then break; fi
+            # Clamp sleep to the remaining wall-clock budget so the
+            # timeout is a hard cap rather than "at most
+            # poll-interval-seconds over". Last poll may run earlier
+            # than its slot — that's fine.
+            SLEEP=$POLL_INTERVAL_SECONDS
+            if [ "$SLEEP" -gt "$REMAINING" ]; then SLEEP=$REMAINING; fi
+            sleep "$SLEEP"
+
+            http_call GET "$OTTOTESTER_HOST$STATUS_URL_PATH"
+            # Transport-level failures (DNS, connection refused, TLS)
+            # are treated like 5xx — transient. The poll loop's
+            # deadline is the backstop. Surfaces as a ::warning::
+            # rather than failing the run on one bad poll.
+            if [ "$CURL_EXIT_CODE" -ne 0 ]; then
+              echo "::warning::Poll failed: curl exit $CURL_EXIT_CODE — retrying."
+              continue
+            fi
+            case "$HTTP_STATUS" in
+              2*) ;;
+              5*)
+                # Transient backend hiccups are expected on long runs.
+                # Don't bail — the deadline will eventually fire if it
+                # stays broken.
+                echo "::warning::Poll got HTTP $HTTP_STATUS — retrying. Body: $HTTP_BODY"
+                continue
+                ;;
+              *)
+                echo "::error::Poll failed (HTTP $HTTP_STATUS). Body: $HTTP_BODY"
+                echo "status=errored" >> "$GITHUB_OUTPUT"
+                exit 2
+                ;;
+            esac
+            SUMMARY_JSON=$HTTP_BODY
+            FINAL_STATUS=$(echo "$SUMMARY_JSON" | jq -r '.status // ""')
+            case "$FINAL_STATUS" in
+              passed|failed|errored|cancelled) break ;;
+              queued|running) : ;;
+              *)
+                echo "::warning::unexpected status '$FINAL_STATUS' from $STATUS_URL_PATH — continuing to poll"
+                ;;
+            esac
+          done
+        fi
+
+        # A server older than the trigger reply's `run_url` may still put
+        # `runUrl` on the summary the poll read.
+        if [ -z "$RUN_URL" ] && [ -n "$SUMMARY_JSON" ]; then
+          RUN_URL=$(echo "$SUMMARY_JSON" | jq -r '.runUrl // ""')
+        fi
+
+        # ── Emit outputs ─────────────────────────────────────────
+        if [ -z "$FINAL_STATUS" ] || [ "$FINAL_STATUS" = "running" ] || [ "$FINAL_STATUS" = "queued" ]; then
+          echo "::error::Timed out after $TIMEOUT_SECONDS seconds waiting for run $RUN_ID (last status: ${FINAL_STATUS:-unknown})"
+          echo "status=timeout" >> "$GITHUB_OUTPUT"
+          exit 124
+        fi
+        echo "status=$FINAL_STATUS" >> "$GITHUB_OUTPUT"
+        echo "passed=$(echo "$SUMMARY_JSON" | jq -r '.summary.passed // 0')" >> "$GITHUB_OUTPUT"
+        echo "failed=$(echo "$SUMMARY_JSON" | jq -r '.summary.failed // 0')" >> "$GITHUB_OUTPUT"
+        echo "skipped=$(echo "$SUMMARY_JSON" | jq -r '.summary.skipped // 0')" >> "$GITHUB_OUTPUT"
+        echo "total=$(echo "$SUMMARY_JSON" | jq -r '.summary.total // 0')" >> "$GITHUB_OUTPUT"
+        echo "report-url=$(echo "$SUMMARY_JSON" | jq -r '.artifacts.htmlReportUrl // ""')" >> "$GITHUB_OUTPUT"
+
+        # ── Build summary surface (collapsed by default in PR view) ──
+        {
+          echo "## OttoTester: \`$FINAL_STATUS\`"
+          echo
+          echo "| | |"
+          echo "|---|---|"
+          if [ -n "$RUN_URL" ]; then
+            echo "| **Run** | [\`$RUN_ID\`]($RUN_URL) |"
+          else
+            echo "| **Run** | \`$RUN_ID\` |"
+          fi
+          echo "| **Passed** | $(echo "$SUMMARY_JSON" | jq -r '.summary.passed // 0') |"
+          echo "| **Failed** | $(echo "$SUMMARY_JSON" | jq -r '.summary.failed // 0') |"
+          echo "| **Skipped** | $(echo "$SUMMARY_JSON" | jq -r '.summary.skipped // 0') |"
+          echo "| **Total** | $(echo "$SUMMARY_JSON" | jq -r '.summary.total // 0') |"
+          if [ "$FINAL_STATUS" = "failed" ]; then
+            echo
+            echo "### Failing tests"
+            echo
+            echo "$SUMMARY_JSON" | jq -r '
+              .failingTests[]?
+              | "- **\(.name)** _(\(.category), \(.durationMs)ms)_\n  ```\n  \(.error // "(no error message)")\n  ```"
+            '
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        # ── Exit per the doc'd convention ─────────────────────────
+        # In sync mode with fail-on-test-failure=false, treat
+        # `failed` as exit 0 (caller opted out of red-lighting on
+        # test failures — only run errors should exit non-zero).
+        # In async mode, the polled status is authoritative.
+        if [ "$WAIT_FOR_COMPLETION" = "true" ] && [ "$FAIL_ON_TEST_FAILURE" = "false" ] && [ "$FINAL_STATUS" = "failed" ]; then
+          exit 0
+        fi
+        case "$FINAL_STATUS" in
+          passed)            exit 0 ;;
+          failed)            exit 1 ;;
+          errored|cancelled) exit 2 ;;
+          *)                 exit 2 ;;
+        esac

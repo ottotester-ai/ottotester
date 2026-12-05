@@ -1,0 +1,95 @@
+/**
+ * Save refuses steps whose number checks the server would refuse.
+ *
+ * A compare that names a number no earlier step saves is caught before
+ * the commit-message dialog opens, and the error bar says which step and
+ * which name, in the server's own words. Steps without that problem open
+ * the dialog as before.
+ */
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+
+const update = vi.hoisted(() => vi.fn())
+
+vi.mock('@/lib/api', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>('@/lib/api')
+  return {
+    ...actual,
+    runTemplatesAPI: { listForVariant: vi.fn(async () => []) },
+    testCasesAPI: { history: vi.fn(async () => []), update },
+    testDataAPI: { get: vi.fn(async () => ({ credentials: [] })) },
+    testPlansAPI: { updateTestCase: vi.fn() },
+  }
+})
+
+vi.mock('@/hooks/useAppContext', () => ({
+  useAppContext: () => ({
+    selectedAppId: 'app-1',
+    selectedVariantId: 'v-1',
+    selectedVariant: { id: 'v-1', name: 'Production' },
+  }),
+  useAppContextOptional: () => null,
+}))
+vi.mock('@/hooks/useIdentity', () => ({
+  useIdentityReady: () => ({ user: { id: 'u-1', name: 'Tester', email: 't@example.com' } }),
+}))
+vi.mock('@/hooks/useToast', () => ({ useToast: () => vi.fn() }))
+vi.mock('../MonacoCodePane', () => ({ MonacoCodePane: () => <div /> }))
+vi.mock('../DiffPane', () => ({ DiffPane: () => <div /> }))
+vi.mock('../HistoryPanel', () => ({ HistoryPanel: () => <div /> }))
+vi.mock('../TestDataBanner', () => ({ TestDataBanner: () => <div /> }))
+
+const { TestDetail } = await import('../TestDetail')
+
+const total = { target: 'the results total', measure: 'shown' }
+
+function renderDetail(mcpSteps: unknown[]) {
+  const testCase = { id: 'tc-1', name: 'Default operator', status: 'scripted', description: '', mcpSteps }
+  render(
+    <MemoryRouter>
+      <TestDetail
+        testCase={testCase as never}
+        merged={{ ...testCase, scriptCode: '' } as never}
+        allCases={[]}
+        allSuites={[]}
+        onReload={vi.fn()}
+        onSelectTest={vi.fn()}
+      />
+    </MemoryRouter>,
+  )
+}
+
+/** Switch to Edit, change the name so there is something to save, press Save. */
+async function editAndSave() {
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const name = screen.getByDisplayValue('Default operator')
+  await userEvent.type(name, ' changed')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+describe('TestDetail — saving number checks', () => {
+  it('names a compare with no earlier save and does not open the save dialog', async () => {
+    renderDetail([
+      { perform: 'search with OR', expect: [{ kind: 'number_compare', ...total, op: 'greater_than', against: 'AND total' }] },
+      { perform: 'search with AND', expect: [{ kind: 'number_saved', ...total, name: 'AND total' }] },
+    ])
+    await editAndSave()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Couldn\'t save. Step 1 compares with "AND total", but no earlier step saves a number by that name.',
+    )
+    expect(screen.queryByText('Save changes')).toBeNull()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('opens the save dialog when every compare uses an earlier save', async () => {
+    renderDetail([
+      { perform: 'search with AND', expect: [{ kind: 'number_saved', ...total, name: 'AND total' }] },
+      { perform: 'search with OR', expect: [{ kind: 'number_compare', ...total, op: 'greater_than', against: 'AND total' }] },
+    ])
+    await editAndSave()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('Save changes')).toBeInTheDocument()
+  })
+})

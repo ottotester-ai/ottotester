@@ -1,0 +1,722 @@
+# Settings Langfuse's web page and worker share (see the langfuse-*
+# services below). Local-only throwaway values.
+x-langfuse-env: &langfuse-env
+  DATABASE_URL: postgresql://langfuse:ottotester-local-only@langfuse-postgres:5432/langfuse
+  SALT: ottotester-local-only
+  # 64 hex characters, as Langfuse requires. Local only.
+  ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+  CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: ottotester-local-only
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: langfuse-redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: ottotester-local-only
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://seaweedfs:9000
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ottotester
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ottotester-local-only
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+  # Media links are opened by a browser, so this one is the host address.
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://localhost:9000
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: ottotester
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ottotester-local-only
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+
+services:
+  backend:
+    build:
+      # Build from repo root so the Dockerfile can see workspace files
+      # (pnpm-workspace.yaml, root package.json, pnpm-lock.yaml, every
+      # package's package.json). The Dockerfile sets WORKDIR to
+      # /app/apps/server for the running process.
+      context: .
+      dockerfile: apps/server/Dockerfile.dev
+    ports:
+      - "3002:3001"
+    volumes:
+      - ./apps/server/src:/app/apps/server/src
+      - ./apps/server/tmp:/app/apps/server/tmp
+      # tsconfig.json must be inside the container for tsx to read the
+      # `paths` config — the layered architecture relies on
+      # `@server/*` aliases that resolve only when tsx finds the
+      # tsconfig at module-load time. Single-file mount keeps the rest
+      # of the apps/server/ host directory from shadowing the
+      # container's node_modules.
+      - ./apps/server/tsconfig.json:/app/apps/server/tsconfig.json:ro
+      # Vendored upstream data (currently: the LiteLLM-derived model
+      # pricing seed). Read-only mount so the daily refresh PR
+      # (.github/workflows/refresh-model-pricing.yml) flows to the
+      # running container on `pnpm restart` without an image rebuild —
+      # same pattern as src/ and tsconfig.json above. The Dockerfile
+      # also bakes the data dir into the image so a non-dev run that
+      # doesn't volume-mount still has it.
+      - ./apps/server/data:/app/apps/server/data:ro
+      # Per-app git repos. Mounted so the git mirror
+      # persists across container rebuilds AND is visible on the host
+      # filesystem for direct inspection (`git -C apps/server/repos/<slug>`).
+      - ./apps/server/repos:/app/apps/server/repos
+      # Run-artifact store — the html-report / test-results / traces
+      # trees the RunArtifactStore writes. They live OUT of
+      # repos/ into <stateDir>/artifacts/; this mount must persist them
+      # for the SAME reason repos/ above does. Without it the store is
+      # container-internal and every restart wipes every run's report.
+      - ./apps/server/artifacts:/app/apps/server/artifacts
+      # Shared-set file-cell store — the uploaded-file bytes the disk
+      # SharedSetFileStore writes (default <stateDir>/sharedSetFiles/,
+      # used in dev when RUN_ARTIFACT_STORE != s3). Same persistence
+      # need as artifacts/ above: without this mount the bytes are
+      # container-internal, so a `pnpm restart` wipes every uploaded
+      # file while its Mongo ref survives — a replay then fails to
+      # materialize the file (ENOENT).
+      - ./apps/server/sharedSetFiles:/app/apps/server/sharedSetFiles
+      # @ottotester/permissions is a workspace package the server imports
+      # at runtime (matrix lookups). Mounting its src/ here means
+      # editing the matrix triggers tsx watch's hot reload — same dev
+      # ergonomics as editing apps/server/src. The Dockerfile bakes a
+      # copy in for non-dev builds; the volume overrides that for dev.
+      - ./packages/permissions/src:/app/packages/permissions/src
+      # Same treatment as permissions above: shared-types stopped being
+      # types-only, so its source is now load-bearing at runtime and
+      # an edit to it should reach the container without an image rebuild.
+      - ./packages/shared-types/src:/app/packages/shared-types/src
+      # The coding-agent tools behind /mcp, a workspace package the server
+      # imports at runtime. Mounted for the same hot reload.
+      - ./packages/mcp-server/src:/app/packages/mcp-server/src
+    # Forward every variable in the host's `.env` into the container's
+    # process environment. Without this line, only the variables listed
+    # explicitly in the `environment:` block below reach the container —
+    # which means every time a new env var is added to `.env.example`,
+    # the dev compose also needs a matching `- NEW_VAR=${NEW_VAR:-}` line, and forgetting
+    # that step makes the runtime report "not configured" or similar
+    # for the new feature. `env_file` makes that maintenance step
+    # automatic. The `environment:` block
+    # below still wins for the variables it lists, because
+    # docker-compose applies `environment:` after `env_file`; entries
+    # with `${VAR:-default}` defaults keep working unchanged.
+    env_file:
+      - .env
+    environment:
+      - PORT=3001
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongo:27017/ottotester}
+      # BI store. Separate database, same instance
+      # today — the URI is the swap seam (see .env.example).
+      - MONGODB_BI_URI=${MONGODB_BI_URI:-mongodb://mongo:27017/ottotester_bi}
+      # BI dashboard feature flag. Dev defaults `true`
+      # so local development sees the Insights surface; prod-equivalent
+      # envs override to `false` via .env until the role-based gate
+      # lands.
+      - BI_DASHBOARD_ENABLED=${BI_DASHBOARD_ENABLED:-true}
+      - MASTER_KEY=${MASTER_KEY}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
+      - BETTER_AUTH_URL=${BETTER_AUTH_URL:-http://localhost:3002}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - MICROSOFT_CLIENT_ID=${MICROSOFT_CLIENT_ID:-}
+      - MICROSOFT_CLIENT_SECRET=${MICROSOFT_CLIENT_SECRET:-}
+      - MICROSOFT_TENANT_ID=${MICROSOFT_TENANT_ID:-common}
+      # Slack integration-install OAuth. Distinct from the Better Auth
+      # sign-in providers above — Slack here is a per-workspace
+      # integration the customer adds for notifications, not a way to
+      # log into ottotester. The route lives at /api/slack/oauth/callback
+      # (provider-first shape; cf. /api/auth/callback/<provider> for the
+      # sign-in pattern). SLACK_REDIRECT_URI must point at the FRONTEND
+      # host port (8090) so the single-origin round-trip works; see the
+      # .env.example block for the full rationale.
+      - SLACK_CLIENT_ID=${SLACK_CLIENT_ID:-}
+      - SLACK_CLIENT_SECRET=${SLACK_CLIENT_SECRET:-}
+      - SLACK_REDIRECT_URI=${SLACK_REDIRECT_URI:-}
+      - DISABLE_EMAIL_VERIFICATION=${DISABLE_EMAIL_VERIFICATION:-false}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:8090}
+      - FRONTEND_URL=${FRONTEND_URL:-}
+      - EMAIL_FROM=${EMAIL_FROM:-}
+      - AWS_SES_REGION=${AWS_SES_REGION:-us-east-1}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-}
+      # No OPENAI_BASE_URL line: `${OPENAI_BASE_URL:-}` set it to an empty
+      # string when unset, and the AI SDK refuses an empty base URL at load.
+      # A value set in .env still arrives through env_file above.
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GOOGLE_GENERATIVE_AI_API_KEY=${GOOGLE_GENERATIVE_AI_API_KEY:-}
+      # Per-agent model resolution. DEFAULT_MODEL is the
+      # global fallback; each <AGENT>_MODEL overrides it for that agent.
+      - DEFAULT_MODEL=${DEFAULT_MODEL:-}
+      - PLANNER_MODEL=${PLANNER_MODEL:-}
+      - GENERATOR_MODEL=${GENERATOR_MODEL:-}
+      - HEALER_MODEL=${HEALER_MODEL:-}
+      - AUDITOR_MODEL=${AUDITOR_MODEL:-}
+      - EXTRACTOR_MODEL=${EXTRACTOR_MODEL:-}
+      - SCANNER_MODEL=${SCANNER_MODEL:-}
+      # Tavily web-search escalation for the scanner agent.
+      # When set, the scanner escalates whenever Call 1 returns empty
+      # applicationSummary AND applicationDomain. When unset, the scanner
+      # falls through to the no-search path — Call 1 stays one-shot. Get
+      # a key at https://tavily.com.
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - API_CALL_DELAY_MS=${API_CALL_DELAY_MS:-5000}
+      - RATE_LIMIT_BACKOFF_MS=${RATE_LIMIT_BACKOFF_MS:-2000}
+      # Iteration-budget envs pass through empty when unset so the
+      # backend resolver can fall through to org settings.
+      # `:-N` would inject a default that always wins over org config,
+      # making the Settings → Run budgets panel inert.
+      - MAX_GENERATOR_PER_TEST_ITERATIONS=${MAX_GENERATOR_PER_TEST_ITERATIONS-}
+      - MAX_HEALER_PER_ATTEMPT_ITERATIONS=${MAX_HEALER_PER_ATTEMPT_ITERATIONS-}
+      - MAX_PLANNER_PER_TEST_ITERATIONS=${MAX_PLANNER_PER_TEST_ITERATIONS-}
+      - MAX_HEAL_ATTEMPTS=${MAX_HEAL_ATTEMPTS-}
+      - DISABLE_INLINE_HEALER=${DISABLE_INLINE_HEALER:-false}
+      - MAX_CONTEXT_CHARS=${MAX_CONTEXT_CHARS:-150000}
+      - WORKFLOW_MODE=${WORKFLOW_MODE:-mcp}
+      - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0}
+      - EXTERNAL_PORT=${EXTERNAL_PORT:-3002}
+      # Phoenix observability. PHOENIX_ENDPOINT uses the
+      # compose service name so the backend hits the phoenix container
+      # internally; auth is unset in dev (Phoenix's default no-auth
+      # mode). BUILD_GIT_SHA threads through to the OTel service.version
+      # resource attribute on every span.
+      #
+      # Use `-` not `:-` so an explicit empty value in `.env`
+      # (PHOENIX_ENDPOINT=) propagates through rather than being
+      # re-substituted. To turn tracing off, set TRACING_TOOL=off below.
+      - PHOENIX_ENDPOINT=${PHOENIX_ENDPOINT-http://phoenix:6006}
+      - PHOENIX_API_KEY=${PHOENIX_API_KEY:-}
+      - PHOENIX_PROJECT=${PHOENIX_PROJECT:-ottotester}
+      # Browser-facing Phoenix URL for the BI drill-down link.
+      # Different from PHOENIX_ENDPOINT — the
+      # backend uses PHOENIX_ENDPOINT (docker-internal address)
+      # for OTLP POSTs; the browser needs an externally
+      # reachable URL. Defaults to http://localhost:6006 for
+      # local dev where the container exposes the same port.
+      - PHOENIX_PUBLIC_URL=${PHOENIX_PUBLIC_URL:-http://localhost:6006}
+      # Which tracing tool gets the traces: phoenix, langfuse or off.
+      # Phoenix by default, as before. For Langfuse, set
+      # TRACING_TOOL=langfuse in .env and start its containers:
+      #   COMPOSE_PROFILES=langfuse pnpm restart
+      # The Langfuse values below already point at those containers and
+      # the project they make on first start, so nothing else is needed.
+      # Only the named tool's settings are read for sending.
+      - TRACING_TOOL=${TRACING_TOOL:-phoenix}
+      - LANGFUSE_BASE_URL=${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY:-pk-lf-ottotester-local}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY:-sk-lf-ottotester-local-only}
+      - LANGFUSE_PUBLIC_URL=${LANGFUSE_PUBLIC_URL:-http://localhost:3300}
+      - BUILD_GIT_SHA=${BUILD_GIT_SHA:-}
+      # Build metadata for the containerized localhost backend.
+      # The container has no `.git`, so the server's
+      # runtime git fallbacks (`git describe` for the version, `git
+      # rev-list --count` for the build number, `git log` for the
+      # change list) throw inside it — which is why the version read
+      # stale and the build number read `0`. scripts/docker-compose-dev.mjs
+      # computes them all host-side (where `.git` is present) and sets
+      # them in the process env before spawning `docker compose`, so
+      # these placeholders resolve. The runtime already prefers
+      # process.env over its git fallback. Compose interpolation takes a
+      # process-env value over a `.env` one, so the wrapper-computed
+      # metadata is authoritative (a stale value in `.env` cannot shadow
+      # it); the `:-` default just keeps these resolvable to empty if
+      # the stack is ever started without the wrapper. BUILD_CHANGES is
+      # the JSON-stringified auto-generated change list.
+      - BUILD_VERSION=${BUILD_VERSION:-}
+      - BUILD_NUMBER=${BUILD_NUMBER:-}
+      - BUILD_CHANGES=${BUILD_CHANGES:-}
+      # Shared Data Set file cells. Defaults
+      # leave the feature OFF for safe rollout; flipping to `true`
+      # plus a configured virus scanner is the production switch.
+      # Other knobs (size cap, MIME allowlist, scanner selection +
+      # connection params) cascade from the .env.example defaults
+      # below. `:-` so an explicit `=` in .env propagates through.
+      - SHARED_SET_FILE_ENABLED=${SHARED_SET_FILE_ENABLED:-false}
+      - MAX_SHARED_SET_FILE_MB=${MAX_SHARED_SET_FILE_MB:-25}
+      - SHARED_SET_FILE_MIME_ALLOWLIST=${SHARED_SET_FILE_MIME_ALLOWLIST-}
+      - VIRUS_SCANNER=${VIRUS_SCANNER:-clamav}
+      - CLAMAV_HOST=${CLAMAV_HOST:-clamav}
+      - CLAMAV_PORT=${CLAMAV_PORT:-3310}
+      - CLAMAV_TIMEOUT_MS=${CLAMAV_TIMEOUT_MS:-30000}
+      # Base URL the headless Chromium uses to fetch the print route.
+      # The route (`/print/snapshot/:id`) is served by the
+      # frontend Vite dev server, which runs on the HOST (port 8090),
+      # not inside this container. Deriving from the request `Host`
+      # header doesn't work in dev — the request lands on the backend
+      # at `localhost:3002`, and from inside the container that
+      # address is the container's own loopback (nothing listening).
+      # `host.docker.internal` is Docker's host-gateway alias; the
+      # `extra_hosts` entry below makes it resolvable on Linux Docker
+      # too (Docker Desktop on Mac/Windows wires it up natively).
+      - PDF_PRINT_BASE_URL=${PDF_PRINT_BASE_URL:-http://host.docker.internal:8090}
+      # Hosts on the dev network tests may reach; the rest of it is closed to
+      # test code (`testUser.ts`). The demo app lives here.
+      - TEST_NETWORK_ALLOW=${TEST_NETWORK_ALLOW:-demo}
+    extra_hosts:
+      # Pair with PDF_PRINT_BASE_URL above. `host-gateway` is the
+      # docker-compose spelling that resolves to the Docker daemon's
+      # host on every platform; no-op on Docker Desktop (which already
+      # provides `host.docker.internal`), required on Linux Docker.
+      - "host.docker.internal:host-gateway"
+    # Lets the server put up the firewall rule that keeps a team's test code
+    # away from the databases and the cloud's metadata address
+    # (`infrastructure/playwright/testUser.ts`). Without it no test runs.
+    cap_add:
+      - NET_ADMIN
+    depends_on:
+      mongo:
+        condition: service_healthy
+      # ClamAV sidecar. Starting clamd takes
+      # ~30s on cold boot while it loads the signature DB; the backend
+      # waits on `service_started` (NOT `service_healthy`) so the
+      # stack doesn't block dev startup when ClamAV is still warming
+      # — uploads that arrive before clamd is ready get a 503
+      # via the orchestrator's `scannerUnavailable` path, which is
+      # the correct never-bypass behavior.
+      clamav:
+        condition: service_started
+    develop:
+      watch:
+        - action: rebuild
+          path: apps/server/package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
+        - action: rebuild
+          path: pnpm-workspace.yaml
+
+  mongo:
+    image: mongo:7
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: mongosh --eval "db.adminCommand('ping')" --quiet
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Local embeddings (ADR 0035) ─────────────────────────
+  # Serves the embedding model the engine uses for hint, candidate and
+  # test-case retrieval, and for near-duplicate detection. Runs here so
+  # an install needs no embedding key and no account: before this, only
+  # two of the four model suppliers could embed at all, so an install
+  # holding an Anthropic or Google key silently lost dense retrieval.
+  #
+  # Reached with the OpenAI-compatible client at this container's
+  # address. The engine picks that client itself whenever the built-in
+  # model is selected, and ignores EMBEDDING_PROVIDER, so leave that
+  # setting unset (.env.example says the same).
+  #
+  # NOT behind a compose profile, unlike mail/demo/storage. Those are
+  # opt-in extras; embeddings are a default, and the install that most
+  # needs this is the one least likely to switch it on.
+  embeddings:
+    # llama.cpp's server with the model file already inside, built from
+    # tools/embeddings/. The notes in its Dockerfile cover the model, how
+    # its file is pinned and checked, the server's flags and its health
+    # check. The release images are built from the same Dockerfile, so
+    # development and installs run the same thing.
+    #
+    # Built the first time the stack starts. After the Dockerfile changes
+    # (a new base image, say), `pnpm rebuild` builds it again; a plain
+    # restart keeps the image already built.
+    #
+    # llama.cpp replaced Hugging Face text-embeddings-inference, whose Linux
+    # binary is amd64-only, and whose digest first pinned here was in fact
+    # its GPU build (it ran nvidia-smi and exited on every CPU machine).
+    # llama.cpp's image is multi-arch (linux/amd64, arm64 and s390x) and
+    # speaks the OpenAI /v1/embeddings wire, so the engine reaches it as an
+    # ordinary supplier at an address.
+    #
+    # Stacks from before this image downloaded the model into a volume named
+    # <stack>_embeddings-data, where <stack> is usually the checkout folder's
+    # name. Nothing uses it now; `docker volume rm` it whenever you like.
+    build: tools/embeddings
+    # all-MiniLM at F16 is tiny and llama.cpp's footprint for it is small;
+    # 768m is generous headroom, kept the same as the prior server.
+    mem_limit: 768m
+
+  # ── Arize Phoenix observability ─────────────────
+  # Single-container traceability sidecar for agent telemetry. Replaces
+  # the six-service Langfuse stack (postgres + clickhouse + redis +
+  # minio + worker + web) that was here before Phoenix.
+  #
+  # The backend POSTs OTel spans to phoenix:6006/v1/traces (configured
+  # via OTLP HTTP exporter in apps/server/src/infrastructure/observability/
+  # otelInit.ts). The Phoenix UI listens on the same port — browse
+  # http://localhost:6006 to drill into traces.
+  #
+  # Persistence: PHOENIX_WORKING_DIR points at the named volume so
+  # trace history survives container restarts. Phoenix's default
+  # backing store is sqlite under that path; production deployments
+  # would override with PHOENIX_SQL_DATABASE_URL for a Postgres-backed
+  # store, but dev sqlite is sufficient.
+  #
+  # Auth disabled in dev (PHOENIX_ENABLE_AUTH unset). Production
+  # deployments should enable it via PHOENIX_ENABLE_AUTH=true +
+  # PHOENIX_SECRET, then set PHOENIX_API_KEY on the backend service.
+
+  phoenix:
+    # Pinned to a specific major so a Phoenix release that breaks the
+    # OTLP ingest contract or the /v1/span_annotations shape doesn't
+    # silently break dev. Matches the earlier Langfuse stack's
+    # convention of pinning explicit majors (langfuse:3, postgres:16).
+    # Bump deliberately when Phoenix's release notes confirm contract
+    # compatibility.
+    #
+    # Bumped 11 → 15 (latest 15.10.0, 2026-05-15) for OpenRouter as a
+    # first-class provider in playground / onboarding (commit
+    # arize-ai/phoenix@81d296be, 2026-04-02 → v14.x). Migration audit
+    # against `apps/server/src/infrastructure/observability/phoenix.ts`:
+    #   - OTLP /v1/traces ingest: unchanged across v12-v15.
+    #   - POST /v1/span_annotations + GET /v1/projects/{id}/span_annotations:
+    #     unchanged (only /v1/evaluations was removed in v14, which we
+    #     never used — auditor flows through annotations).
+    #   - PHOENIX_WORKING_DIR + sqlite file format: unchanged.
+    #   - PHOENIX_API_KEY / PHOENIX_ENABLE_AUTH / PHOENIX_SECRET env:
+    #     unchanged.
+    #   - PHOENIX_POSTGRES_HOST embedded-port support dropped in v12 —
+    #     we use sqlite, not affected.
+    image: arizephoenix/phoenix:15
+    restart: always
+    ports:
+      - "6006:6006"
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/phoenix
+    volumes:
+      - phoenix-data:/mnt/phoenix
+    healthcheck:
+      # v15 ships as a distroless image — no /bin/sh, no wget, no curl,
+      # no coreutils. CMD-SHELL wget worked on v11 but errors with
+      # "stat /bin/sh: no such file or directory" on v15, which Docker
+      # surfaces as `unhealthy` even though /healthz returns 200. Python
+      # IS in the image (it's the Phoenix runtime); use urllib directly.
+      # Switch to the `15-debug` tag if you ever need a shell back.
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:6006/healthz').status==200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ── ClamAV virus scanner sidecar ───────
+  # Self-hosted ClamAV in its official `clamav/clamav` image,
+  # the deploy-wide default behind the capability-shaped
+  # `VirusScanner` interface (see infrastructure/virusScanning/).
+  # Operators can swap to a different provider (VirusTotal, AWS
+  # GuardDuty, …) by adding a new implementation file + a `factory.ts`
+  # selector entry; the orchestrator never depends on a concrete
+  # scanner.
+  #
+  # The image runs both `clamd` (TCP scan daemon, port 3310) AND
+  # `freshclam` (signature updater) by default; freshclam handles
+  # signature DB updates autonomously, no cron required. First-boot
+  # signature download takes ~30s on cold start.
+  #
+  # Persistence: signature DB + freshclam state live under
+  # `/var/lib/clamav/` — mounted on a named volume so the multi-MB
+  # DB survives container rebuilds. Without this, every restart
+  # re-downloads the DB.
+  #
+  # Auth: clamd has no auth surface — the sidecar is network-internal
+  # to the compose project (no published port to host). The backend
+  # reaches it via the compose service name `clamav`.
+  clamav:
+    # `:stable_base-debian13-slim` — the Debian-based tags are the ones
+    # published multi-arch (amd64 + arm64 + ppc64le). The Alpine-based
+    # tags (`:stable`, `:stable_base`, `:1.5_base`, …) are amd64-only
+    # on Docker Hub, which breaks the pull on Apple Silicon and on the
+    # cloud deploy's t4g (Graviton ARM) hosts. `_base` ships without a
+    # pre-loaded signature DB but freshclam pulls fresh signatures on
+    # first boot regardless, so the warm-state behavior is identical.
+    # Using the same tag in dev + cloud keeps the two environments
+    # aligned. `clamdcheck.sh`, port 3310 and `/var/lib/clamav` are the
+    # same in the Debian image, so the healthcheck and volume below
+    # carry over unchanged.
+    image: clamav/clamav:stable_base-debian13-slim
+    restart: always
+    # No `ports:` — clamd is internal-only. Exposing 3310 to the
+    # host would let any process on the dev machine submit scans.
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      # `clamdcheck.sh` ships in the official image and pings clamd
+      # over the local Unix socket; the same image runs both daemon
+      # and check, so it correctly reflects the signature-DB-loaded
+      # state. `start_period` gives freshclam time to download the
+      # DB on first boot.
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  # A local mail catcher, so mail can be sent and read without leaving
+  # this machine. It speaks real SMTP and shows what arrived on a
+  # web page, which is how the five mail templates get looked at at all:
+  # until now the only way to send anything was AWS SES, against our own
+  # verified domain.
+  #
+  # Behind a profile, and this is the point of it. `docker-compose.dev.yml`
+  # is the file a self-hoster brings the stack up from, and the default
+  # setting is EMAIL_PROVIDER=none, so most people never need this running.
+  # Start it only when you want it:
+  #
+  #   COMPOSE_PROFILES=mail pnpm restart
+  #
+  # then set EMAIL_PROVIDER=smtp, EMAIL_SMTP_HOST=mailpit and
+  # EMAIL_SMTP_PORT=1025 with no user, and read the mail at
+  # http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.34
+    profiles: ['mail']
+    restart: unless-stopped
+    ports:
+      # 1025 SMTP, 8025 the web page. Neither collides with the ports
+      # this file already publishes (3002, 27018, 6006).
+      - "1025:1025"
+      - "8025:8025"
+    environment:
+      # Kept in memory: this is a place to look at mail, not to keep it,
+      # and a volume would outlive the thing it was helping debug.
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+  # The demo application a first run tests against.
+  #
+  # OrangeHRM in one container, built from `tools/demo-app`. Until now this
+  # existed only as an uncommitted directory on one machine, which is also what
+  # every model-comparison number was measured against.
+  #
+  # Behind a profile, like the mail catcher above: `docker-compose.dev.yml` is
+  # what a self-hoster brings the stack up from, and an install with its own
+  # application under test should not pay for a web server and a database it
+  # will never use. Start it deliberately:
+  #
+  #   COMPOSE_PROFILES=demo pnpm restart
+  #
+  # Two addresses, and the difference matters. A person opens
+  # http://localhost:8080. The backend reaches it at http://demo, because from
+  # inside a container `localhost` is that container's own loopback with
+  # nothing listening — the same trap the print route documents above. The
+  # variant `pnpm demo` seeds carries the second one.
+  demo:
+    build: ./tools/demo-app
+    # Fixed, because the README and the bake-off's reset default both name
+    # this container. Compose would otherwise derive it from the project
+    # name, which is the clone's directory name, so those instructions would
+    # be wrong for anyone whose folder is not `ottotester`, and wrong inside
+    # a worktree.
+    container_name: ottotester-demo
+    profiles: ['demo']
+    restart: unless-stopped
+    ports:
+      # 8080 for a person. Nothing else in this file publishes it (3002,
+      # 27018, 6006, and 1025/8025 under the `mail` profile).
+      - "8080:80"
+    volumes:
+      # Keeps the installed database, its install marker and the reset
+      # snapshot. Without it `pnpm restart`, which is `up -d
+      # --force-recreate`, throws all three away and reinstalls OrangeHRM
+      # every single time.
+      - demo-data:/var/lib/mysql
+    healthcheck:
+      # Asks whether the install FINISHED, not whether a port is open: the
+      # snapshot is written only once the installer succeeds. Apache answers
+      # long before that, so a plain page fetch would report healthy while
+      # the install was still running. No curl either, which the base image
+      # is not obliged to keep.
+      test: ["CMD", "bash", "-c", "test -s /var/lib/mysql/ohrm-baseline.sql && exec 3<>/dev/tcp/127.0.0.1/80"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 180s
+
+  # S3-compatible storage, for working on the artifact store without an
+  # AWS account. Speaks the same protocol, so pointing
+  # RUN_ARTIFACT_ENDPOINT at it exercises the real path rather than a fake.
+  #
+  # Behind a profile, like the mail catcher and the demo app: an install
+  # keeping artifacts on disk, which is the default, should not run a
+  # storage server it never talks to. Start it with:
+  #
+  #   COMPOSE_PROFILES=storage pnpm restart
+  #
+  # Then set RUN_ARTIFACT_STORE=s3, RUN_ARTIFACT_ENDPOINT=http://seaweedfs:9000,
+  # RUN_ARTIFACT_BUCKET=ottotester-local, and credentials ottotester /
+  # ottotester-local-only (the identity in the s3 config below).
+  seaweedfs:
+    # SeaweedFS (Apache-2.0), replacing MinIO, whose community images and
+    # binaries went behind authentication we have no credentials for (see the
+    # CI workflow's "Start S3-compatible storage" step for the full note).
+    # Freely pullable from Docker Hub (not gated like MinIO) and a real S3
+    # server. A tag here, not a digest, so it resolves on both the amd64 of CI
+    # and the arm64 of a Mac dev box; the CI workflow pins the amd64 digest.
+    image: chrislusf/seaweedfs:4.55
+    # Also Langfuse's file storage, so it starts with that profile too.
+    profiles: ['storage', 'langfuse']
+    restart: unless-stopped
+    # No default serve command; start the S3 gateway on 9000. The s3 config
+    # names the one identity the engine authenticates as, supplied inline so
+    # no secret file has to live in the repo.
+    command: server -s3 -s3.port=9000 -s3.config=/s3.json
+    configs:
+      - source: seaweedfs_s3
+        target: /s3.json
+    ports:
+      # 9000 is the S3 API; it does not collide with what this file already
+      # publishes (3002, 27018, 6006, 1025, 8025, 8080).
+      - "9000:9000"
+
+  # Langfuse, the second tracing tool beside Phoenix. Behind a profile,
+  # like the mail catcher and the demo app: five containers, ClickHouse
+  # among them, are too much to run for a contributor who never opens it.
+  # Start it, and send traces to it, with:
+  #
+  #   TRACING_TOOL=langfuse in .env, then
+  #   COMPOSE_PROFILES=langfuse pnpm restart
+  #
+  # It opens at http://localhost:3300, signed in as dev@ottotester.local
+  # with the password ottotester-local-only. The organization, project,
+  # user and API keys are made on first start from the LANGFUSE_INIT_*
+  # values below, so traces arrive with no clicking. Everything here is a
+  # local-only throwaway value.
+  #
+  # Files go to the SeaweedFS above (in the bucket `langfuse-bucket`
+  # makes); the web page, the worker, Postgres, ClickHouse and Redis are
+  # Langfuse's own. Only the web page is published: 3300, because 3000 is
+  # the local OttoCloud's and nothing else here uses 3300.
+  langfuse-web:
+    image: langfuse/langfuse:3
+    profiles: ['langfuse']
+    restart: unless-stopped
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-bucket:
+        condition: service_completed_successfully
+    ports:
+      - "3300:3000"
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_URL: http://localhost:3300
+      NEXTAUTH_SECRET: ottotester-local-only
+      LANGFUSE_INIT_ORG_ID: ottotester-dev
+      LANGFUSE_INIT_ORG_NAME: OttoTester dev
+      LANGFUSE_INIT_PROJECT_ID: ottotester-dev
+      LANGFUSE_INIT_PROJECT_NAME: ottotester
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-ottotester-local
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-ottotester-local-only
+      LANGFUSE_INIT_USER_EMAIL: dev@ottotester.local
+      LANGFUSE_INIT_USER_NAME: OttoTester dev
+      LANGFUSE_INIT_USER_PASSWORD: ottotester-local-only
+
+  # Turns the traces the web page takes in into stored rows. Nothing
+  # outside the network talks to it.
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3
+    profiles: ['langfuse']
+    restart: unless-stopped
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-bucket:
+        condition: service_completed_successfully
+    environment: *langfuse-env
+
+  langfuse-postgres:
+    image: postgres:17
+    profiles: ['langfuse']
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ottotester-local-only
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:26.11
+    profiles: ['langfuse']
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ottotester-local-only
+    volumes:
+      - langfuse-clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  langfuse-redis:
+    image: redis:8
+    profiles: ['langfuse']
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "ottotester-local-only", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "ottotester-local-only", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: makes Langfuse's bucket in SeaweedFS, which does not create
+  # buckets on its own, then exits. Safe to run on every start: the
+  # command is a no-op for a bucket that exists.
+  langfuse-bucket:
+    image: chrislusf/seaweedfs:4.55
+    profiles: ['langfuse']
+    restart: "no"
+    depends_on:
+      - seaweedfs
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          if echo "s3.bucket.create -name langfuse" | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888 2>&1 | tee /tmp/out | grep -qiE "created|already exist"; then
+            cat /tmp/out; exit 0
+          fi
+          sleep 2
+        done
+        cat /tmp/out; exit 1
+
+configs:
+  # The single S3 identity the engine authenticates as against the local
+  # SeaweedFS. Inline so the dev stack needs no committed file; these are
+  # local-only throwaway credentials.
+  seaweedfs_s3:
+    content: '{"identities":[{"name":"ottotester","credentials":[{"accessKey":"ottotester","secretKey":"ottotester-local-only"}],"actions":["Admin"]}]}'
+
+volumes:
+  demo-data:
+  mongo-data:
+  phoenix-data:
+  clamav-data:
+  langfuse-postgres-data:
+  langfuse-clickhouse-data:

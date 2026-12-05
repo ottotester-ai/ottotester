@@ -1,0 +1,7 @@
+{
+  "id": "checkout",
+  "intent": "Build a corpus of test scripts that exercise the checkout flow end-to-end: add to cart, edit quantity, apply a promo code, choose shipping, enter payment, and assert on order-confirmation page. Each test should leave the cart empty so subsequent tests start clean.",
+  "variantName": "eval-checkout-v1",
+  "siteUrl": "https://demo.ottotester.dev",
+  "maxTestCases": 4
+}

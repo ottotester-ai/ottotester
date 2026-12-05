@@ -1,0 +1,41 @@
+---
+title: License
+description: Who can use OttoTester for free, who needs a license, and the full license text.
+summary: |
+  OttoTester is free for individual developers and testers working for
+  themselves, and for companies of 10 people or fewer with US $500,000 or
+  less in revenue. Larger companies get one free 30-day trial, then need a
+  license from us. Nobody may offer OttoTester to others as a hosted
+  testing service for real work.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import licenseText from '../../../../../LICENSE?raw';
+import demoNotice from '../../../../../tools/demo-app/NOTICE?raw';
+
+OttoTester is covered by the Business Source License 1.1. This page sums up what it means in plain words, then shows the full license. If the two ever seem to disagree, the license text is what counts.
+
+## In plain words
+
+- **Free for real work:** individual developers and testers working for themselves, and companies of 10 people or fewer, counting employees and contractors, with US $500,000 or less in revenue over the last 12 months. A company's affiliates count toward both limits. If you work for a larger company, its trial or license covers you, not the free use for individuals.
+- **Everyone else** gets one free 30-day trial, for any use. After that, they need a license from us. Testing your own apps counts as real work. To get a license, email [sales@ottotester.ai](mailto:sales@ottotester.ai).
+- **Nobody** may offer OttoTester to others as a hosted testing service for real work, paid or free. Testing apps for your clients is fine when you run OttoTester yourself and they only get the results.
+- **Each version becomes open source** under the Apache License 2.0, four years after that version is first released.
+
+## The license
+
+This is the same text that ships inside every copy of OttoTester. On a copy you installed with the install command, it's the `LICENSE` file in your install folder, updated to match each version you move to. Global Admin → About also links to this page.
+
+<Code code={licenseText} lang="text" title="LICENSE" />
+
+## Other people's software in OttoTester
+
+OttoTester is built with open-source packages written by other people. Each keeps its own license. [The third-party notices](/third-party-notices.txt) list every package with its version and license, followed by the license and copyright text it ships with. The same file is `THIRD-PARTY-NOTICES.txt` inside the app image.
+
+None of these packages is under the GPL, AGPL or LGPL. Programs the image installs outside these packages, such as Git and the test browsers, keep their own licenses, and the notices say where to find them.
+
+## The demo app
+
+The installer can start a demo app for your first test run. The demo app is not part of OttoTester and is not covered by the license above. It has its own license, which covers only the demo app:
+
+<Code code={demoNotice} lang="text" title="Demo app notice" />

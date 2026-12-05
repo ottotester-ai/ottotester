@@ -1,0 +1,62 @@
+name: Bug
+description: OttoTester does something it shouldn't, or doesn't do something it should
+title: "<what goes wrong, e.g. Run report shows no tests after a healed run>"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. If it is a security problem, please don't file it here:
+        [SECURITY.md](https://github.com/ottotester-ai/ottotester/blob/main/SECURITY.md) says how to tell us privately.
+
+  - type: textarea
+    id: what-happens
+    attributes:
+      label: What happens
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        I started a run from the default template on my app's staging site.
+        I expected a report with the new tests.
+        The report opened with no tests, and the run said it passed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: The steps, from a fresh start if you can. Leave out passwords, keys and anything private about your app.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Global Admin → About shows it.
+      placeholder: v1.2.3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: how-you-run-it
+    attributes:
+      label: How you run OttoTester
+      options:
+        - A copy installed with the install command
+        - A clone of this repository
+        - app.ottotester.ai
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Anything from the log
+      description: "`./ottotester logs` shows it on a copy you installed. Check it for passwords and keys before you paste it."
+      render: text
+    validations:
+      required: false

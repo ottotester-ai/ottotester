@@ -1,0 +1,52 @@
+---
+title: API tokens
+description: Personal access tokens let you call the OttoTester API from CI, scripts, and other automation.
+summary: |
+  A **personal access token** (PAT) is a credential you generate
+  to call the OttoTester API from automation — CI pipelines,
+  scripts, integrations. A PAT acts as *you*: it carries whatever
+  permissions your account currently has. Treat it like a
+  password.
+
+  Generate PATs from your account settings. Each one has a name
+  and an optional expiry, and a visible prefix for spotting it in
+  logs. The full token is shown once, at creation. Revoke any
+  token at any time.
+---
+
+## What a PAT is
+
+A **personal access token** (PAT) lets a script authenticate to the OttoTester API as you — without your password, and without a browser session. Use one to trigger runs from CI, pull results into a dashboard, or drive any other automation.
+
+A PAT **acts as you**. It resolves your *current* permissions on every request — so if your workspace role changes, every token you hold changes with it. There's no separate permission set baked into a token. Treat a PAT like a password.
+
+## Generate a token
+
+PATs live in **Settings → Account → Access tokens**. Every role can create them — read-only programmatic access (a CI status check, a dashboard) is a legitimate need for a reviewer too.
+
+When you create a token you give it a **name** and an **expiry** (default 30 days; you can choose longer, or never). OttoTester shows you the **full token once** — copy it then. After the dialog closes it's unrecoverable; the system keeps only a hash and the first and last few characters, so you can still recognize the token in the list.
+
+Under **Workspace scope**, choose **Limit to specific workspaces** to make a token that works only in the workspaces you pick. A limited token can't be used for anything that covers the whole organization, such as members, billing, renaming or deleting the organization, or Global Admin. Those need a token with **All of my workspaces**, or your browser. A token for CI usually needs only its own workspace, so limit it.
+
+## Use a token in CI
+
+Pass the token as a header on every API request — either form works:
+
+```
+Authorization: Bearer <token>
+x-api-key: <token>
+```
+
+Store it as a **secret** in your CI system — never commit it to the repo. See [Connect to CI/CD](/connect-ci-cd) for the full pipeline setup.
+
+A coding agent such as Claude Code or Cursor uses a token the same way. See [Use OttoTester from a coding agent](/coding-agents).
+
+## Revoke a token
+
+Revoke a token any time from the same Access tokens screen. Revocation is immediate: the next request using that token gets a `401`. The list also shows each token's **last-used** time, so you can spot one that's no longer needed.
+
+Give each integration its own token. If one leaks, you revoke just that one and nothing else is disturbed.
+
+## Related
+
+- Reference → [Roles and permissions](/roles-and-permissions), [Environment variables](/environment-variables)

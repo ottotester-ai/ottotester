@@ -1,0 +1,42 @@
+---
+title: Fixtures and test data
+description: Fixtures sign your tests in; test data is what they read and write. Both are first-class objects in OttoTester.
+summary: |
+  A **fixture** is a Playwright spec that runs before the tests
+  that need it and prepares state — usually signing a user in and
+  saving the session, so those tests start already
+  authenticated. Fixtures are scoped by **role**: at most one per
+  role per variant.
+
+  **Test data** is what your tests read and write — seed users,
+  sample records, the values a form needs. You define it once per
+  variant and tests reference it by name, so rotating a value or
+  renaming a record doesn't mean editing every script.
+---
+
+## Fixtures sign your tests in
+
+Most tests need a signed-in user. Rather than repeat the login flow in every test, OttoTester uses a **fixture**: a small Playwright spec that runs *before* the tests that need it. It signs in once, saves the session to a file, and those tests start already authenticated. A run signs in only as the roles its tests use.
+
+Fixtures are scoped by **role**. If your app has an `admin`, a `tester`, and a `reviewer`, you'll have up to one fixture per role — and at most one fixture per role per [variant](/variants).
+
+## Fixture vs fixture plan
+
+These two are easy to mix up, so OttoTester keeps them distinct:
+
+- A **fixture plan** is a *test case* — the spec for a sign-in flow. The planner writes it; it has `type: fixture` and a role.
+- A **fixture** is the runtime *script* — the Playwright spec the generator produces from the fixture plan. It's the thing that actually logs in.
+
+It's the same relationship as any [test](/tests) and its script: the plan is the spec, the fixture is the code.
+
+## Test data is first-class
+
+**Test data** is whatever your tests read and write — seed users, sample records, the values a form expects.
+
+OttoTester treats test data as its own object. You define it once on a variant, and tests reference it by name. Rotate a password or rename a record in one place, and every test that uses it follows — no hunting through scripts.
+
+## Related
+
+- Concept → [Variants](/variants), [Tests](/tests)
+- Workflow → [Set up authentication](/set-up-authentication)
+- Reference → [Glossary](/glossary)

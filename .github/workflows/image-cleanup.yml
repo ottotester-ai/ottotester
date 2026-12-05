@@ -1,0 +1,110 @@
+# Image cleanup: delete old release images from GitHub's container registry,
+# keeping the newest releases and everything they need.
+#
+# Every release adds versions to the three images (the app, the embedding
+# model and the demo app) and nothing else removes them. A release also
+# leaves untagged versions: each image's Intel and ARM halves and their
+# build records, which the tagged version lists. On GitHub's package screen
+# those look like leftover junk, and deleting one breaks that release, so
+# cleaning up by hand is risky. This does it with the rules in
+# scripts/image-cleanup.mjs.
+#
+# When: only when someone starts it from the Actions tab. "Releases to keep"
+# is how many of the newest releases stay (by version number, from the app
+# image's tags). "Only show what would be deleted" is on by default, because
+# a delete cannot be undone: run it once as a preview, read the log, then
+# run it again with the box cleared.
+#
+# Never alongside a release. The first job stops, deleting nothing, if a
+# release run is in progress or waiting. The second job then holds the
+# release workflow's lock, so a release started meanwhile waits for it.
+# Only the first job checks, rather than the cleanup simply waiting for the
+# lock: a run waiting for a lock replaces any other run already waiting, so
+# a waiting cleanup could cancel a waiting release. GitHub cannot take a
+# lock only when it is free, so a gap of seconds remains between the check
+# and the lock: a release started inside it runs first and the cleanup
+# waits behind it, and only a second release started in the same seconds
+# could be replaced.
+#
+# Where: the images live under the same owner the release publishes to, the
+# repository variable IMAGE_ORG, else this repository's owner, and the run
+# uses the same credential. With the built-in token, deleting needs this
+# repository to have the Admin role on each package (package settings,
+# Manage Actions access). With the IMAGE_PUBLISH_TOKEN secret, that token
+# needs read:packages and delete:packages as well as write:packages, and
+# its owner needs the Admin role on each package. A run without them
+# stops and says which.
+
+name: Image cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: "Releases to keep, newest first (a whole number, 1 or more)"
+        required: true
+        default: '1'
+      preview:
+        description: "Only show what would be deleted"
+        type: boolean
+        default: true
+
+# One cleanup at a time. Without this, a second cleanup could pass its
+# release check while the first holds the release lock, then wait for that
+# lock behind a release queued meanwhile, and replace it.
+concurrency:
+  group: image-cleanup
+  cancel-in-progress: false
+
+jobs:
+  release-check:
+    name: Stop if a release is running or waiting
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Look for an unfinished release run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        # Asked by status, so GitHub filters every run, however old: a
+        # re-run of an old release is unfinished too.
+        run: |
+          set -euo pipefail
+          for status in queued requested waiting pending in_progress; do
+            busy=$(gh run list -R "$REPO" --workflow release.yml --status "$status" --limit 1 --json databaseId --jq 'length')
+            if [ "$busy" != "0" ]; then
+              echo "::error::A release is being published or is waiting to be. Nothing was deleted. Run this again once it finishes."
+              exit 1
+            fi
+          done
+          echo "No release is running or waiting."
+
+  cleanup:
+    name: Delete old release images
+    needs: release-check
+    runs-on: ubuntu-latest
+    # The release workflow's own lock: a release started now waits for this.
+    concurrency:
+      group: release-images
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the cleanup script
+        uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Clean up
+        env:
+          # The same credential the release publishes with, so a cleanup can
+          # reach every image the release can.
+          GH_TOKEN: ${{ secrets.IMAGE_PUBLISH_TOKEN || secrets.GITHUB_TOKEN }}
+          IMAGE_OWNER: ${{ vars.IMAGE_ORG || github.repository_owner }}
+          KEEP: ${{ inputs.keep }}
+          PREVIEW: ${{ inputs.preview }}
+        run: node scripts/image-cleanup.mjs

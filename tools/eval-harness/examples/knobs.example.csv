@@ -1,0 +1,4 @@
+knob_id,applicationId,variantId,model,maxTestCases,aiInstructions,phases,categories.crud,categories.search,categories.accessibility
+baseline,REPLACE_APP_ID,REPLACE_VARIANT_ID,anthropic:claude-sonnet-4-6,5,,plan+generate+execute+heal,true,true,false
+v1-bigger-model,REPLACE_APP_ID,REPLACE_VARIANT_ID,anthropic:claude-opus-4-7,5,,plan+generate+execute+heal,true,true,false
+v2-tight-prompt,REPLACE_APP_ID,REPLACE_VARIANT_ID,anthropic:claude-sonnet-4-6,5,"Focus exclusively on the checkout flow",plan+generate+execute+heal,true,true,false

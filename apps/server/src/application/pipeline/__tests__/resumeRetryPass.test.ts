@@ -1,0 +1,225 @@
+/**
+ * One Resume pass that both retries and writes tests, run through each step
+ * a real pass takes: picking and splitting the batch (`planResumePass`),
+ * the generator's own cap on what it writes (`capTestsKeepingDependencies`,
+ * the real one), putting the retried scripts in the folder
+ * (`writeResumeRetries`), and finding the retries that still failed
+ * (`retriesThatFailed`).
+ *
+ * The case that matters is the limit. The generator adds the plan's other
+ * unwritten tests to the list it is given, then caps that list. If it is
+ * not told how many slots the retries took, a pass with a limit of two
+ * retries one test and still writes two.
+ *
+ * Not run here: `runGeneratorPhase` itself. Its widening step is inline,
+ * so the tests below add the extra unwritten tests to its list the same
+ * way, and apply its real cap.
+ */
+import { describe, it, expect, vi } from 'vitest'
+import { planResumePass, writeResumeRetries, retriesThatFailed } from '@server/application/pipeline/resumeBatch.js'
+import { capTestsKeepingDependencies } from '@server/application/agents/generator.js'
+import type { TestCaseRow } from '@server/db/models/TestCase.js'
+import type { ITestScript } from '@server/domain/testScripts/scriptRepository.js'
+
+function testCase(id: string, status: TestCaseRow['status'], createdAt: string, over: Partial<TestCaseRow> = {}): TestCaseRow {
+  return { _id: id, name: id, status, type: 'test', createdAt, file: `tests/${id}.spec.ts`, ...over } as unknown as TestCaseRow
+}
+
+const passed = new Date('2026-11-06T19:00:00Z')
+const noop = () => {}
+const allTests = new Set<string>()
+
+// Oldest first: the pick takes them in this order.
+const passedBefore = testCase('filter-by-date', 'scripted', '2026-11-01')
+const neverPassed = testCase('sort-results', 'scripted', '2026-11-02')
+const unwrittenA = testCase('add-a-member', 'planned', '2026-11-03')
+const unwrittenB = testCase('rename-a-team', 'planned', '2026-11-04')
+const signIn = testCase('login-as-workspace-admin', 'scripted', '2026-10-30', { type: 'fixture' })
+
+const failing = [
+  { testCaseId: passedBefore._id, lastPassedAt: passed },
+  { testCaseId: neverPassed._id },
+  { testCaseId: signIn._id, lastPassedAt: passed },
+]
+
+/** What the generator ends up writing for a list and a limit: its list
+ * plus the plan's other unwritten tests, then its real cap. */
+function generatorWrites(list: TestCaseRow[], limit: number, rest: TestCaseRow[], alsoNeeded: string[] = []): TestCaseRow[] {
+  const listed = new Set(list.map(tc => tc._id))
+  return capTestsKeepingDependencies([...list, ...rest.filter(tc => !listed.has(tc._id))], limit, noop, alsoNeeded)
+}
+
+describe('a Resume pass with one test to retry and one to write', () => {
+  const candidates = [passedBefore, neverPassed, unwrittenA, unwrittenB]
+  const pass = planResumePass(candidates, failing, { maxTestCases: 2, scope: allTests, runsTests: true })
+
+  it('picks the two oldest, retries the one that passed before, and writes the other', () => {
+    expect(pass.picked.map(tc => tc.name)).toEqual(['filter-by-date', 'sort-results'])
+    expect(pass.toRetry.map(tc => tc.name)).toEqual(['filter-by-date'])
+    expect(pass.toWrite.map(tc => tc.name)).toEqual(['sort-results'])
+  })
+
+  it('stays within the limit once the generator adds the plan\'s other unwritten tests', () => {
+    expect(pass.generationAllowance).toBe(1)
+    const written = generatorWrites(pass.toWrite, pass.generationAllowance, [unwrittenA, unwrittenB])
+    expect(written.map(tc => tc.name)).toEqual(['sort-results'])
+    expect(written.length + pass.toRetry.length).toBe(2)
+  })
+
+  it('would run three tests if the generator were given the whole limit', () => {
+    // The overflow the allowance prevents.
+    const written = generatorWrites(pass.toWrite, 2, [unwrittenA, unwrittenB])
+    expect(written.length + pass.toRetry.length).toBe(3)
+  })
+
+  it("puts the retried test's saved script in the folder, and nothing for the one being written", async () => {
+    const script = { _id: 'sc-1', testCaseId: passedBefore._id, name: passedBefore.name, scriptCode: 'x' } as unknown as ITestScript
+    const loadScripts = vi.fn(async () => [script])
+    const writeFiles = vi.fn(async (scripts: ITestScript[]) => ({ byName: new Map(scripts.map(s => [s.name, String(s._id)])), byKey: new Map(scripts.map(s => [`tests/${s.name}.spec.ts|${s.name}`, String(s._id)])) }))
+    const retries = await writeResumeRetries(pass.toRetry, loadScripts, writeFiles)
+    expect(loadScripts).toHaveBeenCalledWith(['filter-by-date'])
+    expect(writeFiles).toHaveBeenCalledWith([script], new Map([['filter-by-date', 'tests/filter-by-date.spec.ts']]))
+    expect([...retries.scriptIdByName]).toEqual([['filter-by-date', 'sc-1']])
+    expect(retries.scriptCount).toBe(1)
+    expect(retries.testsToCheck.map(tc => tc.name)).toEqual(['filter-by-date'])
+  })
+})
+
+describe('a retried test that requires a state (ADR 0041)', () => {
+  it('also puts the saved prerequisite tests it needs in the folder, and counts them', async () => {
+    const pass = planResumePass([passedBefore, neverPassed], failing, { maxTestCases: 2, scope: allTests, runsTests: true })
+    const script = { _id: 'sc-1', testCaseId: passedBefore._id, name: passedBefore.name, scriptCode: 'x' } as unknown as ITestScript
+    const writeFiles = vi.fn(async (scripts: ITestScript[]) => ({ byName: new Map(scripts.map(s => [s.name, String(s._id)])), byKey: new Map(scripts.map(s => [`tests/${s.name}.spec.ts|${s.name}`, String(s._id)])) }))
+    const writePrerequisites = vi.fn(async () => ({ byName: new Map([['Make the employee active', 'sc-prereq']]), byKey: new Map([['tests/make-the-employee-active.spec.ts|Make the employee active', 'sc-prereq']]) }))
+    const retries = await writeResumeRetries(pass.toRetry, async () => [script], writeFiles, writePrerequisites)
+    expect(writePrerequisites).toHaveBeenCalledWith([passedBefore._id])
+    expect(retries.scriptIdByName.get('Make the employee active')).toBe('sc-prereq')
+    // The prerequisite's result key comes back beside the retried test's.
+    expect(retries.scriptIdByKey.get('tests/make-the-employee-active.spec.ts|Make the employee active')).toBe('sc-prereq')
+    expect(retries.scriptIdByKey.size).toBe(2)
+    expect(retries.scriptCount).toBe(2)
+  })
+})
+
+describe('a Resume pass whose retries fill the limit', () => {
+  it('leaves the generator nothing to write', () => {
+    const pass = planResumePass([passedBefore, neverPassed], failing, { maxTestCases: 1, scope: allTests, runsTests: true })
+    expect(pass.toRetry.map(tc => tc.name)).toEqual(['filter-by-date'])
+    expect(pass.generationAllowance).toBe(0)
+    expect(pass.toWrite).toEqual([])
+  })
+})
+
+describe('a retried sign-in step', () => {
+  const pass = planResumePass([signIn, neverPassed], failing, { maxTestCases: 1, scope: allTests, runsTests: true })
+
+  it('takes no slot from the generator, as in its own cap', () => {
+    expect(pass.toRetry.map(tc => tc.name)).toEqual(['login-as-workspace-admin'])
+    expect(pass.generationAllowance).toBe(1)
+  })
+
+  it('needs no file written, and still counts as a test to run', async () => {
+    const script = { _id: 'sc-signin', testCaseId: signIn._id, name: 'Login as Workspace Admin', scriptCode: 'x' } as unknown as ITestScript
+    const loadScripts = vi.fn(async () => [script])
+    const writeFiles = vi.fn(async (scripts: ITestScript[]) => ({ byName: new Map(scripts.map(s => [s.name, String(s._id)])), byKey: new Map(scripts.map(s => [`tests/${s.name}.spec.ts|${s.name}`, String(s._id)])) }))
+    const retries = await writeResumeRetries(pass.toRetry, loadScripts, writeFiles)
+    expect(writeFiles).toHaveBeenCalledWith([], new Map())
+    expect(retries.scriptCount).toBe(1)
+    expect(retries.testsToCheck).toEqual([])
+    // Its script is read for its name, which its result carries.
+    expect(retries.testCaseIdByName.get('Login as Workspace Admin')).toBe(signIn._id)
+  })
+})
+
+describe('a Resume pass that does not run tests', () => {
+  const pass = planResumePass([passedBefore, neverPassed, unwrittenA], failing, { maxTestCases: 2, scope: allTests, runsTests: false })
+
+  it('leaves out the test it would retry, so it holds no slot', () => {
+    expect(pass.leftOut.map(tc => tc.name)).toEqual(['filter-by-date'])
+    expect(pass.picked.map(tc => tc.name)).toEqual(['sort-results', 'add-a-member'])
+    expect(pass.toRetry).toEqual([])
+    expect(pass.generationAllowance).toBe(2)
+  })
+})
+
+describe('retriesThatFailed', () => {
+  const retried = [testCase('a', 'scripted', '2026-11-01'), testCase('b', 'scripted', '2026-11-01'), testCase('c', 'scripted', '2026-11-01'), testCase('d', 'scripted', '2026-11-01')]
+  const byOwnName = new Map(retried.map(tc => [tc.name, tc._id]))
+
+  it('counts only a failure, not a skip or a test that did not run', () => {
+    const results = [
+      { name: 'a', status: 'failed' },
+      { name: 'b', status: 'passed' },
+      { name: 'c', status: 'skipped' },
+    ]
+    expect(retriesThatFailed(retried, results, byOwnName).map(tc => tc.name)).toEqual(['a'])
+  })
+
+  it('reads the last result when a test ran more than once', () => {
+    const results = [{ name: 'a', status: 'failed' }, { name: 'a', status: 'passed' }]
+    expect(retriesThatFailed(retried, results, byOwnName)).toEqual([])
+  })
+
+  it("finds a renamed test's failure under its script's name", async () => {
+    // Renamed after its script was written: the run reports the result
+    // under the title in the script, not the test's new name.
+    const renamed = testCase('Filter reports by date', 'scripted', '2026-11-01')
+    const script = { _id: 'sc-1', testCaseId: renamed._id, name: 'Filter by date', scriptCode: 'x' } as unknown as ITestScript
+    const retries = await writeResumeRetries([renamed], async () => [script], async () => ({ byName: new Map(), byKey: new Map() }))
+    const results = [{ name: 'Filter by date', status: 'failed' }]
+    expect(retriesThatFailed([renamed], results, retries.testCaseIdByName)).toEqual([renamed])
+  })
+})
+
+describe('a Resume pass whose chains mix retries and writes (ADR 0041)', () => {
+  // Oldest first. "Make the employee active" passed before and is retried;
+  // "Create an employee" was never written. "Terminate an employee" needs
+  // both, and "Search the directory" and "Update an employee" need nothing.
+  const retriedPrereq = testCase('make-the-employee-active', 'scripted', '2026-11-01', { stateId: 'employee:active' })
+  const unwrittenPrereq = testCase('create-an-employee', 'planned', '2026-11-02', { stateId: 'employee:exists' })
+  const terminate = testCase('terminate-an-employee', 'planned', '2026-11-03', { dependencies: ['make-the-employee-active', 'create-an-employee'] })
+  const search = testCase('search-the-directory', 'planned', '2026-11-04')
+  const update = testCase('update-an-employee', 'planned', '2026-11-05')
+  const chainFailing = [{ testCaseId: retriedPrereq._id, lastPassedAt: passed }]
+  const pass = planResumePass([retriedPrereq, unwrittenPrereq, terminate, search, update], chainFailing, {
+    maxTestCases: 2, scope: allTests, runsTests: true,
+  })
+
+  it('counts only the tests nothing requires, and brings the whole chain', () => {
+    expect(pass.picked.map(tc => tc.name)).toEqual([
+      'make-the-employee-active', 'create-an-employee', 'terminate-an-employee', 'search-the-directory',
+    ])
+  })
+
+  it('retries the prerequisite that passed before, without spending a slot on it', () => {
+    expect(pass.toRetry.map(tc => tc.name)).toEqual(['make-the-employee-active'])
+    expect(pass.generationAllowance).toBe(2)
+  })
+
+  it('writes the unwritten prerequisite and both counted tests, and defers the third', () => {
+    expect(pass.toWrite.map(tc => tc.name)).toEqual(['create-an-employee', 'terminate-an-employee', 'search-the-directory'])
+    expect(generatorWrites(pass.toWrite, pass.generationAllowance, [update], pass.retriedNeeds).map(tc => tc.name))
+      .toEqual(['create-an-employee', 'terminate-an-employee', 'search-the-directory'])
+  })
+
+  it('gives both slots to the test that needs two retried prerequisites', () => {
+    const second = testCase('create-an-employee', 'scripted', '2026-11-02', { stateId: 'employee:exists' })
+    const both = planResumePass([retriedPrereq, second, terminate], [...chainFailing, { testCaseId: second._id, lastPassedAt: passed }], {
+      maxTestCases: 2, scope: allTests, runsTests: true,
+    })
+    expect(both.toRetry.map(tc => tc.name)).toEqual(['make-the-employee-active', 'create-an-employee'])
+    expect(both.toWrite.map(tc => tc.name)).toEqual(['terminate-an-employee'])
+    expect(both.generationAllowance).toBe(2)
+  })
+
+  it('still writes the unwritten prerequisite of a retried test when retries take every slot', () => {
+    const retriedTerminate = testCase('terminate-an-employee', 'scripted', '2026-11-03', { dependencies: ['create-an-employee'] })
+    const full = planResumePass([unwrittenPrereq, retriedTerminate, search], [{ testCaseId: retriedTerminate._id, lastPassedAt: passed }], {
+      maxTestCases: 1, scope: allTests, runsTests: true,
+    })
+    expect(full.toRetry.map(tc => tc.name)).toEqual(['terminate-an-employee'])
+    expect(full.generationAllowance).toBe(0)
+    expect(generatorWrites(full.toWrite, full.generationAllowance, [search], full.retriedNeeds).map(tc => tc.name))
+      .toEqual(['create-an-employee'])
+  })
+})

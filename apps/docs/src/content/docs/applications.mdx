@@ -1,0 +1,55 @@
+---
+title: Applications
+description: An application is a product you test in OttoTester — it holds your variants, your test templates, and the context that steers the agents.
+summary: |
+  An **application** is a product you test. It lives inside a
+  [workspace](/set-up-a-workspace) and contains one or more
+  **variants** — the actual deployments OttoTester runs against.
+
+  An application also holds the **Test Authoring Templates** used
+  to launch runs, and an editable **description of what the app
+  is** — its summary, domain, and usage context — which OttoTester
+  feeds to the agents so they test it with the right context.
+---
+
+## What an application is
+
+An **application** is a product you want to test — your web app, as a whole. It sits in the middle of the hierarchy:
+
+```
+Organization → Workspace → Application → Variant
+```
+
+You create an application inside a [workspace](/set-up-a-workspace). The application is the *product*; its [variants](/variants) are the specific deployments OttoTester actually tests — dev, staging, prod.
+
+## Create an application
+
+On the **Apps** page, click **New App**. It takes two steps:
+
+1. **Your app.** Give it a name and, if you like, a short description.
+2. **Where it runs.** Add its first variant: a name, the environment, and the base URL to test against.
+
+**Create & Scan** saves both and starts a scan of the URL. **Create without scanning** saves both and skips the scan. Nothing is saved until you press one of them, so closing the dialog earlier leaves nothing behind.
+
+If the variant can't be saved, the dialog keeps your details so you can fix them and try again. The application is already saved at that point, and trying again adds the variant to it.
+
+## What an application holds
+
+Several things belong to the application, not to any single variant. The application's card on the **Apps** page shows them in order, with its variants underneath:
+
+- **About this app** — the application's description: a **summary** (what the app does), a **domain** label (for example, "trademark search"), and a short **usage context** (who uses it, what matters, what's risky). OttoTester fills these in automatically the first time it scans a variant; your edits always win. Until then, the section says so and offers to scan your first variant. Click **Edit** to change them.
+- **Integrations** — one line for each job the app's integrations do: **Issues** (your issue tracker), **CI integration** (GitHub with no code changes, or any CI by copying a step) and **Notifications** (Slack). You connect GitHub, Slack and your issue tracker once, on the workspace, where each is named by its system. Click **Manage** to pick which of the connected repositories, channels and trackers this application uses, plus a couple of app-level defaults (which Slack events go to the channel by default, for example). When the app's issues live in the same GitHub repository its deployments come from, you pick it once: whichever of **Issues** and **CI integration** you set first fills the other in, and nothing saves until you press **Save**.
+- **Variants** — every deployment of this product, listed under the application. Each variant's row also holds that variant's own settings: its **GitHub deployment rules**, its **CI step** and its **Notification overrides**. See [Variants](/variants).
+
+Two more things belong to the application but are managed under **Tests → Proposed**: [Reference docs](/reference-docs), the files you upload to give the agents richer context (product specs, lists of test scenarios, `.feature` files, help articles), and [Proposed tests](/candidate-tests), short descriptions of what is worth testing, which the planner draws on.
+
+The application's description, reference docs, and proposed tests are all **steering inputs** — OttoTester feeds them to the agents on every run so the planner and the rest test your app with an understanding of what it actually is. The [Test Authoring Templates](/test-authoring-templates) used to launch runs also live on the application.
+
+## Connecting an issue tracker
+
+An application can read stories and bugs from **Jira** or **GitHub Issues** and turn them into proposed tests, and a failing test can open an issue on GitHub. A workspace admin connects the tracker once, and each application picks what it reads under **Integrations → Manage**. See [Issue trackers](/issue-tracking).
+
+## Related
+
+- Concept → [Organizations](/organizations), [Variants](/variants), [Test Authoring Templates](/test-authoring-templates), [Issue trackers](/issue-tracking)
+- Workflow → [Set up a workspace](/set-up-a-workspace), [Connect to CI/CD](/connect-ci-cd)

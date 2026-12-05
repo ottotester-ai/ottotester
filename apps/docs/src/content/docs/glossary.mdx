@@ -1,0 +1,44 @@
+---
+title: Glossary
+description: One-line definitions of OttoTester's vocabulary — organization, workspace, application, variant, test, fixture, healer, hint, and the rest.
+summary: |
+  OttoTester has a compact, specific vocabulary. The containers
+  nest: an **organization** holds **workspaces**, a workspace
+  holds **applications**, an application has **variants**. A
+  **test** has two facets — the **test case** (the English spec)
+  and the **test script** (the executable code).
+
+  This page defines every term in one line, with a link to the
+  fuller explanation.
+---
+
+OttoTester's vocabulary is small but specific. Each term below has a one-line definition and a link to where it's explained in full.
+
+- **Agent** — one of the AI workers that does the testing: the planner, generator, executor, healer, and auditor. See [What is OttoTester](/what-is-ottotester).
+- **API token** — a personal access token for calling the OttoTester API from automation. See [API tokens](/api-tokens).
+- **Application** — a product you test. Holds variants and test templates. See [Applications](/applications).
+- **Auditor** — the agent that scores the quality of the other agents' work. See [What is OttoTester](/what-is-ottotester).
+- **Executor** — the agent that runs the generated test scripts. See [What is OttoTester](/what-is-ottotester).
+- **Fixture** — a test whose job is to sign in, so the tests after it start authenticated. See [Fixtures and test data](/fixtures-and-test-data).
+- **Fixture plan** — the spec for a fixture: which role it signs in as, and how. See [Fixtures and test data](/fixtures-and-test-data).
+- **Generator** — the agent that turns a test case into an executable Playwright script. See [What is OttoTester](/what-is-ottotester).
+- **Healer** — the agent that repairs a failing test by working out what changed and patching the script. See [Healing and hints](/healing-and-hints).
+- **Healing** — the run phase in which the healer repairs failures. See [Healing and hints](/healing-and-hints).
+- **Hint** — a durable instruction you add to steer how the agents generate or heal tests. See [Healing and hints](/healing-and-hints).
+- **Organization** — the top-level account; holds billing, members, and workspaces. See [Organizations](/organizations).
+- **Planner** — the agent that explores an app and decides what to test. See [What is OttoTester](/what-is-ottotester).
+- **Proposed test** — a short description of something worth testing, listed under Tests → Proposed. The planner draws on them when it writes real tests. See [Proposed tests](/candidate-tests).
+- **Reference doc** — a file uploaded to an application to give the agents richer context than the Agent Prompt alone. See [Reference docs](/reference-docs).
+- **Replay template** — a saved configuration for re-running existing tests. See [Replay templates](/replay-templates).
+- **Roles** — the two-tier permission model: org-tier and workspace-tier. See [Roles and permissions](/roles-and-permissions).
+- **Scheduled run** — a run set to fire automatically on a cadence. See [Schedule recurring runs](/schedule-recurring-runs).
+- **Test** — one test, with two facets: a test case and a test script. See [Tests](/tests).
+- **Test Authoring Template** — a saved run configuration: which phases to run, how many tests, an optional Agent Prompt. See [Test Authoring Templates](/test-authoring-templates).
+- **Test case** — the English facet of a test: a plain-language spec of one scenario. See [Tests](/tests).
+- **Test data** — sets of input values a test runs against. See [Fixtures and test data](/fixtures-and-test-data).
+- **Test run** — one execution of a set of tests, with a report. See [Test runs and reports](/test-runs-and-reports).
+- **Test script** — the executable facet of a test: the Playwright code. See [Tests](/tests).
+- **Test suite** — a named group of tests you run together. See [Test suites](/test-suites).
+- **Variant** — one deployment of an application: a URL plus its environment and browser settings. See [Variants](/variants).
+- **Version history** — the saved history of changes to a test; you can review past versions and roll back. See [Tests](/tests).
+- **Workspace** — the container for a team's applications, variants, and runs. See [Set up a workspace](/set-up-a-workspace).

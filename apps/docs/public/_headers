@@ -1,0 +1,28 @@
+# Cloudflare Pages / Netlify _headers format.
+# CORS for the HelpPanel cross-origin fetch.
+# Path: /help/<slug>.json (the ADR's `/_help/` shape collides with Astro's
+# underscore-prefix-private-route convention, so the served path drops the
+# underscore; the JSON-only suffix keeps it distinguishable from doc pages).
+# Allow-Origin is `*` because the help payload is public, unauthenticated,
+# non-credentialed data — local/staging/prod frontends all need to read it
+# and tightening to a single origin would block non-prod configurations.
+# Cache policy per ADR 0013: max-age=300 with stale-while-revalidate=86400 —
+# NOT immutable (slug URLs are stable across deploys, so an immutable response
+# would pin stale content in users' browsers indefinitely after a typo fix).
+# The endpoint route also sets these same headers so `astro dev` / preview
+# (which don't serve this file) still work cross-origin.
+/help/*.json
+  Access-Control-Allow-Origin: *
+  Access-Control-Allow-Methods: GET, OPTIONS
+  Access-Control-Allow-Headers: Content-Type
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+# The self-host installers, read by `curl ... | bash` and `irm ... | iex`.
+# Plain text so a browser shows them rather than downloading them, and
+# revalidated so a fix reaches the next install.
+/install.sh
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300
+/install.ps1
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300

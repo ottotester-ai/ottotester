@@ -1,0 +1,83 @@
+---
+title: Managing platform admins
+description: Grant and revoke superadmin status from the Global Admin → Admins page.
+summary: |
+  **Platform admins** (superadmins) can hit the Global Admin
+  surfaces — runtime config, the audit log, organization
+  provisioning, billing, prompts, and so on. The set of admins
+  is managed from **Global Admin → Admins**, with a full audit
+  trail.
+
+  Grants take effect on the grantee's next request; revokes
+  likewise. You cannot revoke your own grant.
+---
+
+OttoTester's **platform admins** (also called *superadmins*) are the people who can reach the Global Admin surfaces — runtime config, audit log, organization provisioning, billing tiers, prompt management, and the rest of `/admin/*`. The platform admin set is independent of any organization's membership; it's a global tier.
+
+This page covers managing platform admins from the in-app surface. The grant model is intentionally narrow — there's one thing a platform admin can do that a normal user cannot, and that's reach `/admin/*` with the `x-superadmin-mode: on` escalation header.
+
+## The Admins page
+
+The Admins page lives at **Global Admin → Admins** (the user menu lights up the Global Admin link for current platform admins; non-admins don't see the link). Each row shows:
+
+- **Email** — the platform admin's account email.
+- **Granted by** — who granted them admin. A real account email for human grants; "System (first account)" for the first account on the install; "System (env bootstrap)" for an email named in `INITIAL_SUPERADMINS`.
+- **Granted at** — when the grant was created.
+- **Actions** — Revoke. Disabled on your own row (you can't revoke yourself).
+
+### Adding an admin
+
+Click **Add admin**, enter the email, and submit. The grantee must already have an OttoTester account — if no user with that email exists, the form returns a clear error and you can ask them to sign up first.
+
+A successful grant fires an audit event (`superadmin.grant_created`) carrying you as the actor and the grantee as the target. The grant takes effect on the grantee's next API request — they don't need to log out and back in.
+
+### Revoking an admin
+
+Click **Revoke** on the row, confirm the prompt, and the grant is gone. The revoke fires an audit event (`superadmin.grant_revoked`) and takes effect on the affected user's next request. They could be mid-page when the revoke fires; their next API call returns 403.
+
+You cannot revoke your own grant. The button is disabled on your row and the server enforces the same rule. If you need to step down, ask another platform admin to revoke you — there is intentionally no way for you to lock everyone out by accident.
+
+## The first admin
+
+A new install has nobody to grant the first admin, so OttoTester picks one:
+
+- **The first account becomes the global admin.** While nobody is a global admin, the earliest account on the install becomes one. On a new install, that is the first person to sign up, and they can open Global Admin straight away. An install that already has accounts but no admin gets one the next time it starts.
+- **To name the owner instead,** set `INITIAL_SUPERADMINS` to a comma-separated list of emails before anyone signs up. Then only those emails can become the first admin, each as soon as their account exists. Do this if your install can be reached from the internet, so a stranger who signs up first doesn't become the admin.
+
+Once anyone is a global admin, neither rule applies again. Manage admins on the Admins page from then on. A revoked admin is never brought back by either rule.
+
+## What requires platform-admin access
+
+- Global Admin → Runtime Config (agent models, feature flags, default budgets, and **Links OttoTester can read**: which sites a reference-doc link can reach, with **Always allow** and **Never read** lists. See [Reference docs](/reference-docs/#links-to-sites-inside-your-network). Every Save is recorded in the audit log.)
+- Global Admin → Audit Log
+- Global Admin → Organizations (provisioning, CI settings, retention)
+- Global Admin → Billing (cross-org tier and usage view)
+- Global Admin → Admins (this page)
+- Global Admin → Models (per-agent assignment with each model's live health and "Check now", prompts, pricing, budgets, agent memory inspector)
+- Global Admin → Artifacts
+- Global Admin → System Fixtures
+- Global Admin → Analytics
+
+Every platform admin route is gated by **two** layers: you must be a current platform admin (this page's grant collection), AND you must opt into admin mode for the request via an explicit header. The user-menu **Admin mode** toggle handles the header for you automatically; turning it off restores normal-user behavior without revoking the grant.
+
+## Audit trail
+
+Every grant and revoke writes an audit row that includes:
+
+- The actor (you).
+- The target (the grantee or revokee).
+- The timestamp.
+- The grantee's email (denormalized for forensic readability — auditing remains useful even if the User row is later deleted).
+- For revokes: the original grantor and granted-at timestamp.
+
+The audit log is at **Global Admin → Audit Log**. Filter by action `superadmin.grant_created` or `superadmin.grant_revoked` to scope to grant changes.
+
+## Frequently asked
+
+**What if I revoke an admin while they're logged in?** Their session stays valid for normal-user actions. Their next request to any `/api/admin/*` route returns 403. The session itself is not invalidated — they remain signed in as a normal user.
+
+**Can I temporarily disable a grant without revoking it?** No, the grant model is binary. The intended pattern for "stepping out for a bit" is the user-menu **Admin mode** toggle — turning it off skips the escalation header so admin routes return 403 even though the grant is still in place.
+
+**What happens if I forget to remove someone from `INITIAL_SUPERADMINS` when I revoke them?** Nothing. The setting is ignored once anyone is a global admin, so the revoke stays.
+
+**Can multiple platform admins exist?** Yes — there is no cap. Two or more admins coexist; each can manage grants and each grant is independently auditable.

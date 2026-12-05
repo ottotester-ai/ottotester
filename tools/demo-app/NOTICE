@@ -1,0 +1,12 @@
+OttoTester demo app
+
+The OttoTester installer can start a demo app for a first test run. The
+demo app is OrangeHRM, an open-source HR app. We do not own OrangeHRM.
+
+The demo app, including the setup files that come with it, is covered by
+OrangeHRM's license: the GNU General Public License, version 3 or any later
+version (GPL-3.0-or-later), in the LICENSE file next to this notice.
+
+Those terms cover only the demo app. They do not cover OttoTester or
+anything else. OttoTester is covered by the Business Source License 1.1,
+in its own LICENSE file.

@@ -1,0 +1,85 @@
+---
+title: Managing platform invitations
+description: Audit pending, accepted, and expired invitations across every organization from the Global Admin Invitations page.
+summary: |
+  **Platform admins** can view every invitation across every
+  organization from **Global Admin → Invitations**. The page is a
+  read-only directory designed for auditing invitation usage and
+  spotting stuck or abandoned invites that may indicate a broken
+  signup flow.
+
+  Filter by status (pending / accepted / expired), inviting
+  organization, and free-text invitee or inviter email patterns.
+  Every read is recorded in the audit log.
+---
+
+OttoTester's **platform admins** (superadmins) can audit invitation usage across every organization from the Global Admin Invitations page. The page surfaces every invitation OttoTester has — pending, accepted, rejected, canceled, and expired — with the inviter, the invitee, and the inviting organization all joined in for a single sortable directory view.
+
+This page covers the in-app surface. For invitation management within a single organization (sending, canceling, resending), see the [Organizations](/organizations/) help page — the Invitations admin surface is read-only and intentionally does not duplicate per-org actions.
+
+## The Invitations page
+
+The Invitations page lives at **Global Admin → Invitations**. It's gated by the same superadmin allowlist as the rest of `/admin/*`. Each row shows:
+
+- **Invitee** — the email the invitation was sent to.
+- **Inviter** — the email of the OttoTester user who sent the invitation. When the inviter's account has been deleted, the row shows a placeholder ("deleted user") and the original user id for forensic correlation against the audit log.
+- **Organization** — the inviting org's name. When the org itself has been deleted, the row shows a placeholder so the operator can clean up.
+- **Status** — pending, accepted, rejected, canceled, or expired (see the next section).
+- **Invited at** — when the invitation was created.
+- **Expires at** — when the invitation expires (typically 48 hours after creation, but the per-org settings can change this).
+
+### Statuses
+
+OttoTester tracks four invitation statuses natively: `pending`, `accepted`, `rejected`, and `canceled`. The Invitations page also surfaces a synthetic **`expired`** status — a pending invitation whose `expiresAt` is in the past. The expired status is computed at read time; the underlying row stays as `pending` until it's either accepted, rejected, canceled, or garbage-collected.
+
+This means:
+
+- Filtering by **Pending** shows only invitations that are still live (pending AND not yet expired).
+- Filtering by **Expired** shows only invitations the system would have demoted from pending if it backfilled the status (pending AND past `expiresAt`).
+- The two are disjoint — a pending invitation past `expiresAt` appears under **Expired**, not under **Pending**.
+
+### Filters
+
+The Invitations page supports four filters that combine with AND semantics:
+
+- **Status** — one of pending, accepted, rejected, canceled, or expired (or "All statuses" to clear).
+- **Organization** — narrows to one tenant. The dropdown is populated from the Organizations page; if a tenant doesn't appear, check that the org isn't soft-deleted.
+- **Invitee email contains** — case-insensitive substring match on the email the invitation was sent to. Useful for "did anyone in our system send invitations to @evil.com" investigations.
+- **Inviter email contains** — case-insensitive substring match on the inviter's account email. Useful for tracing back a specific user's invitation activity.
+
+Filter state is reflected in the URL, so a filtered view can be deep-linked to a teammate: `/admin/invitations?status=pending&inviteeSearch=evil.com` opens the page pre-filtered to "every pending invitation with an invitee email containing evil.com."
+
+## Why this page exists
+
+OttoTester's per-organization Owner / Admin can already see invitations for their own org. The Global Admin Invitations page is for the system owner — the operator running the OttoTester deployment — who needs a cross-organization view to audit invitation usage across every tenant. Two motivating use cases:
+
+1. **Spot stuck or abandoned invites that may indicate a broken signup flow.** A high count of expired invitations across many orgs is a signal that the email is reaching the recipient but the accept flow is failing.
+2. **Incident response.** When a domain becomes a security concern, the operator can search by invitee email to surface every invitation that was sent to addresses on that domain, regardless of which tenant sent them.
+
+## Audit trail
+
+The Invitations page is **audited on read**. Every load of the page (and every filter change) writes an audit event:
+
+- **Action** — `invitation.list_viewed`.
+- **Actor** — you.
+- **Target** — the route path the request was reaching for (`/api/admin/invitations`).
+- **Meta** — the filter primitives that scoped the query (status, orgId, invitee/inviter search).
+- **After** — the post-filter row count (the number of invitations you saw after the filter narrowed the list).
+
+The audit row is written **before** the response returns, so the audit log is a complete record of every cross-tenant invitation directory query. Filter for `action: invitation.list_viewed` on the [Audit Log](/managing-platform-admins/#audit-trail) page to see every read.
+
+## Read-only in v1
+
+The Invitations page is currently read-only. Revoking a stuck pending invitation or resending an expired one happens on the per-organization settings page, in the same place the org's own Owner / Admin uses. This keeps the cross-org page focused on the auditing use case and avoids creating a parallel action surface that a future contributor would have to keep in sync with the per-org one.
+
+If revoke or resend from this page would be helpful for your operational flow, file an enhancement issue and we'll reassess.
+
+## Frequently asked
+
+**Can I bulk-cancel expired invitations?** Not from this page. Expired invitations don't consume resources — OttoTester ignores them on every read — so there's no operational pressure to clean them up. A future garbage-collection job may demote pending-past-expiry rows in place; until then they remain visible for forensic completeness.
+
+**Why is an accepted invitation still in the list?** The list includes every invitation OttoTester has ever recorded, regardless of status, so the audit trail is complete. Filter by **Pending** to focus on actionable ones.
+
+**An inviter row shows "(deleted user)" — what does that mean?** The inviter's OttoTester account was hard-deleted after the invitation was sent. The invitation row itself remains intact (the audit trail is more important than the join target). The shown id is the original inviter's user id; correlate against the audit log for the deletion event.
+
+**Can a non-superadmin reach this page?** No. The page is gated by the same `requireSuperadmin` middleware as the rest of `/admin/*`. The data API (`/api/admin/invitations`) is gated server-side, so a non-superadmin who reaches the URL directly gets a 403, not a partial page.

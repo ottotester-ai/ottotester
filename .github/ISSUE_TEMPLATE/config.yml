@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/ottotester-ai/ottotester/security/advisories/new
+    about: Please don't file security problems as issues. This reaches the maintainers privately.
+  - name: How do I…
+    url: https://docs.ottotester.ai
+    about: Setup, sign-in, schedules, CI and reading a report are covered in the docs.

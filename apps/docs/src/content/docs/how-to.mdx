@@ -1,0 +1,151 @@
+---
+title: How do I…
+description: Task-oriented cards for the things customers commonly want to do with OttoTester.
+summary: |
+  The verb-first hub: scan the cards by what you're trying to do
+  and jump straight there. Each card answers one "how do I…"
+  with a deep link to the page (or section) that explains it.
+
+  New here? Start with the [Quickstart](/quickstart) — the cards
+  below assume you have a workspace and one run under your belt.
+# Surfaced inline in the HelpPanel drawer as a tap-list under the
+# summary. Curated from the "Get a run going" section's cards — the
+# six highest-leverage entry points for a user who just opened the
+# top-nav Help icon (the icon defaults to this topic).
+# Titles and one-liners are kept in step with the corresponding
+# <a class="how-to-card"> entries in the page body. When editing a
+# card's title or one-liner, edit it in both places so the in-drawer
+# preview and the full-page card render the same wording.
+related:
+  - title: Run my first test
+    description: From a fresh account to a first passing test in about ten minutes.
+    href: /quickstart
+  - title: Add a variant for a new environment
+    description: Add a staging or prod URL alongside an existing application.
+    href: /variants#add-a-variant
+  - title: Set up sign-in for my app
+    description: Give OttoTester credentials once and let it handle authentication.
+    href: /set-up-authentication
+  - title: Steer what the planner tests
+    description: Set the Agent Prompt on a Test Authoring Template to focus the planner on specific flows.
+    href: /test-authoring-templates#agent-prompt
+  - title: Upload reference docs for an app
+    description: Attach specs, feature files, or scenario lists so the agents test with the context you already have.
+    href: /reference-docs
+  - title: Review and manage proposed tests
+    description: Edit, archive, or add your own proposed tests for the planner to draw from.
+    href: /candidate-tests
+---
+
+{/* SVG icons are inlined per card rather than imported from
+    @astrojs/starlight/components — that import path does not
+    resolve from this repo-root MDX file (see comment on
+    .how-to-card-icon in apps/docs/src/styles/custom.css and the
+    rationale in ADR 0013). The SVG path data comes verbatim from
+    Starlight's bundled Icons.ts so the visual matches the rest of
+    the docs site. */}
+
+## Get a run going
+
+<div class="how-to-cards">
+  <a class="how-to-card" href="/quickstart">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M1.44 8.855v-.001l3.527-3.516c.34-.344.802-.541 1.285-.548h6.649l.947-.947c3.07-3.07 6.207-3.072 7.62-2.868a1.821 1.821 0 0 1 1.557 1.557c.204 1.413.203 4.55-2.868 7.62l-.946.946v6.649a1.845 1.845 0 0 1-.549 1.286l-3.516 3.528a1.844 1.844 0 0 1-3.11-.944l-.858-4.275-4.52-4.52-2.31-.463-1.964-.394A1.847 1.847 0 0 1 .98 10.693a1.843 1.843 0 0 1 .46-1.838Zm5.379 2.017-3.873-.776L6.32 6.733h4.638l-4.14 4.14Zm8.403-5.655c2.459-2.46 4.856-2.463 5.89-2.33.134 1.035.13 3.432-2.329 5.891l-6.71 6.71-3.561-3.56 6.71-6.711Zm-1.318 15.837-.776-3.873 4.14-4.14v4.639l-3.364 3.374Z" clip-rule="evenodd"/><path d="M9.318 18.345a.972.972 0 0 0-1.86-.561c-.482 1.435-1.687 2.204-2.934 2.619a8.22 8.22 0 0 1-1.23.302c.062-.365.157-.79.303-1.229.415-1.247 1.184-2.452 2.62-2.935a.971.971 0 1 0-.62-1.842c-.12.04-.236.084-.35.13-2.02.828-3.012 2.588-3.493 4.033a10.383 10.383 0 0 0-.51 2.845l-.001.016v.063c0 .536.434.972.97.972H2.24a7.21 7.21 0 0 0 .878-.065c.527-.063 1.248-.19 2.02-.447 1.445-.48 3.205-1.472 4.033-3.494a5.828 5.828 0 0 0 .147-.407Z"/></svg>
+    <span class="how-to-card-title">Run my first test</span>
+    <span class="how-to-card-desc">From a fresh account to a first passing test in about ten minutes.</span>
+  </a>
+  <a class="how-to-card" href="/variants#add-a-variant">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M8.7 10a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-6.27-6.3a1 1 0 0 0-1.42 1.42ZM21 14a1 1 0 0 0-1 1v3.59L15.44 14A1 1 0 0 0 14 15.44L18.59 20H15a1 1 0 0 0 0 2h6a1 1 0 0 0 .38-.08 1 1 0 0 0 .54-.54A1 1 0 0 0 22 21v-6a1 1 0 0 0-1-1Zm.92-11.38a1 1 0 0 0-.54-.54A1 1 0 0 0 21 2h-6a1 1 0 0 0 0 2h3.59L2.29 20.29a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0L20 5.41V9a1 1 0 0 0 2 0V3a1 1 0 0 0-.08-.38Z"/></svg>
+    <span class="how-to-card-title">Add a variant for a new environment</span>
+    <span class="how-to-card-desc">Add a staging or prod URL alongside an existing application.</span>
+  </a>
+  <a class="how-to-card" href="/set-up-authentication">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="m21.32 9.55-1.89-.63.89-1.78A1 1 0 0 0 20.13 6L18 3.87a1 1 0 0 0-1.15-.19l-1.78.89-.63-1.89A1 1 0 0 0 13.5 2h-3a1 1 0 0 0-.95.68l-.63 1.89-1.78-.89A1 1 0 0 0 6 3.87L3.87 6a1 1 0 0 0-.19 1.15l.89 1.78-1.89.63a1 1 0 0 0-.68.94v3a1 1 0 0 0 .68.95l1.89.63-.89 1.78A1 1 0 0 0 3.87 18L6 20.13a1 1 0 0 0 1.15.19l1.78-.89.63 1.89a1 1 0 0 0 .95.68h3a1 1 0 0 0 .95-.68l.63-1.89 1.78.89a1 1 0 0 0 1.13-.19L20.13 18a1 1 0 0 0 .19-1.15l-.89-1.78 1.89-.63a1 1 0 0 0 .68-.94v-3a1 1 0 0 0-.68-.95ZM20 12.78l-1.2.4A2 2 0 0 0 17.64 16l.57 1.14-1.1 1.1-1.11-.6a2 2 0 0 0-2.79 1.16l-.4 1.2h-1.59l-.4-1.2A2 2 0 0 0 8 17.64l-1.14.57-1.1-1.1.6-1.11a2 2 0 0 0-1.16-2.82l-1.2-.4v-1.56l1.2-.4A2 2 0 0 0 6.36 8l-.57-1.11 1.1-1.1L8 6.36a2 2 0 0 0 2.82-1.16l.4-1.2h1.56l.4 1.2A2 2 0 0 0 16 6.36l1.14-.57 1.1 1.1-.6 1.11a2 2 0 0 0 1.16 2.79l1.2.4v1.59ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0 6a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"/></svg>
+    <span class="how-to-card-title">Set up sign-in for my app</span>
+    <span class="how-to-card-desc">Give OttoTester credentials once and let it handle authentication.</span>
+  </a>
+  <a class="how-to-card" href="/test-authoring-templates#agent-prompt">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M19 2H5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h11.6l3.7 3.7a1 1 0 0 0 .7.3.8.8 0 0 0 .4 0 1 1 0 0 0 .6-1V5a3 3 0 0 0-3-3m1 16.6-2.3-2.3a1 1 0 0 0-.7-.3H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1Z"/></svg>
+    <span class="how-to-card-title">Steer what the planner tests</span>
+    <span class="how-to-card-desc">Set the Agent Prompt on a Test Authoring Template to focus the planner on specific flows.</span>
+  </a>
+  <a class="how-to-card" href="/reference-docs">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M20 8.94a1.3 1.3 0 0 0-.06-.27v-.09c-.05-.1-.11-.2-.19-.28l-6-6a1.07 1.07 0 0 0-.28-.19h-.09a.88.88 0 0 0-.33-.11H7a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8.94Zm-6-3.53L16.59 8H15a1 1 0 0 1-1-1V5.41ZM18 19a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5v3a3 3 0 0 0 3 3h3v9Zm-4-5h-1v-1a1 1 0 0 0-2 0v1h-1a1 1 0 0 0 0 2h1v1a1 1 0 0 0 2 0v-1h1a1 1 0 0 0 0-2Z"/></svg>
+    <span class="how-to-card-title">Upload reference docs for an app</span>
+    <span class="how-to-card-desc">Attach specs, feature files, or scenario lists so the agents test with the context you already have.</span>
+  </a>
+  <a class="how-to-card" href="/candidate-tests">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="m14.72 8.79-4.29 4.3-1.65-1.65a1 1 0 1 0-1.41 1.41l2.35 2.36a1 1 0 0 0 1.41 0l5-5a1.002 1.002 0 1 0-1.41-1.42ZM12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16.001A8 8 0 0 1 12 20Z"/></svg>
+    <span class="how-to-card-title">Review and manage proposed tests</span>
+    <span class="how-to-card-desc">Edit, archive, or add your own proposed tests for the planner to draw from.</span>
+  </a>
+</div>
+
+## Read the results
+
+<div class="how-to-cards">
+  <a class="how-to-card" href="/read-run-report">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M21.17 2.06A13.1 13.1 0 0 0 19 1.87a12.94 12.94 0 0 0-7 2.05 12.94 12.94 0 0 0-7-2 13.1 13.1 0 0 0-2.17.19 1 1 0 0 0-.83 1v12a1 1 0 0 0 1.17 1 10.9 10.9 0 0 1 8.25 1.91l.12.07h.11a.91.91 0 0 0 .7 0h.11l.12-.07A10.899 10.899 0 0 1 20.83 16 1 1 0 0 0 22 15V3a1 1 0 0 0-.83-.94ZM11 15.35a12.87 12.87 0 0 0-6-1.48H4v-10c.333-.02.667-.02 1 0a10.86 10.86 0 0 1 6 1.8v9.68Zm9-1.44h-1a12.87 12.87 0 0 0-6 1.48V5.67a10.86 10.86 0 0 1 6-1.8c.333-.02.667-.02 1 0v10.04Zm1.17 4.15a13.098 13.098 0 0 0-2.17-.19 12.94 12.94 0 0 0-7 2.05 12.94 12.94 0 0 0-7-2.05c-.727.003-1.453.066-2.17.19A1 1 0 0 0 2 19.21a1 1 0 0 0 1.17.79 10.9 10.9 0 0 1 8.25 1.91 1 1 0 0 0 1.16 0A10.9 10.9 0 0 1 20.83 20a1 1 0 0 0 1.17-.79 1 1 0 0 0-.83-1.15Z"/></svg>
+    <span class="how-to-card-title">Read a run report</span>
+    <span class="how-to-card-desc">Navigate from the run list to a failed test's Playwright trace.</span>
+  </a>
+  <a class="how-to-card" href="/test-runs-and-reports#newly-failing">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M12 16a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm10.67 1.47-8.05-14a3 3 0 0 0-5.24 0l-8 14A3 3 0 0 0 3.94 22h16.12a3 3 0 0 0 2.61-4.53Zm-1.73 2a1 1 0 0 1-.88.51H3.94a1 1 0 0 1-.88-.51 1 1 0 0 1 0-1l8-14a1 1 0 0 1 1.78 0l8.05 14a1 1 0 0 1 .05 1.02v-.02ZM12 8a1 1 0 0 0-1 1v4a1 1 0 0 0 2 0V9a1 1 0 0 0-1-1Z"/></svg>
+    <span class="how-to-card-title">See what's newly failing</span>
+    <span class="how-to-card-desc">Spot tests that flipped to failing this run from the variant dashboard.</span>
+  </a>
+  <a class="how-to-card" href="/test-runs-and-reports#compare-variants">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg>
+    <span class="how-to-card-title">Compare runs across variants</span>
+    <span class="how-to-card-desc">Side-by-side comparison of two variants' latest runs.</span>
+  </a>
+</div>
+
+## Fix and refine
+
+<div class="how-to-cards">
+  <a class="how-to-card" href="/fix-failing-test">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>
+    <span class="how-to-card-title">Fix a failing test</span>
+    <span class="how-to-card-desc">Read the healer's attempt log; pick edit, regenerate, or add a hint.</span>
+  </a>
+  <a class="how-to-card" href="/tests#edit-and-pin">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M21 12a1 1 0 0 0-1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h6a1 1 0 1 0 0-2H5a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-6a1 1 0 0 0-1-1Zm-15 .76V17a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .71-.29l6.92-6.93L21.71 8a1 1 0 0 0 0-1.42l-4.24-4.29a1 1 0 0 0-1.42 0l-2.82 2.83-6.94 6.93a1 1 0 0 0-.29.71Zm10.76-8.35 2.83 2.83-1.42 1.42-2.83-2.83 1.42-1.42ZM8 13.17l5.93-5.93 2.83 2.83L10.83 16H8v-2.83Z"/></svg>
+    <span class="how-to-card-title">Edit or pin a test script</span>
+    <span class="how-to-card-desc">Edit a generated script by hand and keep your changes through future heals.</span>
+  </a>
+  <a class="how-to-card" href="/test-suites#create-a-suite">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M17 22H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h1a4 4 0 0 1 7.3-2.18c.448.64.692 1.4.7 2.18h3a1 1 0 0 1 1 1v3a4 4 0 0 1 2.18 7.3A3.86 3.86 0 0 1 18 18v3a1 1 0 0 1-1 1ZM5 8a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h11v-3.18a1 1 0 0 1 1.33-.95 1.77 1.77 0 0 0 1.74-.23 2 2 0 0 0 .93-1.37 2 2 0 0 0-.48-1.59 1.89 1.89 0 0 0-2.17-.55 1 1 0 0 1-1.33-.95V8h-3.2a1 1 0 0 1-1-1.33 1.77 1.77 0 0 0-.23-1.74 1.939 1.939 0 0 0-3-.43A2 2 0 0 0 8 6c.002.23.046.456.13.67A1 1 0 0 1 7.18 8H5Z"/></svg>
+    <span class="how-to-card-title">Create a test suite</span>
+    <span class="how-to-card-desc">Group tests into a named set you can run, schedule, or trigger from CI.</span>
+  </a>
+</div>
+
+## Automate
+
+<div class="how-to-cards">
+  <a class="how-to-card" href="/replay-templates">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M17 2H7a5 5 0 0 0-5 5v10a5 5 0 0 0 5 5h10a5 5 0 0 0 5-5V7a5 5 0 0 0-5-5Zm3 15a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10Z"/><path d="M15.293 6.707a1 1 0 1 1 1.414 1.414l-8.485 8.486a1 1 0 0 1-1.414-1.415l8.485-8.485Z"/></svg>
+    <span class="how-to-card-title">Replay tests on demand</span>
+    <span class="how-to-card-desc">Save a tests-plus-settings selection as a replay template and re-run it any time.</span>
+  </a>
+  <a class="how-to-card" href="/schedule-recurring-runs">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M3.71 16.29a1 1 0 0 0-.33-.21 1 1 0 0 0-.76 0 1 1 0 0 0-.33.21 1 1 0 0 0-.21.33 1 1 0 0 0 .21 1.09c.097.088.209.16.33.21a.94.94 0 0 0 .76 0 1.15 1.15 0 0 0 .33-.21 1 1 0 0 0 .21-1.09 1 1 0 0 0-.21-.33ZM7 8h14a1 1 0 1 0 0-2H7a1 1 0 0 0 0 2Zm-3.29 3.29a1 1 0 0 0-1.09-.21 1.15 1.15 0 0 0-.33.21 1 1 0 0 0-.21.33.94.94 0 0 0 0 .76c.05.121.122.233.21.33.097.088.209.16.33.21a.94.94 0 0 0 .76 0 1.15 1.15 0 0 0 .33-.21 1.15 1.15 0 0 0 .21-.33.94.94 0 0 0 0-.76 1 1 0 0 0-.21-.33ZM21 11H7a1 1 0 0 0 0 2h14a1 1 0 0 0 0-2ZM3.71 6.29a1 1 0 0 0-.33-.21 1 1 0 0 0-1.09.21 1.15 1.15 0 0 0-.21.33.94.94 0 0 0 0 .76c.05.121.122.233.21.33.097.088.209.16.33.21a1 1 0 0 0 1.09-.21 1.15 1.15 0 0 0 .21-.33.94.94 0 0 0 0-.76 1.15 1.15 0 0 0-.21-.33ZM21 16H7a1 1 0 0 0 0 2h14a1 1 0 0 0 0-2Z"/></svg>
+    <span class="how-to-card-title">Schedule recurring runs</span>
+    <span class="how-to-card-desc">Run a suite on a cadence — hourly, daily, weekly.</span>
+  </a>
+  <a class="how-to-card" href="/connect-ci-cd">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M19.33 10.18a1 1 0 0 1-.77 0 1 1 0 0 1-.62-.93l.01-1.83-8.2 8.2a1 1 0 0 1-1.41-1.42l8.2-8.2H14.7a1 1 0 0 1 0-2h4.25a1 1 0 0 1 1 1v4.25a1 1 0 0 1-.62.93Z"/><path d="M11 4a1 1 0 1 1 0 2H7a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-4a1 1 0 1 1 2 0v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4Z"/></svg>
+    <span class="how-to-card-title">Connect CI/CD</span>
+    <span class="how-to-card-desc">Pick between the GitHub App webhook path and the Any CI API path — and wire either one up.</span>
+  </a>
+  <a class="how-to-card" href="/run-from-ci">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M8 5v14l11-7L8 5Z"/></svg>
+    <span class="how-to-card-title">Run OttoTester from your CI</span>
+    <span class="how-to-card-desc">Generate a token, paste the snippet OttoTester builds for you, and have your pipeline gate the next stage on pass/fail.</span>
+  </a>
+  <a class="how-to-card" href="/set-up-a-workspace#notifications">
+    <svg class="how-to-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M19 4H5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3Zm-.41 2-5.88 5.88a1 1 0 0 1-1.42 0L5.41 6ZM20 17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7.41l5.88 5.88a3 3 0 0 0 4.24 0L20 7.41Z"/></svg>
+    <span class="how-to-card-title">Get notified when a run finishes</span>
+    <span class="how-to-card-desc">Configure email and PDF report delivery for run completions.</span>
+  </a>
+</div>

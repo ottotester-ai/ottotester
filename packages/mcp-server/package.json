@@ -1,0 +1,26 @@
+{
+  "name": "@ottotester/mcp-server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "The tools a coding agent uses to work with OttoTester over MCP. Every tool calls OttoTester's API with the caller's own token.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ottotester/shared-config": "workspace:*",
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

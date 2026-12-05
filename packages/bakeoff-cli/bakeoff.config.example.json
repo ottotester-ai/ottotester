@@ -1,0 +1,27 @@
+{
+  "otto": {
+    "baseUrl": "http://localhost:3001",
+    "workspaceId": "REPLACE_WITH_WORKSPACE_ID"
+  },
+  "tests": [
+    { "templateId": "REPLACE_WITH_RUN_TEMPLATE_ID", "label": "Login flow" }
+  ],
+  "sweep": {
+    "agents": ["planner", "generator", "healer"],
+    "models": [
+      "anthropic:claude-opus-4-8",
+      "openai:gpt-5.4-mini",
+      "openrouter:google/gemini-2.5-flash"
+    ],
+    "repeats": 3
+  },
+  "run": {
+    "concurrency": 2,
+    "maxTotalRuns": 60,
+    "maxSpendCents": 5000,
+    "perRunTimeoutMin": 20
+  },
+  "output": {
+    "dir": "./bakeoff-out"
+  }
+}

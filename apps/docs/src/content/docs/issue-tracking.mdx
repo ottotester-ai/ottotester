@@ -1,0 +1,91 @@
+---
+title: Issue trackers
+description: Bring stories and bugs from Jira or GitHub Issues into an application as proposed tests, and see which of them have a passing test.
+summary: |
+  Connect **Jira** or **GitHub Issues**, and OttoTester turns the
+  stories and bugs you pick into [proposed tests](/candidate-tests)
+  for an application. You choose which issues count as requirements
+  and which as defects. The **Requirements covered** and **Defects
+  covered** cards then show which of them have a passing test.
+
+  A workspace admin connects the tracker once. Each application then
+  picks the projects or repositories it reads, and can keep them in
+  sync automatically.
+---
+
+OttoTester can read the stories and bugs in your issue tracker and suggest tests from them. Each issue you bring in becomes [proposed tests](/candidate-tests) for the application, and its coverage shows next to the requirements and defects from your [reference docs](/reference-docs).
+
+Two trackers work today: **Jira** and **GitHub Issues**. Setting one up takes three steps: an admin connects it, the application picks what it reads, and you import issues.
+
+## Connect a tracker
+
+Only a workspace admin can connect a tracker. Go to **Workspace Settings → Integrations**.
+
+### Jira
+
+On the Jira card, click **Connect Jira** and fill in:
+
+- **Base URL**: your Jira site, for example `https://yourcompany.atlassian.net`.
+- **Email**: the Atlassian account OttoTester signs in as.
+- **API token**: an API token made for that account in your Atlassian account settings.
+
+OttoTester checks the connection before saving it. The card's **What OttoTester can do** list then shows **Read issues for coverage**. Jira can only be read. A failing test can open an issue on GitHub only.
+
+### GitHub
+
+GitHub is connected once, in the GitHub card, and you pick how OttoTester signs in. The same connection covers checks on pull requests and reading and opening issues:
+
+- **GitHub App (recommended).** Works for the whole team and isn't tied to one person. Your organization's owner approves the install and picks which repositories it can see.
+- **Personal token.** Use this when you can't get the App approved. Make a fine-grained token with **Issues: read** access on the repositories you want (**read and write** if failed tests should open issues), or a classic token with the **repo** scope. The token belongs to the person who made it, so it stops working if they leave or it expires. A token with read access can read issues, and one with read and write can also open them. Neither can post checks on pull requests. You can switch to the App later without setting anything up again.
+
+## Choose what an application reads
+
+An admin or a tester sets this up for each application. On the **Apps** page, click **Manage** in the application's **Integrations** section, then open the **Issues** card, the one that reads this app's issues. The same form opens from the Tests page's **Proposed** tab: click **Change** next to the app's issue settings.
+
+1. **Connection**: pick the tracker you connected.
+2. Pick one or more **projects** (Jira) or **repositories** (GitHub). Issues from all of them show together.
+3. **Which issue types are requirements vs defects?** In Jira, every issue type is listed: set each one to **Requirement**, **Defect** or **Ignore**. In GitHub this reads **Which labels are requirements vs defects?**: add the labels you use, and set each one to **Requirement** or **Defect**. In Jira, issues of an ignored type aren't read.
+4. **Requirement fields to import** and **Defect fields to import**: the parts of an issue OttoTester uses to suggest tests. In GitHub, the fields are the `##` headings found in each repository's recent issues.
+5. **Which issues should be in play?** narrows the issues further. Add conditions and choose whether an issue must match **ALL** or **ANY** of them. Jira offers **Workflow stage**, **Fix version**, **Priority**, **Labels**, **Assignee**, **Reporter**, **Created** and **Updated**. GitHub offers **Labels**, **Assignee**, **Milestone**, **State**, **Closed as**, **Created** and **Updated**. As you build the filter, it shows how many issues match, and warns you when it matches none. Leave it empty to include every issue type or label you mapped.
+6. **Keep in sync automatically**: OttoTester checks the tracker on a schedule and refreshes the proposed tests as issues change. It's off until you turn it on. The check runs every 15 minutes, unless the person who runs your OttoTester install changed it.
+
+Click **Save**.
+
+## Import issues
+
+The **Issues** card has an **Issues in this app** list, showing the issues the application reads, 25 at a time. The same list is under **Import issues** on the Proposed tab.
+
+To find an issue, type its number (`7` or `#7`) or words from its title in the search box. The search covers every issue the app reads, not just the ones on screen. Select the issues you want, search again for more if you like, then click **Import selected**. Your selections stay while you search.
+
+Each issue's status changes as it goes, without refreshing:
+
+- **Queued**, then **Importing…**, then **Imported**.
+- **Failed** if it couldn't be imported. Point at the status to see why.
+- **Skipped** (GitHub only) if the issue has both a requirement label and a defect label, or none of the labels you added. It isn't imported and doesn't count toward coverage.
+
+On GitHub, an issue closed as not planned or as a duplicate shows **Left out of coverage**. You can still import it, but it doesn't count.
+
+Each issue's key links to the issue in GitHub or Jira, so you can read it before importing it. The link opens in a new tab. Next to the search box, two filters narrow the list: **Sorted as** shows only requirements or only defects, and **Status** shows only open or only closed issues. In Jira, open means any status outside the Done group, so To Do and In Progress both count. The filters work together with the search and with **Load more**, and the issues you've selected stay selected when you change them. On GitHub, an issue with both a requirement label and a defect label shows only under **All**. The filters change only what the list shows: the app's settings, automatic sync and coverage stay the same. Both go back to **All** each time you open the list.
+
+On the Proposed tab, the app's issue settings show above the list: the projects or repositories it reads, which issues count as requirements and as defects, the filter, and automatic sync. To change them without going to the Apps page, click **Change**. A side panel opens with the same settings form as on the Apps page. When you save, the list loads again with the new settings, and any issues you had selected are cleared.
+
+## What an imported issue becomes
+
+OttoTester reads the issue's fields you picked and writes proposed tests from them on the application's **Proposed** tab.
+
+For a Jira issue, it also reads the attachments: PDF, Word (`.docx`), Excel (`.xlsx`), text, Markdown and CSV files, and PNG, JPEG, WebP or GIF screenshots when the AI model in use can read images. Older Word (`.doc`) and Excel (`.xls`) files are skipped. By default it reads up to 10 attachments and 20 MB per issue, and skips the rest. The import status notes any attachment it couldn't use. Attachments on GitHub issues aren't read.
+
+When an issue changes, its proposed tests are written again the next time OttoTester reads it: on the next automatic sync, if it's on, or when you import the issue again. Importing an issue that hasn't changed does nothing. Proposed tests you edited, and ones a test was built from, are kept. A proposed test that a test was built from shows **No longer in the issue** if the issue stops describing it. See [Proposed tests](/candidate-tests).
+
+## Coverage
+
+An issue you mapped to **Requirement** counts on the **Requirements covered** card, and one mapped to **Defect** counts on **Defects covered**. It is covered when at least one of its proposed tests has a test script that passed its last run. The cards, their trend lines and the list of uncovered issues are explained in [Proposed tests](/candidate-tests#requirements-and-defects).
+
+## When a test fails
+
+A failing test can open an issue on GitHub, with the details of what broke. See [Connect to CI/CD](/connect-ci-cd#auto-file-defects).
+
+## Related
+
+- Concept → [Proposed tests](/candidate-tests), [Reference docs](/reference-docs), [Applications](/applications)
+- Workflow → [Connect to CI/CD](/connect-ci-cd)

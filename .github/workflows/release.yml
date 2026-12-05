@@ -1,0 +1,529 @@
+# Release images: build the self-host app image and publish it to
+# GitHub's container registry, for Intel and ARM machines.
+#
+# This is the only workflow that publishes an image anyone outside can
+# install from. Our hosted deploys (deploy.dev.yaml / deploy.prod.yaml)
+# keep building their own image into their private registry, unchanged.
+#
+# What it publishes, for a release tag vX.Y.Z:
+#   ghcr.io/<org>/ottotester:vX.Y.Z   the exact release
+#   ghcr.io/<org>/ottotester:latest   only so the update helper can find
+#                                     the newest release; installs pin
+#                                     the exact tag. It moves only when
+#                                     vX.Y.Z is the newest release tag in
+#                                     the repository, so rebuilding an
+#                                     older release never moves it back.
+#   ghcr.io/<org>/ottotester-embeddings:vX.Y.Z  the built-in embedding
+#                                     model (tools/embeddings/)
+#   ghcr.io/<org>/ottotester-demo:vX.Y.Z  the demo app (tools/demo-app/)
+#                                     Both also move `latest` with the app.
+# The app image carries a copy of the self-host Compose file pinned to that
+# exact release's three images (see the Dockerfile).
+#
+# Release notes: nothing is built for a release with no section on the
+# release notes page, or whose summary is still the draft's placeholder
+# (scripts/release-notes.mjs). Once the images are published, a GitHub
+# release for the tag is published with that summary as its text.
+#
+# How: the app image's Intel and ARM halves are built at the same time, each
+# on its own kind of machine, and pushed without a tag. Once both halves and
+# the two side images are in, the last job joins the halves into one image
+# and tags it. The ARM half used to be built on the Intel machine under
+# emulation, three to five times slower per step, and it held every
+# release to about 30 minutes. A tag therefore never names an app image
+# whose embeddings or demo image is missing. A failed release can leave an
+# untagged half in the registry, which no install can name.
+#
+# Where: <org> is the repository variable IMAGE_ORG, lowercase, and
+# defaults to this repository's owner. Publishing under any other org needs
+# the IMAGE_PUBLISH_TOKEN secret (see the sign-in steps). Images published
+# from a private repository are private until someone makes them public in
+# the package settings, and an install keeps pulling from the org its
+# Compose file names. Each image names the public repository as its source
+# (SOURCE_URL below), so its page on GitHub links there, not to this
+# private repository. GitHub connects an image to that repository only
+# once the repository exists in the same org as the image.
+#
+# When: a manual run names the tag. Run it from that same tag (pick the tag
+# under "Use workflow from", or `gh workflow run release.yml --ref vX.Y.Z
+# -f tag=vX.Y.Z`), so each release is built by the workflow it shipped
+# with: a newer copy builds images an older tag has no files for, and
+# stops before publishing anything. A pushed tag publishes only while the
+# repository variable PUBLISH_IMAGES is 'true', so private storage is not
+# spent on every tag before anyone installs from it. (A tag pushed by
+# another workflow with the built-in token never triggers this one.)
+#
+# A manual run with `publish` unticked builds all the images and runs the
+# embeddings checks, and publishes nothing, to try a change to this
+# workflow on a real tag
+# (`gh workflow run release.yml --ref <branch> -f tag=vX.Y.Z -f publish=false`).
+# It cannot try the steps that need a published image: pushing the app
+# halves, joining and tagging them, and the checks on the result.
+
+name: Release images
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and publish, exactly vX.Y.Z"
+        required: true
+      publish:
+        description: "Publish the images. Untick to build all images and run the embeddings checks without publishing."
+        type: boolean
+        default: true
+
+# One publish at a time, so two releases can't race each other to
+# `latest`. Nothing is canceled: a queued release still publishes.
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+# The public repository, which every image names as its source. GitHub
+# shows it on the image's page, and links the image to it when both are in
+# the same org. Fixed here, not this repository's own address, because this
+# one is private.
+env:
+  SOURCE_URL: https://github.com/ottotester-ai/ottotester
+
+jobs:
+  prepare:
+    name: Prepare ${{ inputs.tag || github.ref_name }}
+    if: github.event_name == 'workflow_dispatch' || vars.PUBLISH_IMAGES == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      publish: ${{ steps.meta.outputs.publish }}
+      image_name: ${{ steps.meta.outputs.image_name }}
+      move_latest: ${{ steps.meta.outputs.move_latest }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+      build_timestamp: ${{ steps.meta.outputs.build_timestamp }}
+      build_number: ${{ steps.meta.outputs.build_number }}
+      build_changes: ${{ steps.meta.outputs.build_changes }}
+
+    steps:
+      - name: Check the tag is an exact release
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::'$TAG' is not an exact release tag (vX.Y.Z). Prereleases are not published."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Check the release notes have this release
+        # The notes are written and merged before a release is tagged, so
+        # the tagged commit must already carry this release's section,
+        # with its summary written. Nothing is built without them.
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: node scripts/release-notes.mjs check "$TAG"
+
+      - name: Check the shipped price list is current
+        # A fresh install prices models from this file until its first
+        # price refresh applies. A stale file means newer models have no
+        # price on day one, so a release refuses to ship one older than
+        # 60 days. The daily automation was retired on purpose; this is the
+        # release-time upkeep that replaced it.
+        run: |
+          set -euo pipefail
+          node -e '
+            const d = JSON.parse(require("fs").readFileSync("apps/server/data/model-prices-seed.json", "utf8"))
+            const ageDays = (Date.now() - Date.parse(d.generatedAt)) / 86400000
+            if (!(ageDays <= 60)) {
+              console.error(`::error::The shipped price list is from ${d.generatedAt}, more than 60 days old. Run "npx tsx src/scripts/refreshPricingSeedFile.ts" in apps/server, commit the result, then release again.`)
+              process.exit(1)
+            }
+            console.log(`Shipped price list is ${Math.floor(ageDays)} days old.`)
+          '
+
+      - name: Work out names and build details
+        # Worked out once, here, so both halves of the app image carry the
+        # same build details, timestamp included.
+        id: meta
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          # A pushed tag has no inputs and always publishes.
+          PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+          IMAGE_ORG: ${{ vars.IMAGE_ORG || github.repository_owner }}
+        run: |
+          set -euo pipefail
+          ORG=$(echo "$IMAGE_ORG" | tr '[:upper:]' '[:lower:]')
+          IMAGE_NAME="ghcr.io/${ORG}/ottotester"
+          # `latest` follows the newest exact release tag, never the one
+          # that happened to build last.
+          NEWEST=$(git tag -l 'v*' | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | sort -V | tail -1)
+          if [ "$TAG" = "$NEWEST" ]; then MOVE_LATEST=true; else MOVE_LATEST=false; fi
+          echo "Newest release tag: ${NEWEST}. Moving latest: ${MOVE_LATEST}. Publishing: ${PUBLISH}."
+          BUILD_CHANGES=$(node scripts/build-metadata.mjs | sed -n 's/^BUILD_CHANGES=//p')
+          {
+            echo "tag=${TAG}"
+            echo "publish=${PUBLISH}"
+            echo "image_name=${IMAGE_NAME}"
+            echo "move_latest=${MOVE_LATEST}"
+            echo "short_sha=$(git rev-parse --short HEAD)"
+            echo "build_timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "build_number=$(git rev-list --count HEAD)"
+            echo "build_changes=${BUILD_CHANGES}"
+          } >> "$GITHUB_OUTPUT"
+
+  side-images:
+    name: Embeddings and demo images
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      PUBLISH: ${{ needs.prepare.outputs.publish }}
+      IMAGE_NAME: ${{ needs.prepare.outputs.image_name }}
+      MOVE_LATEST: ${{ needs.prepare.outputs.move_latest }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+
+      - name: Set up QEMU
+        # The arm64 embeddings image is run under emulation before it is
+        # pushed. It is small, so this costs about two minutes.
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Sign in to the container registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # The built-in token can publish only under this repository's
+          # owner. Publishing under another org needs a token with
+          # write:packages there, stored as the IMAGE_PUBLISH_TOKEN secret.
+          # The image cleanup workflow uses the same secret, and deleting
+          # also needs read:packages and delete:packages on it.
+          password: ${{ secrets.IMAGE_PUBLISH_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Check, then push, the embeddings image
+        # The built-in embedding model, named as the app image plus
+        # -embeddings, with the same tags, for Intel and ARM. Every install
+        # runs it. Before the app image is tagged: if it fails, no tag of
+        # this release names an app image, no `latest` included. check.sh
+        # builds it for each platform and shows it serves with no network
+        # before anything is pushed; the push then reuses those builds.
+        run: |
+          set -euo pipefail
+          if [ ! -f tools/embeddings/check.sh ]; then
+            echo "::error::${TAG} is older than the embeddings image, so this copy of the workflow cannot build it. Nothing was published. Run the release workflow from the tag itself: gh workflow run release.yml --ref ${TAG} -f tag=${TAG}"
+            exit 1
+          fi
+          tools/embeddings/check.sh linux/amd64 linux/arm64
+          if [ "$PUBLISH" != true ]; then echo "Not publishing: the embeddings image was built and checked only."; exit 0; fi
+          TAGS=(-t "${IMAGE_NAME}-embeddings:${TAG}")
+          if [ "$MOVE_LATEST" = true ]; then TAGS+=(-t "${IMAGE_NAME}-embeddings:latest"); fi
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --push \
+            --label "org.opencontainers.image.source=${SOURCE_URL}" \
+            --label "org.opencontainers.image.version=${TAG}" \
+            "${TAGS[@]}" \
+            tools/embeddings
+
+      - name: Check the embeddings image downloads without signing in
+        # GitHub makes a newly published package private, and a public
+        # repository does not change that. An install pulls this image when
+        # it first starts, after the setup questions, so a private one would
+        # fail every install there. Before the app image is tagged, so a
+        # private package stops the release with no tag naming the app.
+        # Skipped in a private repository, whose images are private on purpose.
+        if: github.event.repository.private != true && env.PUBLISH == 'true'
+        env:
+          IMAGE: ${{ needs.prepare.outputs.image_name }}-embeddings:${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # An anonymous token, then the image's manifest with it: what an
+          # install sees, whatever this job is signed in as. For a private
+          # package the registry refuses the token itself.
+          downloads_anonymously() {
+            local ref=${1#ghcr.io/} token
+            token=$(curl -fsS "https://ghcr.io/token?scope=repository:${ref%:*}:pull" | jq -r .token) || return 1
+            curl -fsS -o /dev/null -H "Authorization: Bearer ${token}" \
+              -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+              "https://ghcr.io/v2/${ref%:*}/manifests/${ref##*:}"
+          }
+          if ! downloads_anonymously "$IMAGE"; then
+            echo "::error::${IMAGE} cannot be downloaded without signing in, so every install would fail at its first start. Make the ${IMAGE%:*} package public in its settings on GitHub, then run this release again."
+            exit 1
+          fi
+          echo "${IMAGE} downloads without signing in."
+
+      - name: Build and push the demo app image
+        # The demo application installs run with `./ottotester demo`, named
+        # as the app image plus -demo, with the same tags. Intel only:
+        # OrangeHRM's own image is published for Intel only, so there is no
+        # ARM base to build on; Apple-silicon Macs run it under emulation.
+        # Before the app image is tagged, because the app image's Compose
+        # file names this one: if this build fails, no app image (and no
+        # `latest`) points at a demo image that does not exist.
+        run: |
+          set -euo pipefail
+          OUTPUT=(--output type=cacheonly)
+          if [ "$PUBLISH" = true ]; then
+            OUTPUT=(--push -t "${IMAGE_NAME}-demo:${TAG}")
+            if [ "$MOVE_LATEST" = true ]; then OUTPUT+=(-t "${IMAGE_NAME}-demo:latest"); fi
+          fi
+          docker buildx build \
+            --platform linux/amd64 \
+            "${OUTPUT[@]}" \
+            --label "org.opencontainers.image.source=${SOURCE_URL}" \
+            --label "org.opencontainers.image.version=${TAG}" \
+            --label "org.opencontainers.image.licenses=GPL-3.0-or-later" \
+            tools/demo-app
+
+  app:
+    name: App image (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      # One half failing stops the other: a release needs both.
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      PUBLISH: ${{ needs.prepare.outputs.publish }}
+      IMAGE_NAME: ${{ needs.prepare.outputs.image_name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Sign in to the container registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.IMAGE_PUBLISH_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Build, and push without a tag
+        # BUILD_CHANGES is JSON full of quotes, so it goes through an
+        # environment variable rather than inline, as in deploy.prod.yaml.
+        # Pushed by its fingerprint only: the publish job tags the joined
+        # image once both halves and the side images are in.
+        #
+        # The build cache lives beside the image, one tag per half
+        # (buildcache-amd64, buildcache-arm64), so a step whose inputs did
+        # not change reuses the exact layer the last release pushed, and an
+        # update downloads only what changed. mode=min stores only the
+        # final image's layers, which are public in the image anyway: the
+        # builder stage's layers hold the server's source and stay out. The
+        # image cleanup keeps any tag that isn't a release. A missing or
+        # unreadable cache only makes the build slower, and cache write
+        # errors are ignored; a failed build or push still fails the run.
+        # Only a publishing run writes the cache.
+        env:
+          BUILD_CHANGES: ${{ needs.prepare.outputs.build_changes }}
+          CACHE_REF: ${{ needs.prepare.outputs.image_name }}:buildcache-${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          OUTPUT=(--output type=cacheonly)
+          CACHE=(--cache-from "type=registry,ref=${CACHE_REF}")
+          if [ "$PUBLISH" = true ]; then
+            OUTPUT=(--output "type=image,name=${IMAGE_NAME},push-by-digest=true,name-canonical=true,push=true")
+            CACHE+=(--cache-to "type=registry,ref=${CACHE_REF},mode=min,image-manifest=true,oci-mediatypes=true,ignore-error=true")
+          fi
+          docker buildx build \
+            --platform ${{ matrix.platform }} \
+            "${OUTPUT[@]}" \
+            "${CACHE[@]}" \
+            --metadata-file /tmp/build-metadata.json \
+            --build-arg "BUILD_VERSION=${TAG}" \
+            --build-arg "BUILD_GIT_SHA=${{ needs.prepare.outputs.short_sha }}" \
+            --build-arg "BUILD_TIMESTAMP=${{ needs.prepare.outputs.build_timestamp }}" \
+            --build-arg "BUILD_NUMBER=${{ needs.prepare.outputs.build_number }}" \
+            --build-arg "BUILD_CHANGES=$BUILD_CHANGES" \
+            --build-arg "IMAGE_NAME=${IMAGE_NAME}" \
+            --build-arg "IMAGE_TAG=${TAG}" \
+            --label "org.opencontainers.image.source=${SOURCE_URL}" \
+            --label "org.opencontainers.image.version=${TAG}" \
+            --label "org.opencontainers.image.licenses=BUSL-1.1" \
+            -f apps/server/Dockerfile \
+            .
+          if [ "$PUBLISH" != true ]; then echo "Not publishing: the ${{ matrix.arch }} half was built only."; exit 0; fi
+          digest=$(jq -r '."containerimage.digest"' /tmp/build-metadata.json)
+          [[ "$digest" == sha256:* ]] || { echo "::error::The build gave no image fingerprint: ${digest}"; exit 1; }
+          echo "Pushed the ${{ matrix.arch }} half as ${IMAGE_NAME}@${digest}"
+          mkdir -p /tmp/digests
+          touch "/tmp/digests/${digest#sha256:}"
+
+      - name: Show free disk space
+        # One half needs about 6 GB at its peak, measured with the image
+        # exported and compressed as a release does. The Intel machine starts
+        # with about 15 GB free and the ARM one with about 34 GB, so
+        # neither frees space first. That was needed only when one machine
+        # built both halves. Printed on the run's summary page, even when
+        # the build fails, so a shrinking margin shows on every release
+        # before it runs out.
+        if: always()
+        run: |
+          df -h /
+          free=$(df -h --output=avail / | tail -1 | tr -d ' ')
+          echo "${{ matrix.arch }} half: ${free} free on the build machine after the build" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hand the fingerprint to the publish job
+        if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-digest-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    # A plain name: a skipped job shows its name unfilled.
+    name: Join and tag the app image
+    needs: [prepare, side-images, app]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      IMAGE_NAME: ${{ needs.prepare.outputs.image_name }}
+      MOVE_LATEST: ${{ needs.prepare.outputs.move_latest }}
+
+    steps:
+      - name: Collect both halves' fingerprints
+        uses: actions/download-artifact@v8
+        with:
+          pattern: app-digest-*
+          path: /tmp/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Sign in to the container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.IMAGE_PUBLISH_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Join the halves and tag the app image
+        # Last of the three images to get a tag, because its Compose file
+        # names the other two.
+        run: |
+          set -euo pipefail
+          cd /tmp/digests
+          count=$(find . -type f | wc -l)
+          [ "$count" -eq 2 ] || { echo "::error::Expected the Intel and ARM halves, found ${count}."; exit 1; }
+          TAGS=(-t "${IMAGE_NAME}:${TAG}")
+          if [ "$MOVE_LATEST" = true ]; then TAGS+=(-t "${IMAGE_NAME}:latest"); fi
+          # shellcheck disable=SC2046
+          docker buildx imagetools create "${TAGS[@]}" $(printf "${IMAGE_NAME}@sha256:%s " *)
+
+      - name: Check the published image carries its pinned Compose file
+        run: |
+          set -euo pipefail
+          compose=$(docker run --rm --entrypoint cat "${IMAGE_NAME}:${TAG}" /app/compose/docker-compose.yml)
+          echo "$compose" | grep -F "image: ${IMAGE_NAME}:${TAG}"
+          echo "$compose" | grep -F "image: ${IMAGE_NAME}-demo:${TAG}"
+          echo "$compose" | grep -F "image: ${IMAGE_NAME}-embeddings:${TAG}"
+          # The app and the embedding model are published for both kinds of
+          # machine.
+          for IMAGE in "${IMAGE_NAME}:${TAG}" "${IMAGE_NAME}-embeddings:${TAG}"; do
+            platforms=$(docker buildx imagetools inspect "$IMAGE")
+            echo "$platforms" | grep -F "linux/amd64"
+            echo "$platforms" | grep -F "linux/arm64"
+          done
+
+      - name: Check the app and demo images download without signing in
+        # As for the embeddings image: a new package is private until
+        # someone makes it public. A private app image fails every install
+        # at its first download, and a private demo image fails
+        # `./ottotester demo`. Skipped in a private repository.
+        if: github.event.repository.private != true
+        run: |
+          set -euo pipefail
+          # The same check as for the embeddings image.
+          downloads_anonymously() {
+            local ref=${1#ghcr.io/} token
+            token=$(curl -fsS "https://ghcr.io/token?scope=repository:${ref%:*}:pull" | jq -r .token) || return 1
+            curl -fsS -o /dev/null -H "Authorization: Bearer ${token}" \
+              -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+              "https://ghcr.io/v2/${ref%:*}/manifests/${ref##*:}"
+          }
+          failed=0
+          for IMAGE in "${IMAGE_NAME}:${TAG}" "${IMAGE_NAME}-demo:${TAG}"; do
+            if downloads_anonymously "$IMAGE"; then
+              echo "${IMAGE} downloads without signing in."
+            else
+              echo "::error::${IMAGE} cannot be downloaded without signing in. Make the ${IMAGE%:*} package public in its settings on GitHub."
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  github-release:
+    name: Publish the GitHub release
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    # Writing a release needs more than the read access the rest of this
+    # workflow has.
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      MOVE_LATEST: ${{ needs.prepare.outputs.move_latest }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+
+      - name: Publish the release with its summary
+        # The release's text is the summary sentence from the release
+        # notes. In the public repository this is what each install reads
+        # to tell its admins a newer release is out. Only after the images
+        # are published, so a release never names images that are not
+        # there. Re-running updates the text rather than failing, and
+        # publishes a release someone left as a draft or a prerelease,
+        # since installs read only published, final releases. It is
+        # marked newest only when `latest` moved to it.
+        run: |
+          set -euo pipefail
+          node scripts/release-notes.mjs summary "$TAG" > release-summary.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file release-summary.txt --draft=false --prerelease=false --latest="$MOVE_LATEST"
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file release-summary.txt --verify-tag --latest="$MOVE_LATEST"
+          fi

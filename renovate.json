@@ -1,0 +1,212 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":separateMajorReleases",
+    ":dependencyDashboard",
+    ":maintainLockFilesWeekly",
+    "group:monorepos",
+    "group:recommended"
+  ],
+  "timezone": "America/Los_Angeles",
+  "schedule": ["before 4am on Monday"],
+  "description": [
+    "Every open dependency PR reruns the whole CI suite each time Renovate rebases it, and a lockfile conflict from any merge rebases all of them. With no limit, fifty open PRs did that dozens of times a week. So at most 3 are open at once, and every minor and patch update arrives in one weekly PR (the last package rule), which needs one CI run and can't conflict with a sibling.",
+    "Grouping, not a ration, keeps the backlog from building up. An earlier limit of 3 PRs a week, each holding one package, left 84 updates queued and an auth library 27 releases behind. One grouped PR carries every pending minor and patch update at once.",
+    "Major updates wait for approval on the dependency dashboard, then get their own PR. Security bumps are never limited: vulnerabilityAlerts runs at any time and creates immediately.",
+    "Renovate proposes only versions at least a day old, because pnpm refuses to install anything newer (its minimumReleaseAge default). A weekly batch built hours after a release otherwise fails at install in every CI job. internalChecksFilter strict keeps a too-new version out of the PR until it is old enough."
+  ],
+  "minimumReleaseAge": "1 day",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 0,
+  "rangeStrategy": "bump",
+  "rebaseWhen": "conflicted",
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "Renovate Dependency Dashboard",
+  "commitMessagePrefix": "chore(deps):",
+  "commitMessageAction": "bump",
+  "commitMessageTopic": "{{depName}}",
+  "commitMessageExtra": "to {{newVersion}}",
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "prBodyTemplate": "{{{header}}}\n\n{{{table}}}\n\n{{{notes}}}\n\n{{{changelogs}}}\n\n{{{configDescription}}}\n\n{{{controls}}}\n\n{{{footer}}}",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 4am on Monday"],
+    "commitMessageAction": "refresh",
+    "commitMessageTopic": "pnpm-lock.yaml"
+  },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security", "renovate"],
+    "schedule": ["at any time"],
+    "prCreation": "immediate"
+  },
+  "osvVulnerabilityAlerts": true,
+  "labels": ["renovate", "dependencies"],
+  "packageRules": [
+    {
+      "description": "All Playwright packages release in lockstep — bump together. playwright-core is named too, because the root pnpm overrides pin it beside playwright, and the two at different versions break the HTML report.",
+      "matchPackageNames": [
+        "playwright",
+        "playwright-core",
+        "@playwright/test",
+        "@playwright/mcp"
+      ],
+      "groupName": "Playwright",
+      "commitMessageTopic": "Playwright"
+    },
+    {
+      "description": "OpenTelemetry SDK packages release together; group to keep API/SDK/exporter aligned.",
+      "matchPackageNames": ["@opentelemetry/**"],
+      "groupName": "OpenTelemetry",
+      "commitMessageTopic": "OpenTelemetry"
+    },
+    {
+      "description": "Arize OpenInference packages — vendor-grouped semantic conventions + Vercel integration.",
+      "matchPackageNames": ["@arizeai/**"],
+      "groupName": "Arize OpenInference",
+      "commitMessageTopic": "Arize OpenInference"
+    },
+    {
+      "description": "Vercel AI SDK + provider adapters version-lock around the AI SDK core.",
+      "matchPackageNames": [
+        "ai",
+        "@ai-sdk/**",
+        "@openrouter/ai-sdk-provider",
+        "openai"
+      ],
+      "groupName": "AI SDK",
+      "commitMessageTopic": "AI SDK"
+    },
+    {
+      "description": "React + React DOM + @types/react* share a major version line.",
+      "matchPackageNames": [
+        "react",
+        "react-dom",
+        "@types/react",
+        "@types/react-dom"
+      ],
+      "groupName": "React",
+      "commitMessageTopic": "React"
+    },
+    {
+      "description": "Better Auth core + first-party plugins.",
+      "matchPackageNames": ["better-auth", "@better-auth/**"],
+      "groupName": "Better Auth",
+      "commitMessageTopic": "Better Auth"
+    },
+    {
+      "description": "AWS SDK v3 client packages are a single monorepo, released as a unit.",
+      "matchPackageNames": ["@aws-sdk/**"],
+      "groupName": "AWS SDK v3",
+      "commitMessageTopic": "AWS SDK v3"
+    },
+    {
+      "description": "TanStack packages — same vendor, generally bumped together.",
+      "matchPackageNames": ["@tanstack/**"],
+      "groupName": "TanStack",
+      "commitMessageTopic": "TanStack"
+    },
+    {
+      "description": "dnd-kit monorepo — core/sortable/utilities release together.",
+      "matchPackageNames": ["@dnd-kit/**"],
+      "groupName": "dnd-kit",
+      "commitMessageTopic": "dnd-kit"
+    },
+    {
+      "description": "Testing Library family (DOM/React/user-event/jest-dom).",
+      "matchPackageNames": ["@testing-library/**"],
+      "groupName": "Testing Library",
+      "commitMessageTopic": "Testing Library"
+    },
+    {
+      "description": "React Email — components + render ship together.",
+      "matchPackageNames": ["@react-email/**"],
+      "groupName": "React Email",
+      "commitMessageTopic": "React Email"
+    },
+    {
+      "description": "Vite + Vitest + plugin-react + DOM emulators travel together.",
+      "matchPackageNames": [
+        "vite",
+        "vitest",
+        "@vitejs/**",
+        "jsdom",
+        "happy-dom"
+      ],
+      "groupName": "Vite / Vitest",
+      "commitMessageTopic": "Vite / Vitest"
+    },
+    {
+      "description": "Astro + Starlight + sharp travel together for the docs and marketing sites.",
+      "matchPackageNames": [
+        "astro",
+        "@astrojs/**",
+        "sharp"
+      ],
+      "groupName": "Astro",
+      "commitMessageTopic": "Astro"
+    },
+    {
+      "description": "Tailwind v4 split packages release as a unit.",
+      "matchPackageNames": [
+        "tailwindcss",
+        "@tailwindcss/**",
+        "postcss",
+        "tailwind-merge"
+      ],
+      "groupName": "Tailwind",
+      "commitMessageTopic": "Tailwind"
+    },
+    {
+      "description": "ECharts + the React binding are usually bumped together.",
+      "matchPackageNames": ["echarts", "echarts-for-react"],
+      "groupName": "ECharts",
+      "commitMessageTopic": "ECharts"
+    },
+    {
+      "description": "Monaco editor + the React binding pair up.",
+      "matchPackageNames": ["monaco-editor", "@monaco-editor/react"],
+      "groupName": "Monaco editor",
+      "commitMessageTopic": "Monaco editor"
+    },
+    {
+      "description": "TypeScript + tsx are used across every workspace; group their non-major bumps.",
+      "matchPackageNames": ["typescript", "tsx"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "TypeScript tooling",
+      "commitMessageTopic": "TypeScript tooling"
+    },
+    {
+      "description": "All other @types/* packages — purely type-only, safe to batch.",
+      "matchPackageNames": ["@types/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "type definitions",
+      "commitMessageTopic": "type definitions"
+    },
+    {
+      "description": "Majors wait for approval on the dependency dashboard, then get their own PR. Read the upstream changelog before approving and before merging.",
+      "matchUpdateTypes": ["major"],
+      "labels": ["renovate", "dependencies", "major-bump"],
+      "minimumReleaseAge": "3 days",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Pin pnpm itself — the packageManager field is load-bearing for CI.",
+      "matchDepTypes": ["packageManager"],
+      "matchPackageNames": ["pnpm"],
+      "rangeStrategy": "pin"
+    },
+    {
+      "description": "Every minor, patch and Docker digest update in one weekly PR. After the family groups on purpose: a later rule wins, so this replaces them for these updates, and they keep grouping only majors. Nothing is held back today. To hold a package back, give this rule a matchPackageNames list naming it with a leading `!` (a list of only `!` names matches every other package; Renovate refuses a `*` beside other names), and add a rule after this one that names it without the `!` and sets dependencyDashboardApproval. A script test keeps the two lists equal. If the weekly PR fails, fix it on its branch, or hold back the package that broke and file an issue for it.",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "all non-major dependencies",
+      "groupSlug": "all-minor-patch",
+      "commitMessageTopic": "all non-major dependencies"
+    }
+  ]
+}

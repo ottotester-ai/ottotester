@@ -1,0 +1,445 @@
+name: CI
+
+# Runs typecheck and the test suite on every PR targeting main, limited to
+# the jobs the PR's changes can affect. Reports status — does NOT block merge.
+#
+# A DRAFT PR runs nothing. Every job below is guarded on
+# `draft == false`, so review can happen — Codex triggers on `opened`, which
+# fires for drafts — and the matrix runs once, when the author marks the PR
+# ready. That is why `ready_for_review` is in the trigger list: without it the
+# guard would skip every job while the PR is a draft and NO event would ever
+# arrive to run them, so the PR would reach merge with no checks at all rather
+# than with failing ones. The event and the guard only work together.
+#
+# The first job, `changes`, lists the PR's changed files and decides which
+# test jobs to run (scripts/ci-affected-jobs.mjs says how). A change to the
+# server alone skips the frontend shards, a change to the frontend alone
+# skips the server shards, and anything outside the few areas it knows runs
+# everything. The few server tests that read files outside the server run on
+# their own when the server shards are skipped. A job skipped this way
+# reports as skipped, not failed.
+#
+# `CI result` is the one check that says whether the run passed: it fails
+# when any job that checks the code failed or was canceled, and treats a
+# skipped job as fine. To
+# make CI a hard gate, add a `required_status_checks` rule to the "PR Review"
+# repository ruleset naming `CI result` alone. Don't name the shards: a
+# matrix job skipped by its `if` reports one check with its matrix value
+# unfilled, so a rule waiting on `Server tests (shard 1/4)` would wait forever
+# on a frontend-only PR. Nor `Test results`, which only renders the others'
+# JUnit into a readable summary, carries `fail-on-error: false`, and has
+# failed for reasons as unrelated as an Actions billing limit denying it a
+# runner.
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
+    # No paths-ignore. A Markdown-only or docs-only PR used to run nothing,
+    # but server tests read the README and CONTRIBUTING, so such a PR could
+    # break one unseen. Now it runs only the cheap jobs: `changes` sorts it.
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Only a run that will DO something may cancel one already going. A run for
+  # a draft skips every job, and letting it cancel is how a ready PR ends up
+  # with no checks at all: marking ready starts a real run, a `synchronize`
+  # from a push a second earlier arrives just after it, cancels it, then skips
+  # itself because `draft` on that event reflects the PR state when the push
+  # happened. Seen once: eleven canceled jobs and nothing to replace
+  # them. Draft-skipping runs are nearly free, so there is nothing to save by
+  # letting them pre-empt anything.
+  cancel-in-progress: ${{ github.event.pull_request.draft == false }}
+
+jobs:
+  # ---------------------------------------------------------------------
+  # CI was 12-13 minutes, and 82% of it was the test step. Inside
+  # that step neither suite was slow because of its tests: the server spent
+  # 410s importing modules against 81s of actual execution, and the frontend
+  # spent 228s building jsdom environments. Sharding does not make either
+  # cheaper, it spreads them across runners, which is what the wall clock
+  # cares about. Typecheck moved off the critical path at the same time.
+  #
+  # The suites are invoked through `pnpm --filter ... exec vitest` rather
+  # than through turbo, DELIBERATELY. Turbo's `test` task declares no `env`,
+  # so a shard index arriving through the environment would not be part of
+  # its hash: turbo would treat shard 2 as the same task as shard 1 and hand
+  # back its cached pass. Three quarters of the suite would not run and CI
+  # would be green. Declaring the vars in `turbo.json` would also work and
+  # is rejected — it is correct only while someone remembers, and the
+  # failure is silent. Bypassing turbo removes the hazard by construction.
+  # Turbo still serves typecheck and build, where no shard identity exists.
+  # ---------------------------------------------------------------------
+
+  # Decides which jobs below run. Reads the PR's changed files through the
+  # API rather than git, so it needs no history, and checks out only what the
+  # script reads: itself, and the server tests it scans for reads outside the
+  # server. Any failure to list the files runs every job.
+  changes:
+    name: Find affected jobs
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      typecheck: ${{ steps.affected.outputs.typecheck }}
+      server: ${{ steps.affected.outputs.server }}
+      frontend: ${{ steps.affected.outputs.frontend }}
+      server_tests_reading_outside: ${{ steps.affected.outputs.server_tests_reading_outside }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            apps/server/src
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: List changed files and pick jobs
+        id: affected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          EXPECTED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -uo pipefail
+          # One line per file: its path, then a tab and its old path if renamed.
+          if gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+              --jq '.[] | .filename + (if .previous_filename then "\t" + .previous_filename else "" end)' \
+              > "$RUNNER_TEMP/changed.txt"; then
+            node scripts/ci-affected-jobs.mjs --expect "$EXPECTED" < "$RUNNER_TEMP/changed.txt" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/ci-affected-jobs.mjs --all >> "$GITHUB_OUTPUT"
+          fi
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    needs: changes
+    if: github.event.pull_request.draft == false && needs.changes.outputs.typecheck == 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          # The exact Node version is in `.nvmrc`, which every workflow
+          # and Cloudflare Pages read, so it is set in one place. It must
+          # meet `engines.node` in the root package.json; a script test
+          # checks that. A loose version here such as `24.22` let a
+          # runner use a cached 24.22.0 below the 24.22.1 floor.
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The ONLY job that touches the turbo cache. Keeping it to one job
+      # avoids matrix write contention — GitHub cache entries are immutable,
+      # so several jobs saving one key is wasted work at best.
+      - name: Restore turbo cache
+        uses: actions/cache@v6
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      - name: Typecheck
+        run: pnpm exec turbo run typecheck
+        env:
+          # The server's typecheck needs about 2.5 GB, which is past Node's
+          # default memory limit on this runner: it died with "JavaScript heap
+          # out of memory" once mongoose 9.11's heavier types landed. 4 GB
+          # leaves room while turbo runs the other packages beside it.
+          NODE_OPTIONS: --max-old-space-size=4096
+
+      # Enforces the "parseStateId is the sole
+      # splitter" invariant. The future migration from a single
+      # `entity:state` string to denormalized `stateEntity` +
+      # `stateName` fields is a one-file change ONLY because nothing
+      # else in the repo splits stateId ad hoc. Cheap node script,
+      # cross-platform. See scripts/check-stateid-discipline.mjs.
+      - name: stateId discipline gate
+        run: pnpm check:stateid
+
+      # docs/PERMISSIONS.md says it matches the permission matrices.
+      # Regenerate it and fail on any difference, so a matrix change that
+      # skipped `pnpm --filter @ottotester/permissions docs` can't merge.
+      - name: Permissions doc is current
+        run: pnpm --filter @ottotester/permissions run docs:check
+
+  test-server:
+    name: Server tests (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    needs: changes
+    if: github.event.pull_request.draft == false && needs.changes.outputs.server == 'true'
+    strategy:
+      # One red shard must not cancel the others — a full picture of what
+      # failed is worth more than the runner minutes saved.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    # Mongo service exposes 27018 on the runner so the integration tests'
+    # default URI (mongodb://localhost:27018/...) just works. Each matrix
+    # job gets its OWN service container, so shards cannot collide on
+    # database names even though the suite uses fixed `ottotester-*` names.
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27018:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })' --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The two projects are reported separately.
+      # `--shard` divides by FILE COUNT, not by time, and the integration
+      # project runs its files serially against one shared mongoose
+      # connection. A shard that draws several slow integration files is
+      # the expected way for this to go lopsided, and splitting the report
+      # is what makes that visible instead of just "shard 3 is slow".
+      # S3-compatible storage for the artifact round-trip, now SeaweedFS
+      # rather than MinIO. MinIO locked its community distribution behind
+      # authentication we have no credentials for: the container images are
+      # gated on both registries we can reach (Docker Hub since ~2026-09-12,
+      # then the quay.io digest returning "unauthorized"), and the server binary
+      # at dl.min.io now returns 410 Gone. SeaweedFS is Apache-2.0, a real S3
+      # server, and (unlike MinIO) not gated, so it pulls anonymously from
+      # Docker Hub. Storage stays MANDATORY and the round-trip tests run against
+      # the genuine article (the test refuses to skip in CI by design: a skipped
+      # round-trip proves nothing). Pinned by digest (the amd64 image for the
+      # runner) so a mutable tag cannot cause a supply surprise. The s3 config
+      # names the one identity the engine authenticates as, matching the
+      # credentials the test sends.
+      - name: Start S3-compatible storage
+        run: |
+          set -euo pipefail
+          echo '{"identities":[{"name":"ottotester","credentials":[{"accessKey":"ottotester","secretKey":"ottotester-local-only"}],"actions":["Admin"]}]}' > "$RUNNER_TEMP/s3.json"
+          docker run -d --name seaweedfs -p 9000:9000 \
+            -v "$RUNNER_TEMP/s3.json:/s3.json:ro" \
+            chrislusf/seaweedfs@sha256:aba492e2a4e4c90bff795745e8e660affa1f09e7650f5981bd7bccd1a06cd931 \
+            server -s3 -s3.port=9000 -s3.config=/s3.json
+          # Readiness: any HTTP answer on the S3 port means the gateway is up.
+          # `curl` without -f returns 0 on the 403 an unsigned root request gets
+          # from a configured server too; only a refused connection (still
+          # starting) retries. A short settle lets the filer and volume finish.
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null "http://localhost:9000/"; then echo 'storage ready'; sleep 2; exit 0; fi
+            sleep 1
+          done
+          echo 'storage did not become ready' >&2; docker logs seaweedfs; exit 1
+
+      # A test mail server for the email helper's real-run test
+      # (mailHelper.greenmail.realRun.test.ts): a page sends a reset email
+      # over SMTP and the spec reads it back over IMAP. GreenMail is
+      # Apache-2.0 and pulls anonymously; pinned by digest like the storage
+      # above. One mailbox, casey@acme.test, signs in with its full address.
+      # sieve.ignore.detail files casey+tag@ mail in casey's mailbox, as
+      # Gmail does; without it each +tag address gets a mailbox of its own.
+      # Bound to localhost only. The test refuses to skip in CI, so a mail
+      # server that didn't start fails it rather than passing quietly.
+      - name: Start a test mail server
+        run: |
+          set -euo pipefail
+          docker run -d --name greenmail -p 127.0.0.1:3025:3025 -p 127.0.0.1:3143:3143 \
+            -e "GREENMAIL_OPTS=-Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=casey:right-password@acme.test -Dgreenmail.users.login=email -Dgreenmail.sieve.ignore.detail=true" \
+            greenmail/standalone@sha256:309ba544ea482e5d4265d09921cdab07c8dad2cc4481d715c9b8ff5d3f0a149f
+          for i in $(seq 1 60); do
+            if (echo > /dev/tcp/127.0.0.1/3025) 2>/dev/null && (echo > /dev/tcp/127.0.0.1/3143) 2>/dev/null; then echo 'mail server ready'; exit 0; fi
+            sleep 1
+          done
+          echo 'mail server did not become ready' >&2; docker logs greenmail; exit 1
+
+      # The reference-doc link reader's browser fallback is tested against
+      # real headless Chromium (renderPage.test.ts). Only the headless
+      # shell is needed; that test fails rather than skips in CI, so a
+      # missing browser can't pass quietly.
+      - name: Install headless Chromium for the link reader tests
+        run: pnpm --filter @ottotester/server exec playwright install --with-deps --only-shell chromium
+
+      - name: Server unit tests
+        run: pnpm --filter @ottotester/server exec vitest run --project=unit --shard=${{ matrix.shard }}/4 --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=junit-server-unit.xml
+
+      - name: Server integration tests
+        run: pnpm --filter @ottotester/server exec vitest run --project=integration --shard=${{ matrix.shard }}/4 --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=junit-server-integration.xml
+
+      # JUnit XML feeds the aggregated "Test results" check (see the
+      # publish-test-results job). `if: always()` so a failing shard still
+      # uploads its report — failures are exactly what you want to see.
+      - name: Upload JUnit (server)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-server-${{ matrix.shard }}
+          path: apps/server/junit-server-*.xml
+          if-no-files-found: error
+
+  test-frontend:
+    name: Frontend tests (shard ${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    needs: changes
+    if: github.event.pull_request.draft == false && needs.changes.outputs.frontend == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Two shards, not four: the frontend suite is smaller than the
+        # server's, and past some point the ~55s of per-shard setup costs
+        # more than the split saves.
+        shard: [1, 2]
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Frontend tests
+        run: pnpm --filter @ottotester/frontend exec vitest run --shard=${{ matrix.shard }}/2 --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=junit-frontend.xml
+
+      - name: Upload JUnit (frontend)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-frontend-${{ matrix.shard }}
+          path: apps/frontend/junit-frontend.xml
+          if-no-files-found: error
+
+  test-misc:
+    name: Other package + script tests
+    runs-on: ubuntu-latest
+    # Always runs once `changes` has: it is about two minutes, and its script
+    # tests read server files, `.env.example` and the compose files. It waits
+    # for `changes` only for the list of server tests to run on their own.
+    needs: changes
+    if: github.event.pull_request.draft == false
+
+    # NOT a matrix, deliberately. These are seconds, not minutes, and
+    # sharding them would only multiply setup cost.
+    #
+    # `test:scripts` is the trap this job exists to close: it runs the
+    # node:test suite under `scripts/`, which lives outside every pnpm
+    # workspace and so is invisible to turbo. The old single `test` job
+    # invoked the root `pnpm test` (`turbo run test && pnpm test:scripts`)
+    # to pick it up. Splitting the suites means naming it explicitly, or it
+    # is silently dropped — which looks identical to a green run.
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Package tests (bakeoff-cli, eval-harness, mcp-server, permissions)
+        run: pnpm --filter @ottotester/bakeoff-cli --filter @ottotester/eval-harness --filter @ottotester/mcp-server --filter @ottotester/permissions run test
+
+      - name: Script tests
+        run: pnpm test:scripts
+
+      # Screen text and server error messages never cite a design record,
+      # a slice, a follow-up, an issue number or a source path. Comments are
+      # skipped. Here, not under Typecheck, because this job also runs when
+      # only the checker changes. See scripts/check-ui-internal-refs.mjs.
+      - name: Screen text names no internal references
+        run: pnpm check:ui-refs
+
+      # A few server tests read files outside the server: a mirror of the
+      # audit catalog in the frontend, guards that scan both apps' source,
+      # and checks on the README, CONTRIBUTING, `.env.example` and a script.
+      # When something outside the server changed and the server shards are
+      # skipped, those tests run here on their own, so the change can't break
+      # them unseen. `changes` finds them by scanning, so a new one is picked
+      # up without editing this file.
+      # The names come from the PR's own files, so they reach the shell
+      # through the environment, split into separate arguments, never pasted
+      # into the script. The classifier lists only plain `src/...test.ts`
+      # paths, and sends a test with any other name to the server shards.
+      - name: Server tests that read outside the server
+        if: needs.changes.outputs.server_tests_reading_outside != ''
+        env:
+          TESTS: ${{ needs.changes.outputs.server_tests_reading_outside }}
+        run: |
+          read -ra tests <<< "$TESTS"
+          pnpm --filter @ottotester/server exec vitest run --project=unit "${tests[@]}"
+
+  publish-test-results:
+    name: Test results
+    runs-on: ubuntu-latest
+    # Aggregate every shard's JUnit into ONE readable check. `if: always()`
+    # so it runs even when a test job failed — the summary is most useful
+    # exactly then. Covers the vitest suites (server + frontend); the misc
+    # node:test scripts don't emit JUnit and report via their own job.
+    needs: [test-server, test-frontend]
+    # `always()` so the summary still renders when a test job failed, which
+    # is when it is most useful. The draft guard is ANDed, not replacing it.
+    # It runs only when a test matrix ran, since there is nothing to render
+    # when both were skipped for an unaffected change.
+    # Not on a fork's pull request, whose token can't write a check.
+    if: >-
+      always() && github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (needs.test-server.result != 'skipped' || needs.test-frontend.result != 'skipped')
+    permissions:
+      checks: write
+      contents: read
+    steps:
+      # dorny/test-reporter runs `git ls-files` to resolve test-file paths,
+      # so the repo must be checked out even though this job only reads XML.
+      - uses: actions/checkout@v7
+
+      # No merge-multiple: keep each shard's artifact in its own subdir so
+      # (a) same-named files across shards (junit-server-unit.xml, …) don't
+      # collide, and (b) the reporter's `**/*.xml` glob matches (it needs a
+      # directory level; a flat top-level dump doesn't match).
+      - name: Download JUnit reports
+        uses: actions/download-artifact@v8
+        with:
+          path: junit-reports
+          pattern: junit-*
+
+      - name: Publish test results
+        uses: dorny/test-reporter@v3
+        with:
+          name: Test results
+          path: 'junit-reports/**/*.xml'
+          reporter: java-junit
+          fail-on-error: false
+
+  # The one check to read, or to require in the ruleset. Passes when every
+  # job that checks the code passed or was skipped as unaffected; fails when
+  # any failed or was canceled, including `changes` itself, whose failure
+  # skips the rest. `Test results` is left out on purpose: it only renders
+  # the shards' JUnit, and it has failed for reasons that say nothing about
+  # the code, such as a billing limit denying it a runner.
+  ci-result:
+    name: CI result
+    runs-on: ubuntu-latest
+    needs: [changes, typecheck, test-server, test-frontend, test-misc]
+    if: always() && github.event.pull_request.draft == false
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null

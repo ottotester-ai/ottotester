@@ -1,0 +1,55 @@
+name: Embeddings image smoke
+
+# Proves the embeddings image (tools/embeddings/) builds and serves
+# 384-number vectors on BOTH architectures it claims to support, with no
+# network, so the model really is inside it. An earlier image shipped for
+# amd64 only (and, worse, as a GPU build that exited on CPU machines), so "it
+# runs on arm64" is the exact claim worth a runtime check rather than trusting
+# the manifest.
+#
+# The work is tools/embeddings/check.sh, which the release workflow also runs
+# before it pushes the image, so a pull request and a release test it the
+# same way.
+#
+# Runs only when the image or the files that run it change: it builds an image
+# and loads a model, too heavy for every PR. amd64 runs natively on the
+# runner. arm64 runs under QEMU emulation (the runner is amd64), which executes
+# the arm64 binary and proves it starts and serves -- not native speed, but far
+# stronger than inspecting the manifest. A native-hardware arm64 run is the
+# only thing this does not cover, and would need an arm64 runner the private
+# repo lacks.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - tools/embeddings/**
+      - docker-compose.yml
+      - docker-compose.dev.yml
+      - .github/workflows/embeddings-smoke.yml
+
+concurrency:
+  group: embeddings-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Embeddings image smoke (amd64 + arm64)
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Enable arm64 emulation
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build, then serve with no network, on each arch
+        run: tools/embeddings/check.sh linux/amd64 linux/arm64

@@ -1,0 +1,109 @@
+# Dev image for the backend in monorepo mode.
+#
+# Build context is the repo root (./) so we can see workspace files;
+# workdir for the running process is /app/apps/server. Source is
+# mounted via volume on the apps/server/src path.
+
+FROM node:26.13.1-slim
+
+# git binary — required at runtime for the per-app source repo plumbing.
+# simple-git shells out for `git worktree` operations.
+# tini: the container's first process (see ENTRYPOINT below).
+# iptables: the firewall rule that keeps a team's test code away from the
+# databases and the cloud metadata addresses (`testUser.ts`).
+RUN apt-get update && apt-get install -y --no-install-recommends git iptables tini \
+  && rm -rf /var/lib/apt/lists/*
+
+# Each run's test code runs as a user id of its own, as in
+# apps/server/Dockerfile. The browsers go in a shared folder those ids can
+# read.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# Live runs' working folders, outside the state folder (`getLiveRunsRoot`).
+# A fixed path, so a deployment mounts a disk with room here; unmounted, it
+# is the container's own layer. Outside an image it falls back to the
+# machine's temp folder.
+ENV RUN_CHECKOUT_DIR=/run-checkouts
+
+# Playwright system deps (cached in image layer). Firefox and webkit are
+# here too so replay templates can pick any engine; dev container needs
+# the same surface as prod (apps/server/Dockerfile).
+RUN npx playwright install-deps chromium firefox webkit
+
+WORKDIR /app
+
+# Copy workspace topology + lockfile so pnpm sees the full monorepo
+# context. We copy package.json files for every package in the workspace
+# even if we filter the install — pnpm needs them to resolve workspace
+# protocol deps.
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+# The pnpm that `packageManager` in package.json names, from npm: Node
+# stopped shipping Corepack in version 25. Read here rather than written
+# out, so a pnpm update in package.json reaches every stage.
+RUN npm install -g "$(node -p "require('./package.json').packageManager.split('+')[0]")"
+COPY packages/shared-config/package.json ./packages/shared-config/
+COPY packages/shared-config/tsconfig.base.json ./packages/shared-config/
+COPY packages/shared-types/package.json ./packages/shared-types/
+COPY packages/permissions/package.json ./packages/permissions/
+COPY packages/mcp-server/package.json ./packages/mcp-server/
+COPY apps/server/package.json ./apps/server/
+# tsconfig.json baked into the image so tsx's `paths` resolution works
+# even without the dev volume mount (the layered architecture relies on
+# @server/* aliases). Volume in docker-compose.dev.yml overrides this for
+# HMR.
+COPY apps/server/tsconfig.json ./apps/server/
+
+# Install dependencies for the server slice of the workspace, including
+# its workspace-protocol deps (shared-types, shared-config, permissions).
+# --frozen locks to pnpm-lock.yaml.
+RUN pnpm install --frozen-lockfile --filter @ottotester/server...
+
+# Copy workspace-package source for packages whose runtime exports the
+# server actually imports.
+#
+# @ottotester/permissions exports runtime values (PERMISSIONS matrix,
+# hasPermission, etc.) that the server resolves at module load.
+#
+# @ottotester/shared-types was types-only until the server began importing
+# `SHIPPED_DEFAULT_TIMEOUTS_MS` from it — a runtime value. The comment here
+# still claimed "types-only, so its src/ doesn't need to be in the image", and
+# the container stopped booting: `ERR_MODULE_NOT_FOUND` on
+# /app/packages/shared-types/src/index.ts, because the symlink resolved to a
+# directory containing only package.json.
+#
+# The rule this encodes, since the previous premise expired silently: a
+# workspace package the server imports needs its src here the moment ANY import
+# of it stops being `import type`. Nothing enforces that at build time — the
+# image builds fine and fails at boot — so it is checked by the container
+# actually starting.
+#
+# Both are also mounted in docker-compose.dev.yml for HMR; these COPYs keep the
+# image self-contained for non-dev builds.
+COPY packages/permissions/src ./packages/permissions/src
+COPY packages/shared-types/src ./packages/shared-types/src
+COPY packages/mcp-server/src ./packages/mcp-server/src
+
+# Vendored upstream data (currently: the LiteLLM-derived model pricing
+# seed, refreshed daily by .github/workflows/refresh-model-pricing.yml).
+# The boot-time `seedModelPricingIfEmpty` resolves the path from its own
+# module URL — in dev that lands at /app/apps/server/data/. Without
+# this COPY (and the docker-compose.dev.yml volume mount that overrides
+# it for HMR), the seed silently falls back to "seed file unavailable"
+# and the modelPricing collection is never seeded. Mirrors
+# the tsconfig.json + permissions/src pattern above: bake into the
+# image so non-dev runs work, volume-mount for dev.
+COPY apps/server/data ./apps/server/data
+
+# Playwright browsers (after npm install so the playwright binary exists).
+# Firefox and webkit too — see the install-deps comment above.
+RUN cd apps/server && npx playwright install chromium firefox webkit \
+  && chmod -R a+rX /ms-playwright
+
+WORKDIR /app/apps/server
+
+# Source mounted at runtime via volume; no COPY needed.
+# tini runs as the container's first process, so it collects processes
+# whose parent has gone, such as those a run's test code started and left
+# behind when the run ends. Neither node nor pnpm does that as the first
+# process, and left uncollected they pile up with every run.
+ENTRYPOINT ["tini", "--"]
+CMD ["pnpm", "exec", "tsx", "watch", "src/index.ts"]

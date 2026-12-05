@@ -1,0 +1,20 @@
+{
+  "_about": "The rules any copy of this repo can hold. Read by scripts/check-public-repo-refs.mjs, with the private names, which live outside the public repo. Each pattern is a case-insensitive regular expression; a rule's `exempt` list names files it does not apply to, each with its reason.",
+  "rules": [
+    {
+      "name": "issue-number",
+      "note": "Our issue numbers stay out of shipped files: the old tracker is private, and a number in the public one sends a reader to a thread for what one sentence would say. Caught: `ottotester` followed by a number sign and digits, or a bare number sign and 2 to 5 digits. Write the reason in words, or point at a file, a symbol or an ADR. Allowed: another owner's or an upstream reference (`acme/ottotester` or `better-auth` with a number), a link target (in `[x](...)`, `href=`, `url(...)`), an HTML entity, a path anchor, and a one-digit number. A color is told by its surroundings, never by its digits: a quoted value, a CSS property or a bracketed class passes, but `Fixed in` and a number is still caught. Test data that needs an issue number uses one digit, or six. The rule's own tests list each case.",
+      "pattern": "(?:(?<![\\w./-])(?:ottotester-ai/)?ottotester#\\d+|(?<![\\w&/#.])(?<!\\]\\()(?<!\\bhref=\\{?[\"'\\x60])(?<!\\burl\\([\"']?)(?<![\"'](?=#\\d{3,4}[\"']))(?<!-\\[(?=#\\d{3,4}\\]))(?<!(?:^|[\\s;{\"'\\x60])(?:--[\\w-]+|color|background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|fill|stroke|box-shadow|text-shadow|accent-color|caret-color|text-decoration(?:-color)?|stop-color|column-rule(?:-color)?)\\s*:\\s*[\\s,()/%'\"\\x60-]*(?:(?:[\\d.]+(?:px|em|rem|deg|vh|vw|fr|ch|pt|ms|s)?|#[\\da-f]{3,8}|solid|dashed|dotted|double|inset|none|auto|transparent|currentcolor|linear-gradient|radial-gradient|conic-gradient|to|left|right|top|bottom|center|from|at|var|rgba?|hsla?)[\\s,()/%'\"\\x60-]+)*)#\\d{2,5})(?![\\w-])",
+      "exempt": [
+        {
+          "path": "apps/server/src/db/migrations/__tests__/removeSavedInterTestPause.test.ts",
+          "reason": "Holds the exact line older generated specs carry, its issue number included, because the migration has to find and remove that line."
+        },
+        {
+          "path": "apps/server/src/infrastructure/playwright/__tests__/interTestPause.test.ts",
+          "reason": "Builds a spec with the same old generated line, its issue number included, to check that the current pause logic recognizes and replaces it."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "_about": "Reviewed licenses for packages whose own license field the check can't pass by itself. Each entry holds only while the package still reports exactly `reported`; when that changes, the check fails again until someone reviews it. `use` is the license we take the package under, and `reason` says why it is right. See scripts/check-licenses.mjs.",
+  "packages": {
+    "@zone-eu/mailsplit": {
+      "reported": "(MIT OR EUPL-1.1+)",
+      "use": "MIT",
+      "reason": "Offered under MIT or the EUPL, at the user's choice. We use it under MIT, which ships as LICENSE.MIT."
+    },
+    "duck": {
+      "reported": "BSD",
+      "use": "BSD-2-Clause",
+      "reason": "The package's LICENSE file is the two-clause BSD license."
+    },
+    "jszip": {
+      "reported": "(MIT OR GPL-3.0-or-later)",
+      "use": "MIT",
+      "reason": "Offered under MIT or GPL-3.0, at the user's choice, as its LICENSE.markdown says. We use it under MIT."
+    },
+    "xml-escape": {
+      "reported": "MIT License",
+      "use": "MIT",
+      "reason": "The package's LICENSE file is the MIT license; the field spells it out in words."
+    }
+  }
+}

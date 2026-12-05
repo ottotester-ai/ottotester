@@ -1,0 +1,53 @@
+name: Feature
+description: Something you want to do with OttoTester that you can't do today
+title: "<a verb and what it acts on, e.g. Run a suite on every pull request>"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us what you are trying to get done. A maintainer adds whatever else the
+        issue needs before anyone builds it, so leave the optional parts empty if you
+        aren't sure.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to do
+      description: In your own words, the job you are trying to get done. Not how it should be built.
+      placeholder: I want my tests to run on every pull request, and the pull request to show which ones failed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: What it costs you today
+      description: What you do instead now, or what goes wrong without it.
+      placeholder: I start a run by hand after each merge, so a broken test shows up a day late.
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteria
+    attributes:
+      label: How we will know it is done (optional)
+      description: >
+        One line each, as Given / When / Then. Two people reading one should agree on
+        whether it is met. Say what happens when it is refused, too.
+      placeholder: |
+        - Given a pull request that changes the app, when CI runs, then the suite runs and the pull request shows each failed test by name.
+        - Given a suite with no tests, when CI runs, then the check passes and says there was nothing to run.
+    validations:
+      required: false
+
+  - type: textarea
+    id: file-plan
+    attributes:
+      label: Which files it touches (optional)
+      description: >
+        If you plan to build it yourself: each file to create or change, and why. A new
+        file says why no existing one should hold it. AGENTS.md describes how the code
+        is laid out.
+    validations:
+      required: false

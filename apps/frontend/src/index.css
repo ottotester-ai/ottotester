@@ -1,0 +1,237 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --font-sans: Inter, system-ui, sans-serif;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 224 71% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 71% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 71% 4%;
+    /* Indigo-600 (#4f46e5) — matches the marketing site's --primary
+       token so the app and www.ottotester.ai share one brand color
+       across the user's signup → in-app journey. */
+    --primary: 243 75% 59%;
+    --primary-foreground: 210 20% 98%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 220 9% 46%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 220 14% 96%;
+    --accent-foreground: 220 9% 15%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 20% 98%;
+    --success: 142 76% 36%;
+    --success-foreground: 210 20% 98%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 210 20% 98%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 243 75% 59%;
+    --radius: 0.5rem;
+
+    /* Sidebar */
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 224 71% 4%;
+    --sidebar-primary: 243 75% 59%;
+    --sidebar-primary-foreground: 210 20% 98%;
+    --sidebar-accent: 220 14% 96%;
+    --sidebar-accent-foreground: 220 9% 15%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 243 75% 59%;
+
+    /*
+      Per-agent accent palette for the run Activity Log. Three
+      vars per agent — `--agent-<x>` (accent text/border), `-bg` (chip
+      / pill background), `-bd` (chip / pill border). Defined here for
+      light theme and overridden in `.dark` below so the Activity Log
+      flips correctly with the theme.
+    */
+    --agent-planner: #6d28d9;
+    --agent-planner-bg: #f2ecfd;
+    --agent-planner-bd: #d8c8f6;
+    --agent-generator: #1d4ed8;
+    --agent-generator-bg: #e8eefe;
+    --agent-generator-bd: #c4d4f8;
+    --agent-executor: #15803d;
+    --agent-executor-bg: #e4f5ea;
+    --agent-executor-bd: #bbe3c8;
+    --agent-healer: #c2410c;
+    --agent-healer-bg: #fdede1;
+    --agent-healer-bd: #f6ceac;
+    --agent-analyzer: #be185d;
+    --agent-analyzer-bg: #fce8f0;
+    --agent-analyzer-bd: #f6c2d6;
+    --agent-auditor: #a16207;
+    --agent-auditor-bg: #fbf2d4;
+    --agent-auditor-bd: #eadb9d;
+    --agent-rag: #0e7490;
+    --agent-rag-bg: #e0f3f8;
+    --agent-rag-bd: #b2dfe7;
+    --agent-system: #5b6470;
+    --agent-system-bg: #eef1f4;
+    --agent-system-bd: #dadfe5;
+  }
+
+  .dark {
+    --background: 224 71% 4%;
+    --foreground: 210 20% 98%;
+    --card: 224 71% 4%;
+    --card-foreground: 210 20% 98%;
+    --popover: 224 71% 4%;
+    --popover-foreground: 210 20% 98%;
+    /* Indigo-600 (#4f46e5) — same brand token as light theme. */
+    --primary: 243 75% 59%;
+    --primary-foreground: 210 20% 98%;
+    --secondary: 215 28% 17%;
+    --secondary-foreground: 210 20% 98%;
+    --muted: 215 28% 17%;
+    --muted-foreground: 217 11% 65%;
+    --accent: 215 28% 17%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 210 20% 98%;
+    --success: 142 76% 36%;
+    --success-foreground: 210 20% 98%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 210 20% 98%;
+    --border: 215 28% 17%;
+    --input: 215 28% 17%;
+    --ring: 243 75% 59%;
+
+    /* Sidebar Dark */
+    --sidebar-background: 224 71% 4%;
+    --sidebar-foreground: 210 20% 98%;
+    --sidebar-primary: 243 75% 59%;
+    --sidebar-primary-foreground: 210 20% 98%;
+    --sidebar-accent: 215 28% 17%;
+    --sidebar-accent-foreground: 210 20% 98%;
+    --sidebar-border: 215 28% 17%;
+    --sidebar-ring: 243 75% 59%;
+
+    /* Per-agent accent palette — dark theme. See `:root`. */
+    --agent-planner: #c5a9ff;
+    --agent-planner-bg: #221a33;
+    --agent-planner-bd: #43345c;
+    --agent-generator: #79b8ff;
+    --agent-generator-bg: #15212f;
+    --agent-generator-bd: #2b466b;
+    --agent-executor: #7be8a4;
+    --agent-executor-bg: #102a1d;
+    --agent-executor-bd: #1c4a33;
+    --agent-healer: #ffc080;
+    --agent-healer-bg: #2a2114;
+    --agent-healer-bd: #4d3a1c;
+    --agent-analyzer: #ffa3c8;
+    --agent-analyzer-bg: #2e1a24;
+    --agent-analyzer-bd: #573245;
+    --agent-auditor: #f0cf6b;
+    --agent-auditor-bg: #2b2510;
+    --agent-auditor-bd: #544820;
+    --agent-rag: #6fd6e8;
+    --agent-rag-bg: #10262b;
+    --agent-rag-bd: #205058;
+    --agent-system: #8aa0b8;
+    --agent-system-bg: #161b22;
+    --agent-system-bd: #2a3340;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}

@@ -1,0 +1,4 @@
+{
+  "//": "Marks this folder's files as ES modules so tsx transforms the wizard (main.mjs → app.tsx) to ESM, not CJS. CJS output cannot bundle Ink's ESM yoga-layout (top-level await), and a CJS app.tsx also fails to expose its named exports to the ESM entry. Not a workspace package — scripts/ matches no pnpm-workspace glob, so it carries no name and pnpm ignores it.",
+  "type": "module"
+}

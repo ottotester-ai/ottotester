@@ -1,0 +1,918 @@
+#!/usr/bin/env bash
+# The OttoTester helper, in an install folder.
+#
+#   ./ottotester start   start OttoTester and wait until it answers
+#   ./ottotester stop    stop it; everything it saved is kept
+#   ./ottotester logs    follow the app's log (Ctrl-C to leave)
+#   ./ottotester demo    start the demo app and set up a workspace to test it
+#   ./ottotester backup  save the database, saved files and settings in one
+#                        file in backups/
+#   ./ottotester restore [file] [--yes]
+#                        put the install back as a backup has it; with no
+#                        file, list the backups
+#   ./ottotester update [vX.Y.Z] [--yes]
+#                        move to the newest release, or to that exact one
+#   ./ottotester uninstall [--yes]
+#                        remove OttoTester and everything it saved, for good
+#
+# The installer copies this out of the release image, so it always matches
+# the installed version. The Windows PowerShell version is ottotester.ps1.
+
+set -euo pipefail
+# Where the command was run from, read before moving into the install
+# folder: restore reads a relative path from there.
+CALLER_DIR=$(pwd)
+cd "$(dirname "$0")"
+# Git Bash on Windows would turn paths inside the image, like
+# /app/compose/docker-compose.yml, into Windows paths before Docker sees
+# them. This helper passes no paths on this machine to Docker.
+export MSYS_NO_PATHCONV=1
+
+# A setting from .env, or from the settings file $2.
+setting() {
+  sed -n "s/^$1=\(.*\)/\1/p" "${2:-.env}" 2>/dev/null | tail -1
+}
+
+port() {
+  local p
+  p=$(setting OTTOTESTER_PORT | tr -cd '0-9')
+  printf '%s' "${p:-8090}"
+}
+
+usage() {
+  echo "Usage: ./ottotester start | stop | logs | demo | backup | restore [file] [--yes] | update [vX.Y.Z] [--yes] | uninstall [--yes]"
+  exit 2
+}
+
+# Stops with a message: what went wrong, then each line after it indented.
+# An empty line is left out, so a reason that may be missing can be passed.
+fail() {
+  echo "x $1" >&2
+  shift
+  for line in "$@"; do [ -z "$line" ] || echo "  $line" >&2; done
+  exit 1
+}
+
+# True once the app answers within $1 seconds. Each try is cut off after 5
+# seconds, so a server that accepts the connection but never replies can't
+# hold the wait open, and the whole wait ends at the deadline.
+answers() {
+  local deadline=$((SECONDS + $1))
+  for _ in $(seq 1 $(($1 / 5))); do
+    [ "$SECONDS" -lt "$deadline" ] || break
+    if curl -fsS --max-time 5 -o /dev/null "http://localhost:$(port)/api/health" 2>/dev/null; then return 0; fi
+    sleep 5
+  done
+  return 1
+}
+
+wait_for_app() {
+  answers 600 && return 0
+  echo "OttoTester started but is not answering at http://localhost:$(port). See ./ottotester logs" >&2
+  exit 1
+}
+
+# --- the install -------------------------------------------------
+
+# The Compose project's name, worked out as Compose does: COMPOSE_PROJECT_NAME
+# from the environment or .env, else the Compose file's own `name:`. Of this
+# install, or of the settings file $1 and Compose file $2 a backup holds.
+project() {
+  local env=${1:-.env} compose=${2:-docker-compose.yml}
+  local p=${COMPOSE_PROJECT_NAME:-$(setting COMPOSE_PROJECT_NAME "$env")}
+  [ -n "$p" ] || p=$(sed -n 's/^name: *\([^ ]*\).*/\1/p' "$compose" | head -1)
+  printf '%s' "${p:-ottotester-install}"
+}
+
+# True when a MongoDB address from .env points anywhere but the install's
+# own `mongo` service. Such a database is never touched.
+outside_db() { [ -n "$1" ] && ! [[ $1 =~ ^mongodb://mongo(:[0-9]+)?/ ]]; }
+
+# Fills OUTSIDE with the settings whose database is outside this install.
+# By name only: an address can hold a password.
+read_outside() {
+  OUTSIDE=()
+  if outside_db "$(setting MONGODB_URI)"; then OUTSIDE+=(MONGODB_URI); fi
+  if outside_db "$(setting MONGODB_BI_URI)"; then OUTSIDE+=(MONGODB_BI_URI); fi
+}
+
+# The version the install runs, and where its images come from: the tag and
+# the repository of the app's image.
+installed_version() {
+  local image
+  image=$(images_in docker-compose.yml | head -1)
+  printf '%s' "${image##*:}"
+}
+installed_repo() {
+  local image
+  image=$(images_in docker-compose.yml | head -1)
+  printf '%s' "${image%:*}"
+}
+
+# --- backup and restore ------------------------------------------
+
+# A backup is one .tgz in backups/. It holds .env, docker-compose.yml,
+# data.tar.gz (the saved files), database.archive.gz (from mongodump, when
+# the database is this install's own), and MANIFEST describing them: the
+# format, the version, when it was made, whether the database is in it,
+# which database settings point outside, and a SHA-256 checksum per part.
+# ottotester.ps1 writes and reads the same format; keep the two in step.
+BACKUP_FORMAT=1
+MANIFEST=ottotester-backup.txt
+
+human_size() {
+  awk -v b="$1" 'BEGIN { split("bytes KB MB GB TB", u, " "); i = 1
+    while (b >= 1024 && i < 5) { b /= 1024; i++ }
+    if (i == 1) printf "%d bytes", b; else printf "%.1f %s", b, u[i] }'
+}
+
+file_size() { wc -c <"$1" | tr -d ' '; }
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
+}
+
+# True while a service of the install is running.
+running() { [ -n "$(docker compose ps --status running -q "$1" 2>/dev/null)" ]; }
+
+# Waits up to two minutes for the database to say it is ready.
+db_ready() {
+  for _ in $(seq 1 60); do
+    [ "$(docker compose ps mongo --format '{{.Health}}' 2>/dev/null)" = healthy ] && return 0
+    sleep 2
+  done
+  return 1
+}
+
+# The last thing Docker said, from the file its errors went to, if any.
+docker_said() {
+  [ -s "$1" ] && printf 'Docker said: %s' "$(tail -1 "$1")"
+  return 0
+}
+
+# The folder backups go in, made readable by this user only.
+backups_folder() {
+  mkdir -p backups && chmod 700 backups
+}
+
+# The full path a new backup made at time $1 (YYYYMMDD-HHMMSS) goes to.
+backup_path() {
+  local version
+  version=$(installed_version | tr -c 'A-Za-z0-9._-' '-')
+  printf '%s/backups/ottotester-%s-%s.tgz' "$(pwd)" "${version:-unknown}" "$1"
+}
+
+# Makes a backup at $1, made at time $2, and says where it went on its last
+# line. Docker reads nothing from the terminal here, so it can't take what a
+# person types. Run it in a subshell, ( make_backup ... ): a failure then ends only
+# the subshell, so the caller can say what it means, and the subshell's own
+# EXIT trap cleans up however it ends, Ctrl-C included.
+#
+# The app is paused while the database and the saved files are copied, so
+# both are from one moment. The bundled database runs alone, with no replica
+# set, so a dump taken while the app writes would not be. A stopped install
+# has only its database started for the copy, and removed again after, as
+# `stop` leaves it.
+#
+# The trap reads these globals, not locals, because it can run after this
+# function has returned. In the subshell they never reach the caller.
+make_backup() {
+  local file=$1 stamp=$2 db=yes need free db_bytes data_kb part parts
+  B_FILE=$file
+  B_STAGE=''
+  B_PAUSED=0
+  B_STARTED=0
+  trap 'exit 130' INT TERM
+  trap '[ "$B_PAUSED" = 0 ] || docker compose unpause app >/dev/null 2>&1 || true
+    [ "$B_STARTED" = 0 ] || docker compose rm -sf mongo >/dev/null 2>&1 || true
+    [ -z "$B_STAGE" ] || rm -rf "$B_STAGE"
+    rm -f "$B_FILE.partial"' EXIT
+  # Every file made from here on is readable by this user only: the backup
+  # holds the install's keys.
+  umask 077
+  backups_folder || fail "Could not make the folder $(pwd)/backups." "Nothing was written."
+  B_STAGE=$(mktemp -d backups/.making-XXXXXX) || fail "Could not make a folder to work in, in $(pwd)/backups." "Nothing was written."
+  local err="$B_STAGE/err"
+  [ ! -e "$file" ] || fail "There is already a backup at $file." "Wait a second, then try again." "Nothing was written."
+
+  read_outside
+  # Both databases outside: the bundled one holds nothing of this install's.
+  [ "${#OUTSIDE[@]}" -lt 2 ] || db=no
+
+  if [ "$db" = yes ] && ! running mongo; then
+    echo "Starting the database to copy it..."
+    B_STARTED=1
+    { docker compose up -d --no-deps mongo >/dev/null 2>"$err" && db_ready; } ||
+      fail "Could not start the database to copy it." "$(docker_said "$err")" "Nothing was written."
+  fi
+
+  db_bytes=0
+  if [ "$db" = yes ]; then
+    db_bytes=$(docker compose exec -T mongo mongosh --quiet --eval 'print(db.adminCommand({listDatabases: 1}).totalSize)' </dev/null 2>"$err" | tr -cd '0-9') ||
+      fail "Could not read how big the database is." "$(docker_said "$err")" "Nothing was written."
+  fi
+  data_kb=$(docker compose run --rm --no-deps -T --user 0 --entrypoint du app -sk /data </dev/null 2>"$err" | cut -f1 | tr -cd '0-9') ||
+    fail "Could not read how big the saved files are." "$(docker_said "$err")" "Nothing was written."
+  need=$((${db_bytes:-0} + ${data_kb:-0} * 1024))
+  free=$(df -Pk backups 2>/dev/null | awk 'NR == 2 { print $4 }')
+  [ -n "$free" ] || fail "Could not tell how much free space there is in $(pwd)/backups." "Nothing was written."
+  free=$((free * 1024))
+  [ "$free" -ge "$need" ] || fail "There is not enough free space for a backup in $(pwd)/backups." \
+    "It needs about $(human_size "$need"), and $(human_size "$free") is free." "Nothing was written."
+
+  if running app; then
+    echo "Pausing OttoTester while it is copied. It carries on afterwards."
+    B_PAUSED=1
+    docker compose pause app >/dev/null 2>"$err" ||
+      fail "Could not pause OttoTester to copy it." "$(docker_said "$err")" "Nothing was written."
+  fi
+  if [ "$db" = yes ]; then
+    echo "Copying the database..."
+    docker compose exec -T mongo mongodump --archive --gzip --quiet </dev/null >"$B_STAGE/database.archive.gz" 2>"$err" ||
+      fail "Could not copy the database." "$(docker_said "$err")" "Nothing was written."
+  fi
+  # From inside a container, as root: on Linux the app writes these as root.
+  echo "Copying the saved files..."
+  docker compose run --rm --no-deps -T --user 0 --entrypoint tar app -czf - -C /data . </dev/null >"$B_STAGE/data.tar.gz" 2>"$err" ||
+    fail "Could not copy the saved files in $(pwd)/data." "$(docker_said "$err")" "Nothing was written."
+  if [ "$B_PAUSED" = 1 ]; then
+    docker compose unpause app >/dev/null 2>&1 || echo "Could not resume OttoTester. Start it again with: ./ottotester start" >&2
+    B_PAUSED=0
+  fi
+
+  cp .env docker-compose.yml "$B_STAGE/" || fail "Could not copy .env and docker-compose.yml." "Nothing was written."
+  parts='.env docker-compose.yml data.tar.gz'
+  [ "$db" = no ] || parts="$parts database.archive.gz"
+  {
+    echo "format=$BACKUP_FORMAT"
+    echo "version=$(installed_version)"
+    echo "made=${stamp:0:4}-${stamp:4:2}-${stamp:6:2} ${stamp:9:2}:${stamp:11:2}"
+    echo "database=$db"
+    echo "outside=${OUTSIDE[*]-}"
+    for part in $parts; do echo "part $(sha256_of "$B_STAGE/$part") $part"; done
+  } >"$B_STAGE/$MANIFEST"
+  # shellcheck disable=SC2086 # $parts is a list of plain names.
+  { tar -czf "$file.partial" -C "$B_STAGE" "$MANIFEST" $parts && chmod 600 "$file.partial" && mv -f "$file.partial" "$file"; } ||
+    fail "Could not write the backup to $file." "Nothing was written."
+
+  echo "The backup holds this install's keys, in .env. Keep it where only you can get at it."
+  if [ "$db" = no ]; then
+    echo "The databases ${OUTSIDE[0]} and ${OUTSIDE[1]} point at are outside this install, so they are not in the backup. Back them up where they live."
+  elif [ "${#OUTSIDE[@]}" -eq 1 ]; then
+    echo "The database ${OUTSIDE[0]} points at is outside this install, so it is not in the backup. Back it up where it lives."
+  fi
+  echo "Backup saved: $file ($(human_size "$(file_size "$file")"))"
+}
+
+# Lists the backups in backups/, newest first by the time in their names.
+list_backups() {
+  local f name rest day time version
+  if ! ls backups/ottotester-*.tgz >/dev/null 2>&1; then
+    echo "There are no backups in $(pwd)/backups."
+    echo "Make one with: ./ottotester backup"
+    return 0
+  fi
+  echo "Backups in $(pwd)/backups, newest first:"
+  for f in backups/ottotester-*.tgz; do
+    # ottotester-<version>-<YYYYMMDD>-<HHMMSS>.tgz
+    name=${f#backups/}
+    rest=${name#ottotester-}
+    rest=${rest%.tgz}
+    printf '%s %s\n' "${rest#*-}" "$name"
+  done | sort -r -k1,1 | while read -r _ name; do
+    rest=${name#ottotester-}
+    rest=${rest%.tgz}
+    time=${rest##*-}
+    rest=${rest%-*}
+    day=${rest##*-}
+    version=${rest%-*}
+    echo "  $(pwd)/backups/$name  ($version, made ${day:0:4}-${day:4:2}-${day:6:2} ${time:0:2}:${time:2:2}, $(human_size "$(file_size "backups/$name")"))"
+  done
+  echo "To put one back, run: ./ottotester restore <file>"
+}
+
+# The value of a line `key=value` in a backup's MANIFEST, in folder $1.
+manifest_value() { sed -n "s/^$2=//p" "$1/$MANIFEST" | head -1; }
+
+not_a_backup() {
+  fail "$1 is not an OttoTester backup, or it is damaged." "$2" "Nothing was changed."
+}
+
+# Stops a restore that has started replacing, naming the backup of what was
+# here before and the command that puts it back.
+restore_failed() {
+  fail "$@" "What was here before is saved in $R_SAFETY" "To go back to it, run: ./ottotester restore $R_SAFETY"
+}
+
+# Puts the install back as backup $1 has it. Run in a subshell, for the
+# same reasons as make_backup. Nothing changes until the whole file is read
+# and checked and the person has said yes. Then what is here now is backed
+# up, and only then is anything replaced: the database goes into new, empty
+# storage, so nothing saved since the backup survives and an older MongoDB
+# can start on it, and the data folder is emptied before the saved files go
+# back. The helper that is running stays: an older backup's may not know
+# restore at all.
+#
+# What a backup holds is checked as untrusted: every part
+# a plain file, the manifest consistent with what is there, the backup from
+# this same install, and its Compose file exactly the one its release ships,
+# so a crafted file can't run a Compose file of its own.
+restore_from() {
+  local file=$1 yes=$2 name names line sum part parts version made db outside answer image shipped vol stamp was_running=0
+  R_STAGE=''
+  R_SAFETY=''
+  trap 'exit 130' INT TERM
+  trap '[ -z "$R_STAGE" ] || rm -rf "$R_STAGE"
+    rm -f docker-compose.yml.restore' EXIT
+  umask 077
+  backups_folder || fail "Could not make the folder $(pwd)/backups." "Nothing was changed."
+  R_STAGE=$(mktemp -d backups/.restoring-XXXXXX) || fail "Could not make a folder to work in, in $(pwd)/backups." "Nothing was changed."
+  local err="$R_STAGE/err"
+
+  echo "Checking $file..."
+  names=$(tar -tzf "$file" 2>/dev/null) || not_a_backup "$file" "It could not be read as a .tgz file."
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    case " $MANIFEST .env docker-compose.yml data.tar.gz database.archive.gz " in
+      *" $name "*) ;;
+      *) not_a_backup "$file" "It holds $name, which a backup never does." ;;
+    esac
+  done <<<"$names"
+  # A link with a part's name would lead outside the folder it is unpacked
+  # in. The long listing starts each plain file with "-".
+  while IFS= read -r line; do
+    case "$line" in '' | -*) ;; *) not_a_backup "$file" "It holds something that is not a plain file." ;; esac
+  done <<<"$(tar -tvzf "$file" 2>/dev/null)"
+  tar -xzf "$file" -C "$R_STAGE" 2>/dev/null || not_a_backup "$file" "It could not be unpacked."
+  while IFS= read -r name; do
+    [ -z "$name" ] || { [ -f "$R_STAGE/$name" ] && [ ! -L "$R_STAGE/$name" ]; } ||
+      not_a_backup "$file" "It holds something that is not a plain file."
+  done <<<"$names"
+  [ -f "$R_STAGE/$MANIFEST" ] || not_a_backup "$file" "It has no $MANIFEST."
+  [ "$(manifest_value "$R_STAGE" format)" = "$BACKUP_FORMAT" ] || not_a_backup "$file" "It is in a format this helper does not know."
+  version=$(manifest_value "$R_STAGE" version)
+  made=$(manifest_value "$R_STAGE" made)
+  db=$(manifest_value "$R_STAGE" database)
+  outside=$(manifest_value "$R_STAGE" outside)
+  is_release "$version" || not_a_backup "$file" "Its $MANIFEST names no OttoTester release."
+  [[ $made =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2}$ ]] || not_a_backup "$file" "Its $MANIFEST does not say when it was made."
+  case "$db" in yes | no) ;; *) not_a_backup "$file" "Its $MANIFEST does not say whether the database is in it." ;; esac
+  # The manifest has no checksum of its own, so what it says must agree with
+  # what is there.
+  [ "$db" = yes ] || [ ! -e "$R_STAGE/database.archive.gz" ] ||
+    not_a_backup "$file" "Its $MANIFEST says the database is not in it, but it holds one."
+  case "$outside" in '' | MONGODB_URI | MONGODB_BI_URI | 'MONGODB_URI MONGODB_BI_URI') ;; *) not_a_backup "$file" "Its $MANIFEST names a setting a backup never does." ;; esac
+  parts='.env docker-compose.yml data.tar.gz'
+  [ "$db" = no ] || parts="$parts database.archive.gz"
+  for part in $parts; do
+    sum=$(awk -v n="$part" '$1 == "part" && $3 == n { print $2 }' "$R_STAGE/$MANIFEST")
+    { [ -n "$sum" ] && [ -f "$R_STAGE/$part" ] && [ "$(sha256_of "$R_STAGE/$part")" = "$sum" ]; } ||
+      not_a_backup "$file" "Its part $part is missing, or does not match its checksum."
+  done
+  # The app image must be a release from where this install's comes from.
+  image=$(images_in "$R_STAGE/docker-compose.yml" | head -1)
+  [ "$image" = "$(installed_repo):$version" ] ||
+    not_a_backup "$file" "Its docker-compose.yml does not run OttoTester $version from $(installed_repo)."
+  # The database storage restore empties is this install's, so the backup
+  # must be of this same install.
+  [ "$(project "$R_STAGE/.env" "$R_STAGE/docker-compose.yml")" = "$(project)" ] ||
+    fail "This backup is from another install, Compose project $(project "$R_STAGE/.env" "$R_STAGE/docker-compose.yml"), and this one is $(project)." \
+      "Restore it in the install that made it." "Nothing was changed."
+
+  echo "This backup is OttoTester $version, made $made."
+  echo "Restoring it replaces what OttoTester has here now: its database, saved files and settings."
+  echo "What is here now is backed up first, so this can be undone."
+  [ -z "$outside" ] || echo "The database $outside points at is not in this backup. Put it back where it lives before you go on."
+  if [ "$yes" != 1 ]; then
+    printf 'Type restore to go ahead: ' >&2
+    read -r answer || fail "There was nothing to answer with." \
+      "To restore without the question, run: ./ottotester restore $file --yes" "Nothing was changed."
+    [ "$answer" = restore ] || fail "You didn't type restore." "Nothing was changed."
+  fi
+
+  # The release itself, and its Compose file compared with the backup's,
+  # before Compose reads the backup's at all.
+  echo "Getting OttoTester $version..."
+  fetch "$image" || fail "Could not download $image." "Check your internet connection." "Nothing was changed."
+  shipped=$(docker run --rm --entrypoint cat "$image" /app/compose/docker-compose.yml 2>/dev/null) ||
+    fail "Could not read the Compose file OttoTester $version ships." "Nothing was changed."
+  [ "$shipped" = "$(tr -d '\r' <"$R_STAGE/docker-compose.yml")" ] ||
+    not_a_backup "$file" "Its docker-compose.yml is not the one OttoTester $version ships."
+  # Every other image it runs, with the backup's own settings, which say
+  # whether the demo is on.
+  cp "$R_STAGE/docker-compose.yml" docker-compose.yml.restore && chmod 644 docker-compose.yml.restore
+  if ! docker compose --env-file "$R_STAGE/.env" -f docker-compose.yml.restore pull -q >/dev/null 2>&1; then
+    for image in $(images_to_run docker-compose.yml.restore "$R_STAGE/.env"); do
+      docker image inspect "$image" >/dev/null 2>&1 ||
+        fail "Could not download $image, which OttoTester $version needs." "Check your internet connection." "Nothing was changed."
+    done
+  fi
+
+  if running app; then was_running=1; fi
+  echo "Stopping OttoTester..."
+  docker compose --profile demo down >/dev/null 2>"$err" ||
+    fail "Could not stop OttoTester." "$(docker_said "$err")" "Nothing was changed."
+  stamp=$(date +%Y%m%d-%H%M%S)
+  R_SAFETY=$(backup_path "$stamp")
+  echo "Backing up what is here now, first..."
+  if ! (make_backup "$R_SAFETY" "$stamp"); then
+    if [ "$was_running" = 0 ]; then
+      echo "  So nothing was replaced." >&2
+    elif docker compose up -d >/dev/null 2>&1; then
+      echo "  So nothing was replaced, and OttoTester was started again." >&2
+    else
+      echo "  So nothing was replaced. OttoTester did not start again: run ./ottotester start" >&2
+    fi
+    exit 1
+  fi
+
+  # From here on, a failure names that backup and how to go back to it.
+  if [ "$db" = yes ]; then
+    vol="$(project)_mongo-data"
+    if docker volume inspect "$vol" >/dev/null 2>&1; then
+      docker volume rm "$vol" >/dev/null 2>"$err" ||
+        restore_failed "Could not empty the database's storage, the Docker volume $vol." "$(docker_said "$err")"
+    fi
+  fi
+  { cp "$R_STAGE/.env" .env && mv -f docker-compose.yml.restore docker-compose.yml; } ||
+    restore_failed "Could not put back .env and docker-compose.yml."
+  echo "Putting back the saved files..."
+  { docker compose run --rm --no-deps -T --user 0 --entrypoint sh app -c 'find /data -mindepth 1 -delete' >/dev/null 2>"$err" &&
+    docker compose run --rm --no-deps -T --user 0 --entrypoint tar app -xzf - -C /data <"$R_STAGE/data.tar.gz" >/dev/null 2>"$err"; } ||
+    restore_failed "Could not put back the saved files in $(pwd)/data." "$(docker_said "$err")"
+  if [ "$db" = yes ]; then
+    echo "Putting back the database..."
+    { docker compose up -d --no-deps mongo >/dev/null 2>"$err" && db_ready; } ||
+      restore_failed "Could not start the database to put it back." "$(docker_said "$err")"
+    docker compose exec -T mongo mongorestore --archive --gzip --drop --quiet <"$R_STAGE/database.archive.gz" >/dev/null 2>"$err" ||
+      restore_failed "Could not put back the database." "$(docker_said "$err")"
+  fi
+  echo "Starting OttoTester $version..."
+  { docker compose up -d && answers 600; } ||
+    restore_failed "OttoTester $version was put back, but it is not answering at http://localhost:$(port)." "See its log with: ./ottotester logs"
+  copy_license "$(images_in docker-compose.yml | head -1)"
+  [ -z "$outside" ] || echo "The database $outside points at was not in the backup. Put it back where it lives, if you have not yet."
+  echo "Restored from $file. OttoTester $version is running at http://localhost:$(port)."
+}
+
+# `restore [file] [--yes]`: with no file, the list of backups. A relative
+# path is read from the folder the command was run in.
+restore() {
+  local given=$1 yes=$2 file
+  [ -f docker-compose.yml ] || fail "This folder has no docker-compose.yml, so it is not an OttoTester install."
+  if [ -z "$given" ]; then
+    list_backups
+    return 0
+  fi
+  case "$given" in /*) file=$given ;; *) file="$CALLER_DIR/$given" ;; esac
+  [ -f "$file" ] || fail "There is no file at $file." "Nothing was changed."
+  file="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
+  (restore_from "$file" "$yes")
+}
+
+# --- update ------------------------------------------------------
+
+is_release() { [[ $1 =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; }
+
+# True when release $1 is older than release $2. Both must be releases.
+older() {
+  local -a a b
+  local i
+  IFS=. read -r -a a <<<"${1#v}"
+  IFS=. read -r -a b <<<"${2#v}"
+  for i in 0 1 2; do
+    [ "${a[i]}" -lt "${b[i]}" ] && return 0
+    [ "${a[i]}" -gt "${b[i]}" ] && return 1
+  done
+  return 1
+}
+
+# Every `image:` in a Compose file. The app's is the first.
+images_in() { sed -n 's/^    image: *\([^ ]*\).*/\1/p' "$1"; }
+
+# The images the stack runs from a Compose file: the demo's only when the
+# demo is turned on, in .env or in the settings file $2.
+images_to_run() {
+  local demo_on=0 image
+  case ",$(setting COMPOSE_PROFILES "${2:-.env}")," in *,demo,*) demo_on=1 ;; esac
+  for image in $(images_in "$1"); do
+    case "$image" in *-demo:*) [ "$demo_on" = 1 ] || continue ;; esac
+    printf '%s\n' "$image"
+  done
+}
+
+# Downloads an image, or uses the copy already on this machine when it
+# can't (no internet, or an image loaded by hand).
+fetch() { docker pull -q "$1" >/dev/null 2>&1 || docker image inspect "$1" >/dev/null 2>&1; }
+
+field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
+
+# Copies the license of image $1 into LICENSE, so the install folder holds
+# the terms of the version it runs. It goes through LICENSE.new, so a copy
+# that stops partway never leaves half a file. An image confirmed to have no
+# license (exit 3: releases before v1.1.18) leaves none here. Any other
+# failure keeps the file that was here, says so, and never stops the command:
+# every step that can fail is guarded, because this script runs with set -e.
+# install.sh and ottotester.ps1 do the same; keep the three in step.
+copy_license() {
+  local status=0
+  docker run --rm --entrypoint sh "$1" -c 'if [ -f /app/LICENSE ]; then cat /app/LICENSE; else exit 3; fi' \
+    > LICENSE.new 2>/dev/null || status=$?
+  case $status in
+    0) mv -f LICENSE.new LICENSE 2>/dev/null && return 0 ;;
+    3) rm -f LICENSE.new LICENSE 2>/dev/null && return 0 ;;
+  esac
+  rm -f LICENSE.new 2>/dev/null || true
+  echo "Could not update the license file, LICENSE. The one already here was kept." >&2
+  return 0
+}
+
+# Everything that can fail without changing the install happens first:
+# downloading, reading the new version, and the undo check. Only then is
+# the Compose file swapped and the app restarted. A new version that does
+# not answer within five minutes is replaced by the previous one, unless
+# its startup updates mean the previous one can no longer read the data.
+# Such an update backs the install up first, and names that backup if it
+# fails. A database outside the install can't be in that backup, so then it
+# needs --yes to say that database was backed up where it lives.
+update() {
+  local target=$1 yes=$2
+  local current_image repo current wanted info new oldest new_image image stamp backup='' undoable=1
+  current_image=$(images_in docker-compose.yml | head -1)
+  [ -n "$current_image" ] || fail "Could not tell which version is installed from docker-compose.yml."
+  repo=${current_image%:*}
+  current=${current_image##*:}
+  wanted="$repo:${target:-latest}"
+
+  echo "Getting ${target:-the newest release}. OttoTester keeps running meanwhile."
+  fetch "$wanted" || fail "Could not download $wanted." \
+    "Check your internet connection, and that the version exists." "Nothing was changed."
+  info=$(docker run --rm --entrypoint node "$wanted" dist/scripts/version.js info 2>/dev/null) || true
+  new=$(printf '%s' "$info" | field release)
+  oldest=$(printf '%s' "$info" | field oldestCompatible)
+  is_release "$new" || fail "$wanted is not a release this helper can update to." "Nothing was changed."
+  if [ "$new" = "$current" ]; then
+    # Still copies the license: an older helper may have run the update
+    # that put this one here, and it knew nothing about the file.
+    copy_license "$current_image"
+    echo "OttoTester is already on $new."
+    exit 0
+  fi
+  if is_release "$current" && older "$new" "$current"; then
+    fail "$new is older than the installed $current." "Updates only move forward. Nothing was changed."
+  fi
+
+  # Could the installed version still read the data after the new one's
+  # startup updates? If not, a failed update can't be undone by starting
+  # it again.
+  if ! is_release "$current" || { is_release "$oldest" && older "$current" "$oldest"; }; then undoable=0; fi
+  read_outside
+  if [ "$undoable" = 0 ] && [ "${#OUTSIDE[@]}" -gt 0 ] && [ "$yes" != 1 ]; then
+    fail "Updating from $current to $new can't be undone automatically." \
+      "$new changes saved data in a way $current can't read." \
+      "The database ${OUTSIDE[*]} points at is outside this install, so the backup this update makes can't hold it." \
+      "Back it up where it lives, then run: ./ottotester update $new --yes" \
+      "Nothing was changed."
+  fi
+
+  # The new Compose file and helper, and every image they run, before
+  # anything in the install changes.
+  trap 'rm -f docker-compose.yml.new ottotester.new' EXIT
+  docker run --rm --entrypoint cat "$wanted" /app/compose/docker-compose.yml > docker-compose.yml.new &&
+    docker run --rm --entrypoint cat "$wanted" /app/install/ottotester > ottotester.new ||
+    fail "Could not copy the files for $new out of its image." "Nothing was changed."
+  # Compose downloads what the new file runs: only the services turned on,
+  # each for the platform the file names (the demo is Intel only). When it
+  # can't (no internet, or images loaded by hand), each one must already
+  # be here.
+  if ! docker compose -f docker-compose.yml.new pull -q >/dev/null 2>&1; then
+    new_image=$(images_in docker-compose.yml.new | head -1)
+    for image in $(images_to_run docker-compose.yml.new); do
+      # Offline, only the newest-release name may be here: give it the
+      # exact name the new Compose file uses.
+      docker image inspect "$image" >/dev/null 2>&1 ||
+        { [ "$image" = "$new_image" ] && docker tag "$wanted" "$image"; } ||
+        fail "Could not download $image." "Nothing was changed."
+    done
+  fi
+
+  if [ "$undoable" = 0 ]; then
+    echo "$new changes saved data in a way $current can't read, so this install is backed up first."
+    stamp=$(date +%Y%m%d-%H%M%S)
+    backup=$(backup_path "$stamp")
+    (make_backup "$backup" "$stamp") || { echo "  So nothing was updated. OttoTester is still on $current." >&2; exit 1; }
+  fi
+
+  cp docker-compose.yml docker-compose.yml.previous
+  mv docker-compose.yml.new docker-compose.yml
+  echo "Restarting on $new..."
+  if docker compose up -d && answers 300; then
+    # Tells the new version it is in use, so the previous one can no longer
+    # start on this data. If this fails, the new version does it itself
+    # after 15 minutes of running.
+    docker compose exec -T app node dist/scripts/version.js commit ||
+      echo "Could not confirm $new yet. It confirms itself after 15 minutes of running."
+    rm -f docker-compose.yml.previous
+    # Only now, once the new version runs: a failed update that goes back
+    # keeps the previous version's license.
+    copy_license "$(images_in docker-compose.yml | head -1)"
+    chmod +x ottotester.new
+    trap - EXIT
+    echo "OttoTester $new is running at http://localhost:$(port)"
+    # Last, and with exec: bash is reading this very file.
+    exec mv -f ottotester.new ottotester
+  fi
+
+  local log="update-to-$new.log"
+  docker compose logs --no-color app > "$log" 2>&1 || true
+  if [ "$undoable" = 0 ]; then
+    rm -f docker-compose.yml.previous
+    fail "$new did not start within five minutes." \
+      "It could not be undone automatically, so it was left in place." \
+      "Its log is in $(pwd)/$log" \
+      "To go back to $current, run: ./ottotester restore $backup"
+  fi
+  echo "$new did not start within five minutes. Going back to $current..."
+  mv docker-compose.yml.previous docker-compose.yml
+  if docker compose up -d && answers 600; then
+    fail "$new did not start, so OttoTester is back on $current." "The log from $new is in $(pwd)/$log"
+  fi
+  fail "$new did not start, and $current did not start again either." \
+    "The log from $new is in $(pwd)/$log" "See the current log with: ./ottotester logs"
+}
+
+# --- uninstall ---------------------------------------------------
+
+# The project's volumes: every one Compose labelled for it, and the one older
+# installs left, which the Compose file no longer names. Fails when Docker
+# doesn't answer, which is never the same as "there are none".
+project_volumes() {
+  local labelled all
+  labelled=$(docker volume ls -q --filter "label=com.docker.compose.project=$1" 2>/dev/null) || return 1
+  all=$(docker volume ls -q 2>/dev/null) || return 1
+  { printf '%s\n' "$labelled"; printf '%s\n' "$all" | grep -x "${1}_embeddings-data" || true; } | sed '/^$/d' | sort -u
+}
+
+# Every image from OttoTester's own repositories on this machine, whatever
+# its tag: the app's ($1) and its -embeddings and -demo siblings. The
+# installer and update download the app as `latest` before naming it after
+# the release, and an update leaves the older release behind. Fails when
+# Docker doesn't answer.
+own_images() {
+  local out line
+  out=$(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null) || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      *:'<none>') ;;
+      "$1":*|"$1"-embeddings:*|"$1"-demo:*) printf '%s\n' "$line" ;;
+    esac
+  done <<<"$out"
+}
+
+# The files a second run of uninstall needs. They are deleted last.
+RETRY_FILES='ottotester ottotester.ps1 .env docker-compose.yml'
+
+# Everything in this folder but the retry files and backups/, one name per
+# line. Backups are kept, so an uninstall by mistake can be undone.
+not_retry_files() {
+  local f
+  for f in * .[!.]* ..?*; do
+    [ -e "$f" ] || continue
+    case " $RETRY_FILES backups " in *" $f "*) continue ;; esac
+    printf '%s\n' "$f"
+  done
+}
+
+# Removes everything the install made, in an order that is safe to stop and
+# run again: stop every service so nothing writes, clear data/ from inside a
+# container (the containers write there as root on Linux), remove the
+# containers, volumes and images, then check what is really gone. Only an
+# image another container still uses may stay. Anything else left over, or
+# anything Docker won't answer about, stops it with an error, keeping this
+# helper and .env, so running it again finishes the job. The rest of the
+# folder goes next, and those retry files only at the very end.
+uninstall() {
+  local yes=$1
+  local dir p app_image images image vol answer out present users f left=() kept=()
+  [ -f docker-compose.yml ] || fail "This folder has no docker-compose.yml, so it is not an OttoTester install."
+  dir=$(pwd)
+  p=$(project)
+  read_outside
+
+  echo "This removes OttoTester from this machine, for good:"
+  echo "  - its database, with every test, run and upload (Docker volume ${p}_mongo-data)"
+  echo "  - this folder, $dir, with its settings (.env) and saved files (data)"
+  echo "  - its containers, its other volumes, and the images it uses"
+  echo "It can't be undone, and the data can't be got back."
+  echo "To move to a new version instead, run ./ottotester update. It keeps everything."
+  echo "Backups in $dir/backups are kept. To make one first, run: ./ottotester backup"
+  [ "${#OUTSIDE[@]}" -eq 0 ] || echo "The database ${OUTSIDE[*]} points at is outside this install, and is kept."
+  if [ "$yes" != 1 ]; then
+    printf 'Type delete to remove it: ' >&2
+    read -r answer || fail "There was nothing to answer with." \
+      "To remove it without the question, run: ./ottotester uninstall --yes" "Nothing was changed."
+    [ "$answer" = delete ] || fail "You didn't type delete." "Nothing was changed."
+  fi
+
+  # Read before anything is removed: Compose works these out from the files.
+  images=$(docker compose --profile demo config --images 2>/dev/null) ||
+    images=$(images_in docker-compose.yml | grep -v '\$')
+  app_image=$(images_in docker-compose.yml | head -1)
+  # Other suppliers' images (the database, the virus scanner) go only under
+  # the names the Compose file uses; OttoTester's own go under every name.
+  if [ -n "$app_image" ]; then
+    if out=$(own_images "${app_image%:*}"); then
+      images=$(printf '%s\n' $images $out | sed '/^$/d' | sort -u)
+    else
+      left+=("its older images: Docker didn't answer, so they can't be checked")
+    fi
+  fi
+
+  echo "Stopping OttoTester..."
+  docker compose --profile demo stop ||
+    fail "Could not stop OttoTester. Is Docker running?" "Nothing was removed."
+
+  # Files the app wrote as root can't be deleted from here without sudo, so
+  # they go from inside a container, as root, while its image is still here.
+  if [ -n "$(ls -A data 2>/dev/null)" ]; then
+    echo "Deleting saved files..."
+    if [ -n "$app_image" ] && docker image inspect "$app_image" >/dev/null 2>&1; then
+      docker compose run --rm --no-deps -T --user 0 --entrypoint sh app -c 'find /data -mindepth 1 -delete' || true
+    fi
+    rm -rf data 2>/dev/null || true
+    [ ! -e data ] || fail "Could not delete the saved files in $dir/data." \
+      "Delete them with: sudo rm -rf $dir/data" "Then run ./ottotester uninstall again to finish."
+  fi
+
+  echo "Removing its containers, volumes and images..."
+  docker compose --profile demo down -v --remove-orphans >/dev/null 2>&1 || true
+  if out=$(project_volumes "$p"); then
+    for vol in $out; do docker volume rm "$vol" >/dev/null 2>&1 || true; done
+  fi
+  for image in $images; do
+    present=$(docker images -q "$image" 2>/dev/null) || continue
+    [ -n "$present" ] || continue
+    users=$(docker ps -aq --filter "ancestor=$image" 2>/dev/null) || continue
+    if [ -n "$users" ]; then kept+=("$image"); continue; fi
+    docker rmi "$image" >/dev/null 2>&1 || true
+  done
+
+  # Then look again. A Docker question that fails counts as "can't tell",
+  # never as "nothing there", so a Docker that stops answering can't turn
+  # into a false success.
+  if out=$(docker ps -aq --filter "label=com.docker.compose.project=$p" 2>/dev/null); then
+    [ -z "$out" ] || left+=("containers of $p")
+  else
+    left+=("its containers: Docker didn't answer, so they can't be checked")
+  fi
+  if out=$(project_volumes "$p"); then
+    for vol in $out; do left+=("volume $vol"); done
+  else
+    left+=("its volumes: Docker didn't answer, so they can't be checked")
+  fi
+  for image in $images; do
+    case " ${kept[*]-} " in *" $image "*) continue ;; esac
+    if out=$(docker images -q "$image" 2>/dev/null); then
+      [ -z "$out" ] || left+=("image $image")
+    else
+      left+=("image $image: Docker didn't answer, so it can't be checked")
+    fi
+  done
+  if [ "${#left[@]}" -gt 0 ]; then
+    for image in ${kept[@]+"${kept[@]}"}; do left+=("image $image, kept on purpose: another container uses it"); done
+    fail "Could not remove everything. Still here:" "${left[@]}" \
+      "This helper and .env are kept. Run ./ottotester uninstall again to finish."
+  fi
+
+  echo "Removed its containers, volumes and images."
+  # The `+` form: macOS's bash 3.2 calls an empty list unset under `set -u`.
+  for image in ${kept[@]+"${kept[@]}"}; do echo "Kept the image $image: another container on this machine uses it."; done
+  [ "${#OUTSIDE[@]}" -eq 0 ] || echo "Kept the database ${OUTSIDE[*]} points at, outside this install."
+
+  # Everything else in the folder before the retry files, so a file that
+  # won't go leaves them in place for a second run.
+  not_retry_files | while IFS= read -r f; do rm -rf -- "$f" 2>/dev/null || true; done
+  out=$(not_retry_files)
+  if [ -n "$out" ]; then
+    left=()
+    while IFS= read -r f; do left+=("$f"); done <<<"$out"
+    fail "Could not delete everything in $dir. Still there:" "${left[@]}" \
+      "This helper and .env are kept. Delete those by hand, then run ./ottotester uninstall again to finish."
+  fi
+  # Last, and with exec: bash is reading this very file. With backups here,
+  # the folder stays around them, so installing again into it and running
+  # restore brings everything back.
+  if [ -e backups ]; then
+    # shellcheck disable=SC2016 # $1 and $2 belong to the sh below.
+    exec sh -c 'cd "$1" && rm -f -- $2 || { echo "x Could not delete the last files in $1. Delete them by hand, but keep backups." >&2; exit 1; }
+      echo "Removed OttoTester, and kept your backups in $1/backups."
+      echo "To get it back from one, install it again into the same folder:"
+      echo "  curl -fsSL https://docs.ottotester.ai/install.sh | OTTOTESTER_DIR=\"$1\" bash"
+      echo "Then run: $1/ottotester restore"' _ "$dir" "$RETRY_FILES"
+  fi
+  # The folder itself is being deleted, so step out of it first.
+  cd ..
+  exec sh -c 'rm -rf -- "$1" || { echo "x Could not delete $1. Delete it by hand." >&2; exit 1; }
+    echo "Removed $1."
+    echo "OttoTester is gone. To install it again: curl -fsSL https://docs.ottotester.ai/install.sh | bash"' _ "$dir"
+}
+
+case "${1:-}" in
+  start)
+    docker compose up -d
+    wait_for_app
+    copy_license "$(images_in docker-compose.yml | head -1)"
+    echo "OttoTester is running at http://localhost:$(port)"
+    ;;
+  stop)
+    docker compose down
+    echo "OttoTester is stopped. Everything it saved is kept."
+    ;;
+  logs)
+    docker compose logs -f --tail 200 app
+    ;;
+  demo)
+    # Turn the demo on for good, so start and stop include it from now on.
+    profiles=$(setting COMPOSE_PROFILES)
+    case ",$profiles," in
+      *,demo,*) ;;
+      ,,) printf '\nCOMPOSE_PROFILES=demo\n' >> .env ;;
+      *) sed -i.bak "s/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=$profiles,demo/" .env && rm -f .env.bak ;;
+    esac
+    echo "Starting OttoTester and the demo app. The first time, the demo takes a few minutes to install."
+    echo "The demo app is OrangeHRM, under its own license (GPL-3.0 or later). That license covers only the demo app, not OttoTester."
+    docker compose up -d
+    wait_for_app
+    for _ in $(seq 1 90); do
+      [ "$(docker compose ps demo --format '{{.Health}}' 2>/dev/null)" = healthy ] && break
+      sleep 10
+    done
+    if [ "$(docker compose ps demo --format '{{.Health}}' 2>/dev/null)" != healthy ]; then
+      echo "The demo app did not finish installing. See: docker compose logs demo" >&2
+      exit 1
+    fi
+    echo
+    echo "To set up the demo, OttoTester needs a personal token."
+    echo "Sign in at http://localhost:$(port), open Account settings, then API tokens, and make one."
+    # Read without echoing it, from the terminal when there is one.
+    if { : </dev/tty; } 2>/dev/null; then
+      read -r -s -p "Paste the token: " token </dev/tty
+    else
+      read -r token || true
+    fi
+    echo
+    [ -n "${token:-}" ] || { echo "No token was entered. Run ./ottotester demo again when you have one." >&2; exit 1; }
+    # Through the environment, never the command line, so the token appears
+    # in no process list or log.
+    OTTO_TOKEN="$token" docker compose exec -T -e OTTO_TOKEN app \
+      node dist/scripts/seedWorkspace.js \
+      --app-name "OrangeHRM demo" --base-url http://demo --password Ohrm@1423 \
+      --api http://localhost:3001
+    echo
+    echo "The demo is ready. In OttoTester, open the application \"OrangeHRM demo\" and start its run template."
+    demo_port=$(setting OTTOTESTER_DEMO_PORT | tr -cd '0-9')
+    echo "The demo app itself is at http://localhost:${demo_port:-8080} (Admin / Ohrm@1423)."
+    ;;
+  backup)
+    shift
+    [ $# -eq 0 ] || usage
+    [ -f docker-compose.yml ] || fail "This folder has no docker-compose.yml, so it is not an OttoTester install."
+    stamp=$(date +%Y%m%d-%H%M%S)
+    (make_backup "$(backup_path "$stamp")" "$stamp")
+    ;;
+  restore)
+    shift
+    file=""
+    yes=0
+    for arg in "$@"; do
+      if [ "$arg" = --yes ]; then yes=1
+      elif [ -z "$file" ]; then file=$arg
+      else usage
+      fi
+    done
+    restore "$file" "$yes"
+    ;;
+  update)
+    shift
+    target=""
+    yes=0
+    for arg in "$@"; do
+      if [ "$arg" = --yes ]; then yes=1
+      elif is_release "$arg" && [ -z "$target" ]; then target=$arg
+      else usage
+      fi
+    done
+    update "$target" "$yes"
+    ;;
+  uninstall)
+    shift
+    yes=0
+    for arg in "$@"; do
+      if [ "$arg" = --yes ]; then yes=1; else usage; fi
+    done
+    uninstall "$yes"
+    ;;
+  *)
+    usage
+    ;;
+esac

@@ -1,0 +1,54 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'tools/*'
+
+# pnpm reads the settings below from here. It no longer reads the "pnpm"
+# block in package.json.
+
+# Which dependencies may run their install scripts. pnpm refuses to
+# install while any dependency with a script is in neither list.
+#   esbuild: checks for, or fetches, its binary for this platform.
+#   msw: copies a browser worker only into a folder set in package.json;
+#     none of ours set one.
+#   protobufjs: only prints a version warning.
+allowBuilds:
+  esbuild: true
+  msw: false
+  protobufjs: false
+
+# Astro lists `sharp` as an optional dependency for resizing images.
+# Its image library (libvips) is under the LGPL, and no copyleft package
+# may be installed (see AGENTS.md), so it is never installed. The docs and
+# the website serve their images as they are instead.
+ignoredOptionalDependencies:
+  - sharp
+
+# One Playwright version across the workspace, the one the runner, the
+# MCP browser and the generated specs all expect.
+#
+# One @opentelemetry/api too. The tracing SDK needs 1.10, but @ai-sdk/otel
+# pins 1.9.1 exactly. Two copies would each hold their own tracer and
+# context state, so the AI SDK's spans could land outside the trace that
+# Phoenix and Sentry read. 1.10 is a minor release of the same API.
+overrides:
+  playwright: 1.65.1
+  playwright-core: 1.65.1
+  '@opentelemetry/api': 1.10.0
+
+# @opentelemetry/sdk-node and sdk-trace-node load context-async-hooks
+# without declaring it, so it goes to the root node_modules where Node
+# finds it from either one (ADR 0009).
+publicHoistPattern:
+  - '*context-async-hooks*'
+
+# @inkjs/ui uses React without declaring it as a peer. Arize's OpenInference
+# processor imports @opentelemetry/sdk-trace-base without declaring it, and
+# finds it today only because another package installs it.
+packageExtensions:
+  '@inkjs/ui':
+    peerDependencies:
+      react: '>=18'
+  '@arizeai/openinference-vercel':
+    dependencies:
+      '@opentelemetry/sdk-trace-base': '^2.12.1'

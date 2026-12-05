@@ -1,0 +1,49 @@
+---
+/**
+ * Starlight `Footer` override for the docs site.
+ *
+ * Renders Starlight's built-in footer unchanged (pagination, last-updated, edit
+ * link), then — only when analytics is enabled for this build — adds the
+ * cookie-consent bar and a "Cookie settings" link that reopens it. The docs site
+ * has no Legal footer column like the marketing site, so this override is where
+ * the docs reopen affordance lives. Gated on the same
+ * `WEB_ANALYTICS_ENABLED` + `GA_MEASUREMENT_ID` condition as GA (read at build
+ * time), so an analytics-off build shows neither the link nor the bar.
+ *
+ * Registered via `components.Footer` in `astro.config.mjs`. Starlight renders
+ * `Footer` on every page (including the splash home), so the fixed bar mounts
+ * site-wide.
+ */
+import Default from '@astrojs/starlight/components/Footer.astro';
+import ConsentBanner from './ConsentBanner.astro';
+
+const analyticsOn =
+  process.env.WEB_ANALYTICS_ENABLED === 'true' && Boolean(process.env.GA_MEASUREMENT_ID);
+---
+<Default />
+{analyticsOn && (
+  <div class="cookie-settings-wrap">
+    <button type="button" id="cookie-settings" class="cookie-settings-link">Cookie settings</button>
+  </div>
+)}
+{analyticsOn && <ConsentBanner />}
+
+<style>
+  .cookie-settings-wrap { margin: 1rem auto 0; text-align: center; }
+  .cookie-settings-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .cookie-settings-link:hover { color: var(--sl-color-white); }
+</style>
+
+<!-- The "Cookie settings" click handler lives in ConsentBanner.astro's script
+     (which only ships when analytics is on), so there's no footer <script> to
+     leak into an analytics-off build. -->
+

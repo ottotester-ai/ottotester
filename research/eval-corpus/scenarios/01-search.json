@@ -1,0 +1,7 @@
+{
+  "id": "search",
+  "intent": "Build a corpus of high-quality test scripts covering the search feature, including filters, sort order, and empty-state handling. Tests should assert on both result-list presence and individual result content, not just URL navigation.",
+  "variantName": "eval-search-v1",
+  "siteUrl": "https://demo.ottotester.dev",
+  "maxTestCases": 3
+}

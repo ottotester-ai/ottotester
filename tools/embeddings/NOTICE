@@ -1,0 +1,17 @@
+The embedding model in this image
+
+all-MiniLM-L6-v2, converted to GGUF at F16 precision, shipped unchanged.
+
+  File:     all-MiniLM-L6-v2-ggml-model-f16.gguf
+  From:     https://huggingface.co/second-state/All-MiniLM-L6-v2-Embedding-GGUF
+  Commit:   544f204f2eaa2d71361ffc74d6df7170285b286a
+  SHA-256:  797b70c4edf85907fe0a49eb85811256f65fa0f7bf52166b147fd16be2be4662
+
+Converted from the original model, sentence-transformers/all-MiniLM-L6-v2:
+https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+
+Both are published under the Apache License, Version 2.0. Its text is in
+LICENSE beside this file.
+
+The server that runs the model is llama.cpp (https://github.com/ggml-org/llama.cpp),
+from its published server image, under the MIT License.

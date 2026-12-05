@@ -1,0 +1,222 @@
+# OttoTester, self-hosted.
+#
+# This is the file an install runs. It starts the app from a published
+# image, with no source code on the machine. Local development uses
+# docker-compose.dev.yml instead, and our own hosted deploys use their own
+# Compose file in the infra repo.
+#
+# Each release image carries a copy of this file with the `image:` lines
+# below already pinned to that exact release, so the installer and the
+# update helper copy it out of the image rather than from here. Run this
+# copy directly only to try a build: set OTTOTESTER_IMAGE and
+# OTTOTESTER_EMBEDDINGS_IMAGE to exact images, for example
+# ghcr.io/<org>/ottotester:v1.2.3 and ghcr.io/<org>/ottotester-embeddings:v1.2.3.
+#
+# What an install keeps, and where:
+#   - the database: the `mongo-data` volume
+#   - test repos, run reports and traces, and uploaded test-data files:
+#     ./data/ beside this file (the server's state folder)
+# Back up both. Removing the containers keeps them; `docker compose down -v`
+# deletes the volumes.
+#
+# Settings come from .env beside this file. It needs at least MASTER_KEY,
+# BETTER_AUTH_SECRET and a model key; the installer writes it.
+#
+# Optional, also read from .env:
+#   OTTOTESTER_PORT   the port to open OttoTester on (default 8090). The
+#                     address settings below follow it unless set
+#                     themselves.
+#   OTTOTESTER_DEMO_PORT  the port the demo app opens on, once started with
+#                     `./ottotester demo` (default 8080).
+
+# Not plain "ottotester": that is the development stack's project name,
+# and sharing it would make an install on a contributor's machine reuse
+# the development database volume.
+name: ottotester-install
+
+services:
+  app:
+    image: ${OTTOTESTER_IMAGE:?Set OTTOTESTER_IMAGE to an exact image, for example ghcr.io/<org>/ottotester:v1.2.3}
+    restart: unless-stopped
+    # Lets the server put up the firewall rule that keeps a team's test code
+    # away from the database and the cloud's metadata address. Without it
+    # the server starts but runs no tests, and its log says why.
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "${OTTOTESTER_PORT:-8090}:3001"
+    env_file:
+      - .env
+    environment:
+      PORT: "3001"
+      # An install is a production install: development-only routes stay
+      # off. Sign-up still works with no mail set up, because email
+      # verification is skipped when nothing can send it.
+      NODE_ENV: ${NODE_ENV:-production}
+      # No mail until the install sets it up, the same default as
+      # .env.example. The server's own default with this unset is Amazon's
+      # mail service, which would demand email verification nobody can
+      # receive, and lock out the first user.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-none}
+      # The install's own database. With MONGODB_PASSWORD in .env it is signed
+      # in to as MONGODB_USERNAME (`ottotester` unless set). Without it the
+      # server won't start, past the first start of a new version: run
+      # `./ottotester update`, which adds one. A database outside the
+      # install sets MONGODB_URI and MONGODB_BI_URI in .env instead.
+      MONGODB_URI: ${MONGODB_URI:-mongodb://${MONGODB_PASSWORD:+${MONGODB_USERNAME:-ottotester}:${MONGODB_PASSWORD}@}mongo:27017/ottotester${MONGODB_PASSWORD:+?authSource=admin}}
+      MONGODB_BI_URI: ${MONGODB_BI_URI:-mongodb://${MONGODB_PASSWORD:+${MONGODB_USERNAME:-ottotester}:${MONGODB_PASSWORD}@}mongo:27017/ottotester_bi${MONGODB_PASSWORD:+?authSource=admin}}
+      # The server's state folder: test repos, run reports, uploaded files.
+      OTTOTESTER_STATE_DIR: /data
+      # Live runs' working folders, on a volume of their own outside the
+      # state folder: tests are never let into the state folder, and a
+      # run's traces and videos can be large until it ends. Cleared at
+      # every start, and left out of backups.
+      RUN_CHECKOUT_DIR: /run-checkouts
+      # Hosts on this install's own network that tests may reach. The rest of
+      # it (the database, the search model, virus scanning, OttoTester
+      # itself) is closed to test code. The demo app lives here, so it is
+      # allowed. Add the name of any other service you test that runs in
+      # this Compose project, comma-separated.
+      TEST_NETWORK_ALLOW: ${TEST_NETWORK_ALLOW:-demo}
+      # One address serves both the web pages and the API, so all three
+      # address settings default to it.
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${OTTOTESTER_PORT:-8090}}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:${OTTOTESTER_PORT:-8090}}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:${OTTOTESTER_PORT:-8090}}
+      # PDF reports print the web pages from inside the container, where
+      # the server answers on its own port.
+      PDF_PRINT_BASE_URL: ${PDF_PRINT_BASE_URL:-http://localhost:3001}
+      # No tracing server ships with a self-hosted install. To send traces
+      # to a Phoenix or Langfuse you run yourself, set TRACING_TOOL
+      # (phoenix, langfuse or off) and that tool's settings in .env; the
+      # Langfuse ones (LANGFUSE_BASE_URL, LANGFUSE_PUBLIC_KEY,
+      # LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_URL) come through env_file
+      # like the rest. Unset, TRACING_TOOL means Phoenix when
+      # PHOENIX_ENDPOINT is set, otherwise off.
+      PHOENIX_ENDPOINT: ${PHOENIX_ENDPOINT:-}
+      TRACING_TOOL: ${TRACING_TOOL:-}
+      # No Google, GitHub or Microsoft sign-in on an install, whatever .env
+      # says. Each needs an app registered with that company for one web
+      # address, and its secret can't ship in a public image. Set to empty
+      # here, not read from .env, because these lines win over .env and this
+      # file is replaced on every update. The server turns a provider on only
+      # when it has both of its keys, so the sign-in page shows none.
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
+      GITHUB_CLIENT_ID: ""
+      GITHUB_CLIENT_SECRET: ""
+      MICROSOFT_CLIENT_ID: ""
+      MICROSOFT_CLIENT_SECRET: ""
+      MICROSOFT_TENANT_ID: ""
+    volumes:
+      - ./data:/data
+      - run-checkouts:/run-checkouts
+    depends_on:
+      mongo:
+        condition: service_healthy
+      embeddings:
+        condition: service_started
+      clamav:
+        condition: service_started
+
+  mongo:
+    image: mongo:7.0.48
+    restart: unless-stopped
+    # No published port: only the app reaches the database.
+    volumes:
+      - mongo-data:/data/db
+    # Sign-in is required once MONGODB_PASSWORD is in .env: with both of
+    # these set, mongo's own startup turns it on, for a new database and an
+    # existing one alike. Both stay empty without a password, so an install
+    # from before passwords starts as it did.
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_PASSWORD:+${MONGODB_USERNAME:-ottotester}}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD:-}
+    # Healthy only once the real database server runs: on a new database,
+    # mongo's startup first runs a short setup phase, and answering then
+    # would let the app (or a restore) connect while it is about to restart.
+    # It also makes the user on a database from before passwords: mongo lets
+    # a connection from inside its own container create the first user, and
+    # only while there is none, so after that this step is refused and only
+    # the ping counts.
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$(cat /proc/1/comm)\" = mongod ] && mongosh --quiet --eval \"try { db.getSiblingDB('admin').createUser({ user: process.env.MONGO_INITDB_ROOT_USERNAME, pwd: process.env.MONGO_INITDB_ROOT_PASSWORD, roles: ['root'] }) } catch (e) {} db.adminCommand('ping')\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # The built-in embedding model, so an install needs no embedding key.
+  # The app reaches it at http://embeddings:80, so keep the service name.
+  # The image is llama.cpp's server with the model file already inside
+  # (tools/embeddings/), so it starts with nothing to download, and it
+  # carries its own health check. Each release image carries this file with
+  # the line below pinned to that release's embeddings image: the app
+  # image's name plus -embeddings, same tag. Required, like the app image,
+  # because this service always runs.
+  #
+  # Installs from before this image downloaded the model into a volume,
+  # ottotester-install_embeddings-data. Nothing uses it now; it is left in
+  # place so starting the previous release again still works.
+  embeddings:
+    image: ${OTTOTESTER_EMBEDDINGS_IMAGE:?Set OTTOTESTER_EMBEDDINGS_IMAGE to an exact image, for example ghcr.io/<org>/ottotester-embeddings:v1.2.3}
+    restart: unless-stopped
+    mem_limit: 768m
+
+  # Scans every uploaded test-data file. The app refuses an upload when
+  # the scanner is down rather than skipping the scan. The same image as
+  # docker-compose.dev.yml (the multi-arch Debian build), but pinned by
+  # digest here, because that tag moves and a shipped install must not
+  # change underneath its version. The scanner still fetches fresh virus
+  # signatures itself.
+  clamav:
+    image: clamav/clamav:stable_base-debian13-slim@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7
+    restart: unless-stopped
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  # The demo application a first run tests against: OrangeHRM in one
+  # container. Off unless asked for: `./ottotester demo` turns on the `demo`
+  # profile, starts it, and points a workspace at it. The app reaches it at
+  # http://demo; a person at http://localhost:8080. Its sign-in is set by
+  # OrangeHRM's own installer: Admin / Ohrm@1423.
+  #
+  # Each release image carries this file with the line below pinned to that
+  # release's demo image. Built for Intel only, because OrangeHRM's own
+  # image is; Apple-silicon Macs run it under emulation.
+  #
+  # Not required here, unlike OTTOTESTER_IMAGE: Compose reads every
+  # service's variables before it skips the ones whose profile is off, so a
+  # required one would stop even a start without the demo. Trying a build
+  # with the demo means setting it, for example to
+  # ghcr.io/<org>/ottotester-demo:v1.2.3.
+  demo:
+    image: ${OTTOTESTER_DEMO_IMAGE:-ottotester-demo:local}
+    platform: linux/amd64
+    profiles: ['demo']
+    restart: unless-stopped
+    ports:
+      - "${OTTOTESTER_DEMO_PORT:-8080}:80"
+    volumes:
+      # The installed database and its reset snapshot. Without it every
+      # restart reinstalls OrangeHRM.
+      - demo-data:/var/lib/mysql
+    healthcheck:
+      # Healthy once the install has FINISHED (the snapshot exists), not
+      # when Apache first answers.
+      test: ["CMD", "bash", "-c", "test -s /var/lib/mysql/ohrm-baseline.sql && exec 3<>/dev/tcp/127.0.0.1/80"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 180s
+
+volumes:
+  mongo-data:
+  run-checkouts:
+  clamav-data:
+  demo-data:

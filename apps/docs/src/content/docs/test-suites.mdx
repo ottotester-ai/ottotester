@@ -1,0 +1,47 @@
+---
+title: Test suites
+description: A test suite is a named group of tests you run together — a smoke set, a regression set, whatever you choose.
+summary: |
+  A **test suite** is a named group of tests within a
+  [variant](/variants). You pick which [tests](/tests) belong to
+  it, then run, schedule, or point CI/CD at the suite as a unit.
+
+  Suites are how you carve a variant's tests into meaningful sets
+  — a fast smoke suite, a full regression suite, a checkout-flow
+  suite. A test can belong to more than one suite.
+---
+
+## What a test suite is
+
+A **test suite** is a named group of [tests](/tests), scoped to a [variant](/variants). It's a convenience: instead of running every test, or hand-picking tests each time, you save the set once and run it as a unit.
+
+Common suites:
+
+- A **smoke suite** — a handful of critical-path tests, fast to run.
+- A **regression suite** — the full set, run before a release.
+- A **feature suite** — everything touching one area, like checkout or sign-up.
+
+A test can belong to more than one suite — your smoke suite and your regression suite can share tests.
+
+## What you do with a suite
+
+A suite is the natural unit for running tests:
+
+- **Run it on demand** with a [replay template](/replay-templates).
+- **Schedule it** to run on a cadence. See [Schedule recurring runs](/schedule-recurring-runs).
+- **Point CI/CD at it** — a suite is a stable target a pipeline can trigger.
+
+Because a suite can be a CI/CD entry point, deleting one that a pipeline depends on is a real hazard. OttoTester guards against it: a suite marked as a CI entry point needs an explicit confirmation to delete, and deleted suites stay recoverable for 30 days.
+
+## Create a suite
+
+In a variant, open the **Suites** page and click **New suite**. Give it a name, then pick the tests that belong — filter by [intent](/tests), priority, or recent status to build up the set quickly.
+
+A test can be in more than one suite, so you don't need to "move" tests between suites — just add the same test to each suite it belongs in (a smoke set and a regression set can both include the same login test, for example).
+
+Once you have the suite, run it on demand with a [replay template](/replay-templates), point a [schedule](/schedule-recurring-runs) at it, or wire it into [CI/CD](/connect-ci-cd).
+
+## Related
+
+- Concept → [Tests](/tests), [Variants](/variants), [Replay templates](/replay-templates)
+- Workflow → [Schedule recurring runs](/schedule-recurring-runs)

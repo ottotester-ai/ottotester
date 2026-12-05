@@ -1,0 +1,80 @@
+---
+title: Test runs and reports
+description: A test run is one execution of a variant's tests; the report shows per-test results with a full Playwright trace.
+summary: |
+  A **test run** is one execution of a [variant](/variants)'s
+  tests. You start it from the in-app runner, a [scheduled
+  run](/schedule-recurring-runs), or an external CI/CD system
+  calling `POST /api/v1/runs`.
+
+  Every run produces a **report**: each test's status, the script
+  that ran, and a link to its full Playwright HTML report. Per-test
+  status is `passed`, `failed`, `skipped`, `running`, or
+  `pending`. The run itself moves through **phases** — planning,
+  generating, executing, healing, analyzing.
+---
+
+## What a run is
+
+A **test run** is one execution against a single [variant](/variants). Three things can start one:
+
+- The **in-app runner** — you pick a [Test Authoring Template](/test-authoring-templates) and run it.
+- A **[scheduled run](/schedule-recurring-runs)** — a suite set to run on a cadence.
+- **CI/CD** — an external pipeline calling `POST /api/v1/runs`.
+
+However it starts, a run produces a **report**.
+
+## Run lifecycle — the phases
+
+A run moves through phases as the agent pipeline works:
+
+1. **Planning** — the planner explores and picks test cases.
+2. **Generating** — the generator writes Playwright scripts.
+3. **Executing** — the scripts run.
+4. **Healing** — failed scripts get a repair pass.
+5. **Analyzing** — results are scored and summarized.
+
+Which phases actually run depends on the template — a resume run skips planning, for example. Healing is a *phase*; it isn't a per-test status.
+
+## Run status vs test status
+
+Two different things are both called "status":
+
+- **The run** is `pending`, `running`, `completed`, `failed`, or `cancelled`. That's the run as a whole.
+- **Each test** is `passed`, `failed`, `skipped`, `running`, or `pending`. That's one test inside the run.
+
+A run can be `completed` while individual tests `failed` — "completed" means the run finished, not that everything passed.
+
+If OttoTester finds a page that installs, sets up or repairs your app where the app should be, such as an installer, a setup wizard or a server error page, it stops the run instead of filling the page in. The run is `failed`, and the run page says what the page showed. Tests written earlier in the run are kept. Check that the app is running and set up, then run again. A sign-up or onboarding page that is part of your app doesn't count: OttoTester tests it like any other page.
+
+## OttoTester's review of each test
+
+OttoTester reviews each test's plan when it plans the test, and its script when it writes or repairs it, and scores each out of 4 for how well it would catch the feature being broken. On the **Tests** page, every test shows two badges, **● Plan** and **● Script**:
+
+- **Green** for 3 or 4 out of 4, **amber** for 2, **red** for 0 or 1.
+- **Gray** when the test hasn't been reviewed yet, or when its steps or its script have changed since the review, so the score no longer describes it.
+
+A review scores several things, and the badge's color comes from one of them: **Covers test objective** for a plan and for a script as written, and **Checks not weakened** for a repair. An older plan review, which scored **Covers test objective** once for the whole plan rather than for each test, takes its color from **Strong checks** and shows only its two scores for the test. These are the same names the Analytics charts use.
+
+Hover a badge to see every score the review gave, each out of 4, with the one that sets the color in bold. If a script has several tests in it, the scores are all for the one test whose color score is lowest. Click a badge to read the whole review: each score with the review's own words for it, what OttoTester's fixed rules found, and why a rule marked a score down. For a repair, it also shows the failure it fixed and the lines it changed. Script shows the script's newest review, so after a repair it shows the repair's.
+
+## The report
+
+The report is what you read after a run. For each test it shows the status, the script that ran, and a link to its **Playwright HTML report** — Playwright's own detailed record, with each step, screenshots, network activity, and a trace you can step through when a test fails. Open it for the specific test you're investigating. Each test there has a badge naming the browser it ran in. When the test is part of a group, such as tests that sign in first or tests other tests depend on, the badge names the group too, such as **Chromium · Signed in as Applicant**.
+
+## Dashboards
+
+The variant dashboard rolls up runs into trends. Two views answer specific questions:
+
+### Newly failing
+
+The **newly failing** view answers *"what just broke?"* — tests that were passing in earlier runs and started failing in the latest one. It cuts through a noisy report: if nothing newly failed, the regression you're worried about isn't here.
+
+### Compare variants
+
+Pick two variants of the same application and the **compare** view shows their latest runs side by side — pass rates, common failures, tests one variant has and the other doesn't. The usual use case: *"did this change break staging in a way it doesn't break dev?"*
+
+## Related
+
+- Concept → [Tests](/tests), [Healing and hints](/healing-and-hints)
+- Workflow → [Read a run report](/read-run-report), [Schedule recurring runs](/schedule-recurring-runs)

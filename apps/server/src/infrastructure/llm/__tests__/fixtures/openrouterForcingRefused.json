@@ -1,0 +1,11 @@
+{
+  "error": {
+    "message": "Provider returned error",
+    "code": 400,
+    "metadata": {
+      "raw": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"tool_choice: type \\\"tool\\\" and \\\"any\\\" are not supported for this model.\"},\"request_id\":\"req_example\"}",
+      "provider_name": "Anthropic",
+      "is_byok": false
+    }
+  }
+}
