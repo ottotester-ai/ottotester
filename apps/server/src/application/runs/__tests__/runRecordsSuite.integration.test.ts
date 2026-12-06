@@ -52,9 +52,8 @@ const v1RunsRouter = (await import('@server/routes/v1/runs.js')).default
 const { launchRun } = await import('@server/application/runs/launchRun.js')
 const { dispatchPipelineRun } = await import('@server/application/runs/dispatchPipelineRun.js')
 const { dispatchSchedule } = await import('@server/application/scheduling/dispatcher.js')
-const { dispatchMatchedRules, _clearDedupeCacheForTests } = await import('@server/application/ci/triggerDispatcher.js')
-const { buildRunRequest } = await import('@server/application/runs/buildRunRequest.js')
-const { findRunIdsBySuite } = await import('@server/domain/testRuns/runRepository.js')
+const { dispatchMatchedRules, dispatchRerunFromCheckRun, _clearDedupeCacheForTests } = await import('@server/application/ci/triggerDispatcher.js')
+const { findRunIdsBySuite, findRunsByDateWindow, findRunsByReleaseTag } = await import('@server/domain/testRuns/runRepository.js')
 const { Application } = await import('@server/db/models/Application.js')
 const { Variant } = await import('@server/db/models/Variant.js')
 const { TestCase } = await import('@server/db/models/TestCase.js')
@@ -62,6 +61,8 @@ const { TestSuite } = await import('@server/db/models/TestSuite.js')
 const { RunTemplate } = await import('@server/db/models/RunTemplate.js')
 const { ScheduledRun } = await import('@server/db/models/ScheduledRun.js')
 const { TestRun } = await import('@server/db/models/TestRun.js')
+const { TestScript } = await import('@server/db/models/TestScript.js')
+const { TestExecution } = await import('@server/db/models/TestExecution.js')
 
 const TEST_DB = 'ottotester-run-records-suite-integration'
 const TEST_URI = `mongodb://localhost:27018/${TEST_DB}`
@@ -235,11 +236,29 @@ describe.skipIf(!reachable)('each start path saves the suite its tests came from
     })
   })
 
-  it('names no suite for a re-run of only the failed tests, which pins its own tests', async () => {
-    // "Re-run failed only" reaches the builder this way, from the CI path.
-    const built = await buildRunRequest('run-retry', { templateId: 'tpl-a' }, { pinnedTestCaseIds: ['t2'] })
-    expect(built.request.testCaseIds).toEqual(['t2'])
-    expect(built.suiteId).toBe('')
+  it('saves no suite on a CI re-run of only the failed tests, which names its own tests', async () => {
+    // A finished suite A run where t2 failed, traced through its script.
+    await TestRun.collection.insertOne({
+      _id: 'run-first', workspaceId: WS, applicationId: 'app-1', variantId: 'var-1', templateId: 'tpl-a',
+      testSuiteId: 'suite-a', status: 'completed', startedAt: at(5), results: [{ id: 'r-1', name: 't2', status: 'failed' }],
+    } as never)
+    await TestScript.collection.insertOne({
+      _id: 'sc-t2', workspaceId: WS, applicationId: 'app-1', variantId: 'var-1', testCaseId: 't2',
+      name: 't2', scriptCode: '// t2', hash: 'h-t2', createdByRunId: 'run-first', createdAt: at(0), updatedAt: at(0),
+    } as never)
+    await TestExecution.collection.insertOne({
+      _id: 'ex-1', workspaceId: WS, runId: 'run-first', testScriptId: 'sc-t2', testFile: 'tests/t2.spec.ts',
+      status: 'failed', createdAt: at(6),
+    } as never)
+
+    await dispatchRerunFromCheckRun('run-first', 'failed-only')
+
+    const retry = await TestRun.findOne({ _id: { $ne: 'run-first' } }).lean()
+    expect(retry).not.toBeNull()
+    expect(startTestRun).toHaveBeenCalledOnce()
+    const [request] = startTestRun.mock.calls[0] as unknown as [{ testCaseIds: string[] }]
+    expect(request.testCaseIds).toEqual(['t2'])
+    expect(retry!.testSuiteId).toBe('')
   })
 
   it("the suite filter returns exactly the suite's runs, and not another suite's", async () => {
@@ -248,8 +267,18 @@ describe.skipIf(!reachable)('each start path saves the suite its tests came from
     const other = await launchRun({ templateId: 'tpl-all', settingsOverride: runSuite('suite-b') })
     await launchRun({ templateId: 'tpl-all' })
 
-    const ids = await findRunIdsBySuite(WS, 'var-1', 'suite-a', 100)
-    expect(ids.sort()).toEqual([first.runId, second.runId].sort())
+    const suiteA = [first.runId, second.runId].sort()
+
+    // The dashboard and triage.
+    expect((await findRunIdsBySuite(WS, 'var-1', 'suite-a', 100)).sort()).toEqual(suiteA)
     expect(await findRunIdsBySuite(WS, 'var-1', 'suite-b', 100)).toEqual([other.runId])
+
+    // Compare runs, by date and by release.
+    const window = { workspaceId: WS, variantId: 'var-1', from: new Date(Date.now() - 3_600_000), to: new Date(Date.now() + 60_000), cap: 100 }
+    const byDate = await findRunsByDateWindow({ ...window, suiteId: 'suite-a' })
+    expect(byDate.runs.map(r => r.runId).sort()).toEqual(suiteA)
+    await TestRun.updateMany({}, { $set: { 'tags.release': 'v2' } })
+    const byRelease = await findRunsByReleaseTag({ workspaceId: WS, variantId: 'var-1', release: 'v2', suiteId: 'suite-a', cap: 100 })
+    expect(byRelease.runs.map(r => r.runId).sort()).toEqual(suiteA)
   })
 })

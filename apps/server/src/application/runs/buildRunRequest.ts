@@ -45,6 +45,7 @@ import { DEFAULT_PLAYWRIGHT_TIMEOUT_MS, effectiveBrowserStepTimeoutMs, MIN_BROWS
 import { CAPTURE_MODES, nonBooleanSetting } from '@server/db/models/RunTemplate.js'
 import { secondsInWords } from '@ottotester/shared-types'
 import { clampTestsPerRun } from '@server/application/budgets/resolver.js'
+import { skipRestSuiteProblem } from '@server/application/pipeline/runArtifacts.js'
 
 // ── Input / output types ───────────────────────────────────────────────
 
@@ -568,10 +569,12 @@ async function resolveTestCaseIds(
   // suite stays empty, as before.
   const members = suite.testCaseIds ?? []
   if (members.length === 0) return { testCaseIds: [], suiteId: suite._id }
-  return {
-    testCaseIds: await existingInApplication(members, applicationId, NO_SUITE_TESTS_LEFT_MESSAGE),
-    suiteId: suite._id,
-  }
+  const testCaseIds = await existingInApplication(members, applicationId, NO_SUITE_TESTS_LEFT_MESSAGE)
+  // Refused here, before any start path saves the run, rather than
+  // after it is reported as started.
+  const problem = await skipRestSuiteProblem(suite, testCaseIds)
+  if (problem) throw new TriggerInputError(problem, 400)
+  return { testCaseIds, suiteId: suite._id }
 }
 
 // ── Main builder ───────────────────────────────────────────────────────

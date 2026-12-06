@@ -105,6 +105,31 @@ export class SuiteNotRunnableError extends Error {
   }
 }
 
+/** Why a "skip the rest" suite can't run with prerequisite tests, in the
+ * tester's words. One message for both places that check. */
+function skipRestWithPrerequisitesMessage(suiteName: string): string {
+  return `The suite "${suiteName}" skips the rest of its tests after a failure, and it includes tests that make or need data ` +
+    'for other tests (prerequisite tests). The two cannot be combined yet. Change the suite to keep going after a failure, ' +
+    'or run those tests outside this suite.'
+}
+
+/**
+ * Why this suite's run can't start, or null when it can. The same check
+ * `writeScriptsToDisk` makes before writing any test file, made early:
+ * the run builder calls it, so every start path refuses the run before
+ * it is saved or reported as started. A "skip the rest" suite runs as one
+ * bundle, and prerequisite tests need files of their own, so the two
+ * can't be combined. Reads the same scripts the writer will be given.
+ */
+export async function skipRestSuiteProblem(
+  suite: { name: string; isWorkflow?: boolean; onMemberFailure?: string },
+  testCaseIds: string[],
+): Promise<string | null> {
+  if (suite.isWorkflow !== true || suite.onMemberFailure !== 'skip-rest' || testCaseIds.length === 0) return null
+  const { hasChains } = await withPrerequisiteScripts(await testScriptRepo.findByTestCaseIds(testCaseIds))
+  return hasChains ? skipRestWithPrerequisitesMessage(suite.name) : null
+}
+
 /**
  * The scripts to run, with the scripts of every prerequisite test they
  * need added, links of links included (ADR 0041). A replay or suite run
@@ -1327,12 +1352,11 @@ export async function writeScriptsToDisk(
   // order the same tests. Refused before anything runs, rather than run
   // with one of the two orders silently lost. Splitting the bundle was
   // rejected: it drops the suite's "skip the rest" behavior.
+  // `skipRestSuiteProblem` makes the same check when the run is built,
+  // so every start path refuses before the run is saved; this one stays
+  // as the backstop for a suite or test edited in between.
   if (isSkipRestWorkflow && hasChains) {
-    throw new SuiteNotRunnableError(
-      `The suite "${suite!.name}" skips the rest of its tests after a failure, and it includes tests that make or need data ` +
-      'for other tests (prerequisite tests). The two cannot be combined yet. Change the suite to keep going after a failure, ' +
-      'or run those tests outside this suite.',
-    )
+    throw new SuiteNotRunnableError(skipRestWithPrerequisitesMessage(suite!.name))
   }
 
   const scriptIdByName = new Map<string, string>()

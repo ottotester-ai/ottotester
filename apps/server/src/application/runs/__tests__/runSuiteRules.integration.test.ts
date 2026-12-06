@@ -9,8 +9,9 @@
  * suite, these runs quietly ran as loose tests. Here the run is started
  * through the real `launchRun` and the real save, and its files are
  * written by the real `writeScriptsToDisk`, which reads the saved run and
- * suite back. Only Playwright's config and the sign-in helpers are
- * stubbed.
+ * suite back. A suite that can't run is refused by the run builder,
+ * before the run is saved or reported as started. Only Playwright's
+ * config and the sign-in helpers are stubbed.
  *
  * Skips when local Mongo on 27018 isn't reachable, like the other
  * integration tests.
@@ -48,6 +49,7 @@ vi.mock('@server/application/fixtures/service.js', () => ({
 }))
 
 const { launchRun } = await import('@server/application/runs/launchRun.js')
+const { TriggerInputError } = await import('@server/application/runs/buildRunRequest.js')
 const { writeScriptsToDisk, SuiteNotRunnableError } = await import('@server/application/pipeline/runArtifacts.js')
 const scriptRepo = await import('@server/domain/testScripts/scriptRepository.js')
 const { specTestCaseIds } = await import('@server/domain/testScripts/scriptWriter.js')
@@ -57,6 +59,7 @@ const { TestCase } = await import('@server/db/models/TestCase.js')
 const { TestScript } = await import('@server/db/models/TestScript.js')
 const { TestSuite } = await import('@server/db/models/TestSuite.js')
 const { RunTemplate } = await import('@server/db/models/RunTemplate.js')
+const { TestRun } = await import('@server/db/models/TestRun.js')
 
 const TEST_DB = 'ottotester-run-suite-rules-integration'
 const TEST_URI = `mongodb://localhost:27018/${TEST_DB}`
@@ -151,8 +154,25 @@ describe.skipIf(!reachable)('a Run Suite run follows the suite\'s rules', () => 
     expect(code).toContain("test.describe.serial('Search'")
   })
 
-  it('refuses a skip-the-rest suite whose tests need prerequisite tests, before any test file is written', async () => {
-    const err = await runSuiteAndWrite('suite-offboarding', runDir).catch((e: unknown) => e)
+  it('refuses a skip-the-rest suite whose tests need prerequisite tests, before the run is saved or started', async () => {
+    startTestRun.mockClear()
+    const err = await launchRun({ templateId: 'tpl-all', settingsOverride: { suiteId: 'suite-offboarding', testCaseIds: [] } })
+      .catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(TriggerInputError)
+    expect((err as InstanceType<typeof TriggerInputError>).httpStatus).toBe(400)
+    expect((err as Error).message).toContain('The suite "Offboarding" skips the rest of its tests after a failure')
+    expect(await TestRun.countDocuments({})).toBe(0)
+    expect(startTestRun).not.toHaveBeenCalled()
+  })
+
+  it('still refuses at the file writer when the suite changed after the run started', async () => {
+    // Started while Search held only plain tests; a test that needs
+    // prerequisite tests reached it before its files were written.
+    startTestRun.mockClear()
+    await launchRun({ templateId: 'tpl-all', settingsOverride: { suiteId: 'suite-search', testCaseIds: [] } })
+    const [request] = startTestRun.mock.calls[0] as unknown as [{ id: string }]
+    const scripts = await scriptRepo.findByTestCaseIds(['browse', 'terminate'])
+    const err = await writeScriptsToDisk(scripts, runDir, request as never, browserConfig).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(SuiteNotRunnableError)
     expect(fs.existsSync(path.join(runDir, 'tests', 'terminate.spec.ts'))).toBe(false)
   })
