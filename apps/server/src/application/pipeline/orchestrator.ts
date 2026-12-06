@@ -117,7 +117,7 @@ import { runMultiRowExecution } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
 import { reportFailuresToIssueTracker } from './issueReporter.js'
-import { isIncompleteForResume, selectResumeExecuteScripts, passOverTestsThatCannotSignIn, leaveOutCutOffTests, planResumePass, writeResumeRetries, retriesThatFailed } from './resumeBatch.js'
+import { isIncompleteForResume, selectResumeExecuteScripts, passOverTestsThatCannotSignIn, leaveOutCutOffTests, planResumePass, writeResumeRetries, retriesThatFailed, resumeTestsReadyToRun } from './resumeBatch.js'
 import { materializeRunMetrics } from '@server/application/bi/index.js'
 import { queueCallChargeLookups } from '@server/application/spend/callChargeLookup.js'
 import { collectRunRecords } from '@server/application/telemetry/collect.js'
@@ -1228,6 +1228,11 @@ async function executeTestRun(
     // Written into the folder after generation, and read again after the
     // health update to record a retry that still failed.
     let resumeRetryCases: TestCaseRow[] = []
+    // What a Resume that picked a batch aimed at: the batch, its planned
+    // retries, and what the generator wrote. The run step runs only when
+    // one of these is ready (`resumeTestsReadyToRun`). Unset when no batch
+    // was picked, such as a Resume that skips writing tests.
+    let resumeTargetedIds: Set<string> | undefined
     // Each retried test's id by the names its result can carry
     // (`writeResumeRetries`).
     let resumeRetryIdByName = new Map<string, string>()
@@ -1906,6 +1911,7 @@ async function executeTestRun(
         if (resumePass) {
           resumeCandidates = resumePass.candidates
           resumeRetryCases = resumePass.toRetry
+          resumeTargetedIds = new Set([...resumePass.picked, ...resumePass.toRetry].map(tc => tc._id))
           if (resumePass.leftOut.length > 0) {
             agentCtx.log('info', `Resume: left out ${resumePass.leftOut.length} test(s) whose script passed before; a Resume that runs tests will try them again before rewriting them`)
           }
@@ -1968,6 +1974,7 @@ async function executeTestRun(
             generationFailures = [...passedOverForSignIn, ...generatorResult.generationFailed]
             for (const id of generatorResult.setupBlockedTestCaseIds ?? []) leftOutOfExecuteIds.add(id)
             runTestCaseIds = [...generatorResult.writtenTestCaseIds ?? []]
+            for (const id of runTestCaseIds) resumeTargetedIds?.add(id)
             generatorAttemptsForVerify = generatorResult.generatorAttempts
 
             // AgentExecution row for the generator phase. Same
@@ -2179,7 +2186,10 @@ async function executeTestRun(
         resumeRetryIdByName = retries.testCaseIdByName
         scriptCount += retries.scriptCount
         executeTestCases = [...executeTestCases, ...retries.testsToCheck]
-        runTestCaseIds = [...runTestCaseIds, ...resumeRetryCases.map(tc => tc._id)]
+        // A retried test counts only when its saved script was written. A
+        // retried sign-in step is already in the folder.
+        const retriedWithScript = new Set(retries.testsToCheck.map(tc => tc._id))
+        runTestCaseIds = [...runTestCaseIds, ...resumeRetryCases.filter(tc => tc.type === 'fixture' || retriedWithScript.has(tc._id)).map(tc => tc._id)]
       }
 
       // Heal-only resume: load failing scripts, and, when the run heals,
@@ -2320,9 +2330,28 @@ async function executeTestRun(
 
     // ── Early exit if no scripts ──
 
-    if (scriptCount === 0) {
-      // Four distinct early-exit cases share this branch — distinguish
+    // A Resume that picked a batch runs only when a test it aimed at is
+    // ready. A sign-in setup step can reach the folder three ways (written
+    // for a test that then failed, carried by a retry, or brought back by
+    // the saved-script reload), and on its own it proves nothing. Checked
+    // here, where all three meet. A run that only writes tests ends at its
+    // own exit below.
+    const runsTests = !isAiMode || requestedPhases.includes('execute') || requestedPhases.includes('heal')
+    const resumeReady = resumeTargetedIds && runsTests && scriptCount > 0
+      ? resumeTestsReadyToRun(
+        resumeTargetedIds,
+        runTestCaseIds,
+        (id) => mcpTestCases.find(tc => tc._id === id),
+        new Set(request.resumeTestCaseIds ?? []),
+      )
+      : undefined
+    const noResumeTestReady = resumeReady !== undefined && resumeReady.length === 0
+
+    if (scriptCount === 0 || noResumeTestReady) {
+      // Five distinct early-exit cases share this branch — distinguish
       // them so the log message matches the user's request:
+      //   - a Resume whose batch has no test ready to run: warn-level,
+      //     with the tests that couldn't be written still in the summary
       //   - all existing scripts skipped because they're already green
       //     (the execute-resume tightening): legitimate no-op, info-
       //     level. Distinguished from the next case because "no scripts
@@ -2340,7 +2369,10 @@ async function executeTestRun(
       const executeOrHealRequested = isAiMode && (
         requestedPhases.includes('execute') || requestedPhases.includes('heal')
       )
-      if (allGreenSkipped) {
+      if (noResumeTestReady) {
+        log(progress, 'warn',
+          'Resume: no test in this batch was ready to run, so nothing ran.')
+      } else if (allGreenSkipped) {
         log(progress, 'info',
           `Resume complete — every existing script for this variant is already green. ` +
           `Nothing to re-execute.`)

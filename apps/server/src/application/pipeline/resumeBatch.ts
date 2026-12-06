@@ -265,6 +265,36 @@ export function retriesThatFailed(
 }
 
 /**
+ * The tests a Resume can run once it has picked a batch to write: those
+ * this pass aimed at (`targeted`: the batch, its planned retries and what
+ * the generator wrote) that have a script in the run folder (`withScript`).
+ * A test the saved-script reload brought in from outside the batch doesn't
+ * count, since the reload reads the whole plan.
+ *
+ * A sign-in setup step is not a test. It runs for the tests that need it,
+ * so on its own it proves nothing. It counts only when the run asked for it
+ * by name (`askedFor`), as Run and Fix on that step does. A setup step that
+ * makes data other tests need is a test like any other.
+ *
+ * `rowOf` gives a test's row. An id it doesn't know is taken as a test, so
+ * a missing row never stops a run.
+ */
+export function resumeTestsReadyToRun(
+  targeted: Iterable<string>,
+  withScript: Iterable<string>,
+  rowOf: (id: string) => Pick<TestCaseRow, 'type' | 'stateId'> | undefined,
+  askedFor: ReadonlySet<string> = new Set(),
+): string[] {
+  const aimedAt = new Set(targeted)
+  return [...new Set(withScript)].filter(id => {
+    if (!aimedAt.has(id)) return false
+    const row = rowOf(id)
+    const signInStep = row?.type === 'fixture' && !row.stateId
+    return !signInStep || askedFor.has(id)
+  })
+}
+
+/**
  * Resume-execute script filter.
  *
  * The execute-phase resume path reads every script in the plan from

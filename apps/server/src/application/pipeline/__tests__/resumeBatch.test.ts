@@ -13,7 +13,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { dirname, resolve } from 'path'
-import { selectResumeBatch, selectResumeExecuteScripts, passOverTestsThatCannotSignIn, leaveOutCutOffTests, splitResumeBatch, hasPassedWithCurrentCode } from '@server/application/pipeline/resumeBatch.js'
+import { selectResumeBatch, selectResumeExecuteScripts, passOverTestsThatCannotSignIn, leaveOutCutOffTests, splitResumeBatch, hasPassedWithCurrentCode, resumeTestsReadyToRun } from '@server/application/pipeline/resumeBatch.js'
 import type { SignInPreflightBlock as CannotSignIn } from '@server/application/fixtures/signInPreflight.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { ScriptHealthStatus } from '@server/db/models/TestScript.js'
@@ -520,5 +520,50 @@ describe('the orchestrator wires the retry', () => {
     const mark = source.indexOf('await testScriptRepo.markRerunFailed(')
     expect(failed).toBeGreaterThan(health)
     expect(mark).toBeGreaterThan(failed)
+  })
+})
+
+describe('resumeTestsReadyToRun', () => {
+  // A plan with one test, the sign-in step it needs, a data setup step, and
+  // a test from outside this pass's batch.
+  const rows: Record<string, Pick<TestCaseRow, 'type' | 'stateId'>> = {
+    'add-a-member': { type: 'test' },
+    'login-as-admin': { type: 'fixture' },
+    'make-a-team': { type: 'fixture', stateId: 'team' },
+    'rename-a-team': { type: 'test' },
+  }
+  const rowOf = (id: string) => rows[id] as Pick<TestCaseRow, 'type' | 'stateId'> | undefined
+
+  it('finds none when the reload brought back a sign-in step from outside the batch', () => {
+    // The batch's test failed to write; the reload read the whole plan.
+    expect(resumeTestsReadyToRun(['add-a-member'], ['login-as-admin'], rowOf)).toEqual([])
+  })
+
+  it('finds none when the reload brought back a test from outside the batch', () => {
+    expect(resumeTestsReadyToRun(['add-a-member'], ['rename-a-team', 'login-as-admin'], rowOf)).toEqual([])
+  })
+
+  it('finds none when the only script in the batch is a sign-in step just written or retried', () => {
+    expect(resumeTestsReadyToRun(['add-a-member', 'login-as-admin'], ['login-as-admin'], rowOf)).toEqual([])
+  })
+
+  it('finds a test in the batch with a script, and not the sign-in step beside it', () => {
+    expect(resumeTestsReadyToRun(['add-a-member', 'login-as-admin'], ['login-as-admin', 'add-a-member'], rowOf)).toEqual(['add-a-member'])
+  })
+
+  it('counts a sign-in step the run asked for by name, as Run and Fix on it does', () => {
+    expect(resumeTestsReadyToRun(['login-as-admin'], ['login-as-admin'], rowOf, new Set(['login-as-admin']))).toEqual(['login-as-admin'])
+  })
+
+  it('counts a setup step that makes data other tests need', () => {
+    expect(resumeTestsReadyToRun(['make-a-team'], ['make-a-team'], rowOf)).toEqual(['make-a-team'])
+  })
+
+  it('takes a test with no row as a test, so a missing row never stops a run', () => {
+    expect(resumeTestsReadyToRun(['gone'], ['gone'], rowOf)).toEqual(['gone'])
+  })
+
+  it('finds none for a test in the batch with no script', () => {
+    expect(resumeTestsReadyToRun(['add-a-member'], [], rowOf)).toEqual([])
   })
 })
