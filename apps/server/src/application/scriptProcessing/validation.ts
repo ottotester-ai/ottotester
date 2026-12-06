@@ -666,6 +666,11 @@ export type SpecContractResult =
      * name, sorted. Two tries refused for the same faults give the same list,
      * whatever code each wrote, which the words in `error` don't. */
     refusedFor?: readonly string[]
+    /** Set when the `checks` gate refused it: a test made from a team's own
+     * that doesn't keep the team's checks. The generator repairs such a
+     * script instead of writing it again (`refusedFor` also names the other
+     * gates, so its being set says nothing of this one). */
+    refusedTeamChecks?: true
   }
 
 /** Each contract gate's reason, in fixed words, for `summary`. The script
@@ -760,6 +765,7 @@ export function evaluateSpecContract(
   const errors: string[] = []
   const said: string[] = []
   const refusedFor: string[] = []
+  let refusedTeamChecks = false
   const refuse = (gate: keyof typeof CONTRACT_GATE_REASONS | 'script-check', problems: readonly string[], saying?: readonly string[]) => {
     if (problems.length === 0) return
     const unique = [...new Set(problems)]
@@ -787,6 +793,7 @@ export function evaluateSpecContract(
     }
     refuse('checks', faults.map(f => f.says))
     refusedFor.push(...faults.map(f => f.about))
+    refusedTeamChecks = faults.length > 0
   }
   // A generated test must run. A test made from a team's own keeps its own
   // rule about skips, the `checks` gate above.
@@ -805,7 +812,9 @@ export function evaluateSpecContract(
     }
   }
   const failed = { ok: false as const, error: errors.join('\n'), summary: contractSummary(said) }
-  return kept ? { ...failed, refusedFor: [...new Set(refusedFor)].sort() } : failed
+  return kept
+    ? { ...failed, refusedFor: [...new Set(refusedFor)].sort(), ...(refusedTeamChecks ? { refusedTeamChecks: true as const } : {}) }
+    : failed
 }
 
 /**

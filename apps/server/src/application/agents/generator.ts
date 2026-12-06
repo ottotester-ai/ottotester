@@ -10,6 +10,7 @@ import { AgentRunner, BrowserStepTooSlowError, type LogLevel } from './agentRunn
 import { isSpendingRefusal } from '@server/application/entitlement/refusal.js'
 import { trimMcpCatalog } from './mcp/catalogTrimmer.js'
 import { stampPromptOnSpan } from './prompts/promptComposer.js'
+import { quoteOutsideText } from './prompts/untrustedText.js'
 import {
   buildGeneratorSystemPrompt,
   buildGeneratorUserPrompt,
@@ -557,14 +558,47 @@ const TYPECHECK_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, diagnost
  * both kinds rather than assuming the data-contract case. Fed back through
  * the SAME retry loop the typecheck gate uses, so a single fixable slip no
  * longer discards the whole script.
+ *
+ * With `draft`, the attempt is a repair: the script didn't keep a team's
+ * checks, and writing it again from scratch explored the whole app and
+ * often wrote nothing. So the attempt gets the script itself, quoted as
+ * outside text (it holds what pages said), and is told to fix it rather
+ * than run the steps again. The browser is left where the last attempt
+ * left it, and `generator_setup_page` is refused (`REPAIR_SETUP_PAGE_REFUSAL`).
  */
-const CONTRACT_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, violation: string) =>
+const CONTRACT_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, violation: string, draft?: string) =>
   fixProblemsMessage({
     what: `ATTEMPT ${attempt} OF ${budget} — the spec you wrote on the previous attempt was rejected`,
     fix: 'Below is everything the check on a spec found. Fix all of it',
-    nextStep: 're-run the test steps and call `done` again',
-    problems: ['', violation],
+    nextStep: draft === undefined
+      ? 're-run the test steps and call `done` again'
+      : 'write the whole fixed script with `generator_write_test` to the same file and call `done`. ' +
+        'This attempt only repairs that script. Do NOT re-run the test steps, and do NOT call `generator_setup_page`: ' +
+        'the browser is still open where the last attempt left it. Use a browser tool only to look up something the fix needs',
+    problems: draft === undefined
+      ? ['', violation]
+      : ['', violation, '', 'The script that was rejected:', quoteOutsideText('the rejected script', clipDraft(draft))],
   })
+
+/** The most of a rejected script a repair attempt is shown. A generated
+ * spec is far shorter; the cap only keeps a runaway file from filling the
+ * prompt. */
+const REPAIR_DRAFT_MAX_CHARS = 30_000
+
+function clipDraft(draft: string): string {
+  return draft.length <= REPAIR_DRAFT_MAX_CHARS
+    ? draft
+    : `${draft.slice(0, REPAIR_DRAFT_MAX_CHARS)}\n// (The rest of the script is cut here.)`
+}
+
+/** What a repair attempt's own `generator_setup_page` call gets: setting
+ * the page up again would start the test over, which the repair is there
+ * to avoid. */
+export const REPAIR_SETUP_PAGE_REFUSAL =
+  'This attempt only repairs the script the last attempt wrote, and the browser is still open where it left off. Don\'t call generator_setup_page; fix the script and write it with generator_write_test.'
+
+/** Added to the check's summary when a repair attempt wrote nothing. */
+export const REPAIR_NOT_WRITTEN = 'No repaired script was written.'
 
 /**
  * The one retry for values a spec uses as fixed text that aren't in its
@@ -2148,6 +2182,18 @@ export async function runGeneratorPhase(
       // changed nothing they are about, and each try is a whole new session.
       // Unset by a try with no script, or none refused.
       let refusedBefore: string | undefined
+      // Set when the last attempt's script didn't keep the team's checks:
+      // the next attempt repairs that script in the same browser session,
+      // with the same values, instead of exploring from the start.
+      let repairing = false
+      // The values the last attempt explored with, for a repair to reuse.
+      let lastExplore: Map<string, string> | undefined
+      // The check's summary, when a repair attempt ended without writing
+      // anything: the test fails as a refused script does, and no more
+      // attempts run.
+      let repairNotWritten: string | undefined
+      // The check's summary for the script a repair attempt is fixing.
+      let repairSummary = ''
       // Reads the test mailbox while this test is written: only mail that
       // arrived after its writing started counts, and each email is given
       // once across the attempts.
@@ -2175,12 +2221,16 @@ export async function runGeneratorPhase(
           setupBlocked = true
           break
         }
-        const explore = exploreFor(attempt)
+        // A repair reuses the last attempt's values and session.
+        const explore = repairing && lastExplore ? lastExplore : exploreFor(attempt)
+        lastExplore = explore
         // A test with a Requires is set up again for every attempt, each
         // with a pass of its own, in a session of its own (ADR 0041). Its
         // `from` values are what that setup made, in place of made-up ones.
-        // A failed setup blocks the test before any model call.
-        if (setupGroup && exploreSetup && runChains) {
+        // A failed setup blocks the test before any model call. A repair
+        // keeps the session the last attempt left open, so it isn't set up
+        // again.
+        if (!repairing && setupGroup && exploreSetup && runChains) {
           await generatorMcpClient?.close().catch(() => undefined)
           generatorMcpClient = undefined
           const setup = await setUpForExploration({
@@ -2326,7 +2376,10 @@ export async function runGeneratorPhase(
             generator_write_test: buildGeneratorWriteTestPrecondition(writeRejectionRecorder, testCase.file, { keepsAllChecks: testCase.keepsAllChecks === true }),
             // The pipeline already set this test up, so the chain doesn't
             // run twice (ADR 0041).
-            ...(setupGroup ? { generator_setup_page: () => SETUP_PAGE_REFUSAL } : {}),
+            // A repair keeps the page where the last attempt left it.
+            ...(repairing
+              ? { generator_setup_page: () => REPAIR_SETUP_PAGE_REFUSAL }
+              : setupGroup ? { generator_setup_page: () => SETUP_PAGE_REFUSAL } : {}),
           },
           log: (level, msg, details) => log(level, msg, details),
           // A report that the app isn't there stops the loop like a cancel,
@@ -2373,6 +2426,15 @@ export async function runGeneratorPhase(
         // (silent-done, typecheck failure).
         if (!result.success) break
 
+        // A repair that wrote nothing ends the tries. Another attempt would
+        // start over, and that is the try that explores the whole app and
+        // then writes nothing.
+        if (repairing && !(testCase.file && specHasContent())) {
+          repairNotWritten = repairSummary
+          log('warn', `Stopped writing ${testCase.file} after attempt ${attempt}/${retryBudget}: the repair attempt wrote no script`)
+          break
+        }
+        repairing = false
         // Silent-done: the agent claimed success but wrote no spec.
         if (!(testCase.file && specHasContent())) {
           correctiveAddendum = SILENT_DONE_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget)
@@ -2460,6 +2522,12 @@ export async function runGeneratorPhase(
         // All of it at once: an attempt told of one kind of problem fixes
         // that one, and a script with three kinds used the whole budget.
         const addenda: string[] = []
+        // A script that didn't keep the team's checks is repaired: the next
+        // attempt gets it, read here, with every reason the check gave.
+        // Hidden values are taken out first, as from any tool answer.
+        const draft = !contract.ok && contract.refusedTeamChecks && attempt < retryBudget
+          ? hideNow(readSpecAt(runDir, scriptPath) ?? '')
+          : undefined
         if (attempt < retryBudget) {
           if (!typeCheck.ok) {
             log('warn',
@@ -2472,7 +2540,7 @@ export async function runGeneratorPhase(
             log('warn',
               `Generated ${testCase.file}: ${contract.summary} ` +
               `(attempt ${attempt}/${retryBudget}); retrying with corrective prompt`)
-            addenda.push(CONTRACT_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, contract.error))
+            addenda.push(CONTRACT_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, contract.error, draft))
           }
           if (outside.length > 0 && !outsideRetried) {
             outsideRetried = true
@@ -2484,13 +2552,20 @@ export async function runGeneratorPhase(
         }
         if (addenda.length > 0) {
           correctiveAddendum = addenda.join('\n\n')
-          // Remove a spec the contract rejected so the next attempt starts
+          // Empty a spec the contract rejected so the next attempt starts
           // from a clean slate: if the agent then calls `done` without
           // writing a new file, the silent-done check fires instead of
           // silently re-evaluating (and possibly persisting) this stale,
           // contract-violating file. Any other stays on disk, so a retry
-          // that writes nothing keeps it.
-          if (!contract.ok) try { fs.unlinkSync(scriptPath) } catch { /* best effort */ }
+          // that writes nothing keeps it. Emptied, not just deleted: the
+          // browser tool writes as the run's test user, who can't make the
+          // file, so the server makes it again (`prepareSpecForTestCode`).
+          if (!contract.ok) {
+            try { fs.unlinkSync(scriptPath) } catch { /* best effort */ }
+            prepareSpecForTestCode(runDir, testCase.file!, ctx.runUser)
+          }
+          repairing = draft !== undefined
+          if (!contract.ok) repairSummary = contract.summary
           continue
         }
         if (typeCheck.ok) {
@@ -2544,11 +2619,32 @@ export async function runGeneratorPhase(
         if (testCase.file && fs.existsSync(scriptPath)) fs.rmSync(scriptPath, { force: true })
       }
       const specWritten = !!(testCase.file && specHasContent())
+      // A test whose script the check refused at the end: the one way such a
+      // test fails, whether a script is on disk or a repair wrote none.
+      const failedItsChecks = async (reason: string): Promise<void> => {
+        await checkpoint.checkpoint({
+          runId: ctx.runId, workspaceId: ctx.workspaceId, applicationId: request.applicationId, variantId,
+          phase: 'generating', testCaseId: testCase._id, status: 'failed',
+          data: { error: reason },
+        })
+        ctx.hintTracker.recordFailure({
+          phase: 'generation',
+          error: reason,
+          testName: testCase.name,
+        })
+        log('warn', `✗ ${testCase.name}: ${reason}`)
+        generationFailed.push({ name: testCase.name, reason })
+      }
       // The empty file the server made for the browser tool goes again
       // when nothing was written into it.
       if (!specWritten && testCase.file) fs.rmSync(scriptPath, { force: true })
 
-      if (!specWritten) {
+      if (!specWritten && repairNotWritten !== undefined) {
+        // A repair that wrote nothing: the test ends as a script the check
+        // still refuses at the end does, not as a silent done, so it isn't
+        // blocked from the next run.
+        await failedItsChecks(`${repairNotWritten}. ${REPAIR_NOT_WRITTEN}`)
+      } else if (!specWritten) {
         // TEMP DIAGNOSTIC — investigating the case where the MCP tool
         // logs "Test written to <path>" but the salvage check finds
         // nothing on disk at the seemingly-identical path. Remove once
@@ -2843,19 +2939,7 @@ export async function runGeneratorPhase(
             }
           } catch { /* observations are optional */ }
         } else {
-          const reason = testResult.error || 'Generator output failed validation'
-          await checkpoint.checkpoint({
-            runId: ctx.runId, workspaceId: ctx.workspaceId, applicationId: request.applicationId, variantId,
-            phase: 'generating', testCaseId: testCase._id, status: 'failed',
-            data: { error: reason },
-          })
-          ctx.hintTracker.recordFailure({
-            phase: 'generation',
-            error: reason,
-            testName: testCase.name,
-          })
-          log('warn', `✗ ${testCase.name}: ${reason}`)
-          generationFailed.push({ name: testCase.name, reason })
+          await failedItsChecks(testResult.error || 'Generator output failed validation')
         }
       }
     } finally {

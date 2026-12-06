@@ -678,7 +678,8 @@ describe('the generator checks a script against its exploration values too', () 
     // The planned fields as the test reads them: a picked Set's values when it reads one.
     expect(source).toContain('const baseDataFields = plannedDataFields ?? testCase.plannedDataFields')
     // Each attempt sets them once it has its exploration values.
-    expect(source).toMatch(/const explore = exploreFor\(attempt\)[\s\S]{0,4000}checkedDataFields = withExplorationValues\(baseDataFields, explore\)/)
+    // A repair reuses the last attempt's values instead.
+    expect(source).toMatch(/const explore = repairing && lastExplore \? lastExplore : exploreFor\(attempt\)[\s\S]{0,4000}checkedDataFields = withExplorationValues\(baseDataFields, explore\)/)
     // A found field goes to the typed-value rewrite on its own, never into
     // the planned values the swap and the contract check look for anywhere.
     expect(source).toContain('foundDataFields: addedDataFields,')
