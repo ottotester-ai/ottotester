@@ -67,6 +67,17 @@ describe('compareBlocker, date range', () => {
     })
   })
 
+  it.each(['2026-02-31', '2026-13-01', '2026-00-10', '2025-02-29'])('refuses %s, a day not on the calendar', bad => {
+    expect(compareBlocker(dates({ aTo: bad }))).toEqual({
+      tone: 'wrong',
+      message: "Baseline (A) end date isn't on the calendar.",
+    })
+  })
+
+  it('accepts a leap day', () => {
+    expect(compareBlocker(dates({ aFrom: '2024-02-29', aTo: '2024-03-01' }))).toBeNull()
+  })
+
   it('names an empty box before a five-digit year', () => {
     expect(compareBlocker(dates({ aFrom: '20266-12-01', bTo: '' }))?.message).toMatch(/^Compare to \(B\) needs an end date/)
   })

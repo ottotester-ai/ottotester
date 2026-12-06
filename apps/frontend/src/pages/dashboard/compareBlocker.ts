@@ -45,13 +45,23 @@ export interface CompareBlocker {
  * takes years of five or more digits, which the server refuses. */
 const FULL_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+/** True when a `YYYY-MM-DD` date is on the calendar. A browser date box
+ * only produces real dates, but a link can carry `2026-02-31`, which the
+ * server would quietly move to March 3 and so compare the wrong days. */
+function isRealDate(value: string): boolean {
+  const [y, m, d] = value.split('-').map(Number)
+  const at = new Date(Date.UTC(y, m - 1, d))
+  return at.getUTCFullYear() === y && at.getUTCMonth() === m - 1 && at.getUTCDate() === d
+}
+
 /**
  * The first reason the draft can't be compared, or null when it can.
  * Only one reason is returned, in a fixed order, so the line never
  * jumps between problems as the person types:
  *   release: A blank, B blank, both the same;
- *   date: an empty box, then a year that isn't four digits (each in the
- *   order A start, A end, B start, B end), then A reversed, B reversed.
+ *   date: an empty box, then a year that isn't four digits, then a day
+ *   not on the calendar (each in the order A start, A end, B start,
+ *   B end), then A reversed, B reversed.
  */
 export function compareBlocker(d: CompareDraft): CompareBlocker | null {
   if (d.axis === 'release') {
@@ -79,6 +89,10 @@ export function compareBlocker(d: CompareDraft): CompareBlocker | null {
   const badYear = boxes.find(x => !FULL_DATE.test(x.value))
   if (badYear) {
     return { tone: 'wrong', message: `${badYear.side} ${badYear.part} date needs a four-digit year.` }
+  }
+  const notReal = boxes.find(x => !isRealDate(x.value))
+  if (notReal) {
+    return { tone: 'wrong', message: `${notReal.side} ${notReal.part} date isn't on the calendar.` }
   }
   // With four-digit years, comparing the text puts dates in order.
   if (d.aFrom > d.aTo) return { tone: 'wrong', message: `${SIDE_LABEL.a} ends before it starts.` }
