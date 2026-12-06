@@ -21,6 +21,7 @@
  * the table and the cache, not whether the AI SDK works.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { SupplierId } from '../modelClients.js'
 
 /** Counts constructions so the reuse test can assert on them, and returns
  * a stand-in whose shape says which builder made it and how it was called. */
@@ -62,7 +63,13 @@ vi.mock('@openrouter/ai-sdk-provider', () => ({
         provider: 'openrouter.chat',
         modelId: m,
         supportedUrls: {},
-        doGenerate: async () => { throw new Error('not called') },
+        // Answers one short reply, so a test can make a whole call.
+        doGenerate: async () => ({
+          content: [{ type: 'text', text: 'ok' }],
+          finishReason: 'stop',
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          warnings: [],
+        }),
         doStream: async () => { throw new Error('not called') },
       }),
       textEmbeddingModel: (m: string) => `openrouter.embedding:${m}`,
@@ -129,7 +136,7 @@ describe('the call shape each supplier needs', () => {
       apiKey: 'occ_secret',
       baseURL: 'https://gw.example/v1',
     }) as { provider: string; modelId: string }
-    expect(model.provider).toBe('openrouter.chat')
+    expect(model.provider).toBe('ottocloud.chat')
     expect(model.modelId).toBe('anthropic/claude-sonnet-4')
     expect(lastAggregatorConfig.baseURL).toBe('https://gw.example/v1')
     expect(built.openai).toBe(0)
@@ -257,5 +264,30 @@ describe('the boot check', () => {
     expect(message).toContain('openai')
     expect(message).toContain('openrouter')
     expect(message).not.toContain('anthropic')
+  })
+})
+
+describe('the supplier a trace records', () => {
+  // A trace names the supplier from the name the model reports for itself.
+  // OttoCloud reuses the aggregator's client, so without its own name every
+  // OttoCloud call read as an aggregator call.
+  async function supplierRecordedFor(supplier: SupplierId, config: Record<string, string>) {
+    const { generateText } = await import('ai')
+    let recorded: string | undefined
+    await generateText({
+      model: chatModel(supplier, 'anthropic/claude-haiku-4-5', config) as Parameters<typeof generateText>[0]['model'],
+      prompt: 'hi',
+      onLanguageModelCallStart: (event: { provider: string }) => { recorded = event.provider },
+    })
+    return recorded
+  }
+
+  it('names OttoCloud for a call through OttoCloud', async () => {
+    expect(await supplierRecordedFor('ottocloud', { apiKey: 'occ_test', baseURL: 'https://gw.example/v1' }))
+      .toBe('ottocloud.chat')
+  })
+
+  it('still names the aggregator for a call through the aggregator', async () => {
+    expect(await supplierRecordedFor('openrouter', {})).toBe('openrouter.chat')
   })
 })
