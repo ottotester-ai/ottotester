@@ -91,15 +91,17 @@ export function DateField({
   // screen's value is read in only when it changes from what was last sent.
   const [inner, setInner] = React.useState<CalendarDate | null>(() => toCalendarDate(value))
   const lastSent = React.useRef(value)
-  if (value !== lastSent.current) {
-    lastSent.current = value
-    setInner(toCalendarDate(value))
-  }
-
   // React Aria keeps a day past the month's end while you type (it
   // settles it when the field loses focus). Read the typed parts so the
   // field can say why it isn't a date yet.
   const [overflow, setOverflow] = React.useState<string | null>(null)
+
+  // A new value from the screen replaces whatever was typed, warning and all.
+  if (value !== lastSent.current) {
+    lastSent.current = value
+    setInner(toCalendarDate(value))
+    setOverflow(null)
+  }
   const errorId = React.useId()
 
   function send(out: string) {
@@ -128,6 +130,9 @@ export function DateField({
         id={id}
         value={inner}
         onChange={(d) => {
+          // A whole date (typed or picked) ends any warning. If the typing
+          // goes on past the month's end, the key check sets it again.
+          setOverflow(null)
           setInner(d)
           send(d && d.year >= 1000 ? d.toString() : '')
         }}

@@ -66,6 +66,41 @@ describe('DateField', () => {
     expect(onChange).toHaveBeenLastCalledWith('')
   })
 
+  it('drops the warning when a real day is then picked from the calendar', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Holder initial="2026-12-04" onChange={onChange} />)
+    await user.click(part('Start', 'month'))
+    await user.keyboard('0231')
+    expect(screen.getByText('February 2026 has 28 days.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Open calendar/ }))
+    const grid = await screen.findByRole('grid')
+    await user.click(within(grid).getByRole('button', { name: /February 10, 2026/ }))
+    expect(onChange).toHaveBeenLastCalledWith('2026-02-10')
+    expect(screen.queryByText('February 2026 has 28 days.')).toBeNull()
+    expect(group('Start')).not.toHaveAttribute('data-invalid')
+  })
+
+  it('drops the warning when the screen sets a new date', async () => {
+    const user = userEvent.setup()
+    function Reset() {
+      const [value, setValue] = useState('2026-12-04')
+      return (
+        <>
+          <DateField aria-label="Start" value={value} onChange={setValue} />
+          <button type="button" onClick={() => setValue('2026-03-01')}>Reset</button>
+        </>
+      )
+    }
+    render(<Reset />)
+    await user.click(part('Start', 'month'))
+    await user.keyboard('0231')
+    expect(screen.getByText('February 2026 has 28 days.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.queryByText('February 2026 has 28 days.')).toBeNull()
+    expect(group('Start')).toHaveTextContent('03/01/2026')
+  })
+
   it('picks a day from the calendar with the keyboard', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
@@ -106,6 +141,22 @@ describe('DateField', () => {
 })
 
 describe('TimeField', () => {
+  it('sends nothing from an empty field until the minute is typed too', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    function Empty() {
+      const [value, setValue] = useState('')
+      return <TimeField aria-label="Time" value={value} onChange={(v) => { onChange(v); setValue(v) }} />
+    }
+    render(<Empty />)
+    await user.click(part('Time', 'hour'))
+    await user.keyboard('09')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(group('Time')).toHaveTextContent(/9:––/)
+    await user.keyboard('30')
+    expect(onChange).toHaveBeenLastCalledWith('09:30')
+  })
+
   it('sends HH:mm on a 24-hour clock once hour and minute are typed', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
