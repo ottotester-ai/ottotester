@@ -18,6 +18,7 @@ import { useWorkspacePath } from '@/hooks/useWorkspacePath'
 import { testSuitesAPI, type GetComparisonOptions } from '@/lib/api'
 import { useReleases } from './hooks/useReleases'
 import { useComparison } from './hooks/useComparison'
+import { compareBlocker, type CompareDraft } from './compareBlocker'
 import {
   ComparisonControls,
   type CompareSelection,
@@ -191,26 +192,29 @@ function BucketCard({
 
 // ── URL <-> selection helpers ───────────────────────────────────────
 
+/** An empty draft, filled in per axis by `parseSelection`. */
+const NO_DRAFT: CompareDraft = { axis: 'release', relA: '', relB: '', aFrom: '', aTo: '', bFrom: '', bTo: '' }
+
 /** Parse the committed comparison selection from the URL search
- * params. Returns `null` when the selection is absent or incomplete
+ * params. Returns `null` when the selection is absent or can't be
+ * compared, by the same rules as the Compare button (`compareBlocker`)
  * — the page then shows the empty hint and skips the query.
  * Exported for direct unit testing. */
 export function parseSelection(sp: URLSearchParams): CompareSelection | null {
   const axis = sp.get('axis')
   const suiteId = sp.get('suite')?.trim() || undefined
   if (axis === 'release') {
-    const a = sp.get('a')?.trim()
-    const b = sp.get('b')?.trim()
-    if (!a || !b || a === b) return null
+    const a = sp.get('a')?.trim() ?? ''
+    const b = sp.get('b')?.trim() ?? ''
+    if (compareBlocker({ ...NO_DRAFT, axis, relA: a, relB: b })) return null
     return { axis: 'release', a, b, ...(suiteId ? { suiteId } : {}) }
   }
   if (axis === 'date') {
-    const aFrom = sp.get('aFrom')
-    const aTo = sp.get('aTo')
-    const bFrom = sp.get('bFrom')
-    const bTo = sp.get('bTo')
-    if (!aFrom || !aTo || !bFrom || !bTo) return null
-    if (aFrom > aTo || bFrom > bTo) return null
+    const aFrom = sp.get('aFrom') ?? ''
+    const aTo = sp.get('aTo') ?? ''
+    const bFrom = sp.get('bFrom') ?? ''
+    const bTo = sp.get('bTo') ?? ''
+    if (compareBlocker({ ...NO_DRAFT, axis, aFrom, aTo, bFrom, bTo })) return null
     return { axis: 'date', aFrom, aTo, bFrom, bTo, ...(suiteId ? { suiteId } : {}) }
   }
   return null

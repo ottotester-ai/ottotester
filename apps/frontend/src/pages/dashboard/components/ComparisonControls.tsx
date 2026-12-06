@@ -3,8 +3,9 @@
  *
  * Holds a *draft* selection (axis, the two buckets, optional suite
  * filter) and emits a complete `CompareSelection` via `onApply` only
- * when the draft is valid. The page commits that selection to the URL
- * — the URL, not this component, is the source of truth for what's
+ * when the draft is valid. `compareBlocker` decides that, and its
+ * reason is shown beside the button while Compare is off. The page
+ * commits that selection to the URL — the URL, not this component, is the source of truth for what's
  * actually being compared. The page re-keys this component on the
  * committed selection, so the draft re-seeds after every Apply / nav.
  *
@@ -15,6 +16,7 @@ import { useState, type ReactNode } from 'react'
 import { Button, Card, CardContent, Combobox, Input } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { ComparisonAxis } from '@/types'
+import { compareBlocker, SIDE_LABEL } from '../compareBlocker'
 
 /** The committed comparison selection — URL/draft form. Date fields
  * are `YYYY-MM-DD`; the page converts them to ISO for the API. */
@@ -54,28 +56,20 @@ export function ComparisonControls({
   const [bTo, setBTo] = useState(committed?.axis === 'date' ? committed.bTo : '')
   const [suiteId, setSuiteId] = useState(committed?.suiteId ?? '')
 
-  // Per-axis validity.
-  const sameRelease =
-    relA.trim() !== '' && relA.trim() === relB.trim()
-  const releaseValid =
-    relA.trim() !== '' && relB.trim() !== '' && !sameRelease
-  const datesFilled =
-    aFrom !== '' && aTo !== '' && bFrom !== '' && bTo !== ''
-  // Lexical compare is correct for `YYYY-MM-DD`.
-  const dateOrderOk = aFrom <= aTo && bFrom <= bTo
-  const dateValid = datesFilled && dateOrderOk
-  const canApply = axis === 'release' ? releaseValid : dateValid
+  const blocker = compareBlocker({ axis, relA, relB, aFrom, aTo, bFrom, bTo })
+  const canApply = blocker === null
 
   function handleApply() {
     const suite = suiteId.trim() || undefined
-    if (axis === 'release' && releaseValid) {
+    if (!canApply) return
+    if (axis === 'release') {
       onApply({
         axis: 'release',
         a: relA.trim(),
         b: relB.trim(),
         ...(suite ? { suiteId: suite } : {}),
       })
-    } else if (axis === 'date' && dateValid) {
+    } else {
       onApply({
         axis: 'date',
         aFrom,
@@ -118,7 +112,7 @@ export function ComparisonControls({
         {/* Bucket pickers */}
         {axis === 'release' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Baseline (A)">
+            <Field label={SIDE_LABEL.a}>
               <Combobox
                 value={relA}
                 onChange={setRelA}
@@ -126,7 +120,7 @@ export function ComparisonControls({
                 placeholder={releasesLoading ? 'Loading releases…' : 'e.g. v2.2.0'}
               />
             </Field>
-            <Field label="Compare to (B)">
+            <Field label={SIDE_LABEL.b}>
               <Combobox
                 value={relB}
                 onChange={setRelB}
@@ -137,10 +131,10 @@ export function ComparisonControls({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Baseline (A)">
+            <Field label={SIDE_LABEL.a}>
               <DateRange from={aFrom} to={aTo} onFrom={setAFrom} onTo={setATo} />
             </Field>
-            <Field label="Compare to (B)">
+            <Field label={SIDE_LABEL.b}>
               <DateRange from={bFrom} to={bTo} onFrom={setBFrom} onTo={setBTo} />
             </Field>
           </div>
@@ -163,14 +157,15 @@ export function ComparisonControls({
             </select>
           </Field>
           <div className="flex items-center gap-3">
-            {axis === 'release' && sameRelease && (
-              <span className="text-xs text-destructive">
-                Pick two different releases.
-              </span>
-            )}
-            {axis === 'date' && datesFilled && !dateOrderOk && (
-              <span className="text-xs text-destructive">
-                Each window's start must be on or before its end.
+            {blocker && (
+              <span
+                role="status"
+                className={cn(
+                  'text-xs max-w-sm text-right',
+                  blocker.tone === 'wrong' ? 'text-destructive' : 'text-muted-foreground',
+                )}
+              >
+                {blocker.message}
               </span>
             )}
             <Button onClick={handleApply} disabled={!canApply}>
