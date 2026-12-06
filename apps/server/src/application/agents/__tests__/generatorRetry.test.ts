@@ -113,6 +113,22 @@ const hoisted = vi.hoisted(() => {
     /** Where the team's code is read from, and what it answers. */
     openSuites: vi.fn(),
     teamCodeOf: vi.fn(),
+    /** How many runs had started each time the server made a script file
+     * for the browser tool (`prepareSpecForTestCode`). */
+    specPreparedAfterRuns: [] as number[],
+  }
+})
+
+// The real helper, watched: a refused script's file must be made again
+// before the next try, or a fenced browser tool can't write it.
+vi.mock('@server/infrastructure/playwright/testUser.js', async () => {
+  const actual = await vi.importActual<typeof import('@server/infrastructure/playwright/testUser.js')>('@server/infrastructure/playwright/testUser.js')
+  return {
+    ...actual,
+    prepareSpecForTestCode: (...args: Parameters<typeof actual.prepareSpecForTestCode>) => {
+      hoisted.specPreparedAfterRuns.push(hoisted.runCallCount.value)
+      return actual.prepareSpecForTestCode(...args)
+    },
   }
 })
 
@@ -515,7 +531,7 @@ vi.mock('@server/application/agents/prompts/generator.js', () => ({
 // ── Imports ────────────────────────────────────────────────────────────
 
 import { spendingRefusal } from '@server/application/entitlement/refusal.js'
-import { runGeneratorPhase, SETUP_PAGE_REFUSAL, SETUP_FAILED_REASON, generatorOutOfStepsReason } from '@server/application/agents/generator.js'
+import { runGeneratorPhase, SETUP_PAGE_REFUSAL, SETUP_FAILED_REASON, REPAIR_SETUP_PAGE_REFUSAL, REPAIR_NOT_WRITTEN, generatorOutOfStepsReason } from '@server/application/agents/generator.js'
 import { readRunChains } from '@server/application/pipeline/runArtifacts.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { AgentContext } from '@server/application/agents/types.js'
@@ -531,6 +547,7 @@ let runDir: string
 beforeEach(() => {
   hoisted.runQueue.length = 0
   hoisted.runCallCount.value = 0
+  hoisted.specPreparedAfterRuns.length = 0
   hoisted.markBlockedSpy.mockClear()
   hoisted.syncDeletedSpy.mockClear()
   hoisted.mcpToolsToReturn = []
@@ -1958,7 +1975,8 @@ describe('runGeneratorPhase — data-contract gate', () => {
 // test ends as when the budget runs out. Compared by `refusedFor`, since the
 // words quote each try's own code.
 describe('runGeneratorPhase — a try refused for the same checks as the one before', () => {
-  const refused = (error: string, refusedFor: string[]) => ({ ok: false, error, summary: "The script failed its checks: it doesn't keep the team's checks", refusedFor })
+  // As the real check gives them: a refusal by the `checks` gate says so.
+  const refused = (error: string, refusedFor: string[]) => ({ ok: false, error, summary: "The script failed its checks: it doesn't keep the team's checks", refusedFor, ...(error.startsWith('checks:') ? { refusedTeamChecks: true } : {}) })
   const missingA = (code: string) => refused(`checks: no step is titled "A"; ${code} is in no check's step`, ['an assertion in no step', 'missing A\n1'])
   const write = async (tries: number) => {
     const tc = makeTestCase()
@@ -2013,7 +2031,9 @@ describe('runGeneratorPhase — a try refused for the same checks as the one bef
       queueRun({ writeFileForTestCase: tc })
       queueRun({})
       for (let i = 0; i < 3; i++) queueRun({ writeFileForTestCase: tc })
-      hoisted.contractDefault = missingA('x')
+      // Refused for other checks than the team's, so no try is a repair.
+      hoisted.contractDefault = refused('cleanup: no note before the save', ['gate cleanup'])
+      hoisted.contractQueue.push(refused('cleanup: no note before the save', ['gate cleanup']))
       await runGeneratorPhase(makeCtx(), [tc], 'variant-1', makeCheckpoint())
       // Refused, no script, refused: that starts it over. Refused again: stop.
       expect(hoisted.runCallCount.value).toBe(4)
@@ -2022,11 +2042,137 @@ describe('runGeneratorPhase — a try refused for the same checks as the one bef
     }
   })
 
+  it('stops when the repair after a refusal for the team\'s checks writes nothing', async () => {
+    const tc = makeTestCase()
+    queueRun({ writeFileForTestCase: tc })
+    queueRun({})
+    queueRun({ writeFileForTestCase: tc })
+    hoisted.contractDefault = missingA('x')
+    await runGeneratorPhase(makeCtx(), [tc], 'variant-1', makeCheckpoint())
+    expect(hoisted.runCallCount.value).toBe(2)
+  })
+
   it('never stops a test with no plan checks, whose refusals say nothing of them', async () => {
     hoisted.contractDefault = { ok: false, error: 'legacy-test-data: hardcodes the value "laser"' }
     const { result } = await write(3)
     expect(hoisted.runCallCount.value).toBe(3)
     expect(result.scriptsGenerated).toBe(0)
+  })
+})
+
+// A test made from a team's own whose script doesn't keep the team's checks
+// is repaired, not written again: the next try gets the script and every
+// reason, in the same browser session, and a repair that writes nothing ends
+// the tries. Writing it again from scratch explored the whole app and often
+// wrote nothing, try after try. Through the real write check.
+describe("runGeneratorPhase — repairing a script that doesn't keep the team's checks", () => {
+  const kept = (): TestCaseRow => ({
+    ...makeTestCase(), keepsAllChecks: true,
+    mcpSteps: [{ perform: 'a', expect: [{ kind: 'freeform', text: 'The box is checked' }, { kind: 'freeform', text: 'Two show' }] }],
+  })
+  const step = (title: string, body: string) => `  await test.step('${title}', async () => {\n    ${body}\n  })`
+  const written = (...steps: string[]) => `import { test, expect } from '@playwright/test'\ntest('T', async ({ page }) => {\n${steps.join('\n')}\n})\n`
+  const box = step('The box is checked', "await expect(page.locator('#box')).toBeChecked()")
+  const two = step('Two show', "await expect(page.locator('p')).toHaveCount(2)")
+  const act = "  await page.goto('/')\n  await page.locator('#a').click()"
+  // Leaves out the team's second check.
+  const MISSING = written(act, box)
+  const FIXED = written(act, box, two)
+  const run = async (runUser?: AgentContext['runUser']) => {
+    hoisted.realContract.value = true
+    // Only this run's runners, for `setupRefusal`.
+    hoisted.runnerOpts.length = 0
+    const logs: string[] = []
+    const ctx = { ...makeCtx(), ...(runUser ? { runUser } : {}) }
+    ctx.log = (level, msg) => { logs.push(`${level}: ${msg}`) }
+    const checkpoint = makeCheckpoint()
+    const result = await runGeneratorPhase(ctx, [kept()], 'variant-1', checkpoint)
+    return { result, logs, checkpoint }
+  }
+  const setupRefusal = (i: number) =>
+    (hoisted.runnerOpts[i] as { toolPreconditions?: Record<string, (args: Record<string, unknown>) => string | null> }).toolPreconditions?.generator_setup_page
+
+  it('gives try 2 the refused script and the exact reasons, refuses a new setup, and saves the fixed script', async () => {
+    const tc = kept()
+    queueRun({ writeFileForTestCase: tc, code: MISSING })
+    // The repair finds the empty file the refused script left, and writes.
+    let foundEmpty: boolean | undefined
+    hoisted.runQueue.push(async () => {
+      const file = path.join(runDir, tc.file!)
+      foundEmpty = fs.existsSync(file) ? fs.statSync(file).size === 0 : undefined
+      fs.writeFileSync(file, FIXED)
+      return { success: true, message: '{}', iterations: 1, stopReason: 'done_called' }
+    })
+    // A run user of its own, as a fenced install has. Here it is this
+    // process's own id, so the server makes the file without handing it over.
+    const { result } = await run({ user: { uid: process.getuid!(), gid: process.getgid!(), home: runDir }, release: async () => undefined })
+
+    expect(hoisted.runCallCount.value).toBe(2)
+    expect(result.scriptsGenerated).toBe(1)
+    const repair = hoisted.promptLog[1]!
+    // The prompt builder was told this try is a repair; the first wasn't.
+    const repairFlags = hoisted.buildGeneratorUserPromptSpy.mock.calls.slice(-2).map(call => (call[0] as { testCase: { repair?: boolean } }).testCase.repair)
+    expect(repairFlags).toEqual([undefined, true])
+    // Every reason the check gave, and the script itself, quoted as outside text.
+    expect(repair).toMatch(/checks: .*Two show/)
+    expect(repair).toContain('<<<OUTSIDE TEXT: the rejected script>>>')
+    expect(repair).toContain(MISSING.trim())
+    expect(repair).toContain('Do NOT re-run the test steps')
+    expect(repair).not.toContain('re-run the test steps and call `done` again')
+    // The repair can't set the page up again; the first try could.
+    expect(setupRefusal(0)).toBeUndefined()
+    expect(setupRefusal(1)!({})).toBe(REPAIR_SETUP_PAGE_REFUSAL)
+    // The script stays out of the logs.
+    expect(hoisted.doNotLogged).toHaveLength(1)
+    expect(hoisted.doNotLogged[0]).toContain(MISSING.trim())
+    // The server made the file again between the tries, empty, for the
+    // browser tool, which runs as the run's user and can't make it.
+    expect(hoisted.specPreparedAfterRuns).toContain(1)
+    expect(foundEmpty).toBe(true)
+  })
+
+  it('ends the tries when try 2 writes nothing, leaves no script, and records why', async () => {
+    const tc = kept()
+    queueRun({ writeFileForTestCase: tc, code: MISSING })
+    queueRun({})
+    queueRun({ writeFileForTestCase: tc, code: FIXED })
+    const { result, logs, checkpoint } = await run()
+
+    expect(hoisted.runCallCount.value).toBe(2)
+    expect(result.scriptsGenerated).toBe(0)
+    // Nothing on disk for Playwright to find.
+    expect(fs.existsSync(path.join(runDir, tc.file!))).toBe(false)
+    const reason = result.generationFailed[0]!.reason
+    expect(reason).toMatch(/^The script failed its checks: .*\. No repaired script was written\.$/)
+    expect(reason.endsWith(REPAIR_NOT_WRITTEN)).toBe(true)
+    expect(checkpoint.checkpoint).toHaveBeenCalledWith(expect.objectContaining({ testCaseId: tc._id, status: 'failed', data: { error: reason } }))
+    expect(logs).toContain(`warn: Stopped writing ${tc.file} after attempt 2/3: the repair attempt wrote no script`)
+    // Failed as a refused script, not as a silent done: not blocked.
+    expect(hoisted.markBlockedSpy).not.toHaveBeenCalled()
+  })
+
+  it('tells a repair with a type error too to fix and write, never to run the steps again', async () => {
+    const tc = kept()
+    queueRun({ writeFileForTestCase: tc, code: MISSING })
+    queueRun({ writeFileForTestCase: tc, code: FIXED })
+    hoisted.typeCheckQueue.push({ ok: false, diagnostics: [{ line: 3, column: 5, code: 'TS2339', message: "Property 'nope' does not exist" }] })
+    const { result } = await run()
+    expect(result.scriptsGenerated).toBe(1)
+    const repair = hoisted.promptLog[1]!
+    expect(repair).toContain('does NOT typecheck')
+    expect(repair).toContain('<<<OUTSIDE TEXT: the rejected script>>>')
+    expect(repair).not.toContain('re-run the test steps and call `done` again')
+  })
+
+  it('keeps the current tries for a test not made from a team\'s own', async () => {
+    const tc = makeTestCase()
+    queueRun({ writeFileForTestCase: tc, code: "import { test, expect } from '@playwright/test'\ntest('x', async ({ page }) => { await page.goto('/'); await page.locator('#a').click(); await expect(page.locator('body')).toBeVisible() })\n" })
+    queueRun({})
+    queueRun({})
+    hoisted.realContract.value = true
+    await runGeneratorPhase(makeCtx(), [tc], 'variant-1', makeCheckpoint())
+    expect(hoisted.runCallCount.value).toBe(3)
+    expect(hoisted.promptLog[1]).toContain('re-run the test steps and call `done` again')
   })
 })
 
@@ -2415,6 +2561,33 @@ describe('runGeneratorPhase — setting a test up before exploring it (ADR 0041)
     const preconditions = (hoisted.runnerOpts.at(-1) as { toolPreconditions?: Record<string, (args: Record<string, unknown>) => string | null> }).toolPreconditions!
     expect(preconditions.generator_setup_page!({})).toBe(SETUP_PAGE_REFUSAL)
     expect((hoisted.runnerOpts[0] as { toolPreconditions?: Record<string, unknown> }).toolPreconditions?.generator_setup_page).toBeUndefined()
+  })
+
+  it("doesn't set a test up again for a repair: the repair keeps the session and the values", async () => {
+    const terminate = row('terminate', {
+      dependencies: [provider._id],
+      keepsAllChecks: true,
+      plannedDataFields: [{ key: 'employeeFirstName', source: 'fill', from: { stateId: 'employee:exists', key: 'employeeFirstName' } }],
+    })
+    chainOf(terminate)
+    setupStubs.resolve.mockResolvedValue({ kind: 'ok', values: { employeeFirstName: 'AutoTest-x1' } })
+    // The prerequisite's two checks pass; Terminate's first try is refused.
+    hoisted.contractQueue.push({ ok: true }, { ok: true }, { ok: false, error: 'checks: no step is titled "A"', summary: "The script failed its checks: it doesn't keep the team's checks", refusedFor: ['missing A'], refusedTeamChecks: true } as never)
+    queueWrite(provider)
+    queueWrite(terminate, 'try-1')
+    queueWrite(terminate, 'repair')
+
+    const result = await runGeneratorPhase(ctxWithSetup() as never, [provider, terminate], 'variant-1', makeCheckpoint())
+
+    expect(result.scriptsGenerated).toBe(2)
+    // Set up once, before the first try. The repair ran in that session.
+    expect(setupStubs.order).toEqual(['run:create', 'setup', 'run:try-1', 'run:repair'])
+    expect(passes()).toEqual(['explore-1'])
+    // With the values that setup made.
+    const promptCtx = hoisted.buildGeneratorUserPromptSpy.mock.calls.at(-1)![0] as { testCase: { plannedDataFields?: Array<{ key: string; exploreValue?: string }> } }
+    expect(promptCtx.testCase.plannedDataFields).toEqual([expect.objectContaining({ key: 'employeeFirstName', exploreValue: 'AutoTest-x1' })])
+    const preconditions = (hoisted.runnerOpts.at(-1) as { toolPreconditions?: Record<string, (args: Record<string, unknown>) => string | null> }).toolPreconditions!
+    expect(preconditions.generator_setup_page!({})).toBe(REPAIR_SETUP_PAGE_REFUSAL)
   })
 
   it('gives every setup its own pass, across two tests that share a prerequisite and a retry', async () => {

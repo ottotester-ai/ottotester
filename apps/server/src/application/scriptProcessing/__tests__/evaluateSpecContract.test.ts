@@ -304,6 +304,7 @@ ${body}
       summary: expect.any(String),
       error: "checks: no step is titled \"The box holds it\"; expect(page.getByRole('list')).toBeVisible() is in no check's step",
       refusedFor: ['an assertion in no step', 'missing The box holds it\n1'],
+      refusedTeamChecks: true,
     })
   })
 
@@ -365,8 +366,8 @@ ${body}
     const session = spec('', "test.use({ storageState: '.auth/admin.json' })")
     expect(verdict(spec(''), t())).toEqual({ ok: true })
     expect(verdict(session, t('Admin'))).toEqual({ ok: true })
-    expect(verdict(session, t())).toEqual({ ok: false, summary: expect.any(String), error: 'checks: it signs in, and this test runs signed out', refusedFor: ['signs in'] })
-    expect(verdict(spec(''), t('Admin'))).toEqual({ ok: false, summary: expect.any(String), error: "checks: it runs signed out, and this test is signed in, so it opens the role's saved session with test.use({ storageState })", refusedFor: ['runs signed out'] })
+    expect(verdict(session, t())).toEqual({ ok: false, summary: expect.any(String), error: 'checks: it signs in, and this test runs signed out', refusedFor: ['signs in'], refusedTeamChecks: true })
+    expect(verdict(spec(''), t('Admin'))).toEqual({ ok: false, summary: expect.any(String), error: "checks: it runs signed out, and this test is signed in, so it opens the role's saved session with test.use({ storageState })", refusedFor: ['runs signed out'], refusedTeamChecks: true })
   })
 
   it('leaves what its cleanup hook checks to the cleanup rule', () => {

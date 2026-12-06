@@ -154,6 +154,11 @@ export interface GeneratorPromptContext {
      * prerequisite tests ran and its start page is open, signed in as its
      * role. The prompt says so, and to make no setup call of its own. */
     setUp?: boolean
+    /** This attempt repairs the script the last one wrote, which comes
+     * quoted before this prompt. The browser is still where that attempt
+     * left it, so the prompt ends by saying to fix and write the script,
+     * not to set the page up and run the steps. */
+    repair?: boolean
   }
   /** Hints from previous runs to help guide test generation.
    * Typed on the stored vocabulary rather than the emission one, since
@@ -760,7 +765,9 @@ export function buildGeneratorUserPrompt(ctx: GeneratorPromptContext): string {
 
    **What to EMIT in the spec.** Import \`test\` from \`@playwright/test\`. Emit \`${commentText}\` on the line ABOVE \`test.use\` (verbatim — keep the \`//\` and do not wrap in markdown backticks) so the test's dependency on the sign-in helper is visible at a glance. Then declare \`test.use({ storageState: '.auth/${role}.json' })\`. Emit ONLY the post-auth plan steps. NEVER walk through the login UI in the spec. NEVER emit \`fill_login_step\` or \`sign_in_resolver\` in the spec — those are exploration-time tools, not test code.
 
-   ${ctx.testCase.setUp
+   ${ctx.testCase.repair
+    ? `**How to explore + record during GENERATION.** This attempt repairs the script the last one wrote. The browser is still where it left off, signed in as \`${role}\`. Do NOT call \`generator_setup_page\`, and do not sign in again.`
+    : ctx.testCase.setUp
     ? `**How to explore + record during GENERATION.** The page is already set up: OttoTester ran this test's prerequisite tests and opened its start page signed in as \`${role}\`. Do NOT call \`generator_setup_page\`, and do not sign in: explore and record the post-auth steps from the page you are on.`
     : `**How to explore + record during GENERATION.** Call \`generator_setup_page\` ONCE at the start. **Do NOT pass a \`seedFile\` argument** — you begin unauthenticated and explore live. Navigate to the part of the app this test exercises (the plan steps tell you where). When you reach the sign-in wall (the curated helper for role \`${role}\` is already installed), the \`browser_navigate\` result will carry a note telling you to call \`sign_in_resolver({ role: "${role}" })\`. Call it. The server runs the curated form-fill recipe on the page you are already on and your live browser becomes signed in; keep recording the post-auth steps from there.`}`
   } else if (role) {
@@ -1132,7 +1139,11 @@ In your plan, add the cleanup as items and see each one working in the browser, 
 If this test deletes a record a prerequisite test made, call \`noteRemoved(<its name>)\` right after the delete, for example \`noteRemoved(data.employeeName)\`, with the \`data\` field that holds the name. The prerequisite test removes its record after the tests that need it, and this tells it the record is already gone. The import is added for you.`
   }
 
-  prompt += ctx.testCase.setUp
+  prompt += ctx.testCase.repair
+    ? `
+
+This attempt only repairs the script quoted above. The browser is still open where the last attempt left it. Do NOT call \`generator_setup_page\` and do NOT run the steps again: fix the script, write the whole of it with \`generator_write_test\`, and call \`done\`. Use a browser tool only to look up something the fix needs.`
+    : ctx.testCase.setUp
     ? `
 
 The page is already set up for this test: its prerequisite tests ran, and its start page is open${role ? ` signed in as \`${role}\`` : ''}. Do NOT call \`generator_setup_page\`: it would run the setup again. Execute each step using browser tools, starting from the page you are on.`
