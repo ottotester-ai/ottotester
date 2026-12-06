@@ -2078,12 +2078,12 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
   // Leaves out the team's second check.
   const MISSING = written(act, box)
   const FIXED = written(act, box, two)
-  const run = async () => {
+  const run = async (runUser?: AgentContext['runUser']) => {
     hoisted.realContract.value = true
     // Only this run's runners, for `setupRefusal`.
     hoisted.runnerOpts.length = 0
     const logs: string[] = []
-    const ctx = makeCtx()
+    const ctx = { ...makeCtx(), ...(runUser ? { runUser } : {}) }
     ctx.log = (level, msg) => { logs.push(`${level}: ${msg}`) }
     const checkpoint = makeCheckpoint()
     const result = await runGeneratorPhase(ctx, [kept()], 'variant-1', checkpoint)
@@ -2103,11 +2103,16 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
       fs.writeFileSync(file, FIXED)
       return { success: true, message: '{}', iterations: 1, stopReason: 'done_called' }
     })
-    const { result } = await run()
+    // A run user of its own, as a fenced install has. Here it is this
+    // process's own id, so the server makes the file without handing it over.
+    const { result } = await run({ user: { uid: process.getuid!(), gid: process.getgid!(), home: runDir }, release: async () => undefined })
 
     expect(hoisted.runCallCount.value).toBe(2)
     expect(result.scriptsGenerated).toBe(1)
     const repair = hoisted.promptLog[1]!
+    // The prompt builder was told this try is a repair; the first wasn't.
+    const repairFlags = hoisted.buildGeneratorUserPromptSpy.mock.calls.slice(-2).map(call => (call[0] as { testCase: { repair?: boolean } }).testCase.repair)
+    expect(repairFlags).toEqual([undefined, true])
     // Every reason the check gave, and the script itself, quoted as outside text.
     expect(repair).toMatch(/checks: .*Two show/)
     expect(repair).toContain('<<<OUTSIDE TEXT: the rejected script>>>')
@@ -2120,11 +2125,10 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
     // The script stays out of the logs.
     expect(hoisted.doNotLogged).toHaveLength(1)
     expect(hoisted.doNotLogged[0]).toContain(MISSING.trim())
-    // The server made the file again between the tries, for a fenced
-    // browser tool. With no test user here that makes nothing, so the
-    // repair found no file left from the refused script.
+    // The server made the file again between the tries, empty, for the
+    // browser tool, which runs as the run's user and can't make it.
     expect(hoisted.specPreparedAfterRuns).toContain(1)
-    expect(foundEmpty).toBeUndefined()
+    expect(foundEmpty).toBe(true)
   })
 
   it('ends the tries when try 2 writes nothing, leaves no script, and records why', async () => {

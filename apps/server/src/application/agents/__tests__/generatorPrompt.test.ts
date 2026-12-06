@@ -745,6 +745,18 @@ describe('generator system prompt — what a reply holds, and what a target is',
     expect(prompt).toContain('Do NOT call `generator_setup_page`')
     expect(prompt).not.toContain('generator_setup_page({')
   })
+  it('ends a repair by saying to fix and write the script, not to set the page up and run the steps', () => {
+    for (const setUp of [false, true]) {
+      const prompt = buildGeneratorUserPrompt({
+        appName: 'app', baseUrl: 'https://example.test', projectName: 'Chromium', hints: [], verifiedExamples: [],
+        testCase: { name: 't', file: 't.spec.ts', mcpSteps: [], repair: true, ...(setUp ? { setUp } : {}) },
+      })
+      expect(prompt).toContain('This attempt only repairs the script quoted above')
+      expect(prompt).toContain('do NOT run the steps again')
+      expect(prompt).not.toContain('generator_setup_page({')
+      expect(prompt).not.toContain('Execute each step using browser tools')
+    }
+  })
 })
 
 // The snapshot instructions follow INLINE_ACTION_SNAPSHOTS_ENABLED. Each

@@ -1995,7 +1995,7 @@ export async function runGeneratorPhase(
       }
       // Their own code, found at the first attempt. Null where there is none.
       let teamCode: string | null | undefined
-      const userPromptFor = (explore: Map<string, string>): string => {
+      const userPromptFor = (explore: Map<string, string>, repair = false): string => {
         return buildGeneratorUserPrompt({
         appName: ctx.applicationName || request.applicationId,
         baseUrl: runAddress,
@@ -2034,6 +2034,9 @@ export async function runGeneratorPhase(
           ...(testCase.stateId ? { stateId: testCase.stateId } : {}),
           // Set up before exploring (ADR 0041): the page is ready.
           ...(setupGroup ? { setUp: true } : {}),
+          // A repair ends by saying to fix the quoted script, not to set
+          // the page up and run the steps.
+          ...(repair ? { repair: true } : {}),
           // What the test removes, when its plan says so: the one rule
           // (`testPlansCleanup`), whose answer for a test another test
           // requires says only when the run runs its cleanup.
@@ -2405,7 +2408,7 @@ export async function runGeneratorPhase(
           const found = await teamCodeOf(testCase, generator.charsBeside() + userPromptFor(explore).length)
           teamCode = found ? teamCodeBlock(found) : null
         }
-        const userPrompt = userPromptFor(explore)
+        const userPrompt = userPromptFor(explore, repairing)
         const attemptPrompt = correctiveAddendum
           ? `${correctiveAddendum}\n\n${userPrompt}`
           : userPrompt

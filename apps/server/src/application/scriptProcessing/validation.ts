@@ -666,8 +666,8 @@ export type SpecContractResult =
      * name, sorted. Two tries refused for the same faults give the same list,
      * whatever code each wrote, which the words in `error` don't. */
     refusedFor?: readonly string[]
-    /** Set when the `checks` gate refused it: a test made from a team's own
-     * that doesn't keep the team's checks. The generator repairs such a
+    /** Set when the `checks` gate refused it: the script of a test made
+     * from one of the team's own tests doesn't keep that test's checks. The generator repairs such a
      * script instead of writing it again (`refusedFor` also names the other
      * gates, so its being set says nothing of this one). */
     refusedTeamChecks?: true
