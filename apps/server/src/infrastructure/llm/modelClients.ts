@@ -818,9 +818,13 @@ const ADAPTERS: Record<SupplierId, SupplierAdapter> = {
         fetch: signing ?? send,
       })
       return {
+        // The aggregator's client names itself `openrouter.chat`, and a
+        // trace takes the supplier from that name. Renamed here, in the
+        // same shape, so a trace shows the supplier that served the call.
         chat: (modelId) => wrapLanguageModel({
           model: provider.chat(modelId),
           middleware: metadataMovedTo('openrouter', 'ottocloud'),
+          providerId: 'ottocloud.chat',
         }),
       }
     },
