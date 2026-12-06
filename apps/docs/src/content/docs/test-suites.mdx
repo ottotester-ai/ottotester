@@ -31,6 +31,8 @@ A suite is the natural unit for running tests:
 - **Schedule it** to run on a cadence. See [Schedule recurring runs](/schedule-recurring-runs).
 - **Point CI/CD at it** — a suite is a stable target a pipeline can trigger.
 
+However you start it, the run is filed under the suite. Reports filtered by the suite show it, and a suite set to skip the rest after a failure does so on every run. A run of All tests, or of tests you picked one by one, is not filed under any suite.
+
 Because a suite can be a CI/CD entry point, deleting one that a pipeline depends on is a real hazard. OttoTester guards against it: a suite marked as a CI entry point needs an explicit confirmation to delete, and deleted suites stay recoverable for 30 days.
 
 ## Create a suite

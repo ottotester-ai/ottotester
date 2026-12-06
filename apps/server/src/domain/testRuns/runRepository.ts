@@ -390,12 +390,14 @@ export async function findRunIdsBySuite(
 
 // ── Writes ─────────────────────────────────────────────────────────────
 
-/** Input shape accepted by `create`. Keep it permissive (the model owns
- * required-field validation) so callers pass whatever payload they
- * already build today — this consolidation is layout-only, not a
- * tightening pass. */
+/** Input shape accepted by `create`. Permissive (the model owns
+ * required-field validation), with one exception: the suite is required,
+ * `''` for none. The suite filters and the suite's run rules read it, and
+ * a start path that left it out once filed every Run button run under no
+ * suite. Pass `buildRunRequest`'s `suiteId`. */
 export type CreateTestRunInput = Partial<ITestRun> & {
   workspaceId: string
+  testSuiteId: string
 }
 
 /** Create a new run. The model auto-generates `startedAt` defaults but
