@@ -77,6 +77,7 @@ import {
   CardHeader,
   CardTitle,
   Combobox,
+  DateField,
   Input,
   Label,
   Select,
@@ -140,7 +141,7 @@ interface FilterState {
   action: string
   targetType: string
   window: TimeWindow
-  since: string // custom-only; ISO local date string from <input type="date">
+  since: string // custom-only; `YYYY-MM-DD` from the shared DateField
   until: string // custom-only
   sortDir: SortDir
 }
@@ -646,21 +647,19 @@ function FilterBar({
       {filter.window === 'custom' && (
         <>
           <div className="space-y-1">
-            <Label htmlFor="filter-since">Since</Label>
-            <Input
-              id="filter-since"
-              type="date"
+            <Label id="filter-since-label">Since</Label>
+            <DateField
+              aria-labelledby="filter-since-label"
               value={filter.since}
-              onChange={(e) => onChange({ ...filter, since: e.target.value })}
+              onChange={(since) => onChange({ ...filter, since })}
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="filter-until">Until</Label>
-            <Input
-              id="filter-until"
-              type="date"
+            <Label id="filter-until-label">Until</Label>
+            <DateField
+              aria-labelledby="filter-until-label"
               value={filter.until}
-              onChange={(e) => onChange({ ...filter, until: e.target.value })}
+              onChange={(until) => onChange({ ...filter, until })}
             />
           </div>
         </>

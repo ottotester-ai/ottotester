@@ -769,3 +769,20 @@ describe('AuditPage — error surface', () => {
 // Make TS happy about `fireEvent` import even though we don't use it in
 // the trimmed-down test list.
 void fireEvent
+
+// ── Custom window typed with the shared date field ─────────────────────
+
+describe('AuditPage — custom window', () => {
+  it('filters by a Since date once it is typed in full, and not before', async () => {
+    const user = userEvent.setup()
+    renderAt('/admin/audit?window=custom')
+    await waitFor(() => expect(apiState.list).toHaveBeenCalled())
+    const since = screen.getAllByRole('group', { name: 'Since' })[0]!
+    await user.click(within(since).getByRole('spinbutton', { name: /^month/ }))
+    await user.keyboard('1115202')
+    expect(screen.getByTestId('location-probe').dataset.search).not.toContain('since=')
+    await user.keyboard('6')
+    await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toContain('since=2026-11-15'))
+    await waitFor(() => expect(apiState.list.mock.calls.at(-1)?.[0]?.since).toEqual(expect.any(String)))
+  })
+})

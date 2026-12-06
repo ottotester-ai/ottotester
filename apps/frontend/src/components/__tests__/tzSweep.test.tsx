@@ -120,13 +120,17 @@ describe('a schedule\'s start date', () => {
     vi.setSystemTime(new Date('2026-11-12T01:00:00.000Z'))
     try {
       mockUserTimezone.mockReturnValue('America/Los_Angeles')
-      const { unmount } = render(<ScheduleFields onChange={() => {}} />)
-      expect(screen.getByDisplayValue('2026-11-11')).toBeInTheDocument()
+      const onNew = vi.fn()
+      const { unmount } = render(<ScheduleFields onChange={onNew} />)
+      expect(onNew).toHaveBeenLastCalledWith(expect.objectContaining({ startDate: '2026-11-11' }))
+      expect(screen.getAllByRole('group', { name: 'Start date' })[0]).toHaveTextContent('11/11/2026')
       unmount()
 
       // A saved start date is UTC midnight of the day picked.
-      render(<ScheduleFields onChange={() => {}} initial={{ startDate: '2026-12-01T00:00:00.000Z' }} />)
-      expect(screen.getByDisplayValue('2026-12-01')).toBeInTheDocument()
+      const onSaved = vi.fn()
+      render(<ScheduleFields onChange={onSaved} initial={{ startDate: '2026-12-01T00:00:00.000Z' }} />)
+      expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ startDate: '2026-12-01' }))
+      expect(screen.getAllByRole('group', { name: 'Start date' })[0]).toHaveTextContent('12/01/2026')
     } finally {
       vi.useRealTimers()
     }

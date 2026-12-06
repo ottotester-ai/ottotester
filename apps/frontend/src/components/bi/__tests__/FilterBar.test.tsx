@@ -19,7 +19,8 @@
  *     preset clears `from/to`; picking a custom date clears
  *     `sinceDays`.
  */
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -230,7 +231,8 @@ describe('FilterBar — DateRangePicker preset / custom mode switching', () => {
     })
   })
 
-  it('typing a custom from-date clears sinceDays', () => {
+  it('typing a custom from-date clears sinceDays', async () => {
+    const user = userEvent.setup()
     const onChange = vi.fn()
     render(
       wrap(
@@ -243,11 +245,34 @@ describe('FilterBar — DateRangePicker preset / custom mode switching', () => {
         </AnalyticsScopeProvider>,
       ),
     )
-    fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-03-15' } })
+    const from = screen.getAllByRole('group', { name: 'From date' })[0]!
+    await user.click(within(from).getByRole('spinbutton', { name: /^month/ }))
+    await user.keyboard('0315202')
+    // Not a full date yet: the filter is left alone.
+    expect(onChange).not.toHaveBeenCalled()
+    await user.keyboard('6')
     expect(onChange).toHaveBeenCalledWith({
       from: '2026-03-15',
       sinceDays: undefined,
     })
+  })
+})
+
+describe('FilterBar — clearing a custom date', () => {
+  it('clears the From date from the filter when its year is deleted', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      wrap(
+        <AnalyticsScopeProvider scope={{ orgId: null }}>
+          <FilterBar filter={{ from: '2026-03-15' }} onChange={onChange} supportedDims={new Set(['dateRange'])} />
+        </AnalyticsScopeProvider>,
+      ),
+    )
+    const from = screen.getAllByRole('group', { name: 'From date' })[0]!
+    await user.click(within(from).getByRole('spinbutton', { name: /^year/ }))
+    await user.keyboard('{Backspace}')
+    expect(onChange).toHaveBeenLastCalledWith({ from: undefined, sinceDays: undefined })
   })
 })
 

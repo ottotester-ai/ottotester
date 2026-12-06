@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared date and time fields</title>
+<!--
+  Mockup: the shared date and time fields, slice 1 of the shared UI controls meta.
+  Canvas is the real screens:
+    - Compare runs: VariantCompare.tsx and ComparisonControls.tsx.
+    - Run Suite dialog, Schedule tab: ReplayTemplateDialog.tsx and ScheduleFields.tsx.
+    - Analytics: Analytics.tsx, components/bi/FilterBar.tsx and DateRangePicker.tsx.
+    - Audit Log: pages/Admin/Audit/index.tsx (the custom time window).
+    - Model catalog: pages/Admin/Agents/Pricing/index.tsx (the Added filter).
+    - Issue source filter: AppIssueSourceCard.tsx and ScopeFilterBuilder.tsx.
+  Colors are the app's light theme tokens from apps/frontend/src/index.css.
+  Only the date and time boxes change. Everything else is today's screen as it ships.
+-->
+<style>
+  :root {
+    --background: hsl(0 0% 100%);
+    --foreground: hsl(224 71% 4%);
+    --primary: hsl(243 75% 59%);
+    --primary-foreground: hsl(210 20% 98%);
+    --muted: hsl(220 14% 96%);
+    --muted-foreground: hsl(220 9% 46%);
+    --destructive: hsl(0 84% 60%);
+    --border: hsl(220 13% 91%);
+    --page: hsl(220 14% 98%);
+    --new: hsl(48 96% 89%);
+    --new-border: hsl(38 92% 50%);
+    --radius: 0.5rem;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--foreground); font: 14px/1.45 Inter, system-ui, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+  .doc h1 { font-size: 20px; margin: 0 0 4px; }
+  .doc p { margin: 4px 0; color: var(--muted-foreground); max-width: 760px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 24px; font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border); background: var(--background); }
+  .sw.new { background: var(--new); border-color: var(--new-border); }
+  h3 { font-size: 16px; margin: 36px 0 4px; }
+  .lead { font-size: 13px; color: var(--muted-foreground); margin: 0 0 12px; max-width: 760px; }
+
+  .pair { display: grid; grid-template-columns: 1fr; gap: 28px; max-width: 760px; }
+  .pair > div, .grid2 > div { min-width: 0; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+         padding: 2px 8px; border-radius: 999px; margin-bottom: 8px; }
+  .tag.today { background: var(--muted); color: var(--muted-foreground); }
+  .tag.proposed { background: var(--new); color: hsl(32 81% 29%); }
+  .note { font-size: 12px; color: var(--muted-foreground); margin-top: 8px; }
+
+  /* The real screen */
+  .screen { background: var(--background); border: 1px solid var(--border); border-radius: 12px; padding: 20px; position: relative; }
+  .back { font-size: 12px; color: var(--muted-foreground); }
+  .screen h2 { font-size: 24px; font-weight: 700; margin: 4px 0 0; }
+  .sub { font-size: 14px; color: var(--muted-foreground); margin: 4px 0 20px; }
+  .card { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: grid; gap: 16px; }
+  .label { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+  .flabel { font-size: 14px; font-weight: 500; }
+  .toggle { display: flex; align-items: center; gap: 8px; }
+  .toggle button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); font: inherit; font-size: 12px; }
+  .toggle button.on { background: var(--primary); color: var(--primary-foreground); }
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 640px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+  .field { display: grid; gap: 4px; }
+  .range { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); }
+  .foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .select { height: 36px; border: 1px solid var(--border); border-radius: 6px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; min-width: 140px; }
+  .act { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  .btn { height: 36px; padding: 0 16px; border-radius: 6px; border: 0; background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 500; }
+  .btn.outline { background: var(--background); color: var(--foreground); border: 1px solid var(--border); }
+  .btn[disabled] { opacity: .5; }
+  .reason { font-size: 12px; max-width: 300px; text-align: right; }
+  .reason.wait { color: var(--muted-foreground); }
+
+  /* Today's browser date box */
+  .input { height: 36px; flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 0 10px; overflow: hidden; white-space: nowrap;
+           display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--foreground); background: var(--background); }
+  .input .gray { color: hsl(220 9% 70%); }
+  .input .cal { width: 14px; height: 14px; border: 1.5px solid var(--muted-foreground); border-radius: 2px; flex: none; }
+  .input.focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+
+  /* The new shared date field */
+  .anchor { position: relative; flex: 1; min-width: 0; display: flex; }
+  .anchor > .pop { top: 42px; right: 0; }
+  .df { height: 36px; flex: 1; min-width: 0; display: flex; align-items: center; border: 1px solid var(--border); border-radius: 6px;
+        background: var(--background); padding-left: 8px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .df.focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .df.bad { border-color: var(--destructive); }
+  .seg { padding: 1px 1px; border-radius: 3px; }
+  .seg.ph { color: var(--muted-foreground); }
+  .seg.on { background: var(--primary); color: var(--primary-foreground); }
+  .sep { color: var(--muted-foreground); }
+  .df .calbtn { margin-left: auto; height: 34px; width: 32px; flex: none; display: grid; place-items: center; border: 0; border-left: 1px solid var(--border);
+                background: none; color: var(--muted-foreground); border-radius: 0 6px 6px 0; }
+  .df .calbtn.focus { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .df .calbtn svg { width: 15px; height: 15px; }
+  .df.sm { height: 32px; font-size: 12px; flex: none; width: 150px; }
+  .df.sm .calbtn { height: 30px; width: 28px; }
+  .df.xs { height: 28px; font-size: 12px; flex: none; width: 140px; }
+  .df.xs .calbtn { height: 26px; width: 26px; }
+  .df.time { flex: none; width: 100%; padding-right: 8px; }
+  .chipbtn { height: 32px; padding: 0 8px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--background); display: inline-flex; align-items: center; }
+  .chipbtn.on { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .hrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+  .hrow .field { min-width: 0; }
+  .hrow .range, .cond { flex-wrap: wrap; }
+  .mini { height: 28px; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 12px; background: var(--background); }
+  .grid3 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 640px) { .grid3 { grid-template-columns: repeat(3, 1fr); } }
+  .grid3 > div { min-width: 0; }
+  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; background: var(--background); }
+  .dashed { border: 1px dashed var(--border); border-radius: 6px; padding: 12px; }
+  .h1 { font-size: 24px; font-weight: 600; margin: 0; }
+  .h1b { font-size: 24px; font-weight: 700; margin: 0; }
+  .ctitle { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+  .ferr { font-size: 12px; color: var(--destructive); }
+
+  .new { outline: 1.5px dashed var(--new-border); outline-offset: 3px; border-radius: 6px; }
+  .newbg { background: var(--new); }
+
+  /* Calendar popover */
+  .pop { position: absolute; z-index: 5; width: 252px; background: var(--background); border: 1px solid var(--border); border-radius: var(--radius);
+         box-shadow: 0 10px 30px hsl(224 71% 4% / .14); padding: 12px; font-size: 13px; }
+  .pop .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; }
+  .pop .nav { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 6px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .days .dow { font-size: 11px; color: var(--muted-foreground); padding: 4px 0; }
+  .days .d { padding: 5px 0; border-radius: 6px; }
+  .days .d.out { color: hsl(220 9% 75%); }
+  .days .d.today { font-weight: 700; }
+  .days .d.sel { background: var(--primary); color: var(--primary-foreground); }
+  .days .d.kb { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+  /* Dialog */
+  .backdrop { background: hsl(0 0% 0% / .5); border-radius: 12px; padding: 24px 16px; position: relative; }
+  .dialog { max-width: 512px; margin: 0 auto; background: var(--background); border: 1px solid var(--border); border-radius: var(--radius);
+            box-shadow: 0 10px 30px hsl(0 0% 0% / .2); position: relative; }
+  .dialog .dh { padding: 20px 20px 8px; font-size: 18px; font-weight: 600; display: flex; justify-content: space-between; }
+  .dialog .x { color: var(--muted-foreground); font-weight: 400; }
+  .dialog .db { padding: 0 20px 16px; display: grid; gap: 12px; }
+  .dialog .df-foot { padding: 12px 20px 20px; display: flex; justify-content: flex-end; gap: 8px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+  .tabs span { padding: 8px 12px; font-size: 14px; font-weight: 500; color: var(--muted-foreground); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs span.on { color: var(--foreground); border-color: var(--primary); }
+  .choice { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+  .choice.on { border-color: var(--primary); background: var(--muted); }
+  .choice b { font-size: 14px; font-weight: 500; display: block; }
+  .choice span { font-size: 12px; color: var(--muted-foreground); }
+  .freq { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .freq span { text-align: center; padding: 6px; font-size: 12px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); }
+  .freq span.on { background: var(--primary); color: var(--primary-foreground); }
+  .row2 { display: flex; gap: 12px; }
+  .row2 > div { flex: 1; min-width: 0; display: grid; gap: 6px; }
+  .preview { display: flex; gap: 8px; align-items: center; padding: 10px 12px; background: var(--muted); border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--background); border: 1px solid var(--border); }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 13px; }
+  th { background: var(--muted); font-weight: 600; font-size: 12px; color: var(--muted-foreground); }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--background); }
+  .tablewrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+  </symbol>
+</svg>
+<div class="wrap">
+
+  <div class="doc">
+    <h1>Shared date and time fields: type a date or pick it</h1>
+    <p>One date field for the six screens that use the browser's own date box. You type the month, day and year as separate parts, or you pick a day from the calendar button. It works the same in Safari, Chrome and Firefox.</p>
+    <p>Shown on every screen that has a date box today: Compare runs, the Run Suite dialog's Schedule tab, Analytics, the Audit Log, the Model catalog and an issue source's filter. The Schedule tab's time box gets a matching time field. Only the date and time boxes change.</p>
+    <div class="legend">
+      <span><i class="sw"></i> Today's screen, unchanged</span>
+      <span><i class="sw new"></i> New or changed</span>
+    </div>
+  </div>
+
+  <!-- 1. Typing a full date -->
+  <h3>1. Typing a full date</h3>
+  <p class="lead">Click the field and type <kbd>1</kbd><kbd>2</kbd><kbd>0</kbd><kbd>4</kbd><kbd>2</kbd><kbd>0</kbd><kbd>2</kbd><kbd>6</kbd>. Each part moves on to the next when it's full. Arrow keys move between parts, and up and down change the part. Once the year is typed, the screen gets the date and Compare turns on.</p>
+  <div class="pair">
+    <div>
+      <span class="tag today">Today, in Safari</span>
+      <div class="screen">
+        <div class="back">← Back to dashboard</div>
+        <h2>Compare runs</h2>
+        <p class="sub">Diff test outcomes between two releases or date ranges for Checkout.</p>
+        <div class="card">
+          <div class="toggle"><span class="label">Compare by</span><button>Release</button><button class="on">Date range</button></div>
+          <div class="grid2">
+            <div class="field"><span class="label">Baseline (A)</span>
+              <div class="range"><div class="input">12/01/2026<i class="cal"></i></div>to<div class="input">12/03/2026<i class="cal"></i></div></div></div>
+            <div class="field"><span class="label">Compare to (B)</span>
+              <div class="range"><div class="input">12/03/2026<i class="cal"></i></div>to<div class="input focus"><span>12/<span class="gray">06</span>/<span class="gray">2026</span></span><i class="cal"></i></div></div></div>
+          </div>
+          <div class="foot">
+            <div class="field"><span class="label">Suite filter (optional)</span><div class="select">All suites</div></div>
+            <div class="act"><span class="reason wait">Compare to (B) needs an end date. Type every part, or pick it from the calendar.</span><button class="btn" disabled>Compare</button></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">The browser's box. Safari fills the untyped day and year with today's date in gray, so it looks done while the page has no date.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed</span>
+      <div class="screen">
+        <div class="back">← Back to dashboard</div>
+        <h2>Compare runs</h2>
+        <p class="sub">Diff test outcomes between two releases or date ranges for Checkout.</p>
+        <div class="card">
+          <div class="toggle"><span class="label">Compare by</span><button>Release</button><button class="on">Date range</button></div>
+          <div class="grid2">
+            <div class="field"><span class="label">Baseline (A)</span>
+              <div class="range">
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">01</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>to
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">03</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div></div>
+            <div class="field"><span class="label">Compare to (B)</span>
+              <div class="range">
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">03</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>to
+                <div class="df new focus"><span class="seg">12</span><span class="sep">/</span><span class="seg">04</span><span class="sep">/</span><span class="seg on">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div></div>
+          </div>
+          <div class="foot">
+            <div class="field"><span class="label">Suite filter (optional)</span><div class="select">All suites</div></div>
+            <div class="act"><button class="btn">Compare</button></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">The year was the last part typed, so it is still marked. Every part is typed, so Compare is on, and the reason line is gone.</p>
+    </div>
+  </div>
+
+  <!-- 2. Typing part of a date -->
+  <h3>2. Typing part of a date</h3>
+  <p class="lead">Untyped parts show <b>mm</b>, <b>dd</b> or <b>yyyy</b> in gray, never today's date. Until every part is typed, the screen gets nothing, so Compare stays off and the line from issue 3 names the box.</p>
+  <div class="pair">
+    <div>
+      <span class="tag proposed">Proposed: month typed, day and year not yet</span>
+      <div class="screen">
+        <div class="card">
+          <div class="grid2">
+            <div class="field"><span class="label">Baseline (A)</span>
+              <div class="range">
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">01</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>to
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">03</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div></div>
+            <div class="field"><span class="label">Compare to (B)</span>
+              <div class="range">
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">03</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>to
+                <div class="df new focus"><span class="seg">12</span><span class="sep">/</span><span class="seg on">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div></div>
+          </div>
+          <div class="foot">
+            <div class="field"><span class="label">Suite filter (optional)</span><div class="select">All suites</div></div>
+            <div class="act"><span class="reason wait">Compare to (B) needs an end date. Type every part, or pick it from the calendar.</span><button class="btn" disabled>Compare</button></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">The reason line is today's, unchanged. It reads the empty string the field sends.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed: a day the month doesn't have</span>
+      <div class="screen">
+        <div class="card">
+          <div class="grid2">
+            <div class="field"><span class="label">Baseline (A)</span>
+              <div class="range">
+                <div class="df new"><span class="seg">02</span><span class="sep">/</span><span class="seg">01</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>to
+                <div class="df new bad focus"><span class="seg">02</span><span class="sep">/</span><span class="seg on">31</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+              <span class="ferr newbg">February 2026 has 28 days.</span></div>
+            <div class="field"><span class="label">Compare to (B)</span>
+              <div class="range">
+                <div class="df new"><span class="seg ph">mm</span><span class="sep">/</span><span class="seg ph">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>to
+                <div class="df new"><span class="seg ph">mm</span><span class="sep">/</span><span class="seg ph">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div></div>
+          </div>
+          <div class="foot">
+            <div class="field"><span class="label">Suite filter (optional)</span><div class="select">All suites</div></div>
+            <div class="act"><span class="reason wait">Baseline (A) needs an end date. Type every part, or pick it from the calendar.</span><button class="btn" disabled>Compare</button></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">The field keeps what was typed, outlines it in red and says why under it. The screen gets nothing while it's marked, so Compare stays off. The date is never quietly moved to March.</p>
+    </div>
+  </div>
+
+  <!-- 3. The calendar button -->
+  <h3>3. The calendar button</h3>
+  <p class="lead">The button at the right end opens a calendar on the field's date, or on today when the field is empty. Click a day, or move with the arrow keys and press <kbd>Enter</kbd>. The calendar closes and focus goes back to the button. <kbd>Escape</kbd> closes it without a change.</p>
+  <div class="pair">
+    <div>
+      <span class="tag proposed">Proposed: Compare runs</span>
+      <div class="screen" style="padding-bottom:236px">
+        <div class="card">
+          <div class="grid2">
+            <div class="field"><span class="label">Baseline (A)</span>
+              <div class="range">
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">01</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>to
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">03</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div></div>
+            <div class="field"><span class="label">Compare to (B)</span>
+              <div class="range">
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">03</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>to
+                <div class="anchor"><div class="df new"><span class="seg ph">mm</span><span class="sep">/</span><span class="seg ph">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn focus"><svg><use href="#cal"/></svg></span></div><div class="pop new">
+          <div class="head"><span class="nav">‹</span>December 2026<span class="nav">›</span></div>
+          <div class="days">
+            <span class="dow">Su</span><span class="dow">Mo</span><span class="dow">Tu</span><span class="dow">We</span><span class="dow">Th</span><span class="dow">Fr</span><span class="dow">Sa</span>
+            <span class="d out">29</span><span class="d out">30</span><span class="d">1</span><span class="d">2</span><span class="d">3</span><span class="d">4</span><span class="d">5</span>
+            <span class="d today kb">6</span><span class="d">7</span><span class="d">8</span><span class="d">9</span><span class="d">10</span><span class="d">11</span><span class="d">12</span>
+            <span class="d">13</span><span class="d">14</span><span class="d">15</span><span class="d">16</span><span class="d">17</span><span class="d">18</span><span class="d">19</span>
+            <span class="d">20</span><span class="d">21</span><span class="d">22</span><span class="d">23</span><span class="d">24</span><span class="d">25</span><span class="d">26</span>
+            <span class="d">27</span><span class="d">28</span><span class="d">29</span><span class="d">30</span><span class="d">31</span><span class="d out">1</span><span class="d out">2</span>
+          </div>
+        </div></div></div></div>
+          </div>
+        </div>
+        
+      </div>
+      <p class="note">The empty B end field opened on today, shown in bold with the keyboard ring. Nothing is picked yet.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed: inside the Run Suite dialog</span>
+      <div class="backdrop">
+        <div class="dialog">
+          <div class="dh">Run Suite <span class="x">✕</span></div>
+          <div class="db">
+            <div class="tabs"><span>Settings</span><span class="on">Schedule</span></div>
+            <div class="choice"><b>Run now</b><span>Run once, right now, with the settings on the Settings tab. Nothing is saved.</span></div>
+            <div class="choice on"><b>Schedule for later</b><span>Run on a repeating timetable. Saves these settings as the schedule's own copy.</span></div>
+            <div style="display:grid;gap:6px"><span class="flabel">Frequency</span>
+              <div class="freq"><span>Once</span><span class="on">Daily</span><span>Weekly</span><span>Custom</span></div></div>
+            <div class="row2">
+              <div><span class="flabel">Start Date</span>
+                <div class="anchor"><div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">08</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn focus"><svg><use href="#cal"/></svg></span></div><div class="pop new" style="left:0; right:auto">
+            <div class="head"><span class="nav">‹</span>December 2026<span class="nav">›</span></div>
+            <div class="days">
+              <span class="dow">Su</span><span class="dow">Mo</span><span class="dow">Tu</span><span class="dow">We</span><span class="dow">Th</span><span class="dow">Fr</span><span class="dow">Sa</span>
+              <span class="d out">29</span><span class="d out">30</span><span class="d">1</span><span class="d">2</span><span class="d">3</span><span class="d">4</span><span class="d">5</span>
+              <span class="d today">6</span><span class="d">7</span><span class="d sel">8</span><span class="d">9</span><span class="d">10</span><span class="d">11</span><span class="d">12</span>
+              <span class="d">13</span><span class="d">14</span><span class="d">15</span><span class="d">16</span><span class="d">17</span><span class="d">18</span><span class="d">19</span>
+              <span class="d">20</span><span class="d">21</span><span class="d">22</span><span class="d">23</span><span class="d">24</span><span class="d">25</span><span class="d">26</span>
+              <span class="d">27</span><span class="d">28</span><span class="d">29</span><span class="d">30</span><span class="d">31</span><span class="d out">1</span><span class="d out">2</span>
+            </div>
+          </div></div></div>
+              <div><span class="flabel">End Date <span style="color:var(--muted-foreground);font-weight:400">(optional)</span></span>
+                <div class="df new"><span class="seg ph">mm</span><span class="sep">/</span><span class="seg ph">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+            </div>
+            <div class="preview">Daily at 09:00 (America/New_York), starting Dec 8, 2026</div>
+          </div>
+          <div class="df-foot"><button class="btn outline">Cancel</button><button class="btn">Create Schedule</button></div>
+          
+        </div>
+        <div style="height:120px"></div>
+      </div>
+      <p class="note">The calendar sits over the dialog. The first <kbd>Escape</kbd> closes only the calendar and puts focus on its button. A second <kbd>Escape</kbd> closes the dialog, as today.</p>
+    </div>
+  </div>
+
+  <!-- 4. The other date screens -->
+  <h3>4. The other four date screens</h3>
+  <p class="lead">Same field, same keys and the same calendar. Each screen keeps its own size and spacing, so the field is as tall as the box it replaces. Each screen also keeps its own rules: the field only changes how a date is typed.</p>
+  <div class="pair">
+
+    <div>
+      <span class="tag proposed">Proposed: Admin → Analytics, the date range</span>
+      <div class="screen">
+        <h2 class="h1b">Analytics</h2>
+        <p class="sub">Cross-org aggregates. Filter by organization → workspace → application → variant → test case, and pick a time window or custom range.</p>
+        <div class="hrow">
+          <div class="field"><span class="label">Organization</span><div class="select" style="height:32px;font-size:12px">All organizations</div></div>
+          <div class="field"><span class="label">Date range</span>
+            <div class="range">
+              <span class="chipbtn">7d</span><span class="chipbtn">30d</span><span class="chipbtn">90d</span>
+              <span style="margin:0 6px">or</span>
+              <div class="df sm new"><span class="seg">11</span><span class="sep">/</span><span class="seg">01</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>
+              <span>→</span>
+              <div class="df sm new"><span class="seg ph">mm</span><span class="sep">/</span><span class="seg ph">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>
+            </div></div>
+          <div class="field"><span class="label">Run type</span><div class="select" style="height:32px;font-size:12px">All run types</div></div>
+        </div>
+      </div>
+      <p class="note">A full From date turns the presets off, as today. An empty To still means up to today. A half-typed date sends nothing, so the presets and the link stay as they were until it's whole.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed: Admin → Audit Log, a custom time window</span>
+      <div class="screen">
+        <h2 class="h1">Audit Log</h2>
+        <p class="sub">Cross-org audit trail of state-changing admin actions (membership, credentials, org lifecycle, superadmin escalations, runtime-config edits). Read-only.</p>
+        <div class="card">
+          <p class="ctitle" style="margin:0">Filter</p>
+          <div class="grid3">
+            <div class="field"><span class="flabel">Actor email</span><div class="select" style="color:var(--muted-foreground)">e.g. alice@example.com</div></div>
+            <div class="field"><span class="flabel">Action</span><div class="select" style="color:var(--muted-foreground)">e.g. member.invited</div></div>
+            <div class="field"><span class="flabel">Target type</span><div class="select" style="color:var(--muted-foreground)">e.g. org</div></div>
+            <div class="field"><span class="flabel">Time window</span><div class="select">Custom…</div></div>
+            <div class="field"><span class="flabel">Since</span>
+              <div class="df new"><span class="seg">11</span><span class="sep">/</span><span class="seg">15</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+            <div class="field"><span class="flabel">Until</span>
+              <div class="df new focus"><span class="seg">12</span><span class="sep">/</span><span class="seg on">0</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">Shown only when Time window is Custom…, as today. Until is mid-typing, so the list keeps filtering by Since alone until the date is whole.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed: Admin → Agents → Model catalog, the Added filter</span>
+      <div class="screen">
+        <h2 class="h1">Model catalog</h2>
+        <p class="sub">Every model we know about — what it costs, what it can do, and where that came from.</p>
+        <div class="dashed">
+          <div class="hrow">
+            <div class="field"><span class="flabel">Add a filter</span><div class="select">Added</div></div>
+            <div class="range" style="gap:8px">
+              <div class="select" style="min-width:0">after</div>
+              <div class="df new" style="flex:none;width:170px"><span class="seg">10</span><span class="sep">/</span><span class="seg">01</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>
+            </div>
+            <button class="btn" style="height:32px;padding:0 12px;font-size:13px">Add filter</button>
+          </div>
+        </div>
+      </div>
+      <p class="note">Add filter turns on once the date is whole, as it does today once the box has a date.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed: an application's issue source, a Created or Updated condition</span>
+      <div class="screen">
+        <div class="dashed" style="background:var(--muted);border-style:solid;display:grid;gap:8px">
+          <span class="flabel">Which issues should be in play?</span>
+          <div style="display:flex;align-items:center;gap:8px;font-size:14px">Match <span class="mini">ALL</span> <span style="font-size:12px;color:var(--muted-foreground)">of these conditions</span></div>
+          <div class="cond"><span class="mini" style="font-weight:500">Workflow stage</span><span class="mini">is</span><span class="mini">To Do, In Progress</span><span style="margin-left:auto;color:var(--muted-foreground)">×</span></div>
+          <div class="cond"><span class="mini" style="font-weight:500">Created</span><span class="mini">after</span>
+            <div class="df xs new focus"><span class="seg">06</span><span class="sep">/</span><span class="seg on">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>
+            <span style="margin-left:auto;color:var(--muted-foreground)">×</span></div>
+          <span style="font-size:12px;color:hsl(32 81% 35%)">Finish each condition (pick a value) to see how many issues match.</span>
+        </div>
+      </div>
+      <p class="note">"In the last" keeps its number box. Only "before" and "after" use the date field. Until the date is whole the condition counts as unfinished, so the existing amber line shows and nothing is saved.</p>
+    </div>
+  </div>
+
+  <!-- 5. Time field -->
+  <h3>5. The time field, on the Schedule tab</h3>
+  <p class="lead">The same style for a time of day: hour and minute parts you type into, plus AM or PM where the viewer's settings use a 12-hour clock. It has no calendar button. The schedule still gets <b>HH:mm</b> on a 24-hour clock, as today.</p>
+  <div class="pair">
+    <div>
+      <span class="tag proposed">Proposed: Run Suite dialog, Schedule tab</span>
+      <div class="backdrop">
+        <div class="dialog">
+          <div class="dh">Run Suite <span class="x">✕</span></div>
+          <div class="db">
+            <div class="tabs"><span>Settings</span><span class="on">Schedule</span></div>
+            <div class="choice on"><b>Schedule for later</b><span>Run on a repeating timetable. Saves these settings as the schedule's own copy.</span></div>
+            <div style="display:grid;gap:6px"><span class="flabel">Frequency</span>
+              <div class="freq"><span>Once</span><span class="on">Daily</span><span>Weekly</span><span>Custom</span></div></div>
+            <div class="row2">
+              <div><span class="flabel">Time</span>
+                <div class="df time new focus"><span class="seg">9</span><span class="sep">:</span><span class="seg on">30</span><span class="sep">&nbsp;</span><span class="seg">AM</span></div></div>
+              <div><span class="flabel">Timezone</span><div class="select" style="font-size:12px">America/New York</div></div>
+            </div>
+            <div class="row2">
+              <div><span class="flabel">Start Date</span>
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">08</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+              <div><span class="flabel">End Date <span style="color:var(--muted-foreground);font-weight:400">(optional)</span></span>
+                <div class="df new"><span class="seg ph">mm</span><span class="sep">/</span><span class="seg ph">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+            </div>
+            <div class="preview">Daily at 09:30 (America/New_York), starting Dec 8, 2026</div>
+          </div>
+          <div class="df-foot"><button class="btn outline">Cancel</button><button class="btn">Create Schedule</button></div>
+        </div>
+      </div>
+      <p class="note">Typing <kbd>9</kbd><kbd>3</kbd><kbd>0</kbd> fills 9:30, and <kbd>A</kbd> or <kbd>P</kbd> sets AM or PM. Untyped parts show <b>––</b> in gray. The preview line updates once hour and minute are both typed.</p>
+    </div>
+  </div>
+
+  <!-- Keys -->
+  <h3>Keys, in every browser</h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>In a date or time field</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td>Digits</td><td>Fill the marked part, then move to the next once it's full.</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd>, <kbd>/</kbd></td><td>Move between month, day and year.</td></tr>
+      <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Change the marked part by one.</td></tr>
+      <tr><td><kbd>Backspace</kbd></td><td>Clear the marked part. Clearing every part sends an empty value.</td></tr>
+      <tr><td><kbd>Tab</kbd></td><td>Move to the calendar button, then on to the next field.</td></tr>
+      <tr><td><kbd>Enter</kbd> or <kbd>Space</kbd> on the button</td><td>Open the calendar.</td></tr>
+      <tr><td><kbd>Escape</kbd> in the calendar</td><td>Close it with no change, and focus the button.</td></tr>
+      <tr><td><kbd>A</kbd> or <kbd>P</kbd> in the time field</td><td>Set AM or PM, where the viewer's clock uses them.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+</div>
+</body>
+</html>

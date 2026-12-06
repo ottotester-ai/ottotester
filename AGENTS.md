@@ -283,7 +283,7 @@ The cautionary example is the word *bind* leaking into operator-visible buttons 
 
 Each common screen job already has one component. Use it, in the form named here, instead of writing your own markup or picking a different look. Mockups follow the same list, because an approved mockup is binding and a mockup that invents a control ships that control.
 
-If a job isn't listed, look in `apps/frontend/src/components/ui/` and `apps/frontend/src/components/` before writing anything. If you do create a new shared control, add its line here in the same PR.
+If a job isn't listed, look in `apps/frontend/src/components/ui/` and `apps/frontend/src/components/` before writing anything. If you do create a new shared control, add its line here in the same PR. Build a new interactive control on React Aria Components (`react-aria-components`), as `DateField` and `TimeField` are.
 
 | Job | Use | Form |
 |---|---|---|
@@ -302,6 +302,8 @@ If a job isn't listed, look in `apps/frontend/src/components/ui/` and `apps/fron
 | A row's extra actions | `KebabMenu` | |
 | Pick one item from a known list | `SearchableSelect` | For free text with suggestions, use `Combobox`. |
 | A password or secret field | `PasswordInput` | |
+| A date | `DateField` | The person types month, day and year as parts, or picks from the calendar button. It sends `YYYY-MM-DD`, or '' until the date is whole. Never the browser's own date box. |
+| A time of day | `TimeField` | Hour and minute parts, plus AM or PM where the viewer's clock uses them. It sends `HH:mm` on a 24-hour clock. Never the browser's own time box. |
 | A short "done" or "failed" message | `useToast` | |
 | Something is loading | `Loader2` from lucide, spinning | |
 | A link to help | `DOCS_BASE_URL` plus the page's path, opening in a new tab | |

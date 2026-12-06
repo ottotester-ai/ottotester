@@ -6,7 +6,8 @@
  * no repository has. Jira's builder keeps its own fields and makes no value
  * check.
  */
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const api = {
@@ -217,5 +218,21 @@ describe('ScopeFilterBuilder — a Jira binding is unchanged', () => {
     expect(onChange).toHaveBeenLastCalledWith(saved)
     await screen.findByText('✓ About 34 issues match right now.')
     expect(api.checkIssueSourceFilterValues).not.toHaveBeenCalled()
+  })
+})
+
+describe('ScopeFilterBuilder — a date condition', () => {
+  it('writes Created after a date once it is typed in full', async () => {
+    const user = userEvent.setup()
+    const { onChange } = renderBuilder()
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }))
+    fireEvent.change(screen.getByLabelText('Field'), { target: { value: 'created' } })
+    fireEvent.change(screen.getByLabelText('Comparison'), { target: { value: 'after' } })
+    const date = screen.getAllByRole('group', { name: 'Date' })[0]!
+    await user.click(within(date).getByRole('spinbutton', { name: /^month/ }))
+    await user.keyboard('0901')
+    expect(screen.getByText('Finish each condition (pick a value) to see how many issues match.')).toBeInTheDocument()
+    await user.keyboard('2026')
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('created:>2026-09-01'))
   })
 })

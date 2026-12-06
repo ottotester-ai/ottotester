@@ -1781,3 +1781,29 @@ describe('PricingPage — Free cost level', () => {
     expect(order).toEqual(['m:zzz', 'm:mmm', 'm:aaa'])
   })
 })
+
+describe('PricingPage — the Added filter', () => {
+  beforeEach(() => {
+    apiState.list.mockResolvedValue([makeRow({ _id: '1', namePattern: 'p:cheap' })])
+    apiState.coverage.mockResolvedValue({ models: [], unpricedInUseCount: 0 })
+  })
+
+  it('turns Add filter on only once the date is typed in full', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('p:cheap')
+    fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
+    fireEvent.change(screen.getByLabelText(/Add a filter/i), { target: { value: 'added' } })
+    const add = screen.getByRole('button', { name: /^Add filter$/i })
+    expect(add).toBeDisabled()
+    const date = screen.getAllByRole('group', { name: 'Date' })[0]!
+    await user.click(within(date).getByRole('spinbutton', { name: /^month/ }))
+    await user.keyboard('1001')
+    expect(add).toBeDisabled()
+    await user.keyboard('2026')
+    expect(add).toBeEnabled()
+    await user.click(add)
+    const chips = await screen.findByTestId('filter-chips')
+    expect(chips).toHaveTextContent(/Added is after Oct 1, 2026/)
+  })
+})

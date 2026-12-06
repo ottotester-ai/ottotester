@@ -37,6 +37,7 @@ import {
   CardTitle,
   Checkbox,
   Chip,
+  DateField,
   Input,
   Label,
   Table,
@@ -411,13 +412,7 @@ function FilterBuilder({
               <option value="after">after</option>
               <option value="before">before</option>
             </select>
-            <Input
-              aria-label="Date"
-              type="date"
-              className="w-40"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateField aria-label="Date" className="w-44" value={date} onChange={setDate} />
           </div>
         )}
 
