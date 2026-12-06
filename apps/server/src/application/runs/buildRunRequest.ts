@@ -45,6 +45,7 @@ import { DEFAULT_PLAYWRIGHT_TIMEOUT_MS, effectiveBrowserStepTimeoutMs, MIN_BROWS
 import { CAPTURE_MODES, nonBooleanSetting } from '@server/db/models/RunTemplate.js'
 import { secondsInWords } from '@ottotester/shared-types'
 import { clampTestsPerRun } from '@server/application/budgets/resolver.js'
+import { skipRestSuiteProblem } from '@server/application/pipeline/runArtifacts.js'
 
 // ── Input / output types ───────────────────────────────────────────────
 
@@ -274,6 +275,13 @@ export interface BuiltRunRequest {
   /** The resolved template — useful for callers that need to stamp
    * templateId on the TestRun row (e.g. v1 route pre-create). */
   template: AnyRunTemplate
+  /** The suite this run's tests were taken from, or `''` when they were
+   * not taken from a suite: All tests, a chosen list of tests, a pinned
+   * re-run, or a run that writes or resumes tests. It reflects the
+   * one-run settings too, since the Run Suite page picks its suite that
+   * way without saving it. Every start path saves this on the run, and
+   * the suite filters and the suite's run rules read it from there. */
+  suiteId: string
 }
 
 /** Thrown by buildRunRequest for 400/404/409/410 domain errors (409: every
@@ -481,12 +489,13 @@ async function existingInApplication(ids: readonly string[], applicationId: stri
 /** Resolve a replay template's test-case selection at trigger time.
  * Latest-mode: a `suiteId` is resolved to its current membership so the CI trigger
  * always picks up any test cases that were added since the template was
- * last saved. */
+ * last saved. Returns the suite too, but only when the tests came from
+ * it: a chosen list wins over the suite field, and All tests is no suite. */
 async function resolveTestCaseIds(
   template: IReplayRunTemplate,
   applicationId: string,
   variant: { _id: string; name: string },
-): Promise<string[]> {
+): Promise<{ testCaseIds: string[]; suiteId: string }> {
   if (template.testCaseIds && template.testCaseIds.length > 0) {
     // A chosen list keeps only the tests that still exist in this
     // application. Deleting a test deliberately leaves templates alone:
@@ -496,7 +505,10 @@ async function resolveTestCaseIds(
     // another application, which a one-run override could otherwise name,
     // just as the suite branch checks its variant. The template's order is
     // kept.
-    return existingInApplication(template.testCaseIds, applicationId, NO_CHOSEN_TESTS_LEFT_MESSAGE)
+    return {
+      testCaseIds: await existingInApplication(template.testCaseIds, applicationId, NO_CHOSEN_TESTS_LEFT_MESSAGE),
+      suiteId: '',
+    }
   }
   if (!template.suiteId || template.suiteId === '__all__') {
     // "All tests" (no suite saved, or the All tests choice): every test on
@@ -519,7 +531,7 @@ async function resolveTestCaseIds(
         400,
       )
     }
-    return ids
+    return { testCaseIds: ids, suiteId: '' }
   }
   // The lookup is not scoped, so a suite from another workspace is held
   // out here, and answered as a missing one.
@@ -556,8 +568,13 @@ async function resolveTestCaseIds(
   // app's tests (another workspace's included) would run those. An empty
   // suite stays empty, as before.
   const members = suite.testCaseIds ?? []
-  if (members.length === 0) return []
-  return existingInApplication(members, applicationId, NO_SUITE_TESTS_LEFT_MESSAGE)
+  if (members.length === 0) return { testCaseIds: [], suiteId: suite._id }
+  const testCaseIds = await existingInApplication(members, applicationId, NO_SUITE_TESTS_LEFT_MESSAGE)
+  // Refused here, before any start path saves the run, rather than
+  // after it is reported as started.
+  const problem = await skipRestSuiteProblem(suite, testCaseIds)
+  if (problem) throw new TriggerInputError(problem, 400)
+  return { testCaseIds, suiteId: suite._id }
 }
 
 // ── Main builder ───────────────────────────────────────────────────────
@@ -688,11 +705,17 @@ export async function buildRunRequest(
   let browserConfig: BrowserConfig
 
   const pinned = options.pinnedTestCaseIds
+  // Only a replay run that took its tests from a suite has one.
+  let suiteId = ''
   if (template.kind === 'replay') {
     const t = template
-    const testCaseIds = pinned
-      ? await existingInApplication(pinned, app._id, NO_PINNED_TESTS_LEFT_MESSAGE)
+    // A pinned re-run (failed tests only) names its own tests, so it is
+    // not a run of the suite, even when the template has one.
+    const selection = pinned
+      ? { testCaseIds: await existingInApplication(pinned, app._id, NO_PINNED_TESTS_LEFT_MESSAGE), suiteId: '' }
       : await resolveTestCaseIds(t, app._id, variant)
+    const testCaseIds = selection.testCaseIds
+    suiteId = selection.suiteId
     request = {
       id: runId,
       applicationId: app._id,
@@ -893,5 +916,6 @@ export async function buildRunRequest(
     workspaceId: variant.workspaceId,
     applicationId: app._id,
     template,
+    suiteId,
   }
 }

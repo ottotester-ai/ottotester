@@ -38,6 +38,7 @@ const base = {
   applicationId: 'app-1',
   variantId: 'v-1',
   templateId: 'tpl-1',
+  testSuiteId: '',
 }
 
 describe.skipIf(!mongoReachable)('a run summary with tests that were not written', () => {

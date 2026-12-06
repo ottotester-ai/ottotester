@@ -366,9 +366,7 @@ async function dispatchTemplateRun(opts: DispatchTemplateRunOptions): Promise<vo
     applicationId: built.applicationId,
     variantId,
     templateId: built.template._id,
-    testSuiteId: built.template.kind === 'replay'
-      ? (built.template.suiteId || '')
-      : '',
+    testSuiteId: built.suiteId,
     status: 'running',
     results: [],
     startedAt: new Date(),

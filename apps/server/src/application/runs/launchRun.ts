@@ -100,7 +100,7 @@ export async function launchRun(
     applicationId: built.applicationId,
     variantId,
     templateId: input.templateId,
-    testSuiteId: '',
+    testSuiteId: built.suiteId,
     status: 'running',
     results: [],
     startedAt: new Date(),

@@ -306,7 +306,7 @@ export async function dispatchSchedule(scheduleId: string) {
       applicationId: app._id,
       variantId: variant._id,
       templateId: claimed.templateId,
-      testSuiteId: (built.template.kind === 'replay' ? built.template.suiteId : undefined) || '',
+      testSuiteId: built.suiteId,
       status: 'running',
       results: [],
       startedAt: new Date(),
