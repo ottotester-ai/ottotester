@@ -3,14 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shared date field</title>
+<title>Shared date and time fields</title>
 <!--
-  Mockup: the shared date field, slice 1 of the shared UI controls meta.
+  Mockup: the shared date and time fields, slice 1 of the shared UI controls meta.
   Canvas is the real screens:
     - Compare runs: VariantCompare.tsx and ComparisonControls.tsx.
     - Run Suite dialog, Schedule tab: ReplayTemplateDialog.tsx and ScheduleFields.tsx.
+    - Analytics: Analytics.tsx, components/bi/FilterBar.tsx and DateRangePicker.tsx.
+    - Audit Log: pages/Admin/Audit/index.tsx (the custom time window).
+    - Model catalog: pages/Admin/Agents/Pricing/index.tsx (the Added filter).
+    - Issue source filter: AppIssueSourceCard.tsx and ScopeFilterBuilder.tsx.
   Colors are the app's light theme tokens from apps/frontend/src/index.css.
-  Only the date boxes change. Everything else is today's screen as it ships.
+  Only the date and time boxes change. Everything else is today's screen as it ships.
 -->
 <style>
   :root {
@@ -93,6 +97,25 @@
                 background: none; color: var(--muted-foreground); border-radius: 0 6px 6px 0; }
   .df .calbtn.focus { outline: 2px solid var(--primary); outline-offset: -2px; }
   .df .calbtn svg { width: 15px; height: 15px; }
+  .df.sm { height: 32px; font-size: 12px; flex: none; width: 150px; }
+  .df.sm .calbtn { height: 30px; width: 28px; }
+  .df.xs { height: 28px; font-size: 12px; flex: none; width: 140px; }
+  .df.xs .calbtn { height: 26px; width: 26px; }
+  .df.time { flex: none; width: 100%; padding-right: 8px; }
+  .chipbtn { height: 32px; padding: 0 8px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--background); display: inline-flex; align-items: center; }
+  .chipbtn.on { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .hrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+  .hrow .field { min-width: 0; }
+  .hrow .range, .cond { flex-wrap: wrap; }
+  .mini { height: 28px; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 12px; background: var(--background); }
+  .grid3 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 640px) { .grid3 { grid-template-columns: repeat(3, 1fr); } }
+  .grid3 > div { min-width: 0; }
+  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; background: var(--background); }
+  .dashed { border: 1px dashed var(--border); border-radius: 6px; padding: 12px; }
+  .h1 { font-size: 24px; font-weight: 600; margin: 0; }
+  .h1b { font-size: 24px; font-weight: 700; margin: 0; }
+  .ctitle { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
   .ferr { font-size: 12px; color: var(--destructive); }
 
   .new { outline: 1.5px dashed var(--new-border); outline-offset: 3px; border-radius: 6px; }
@@ -149,9 +172,9 @@
 <div class="wrap">
 
   <div class="doc">
-    <h1>Shared date field: type a date or pick it</h1>
+    <h1>Shared date and time fields: type a date or pick it</h1>
     <p>One date field for the six screens that use the browser's own date box. You type the month, day and year as separate parts, or you pick a day from the calendar button. It works the same in Safari, Chrome and Firefox.</p>
-    <p>Shown on two real screens: Compare runs, and the Schedule tab of the Run Suite dialog. Only the date boxes change.</p>
+    <p>Shown on every screen that has a date box today: Compare runs, the Run Suite dialog's Schedule tab, Analytics, the Audit Log, the Model catalog and an issue source's filter. The Schedule tab's time box gets a matching time field. Only the date and time boxes change.</p>
     <div class="legend">
       <span><i class="sw"></i> Today's screen, unchanged</span>
       <span><i class="sw new"></i> New or changed</span>
@@ -337,11 +360,129 @@
     </div>
   </div>
 
+  <!-- 4. The other date screens -->
+  <h3>4. The other four date screens</h3>
+  <p class="lead">Same field, same keys and the same calendar. Each screen keeps its own size and spacing, so the field is as tall as the box it replaces. Each screen also keeps its own rules: the field only changes how a date is typed.</p>
+  <div class="pair">
+
+    <div>
+      <span class="tag proposed">Proposed: Admin → Analytics, the date range</span>
+      <div class="screen">
+        <h2 class="h1b">Analytics</h2>
+        <p class="sub">Cross-org aggregates. Filter by organization → workspace → application → variant → test case, and pick a time window or custom range.</p>
+        <div class="hrow">
+          <div class="field"><span class="label">Organization</span><div class="select" style="height:32px;font-size:12px">All organizations</div></div>
+          <div class="field"><span class="label">Date range</span>
+            <div class="range">
+              <span class="chipbtn">7d</span><span class="chipbtn">30d</span><span class="chipbtn">90d</span>
+              <span style="margin:0 6px">or</span>
+              <div class="df sm new"><span class="seg">11</span><span class="sep">/</span><span class="seg">01</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>
+              <span>→</span>
+              <div class="df sm new"><span class="seg ph">mm</span><span class="sep">/</span><span class="seg ph">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>
+            </div></div>
+          <div class="field"><span class="label">Run type</span><div class="select" style="height:32px;font-size:12px">All run types</div></div>
+        </div>
+      </div>
+      <p class="note">A full From date turns the presets off, as today. An empty To still means up to today. A half-typed date sends nothing, so the presets and the link stay as they were until it's whole.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed: Admin → Audit Log, a custom time window</span>
+      <div class="screen">
+        <h2 class="h1">Audit Log</h2>
+        <p class="sub">Cross-org audit trail of state-changing admin actions (membership, credentials, org lifecycle, superadmin escalations, runtime-config edits). Read-only.</p>
+        <div class="card">
+          <p class="ctitle" style="margin:0">Filter</p>
+          <div class="grid3">
+            <div class="field"><span class="flabel">Actor email</span><div class="select" style="color:var(--muted-foreground)">e.g. alice@example.com</div></div>
+            <div class="field"><span class="flabel">Action</span><div class="select" style="color:var(--muted-foreground)">e.g. member.invited</div></div>
+            <div class="field"><span class="flabel">Target type</span><div class="select" style="color:var(--muted-foreground)">e.g. org</div></div>
+            <div class="field"><span class="flabel">Time window</span><div class="select">Custom…</div></div>
+            <div class="field"><span class="flabel">Since</span>
+              <div class="df new"><span class="seg">11</span><span class="sep">/</span><span class="seg">15</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+            <div class="field"><span class="flabel">Until</span>
+              <div class="df new focus"><span class="seg">12</span><span class="sep">/</span><span class="seg on">0</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">Shown only when Time window is Custom…, as today. Until is mid-typing, so the list keeps filtering by Since alone until the date is whole.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed: Admin → Agents → Model catalog, the Added filter</span>
+      <div class="screen">
+        <h2 class="h1">Model catalog</h2>
+        <p class="sub">Every model we know about — what it costs, what it can do, and where that came from.</p>
+        <div class="dashed">
+          <div class="hrow">
+            <div class="field"><span class="flabel">Add a filter</span><div class="select">Added</div></div>
+            <div class="range" style="gap:8px">
+              <div class="select" style="min-width:0">after</div>
+              <div class="df new" style="flex:none;width:170px"><span class="seg">10</span><span class="sep">/</span><span class="seg">01</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>
+            </div>
+            <button class="btn" style="height:32px;padding:0 12px;font-size:13px">Add filter</button>
+          </div>
+        </div>
+      </div>
+      <p class="note">Add filter turns on once the date is whole, as it does today once the box has a date.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed: an application's issue source, a Created or Updated condition</span>
+      <div class="screen">
+        <div class="dashed" style="background:var(--muted);border-style:solid;display:grid;gap:8px">
+          <span class="flabel">Which issues should be in play?</span>
+          <div style="display:flex;align-items:center;gap:8px;font-size:14px">Match <span class="mini">ALL</span> <span style="font-size:12px;color:var(--muted-foreground)">of these conditions</span></div>
+          <div class="cond"><span class="mini" style="font-weight:500">Workflow stage</span><span class="mini">is</span><span class="mini">To Do, In Progress</span><span style="margin-left:auto;color:var(--muted-foreground)">×</span></div>
+          <div class="cond"><span class="mini" style="font-weight:500">Created</span><span class="mini">after</span>
+            <div class="df xs new focus"><span class="seg">06</span><span class="sep">/</span><span class="seg on">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div>
+            <span style="margin-left:auto;color:var(--muted-foreground)">×</span></div>
+          <span style="font-size:12px;color:hsl(32 81% 35%)">Finish each condition (pick a value) to see how many issues match.</span>
+        </div>
+      </div>
+      <p class="note">"In the last" keeps its number box. Only "before" and "after" use the date field. Until the date is whole the condition counts as unfinished, so the existing amber line shows and nothing is saved.</p>
+    </div>
+  </div>
+
+  <!-- 5. Time field -->
+  <h3>5. The time field, on the Schedule tab</h3>
+  <p class="lead">The same style for a time of day: hour and minute parts you type into, plus AM or PM where the viewer's settings use a 12-hour clock. It has no calendar button. The schedule still gets <b>HH:mm</b> on a 24-hour clock, as today.</p>
+  <div class="pair">
+    <div>
+      <span class="tag proposed">Proposed: Run Suite dialog, Schedule tab</span>
+      <div class="backdrop">
+        <div class="dialog">
+          <div class="dh">Run Suite <span class="x">✕</span></div>
+          <div class="db">
+            <div class="tabs"><span>Settings</span><span class="on">Schedule</span></div>
+            <div class="choice on"><b>Schedule for later</b><span>Run on a repeating timetable. Saves these settings as the schedule's own copy.</span></div>
+            <div style="display:grid;gap:6px"><span class="flabel">Frequency</span>
+              <div class="freq"><span>Once</span><span class="on">Daily</span><span>Weekly</span><span>Custom</span></div></div>
+            <div class="row2">
+              <div><span class="flabel">Time</span>
+                <div class="df time new focus"><span class="seg">9</span><span class="sep">:</span><span class="seg on">30</span><span class="sep">&nbsp;</span><span class="seg">AM</span></div></div>
+              <div><span class="flabel">Timezone</span><div class="select" style="font-size:12px">America/New York</div></div>
+            </div>
+            <div class="row2">
+              <div><span class="flabel">Start Date</span>
+                <div class="df new"><span class="seg">12</span><span class="sep">/</span><span class="seg">08</span><span class="sep">/</span><span class="seg">2026</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+              <div><span class="flabel">End Date <span style="color:var(--muted-foreground);font-weight:400">(optional)</span></span>
+                <div class="df new"><span class="seg ph">mm</span><span class="sep">/</span><span class="seg ph">dd</span><span class="sep">/</span><span class="seg ph">yyyy</span><span class="calbtn"><svg><use href="#cal"/></svg></span></div></div>
+            </div>
+            <div class="preview">Daily at 09:30 (America/New_York), starting Dec 8, 2026</div>
+          </div>
+          <div class="df-foot"><button class="btn outline">Cancel</button><button class="btn">Create Schedule</button></div>
+        </div>
+      </div>
+      <p class="note">Typing <kbd>9</kbd><kbd>3</kbd><kbd>0</kbd> fills 9:30, and <kbd>A</kbd> or <kbd>P</kbd> sets AM or PM. Untyped parts show <b>––</b> in gray. The preview line updates once hour and minute are both typed.</p>
+    </div>
+  </div>
+
   <!-- Keys -->
   <h3>Keys, in every browser</h3>
   <div class="tablewrap">
   <table>
-    <thead><tr><th>In the field</th><th>Does</th></tr></thead>
+    <thead><tr><th>In a date or time field</th><th>Does</th></tr></thead>
     <tbody>
       <tr><td>Digits</td><td>Fill the marked part, then move to the next once it's full.</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd>, <kbd>/</kbd></td><td>Move between month, day and year.</td></tr>
@@ -350,6 +491,7 @@
       <tr><td><kbd>Tab</kbd></td><td>Move to the calendar button, then on to the next field.</td></tr>
       <tr><td><kbd>Enter</kbd> or <kbd>Space</kbd> on the button</td><td>Open the calendar.</td></tr>
       <tr><td><kbd>Escape</kbd> in the calendar</td><td>Close it with no change, and focus the button.</td></tr>
+      <tr><td><kbd>A</kbd> or <kbd>P</kbd> in the time field</td><td>Set AM or PM, where the viewer's clock uses them.</td></tr>
     </tbody>
   </table>
   </div>
