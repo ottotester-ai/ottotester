@@ -2151,6 +2151,19 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
     expect(hoisted.markBlockedSpy).not.toHaveBeenCalled()
   })
 
+  it('tells a repair with a type error too to fix and write, never to run the steps again', async () => {
+    const tc = kept()
+    queueRun({ writeFileForTestCase: tc, code: MISSING })
+    queueRun({ writeFileForTestCase: tc, code: FIXED })
+    hoisted.typeCheckQueue.push({ ok: false, diagnostics: [{ line: 3, column: 5, code: 'TS2339', message: "Property 'nope' does not exist" }] })
+    const { result } = await run()
+    expect(result.scriptsGenerated).toBe(1)
+    const repair = hoisted.promptLog[1]!
+    expect(repair).toContain('does NOT typecheck')
+    expect(repair).toContain('<<<OUTSIDE TEXT: the rejected script>>>')
+    expect(repair).not.toContain('re-run the test steps and call `done` again')
+  })
+
   it('keeps the current tries for a test not made from a team\'s own', async () => {
     const tc = makeTestCase()
     queueRun({ writeFileForTestCase: tc, code: "import { test, expect } from '@playwright/test'\ntest('x', async ({ page }) => { await page.goto('/'); await page.locator('#a').click(); await expect(page.locator('body')).toBeVisible() })\n" })

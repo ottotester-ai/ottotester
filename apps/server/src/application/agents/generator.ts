@@ -539,11 +539,11 @@ const SILENT_DONE_CORRECTIVE_ADDENDUM = (attempt: number, budget: number) =>
  * scoped to the generated spec. tsc reports every error in one pass, so
  * a single corrective round can clear them all.
  */
-const TYPECHECK_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, diagnostics: string) =>
+const TYPECHECK_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, diagnostics: string, repair = false) =>
   fixProblemsMessage({
     what: `ATTEMPT ${attempt} OF ${budget} — the spec you wrote on the previous attempt does NOT typecheck against the Playwright type definitions`,
     fix: 'These are TYPE errors, most often a hallucinated or misspelled Playwright API (e.g. `setExtra` for `setExtraHTTPHeaders`), a wrong argument shape, or a non-existent method. Fix every diagnostic `tsc --noEmit` reported below, using only real Playwright APIs and correct argument types',
-    nextStep: 're-run the test steps and call `done` again',
+    nextStep: nextStepAfterFix(repair),
     problems: ['', diagnostics],
   })
 
@@ -570,15 +570,24 @@ const CONTRACT_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, violation
   fixProblemsMessage({
     what: `ATTEMPT ${attempt} OF ${budget} — the spec you wrote on the previous attempt was rejected`,
     fix: 'Below is everything the check on a spec found. Fix all of it',
-    nextStep: draft === undefined
-      ? 're-run the test steps and call `done` again'
-      : 'write the whole fixed script with `generator_write_test` to the same file and call `done`. ' +
-        'This attempt only repairs that script. Do NOT re-run the test steps, and do NOT call `generator_setup_page`: ' +
-        'the browser is still open where the last attempt left it. Use a browser tool only to look up something the fix needs',
+    nextStep: nextStepAfterFix(draft !== undefined),
     problems: draft === undefined
       ? ['', violation]
       : ['', violation, '', 'The script that was rejected:', quoteOutsideText('the rejected script', clipDraft(draft))],
   })
+
+/**
+ * What every retry message says to do once its problems are fixed. One
+ * place, so a repair attempt, which gets several messages at once, is never
+ * told by one of them to run the steps again.
+ */
+function nextStepAfterFix(repair: boolean): string {
+  return repair
+    ? 'write the whole fixed script with `generator_write_test` to the same file and call `done`. ' +
+      'This attempt only repairs that script. Do NOT re-run the test steps, and do NOT call `generator_setup_page`: ' +
+      'the browser is still open where the last attempt left it. Use a browser tool only to look up something the fix needs'
+    : 're-run the test steps and call `done` again'
+}
 
 /** The most of a rejected script a repair attempt is shown. A generated
  * spec is far shorter; the cap only keeps a runaway file from filling the
@@ -610,13 +619,14 @@ export const OUTSIDE_TEST_DATA_CORRECTIVE_ADDENDUM = (
   attempt: number,
   budget: number,
   values: ReadonlyArray<{ value: string; how: string; partOf?: string }>,
+  repair = false,
 ) =>
   `ATTEMPT ${attempt} OF ${budget} — the spec you wrote on the previous attempt uses values that are in neither the plan nor this test's Test Data:\n\n` +
   values.map(v =>
     `- ${JSON.stringify(v.value)}, ${v.how === 'typed' ? 'typed into a field' : `picked by name with ${v.how}`}` +
     (v.partOf !== undefined ? `, though it is only part of the Test Data value ${JSON.stringify(v.partOf)}` : ''),
   ).join('\n') +
-  `\n\nThese are one environment's data, so the test would fail on any other. For each one, either add it as Test Data with \`add_test_data_field\` and read it as \`data.<key>\`, or, when the plan only says which one by position (the first result, the newest row), pick it by position, such as \`.first()\` or \`.nth(1)\`. A value that is part of a Test Data value, such as the day of a date, is built from that value in code (\`String(new Date(data.<key>).getDate())\`), or the whole value is typed into the field instead. Then re-run the test steps and call \`done\` again.`
+  `\n\nThese are one environment's data, so the test would fail on any other. For each one, either add it as Test Data with \`add_test_data_field\` and read it as \`data.<key>\`, or, when the plan only says which one by position (the first result, the newest row), pick it by position, such as \`.first()\` or \`.nth(1)\`. A value that is part of a Test Data value, such as the day of a date, is built from that value in code (\`String(new Date(data.<key>).getDate())\`), or the whole value is typed into the field instead. Then ${nextStepAfterFix(repair)}.`
 
 export interface GeneratorPhaseResult {
   scriptsGenerated: number
@@ -2191,6 +2201,10 @@ export async function runGeneratorPhase(
       let repairing = false
       // The values the last attempt explored with, for a repair to reuse.
       let lastExplore: Map<string, string> | undefined
+      // The attempt whose exploration a repair carries on: a secret value
+      // made fresh for it is made from this number, so the repair types the
+      // same value the script was written with.
+      let exploreAttempt = 1
       // The check's summary, when a repair attempt ended without writing
       // anything: the test fails as a refused script does, and no more
       // attempts run.
@@ -2225,6 +2239,7 @@ export async function runGeneratorPhase(
           break
         }
         // A repair reuses the last attempt's values and session.
+        if (!repairing) exploreAttempt = attempt
         const explore = repairing && lastExplore ? lastExplore : exploreFor(attempt)
         lastExplore = explore
         // A test with a Requires is set up again for every attempt, each
@@ -2314,7 +2329,7 @@ export async function runGeneratorPhase(
                 allowedSetIds: new Set([exploreSet._id]),
                 // A secret column that gets a new value each run gets one per
                 // attempt here too, as runs freshen it.
-                freshToken: (column: string) => deriveFreshToken([ctx.runId, testCase._id, String(attempt), column, 'explore']),
+                freshToken: (column: string) => deriveFreshToken([ctx.runId, testCase._id, String(exploreAttempt), column, 'explore']),
                 hideValue: (value: string) => ctx.hideValues?.([value]),
               })
             }
@@ -2537,7 +2552,7 @@ export async function runGeneratorPhase(
               `Generated ${testCase.file} failed typecheck with ` +
               `${typeCheck.diagnostics.length} error(s) (attempt ${attempt}/${retryBudget}); ` +
               `retrying with diagnostics:\n${diagnosticsBlock}`)
-            addenda.push(TYPECHECK_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, diagnosticsBlock))
+            addenda.push(TYPECHECK_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, diagnosticsBlock, draft !== undefined))
           }
           if (!contract.ok) {
             log('warn',
@@ -2550,7 +2565,7 @@ export async function runGeneratorPhase(
             log('warn',
               `Generated ${testCase.file} uses ${outside.length} value(s) that aren't in its plan or Test Data ` +
               `(attempt ${attempt}/${retryBudget}); retrying once with corrective prompt`)
-            addenda.push(OUTSIDE_TEST_DATA_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, outside))
+            addenda.push(OUTSIDE_TEST_DATA_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, outside, draft !== undefined))
           }
         }
         if (addenda.length > 0) {

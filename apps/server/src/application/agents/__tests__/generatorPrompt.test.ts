@@ -242,6 +242,7 @@ describe('generator user prompt — fixture menu for authenticated tests', () =>
   const authedTestCtx = (overrides: {
     dependencies?: string[]
     availableFixtures?: Array<{ id: string; file: string; role: string; name: string }>
+    repair?: boolean
   } = {}) => ({
     appName: 'app',
     baseUrl: 'https://example.test',
@@ -254,6 +255,7 @@ describe('generator user prompt — fixture menu for authenticated tests', () =>
       type: 'test' as const,
       dependencies: overrides.dependencies ?? ['fixture-login-subscriber'],
       availableFixtures: overrides.availableFixtures,
+      ...(overrides.repair ? { repair: true } : {}),
     },
     hints: [],
     verifiedExamples: [],
@@ -293,6 +295,14 @@ describe('generator user prompt — fixture menu for authenticated tests', () =>
     expect(out).toMatch(/Do NOT pass a `seedFile` argument/i)
     expect(out).toMatch(/sign_in_resolver\(\{ role: "subscriber" \}\)/)
     expect(out).toMatch(/begin unauthenticated and explore live/i)
+  })
+
+  it('tells a repair to stay signed in where it is, never to set the page up or sign in again', () => {
+    const out = buildGeneratorUserPrompt(authedTestCtx({ availableFixtures: [subscriberFixture], repair: true }))
+    expect(out).toContain('This attempt repairs the script the last one wrote')
+    expect(out).not.toMatch(/Call `generator_setup_page` ONCE/)
+    expect(out).not.toMatch(/sign_in_resolver\(\{ role: "subscriber" \}\)/)
+    expect(out).not.toContain('generator_setup_page({')
   })
 
   it('forbids walking the login UI or emitting auth-time tools in the spec', () => {
@@ -683,6 +693,10 @@ describe('the generator checks a script against its exploration values too', () 
     // A found field goes to the typed-value rewrite on its own, never into
     // the planned values the swap and the contract check look for anywhere.
     expect(source).toContain('foundDataFields: addedDataFields,')
+    // A secret value made fresh during a repair comes from the attempt it
+    // repairs, so it matches the value the script was written with.
+    expect(source).toContain('if (!repairing) exploreAttempt = attempt')
+    expect(source).toContain("deriveFreshToken([ctx.runId, testCase._id, String(exploreAttempt), column, 'explore'])")
     expect(source).not.toMatch(/withExplorationValues\([^)]*addedDataFields/)
   })
 

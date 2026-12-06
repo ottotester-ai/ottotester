@@ -765,7 +765,9 @@ export function buildGeneratorUserPrompt(ctx: GeneratorPromptContext): string {
 
    **What to EMIT in the spec.** Import \`test\` from \`@playwright/test\`. Emit \`${commentText}\` on the line ABOVE \`test.use\` (verbatim — keep the \`//\` and do not wrap in markdown backticks) so the test's dependency on the sign-in helper is visible at a glance. Then declare \`test.use({ storageState: '.auth/${role}.json' })\`. Emit ONLY the post-auth plan steps. NEVER walk through the login UI in the spec. NEVER emit \`fill_login_step\` or \`sign_in_resolver\` in the spec — those are exploration-time tools, not test code.
 
-   ${ctx.testCase.setUp
+   ${ctx.testCase.repair
+    ? `**How to explore + record during GENERATION.** This attempt repairs the script the last one wrote. The browser is still where it left off, signed in as \`${role}\`. Do NOT call \`generator_setup_page\`, and do not sign in again.`
+    : ctx.testCase.setUp
     ? `**How to explore + record during GENERATION.** The page is already set up: OttoTester ran this test's prerequisite tests and opened its start page signed in as \`${role}\`. Do NOT call \`generator_setup_page\`, and do not sign in: explore and record the post-auth steps from the page you are on.`
     : `**How to explore + record during GENERATION.** Call \`generator_setup_page\` ONCE at the start. **Do NOT pass a \`seedFile\` argument** — you begin unauthenticated and explore live. Navigate to the part of the app this test exercises (the plan steps tell you where). When you reach the sign-in wall (the curated helper for role \`${role}\` is already installed), the \`browser_navigate\` result will carry a note telling you to call \`sign_in_resolver({ role: "${role}" })\`. Call it. The server runs the curated form-fill recipe on the page you are already on and your live browser becomes signed in; keep recording the post-auth steps from there.`}`
   } else if (role) {
