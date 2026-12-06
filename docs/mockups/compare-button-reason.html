@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare button reason</title>
+<!--
+  Mockup: the line that says why Compare is off, on a variant's Compare runs page.
+  Canvas is the real screen: VariantCompare.tsx (header, back link, empty state)
+  and ComparisonControls.tsx (axis toggle, two pickers, suite filter, Compare).
+  Colors are the app's light theme tokens from apps/frontend/src/index.css.
+  Only the reason line changes. Everything else is today's screen as it ships.
+-->
+<style>
+  :root {
+    --background: hsl(0 0% 100%);
+    --foreground: hsl(224 71% 4%);
+    --primary: hsl(243 75% 59%);
+    --primary-foreground: hsl(210 20% 98%);
+    --muted: hsl(220 14% 96%);
+    --muted-foreground: hsl(220 9% 46%);
+    --destructive: hsl(0 84% 60%);
+    --border: hsl(220 13% 91%);
+    --page: hsl(220 14% 98%);
+    --new: hsl(48 96% 89%);
+    --new-border: hsl(38 92% 50%);
+    --radius: 0.5rem;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--foreground);
+    font: 14px/1.45 Inter, system-ui, sans-serif;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+  .doc h1 { font-size: 20px; margin: 0 0 4px; }
+  .doc p { margin: 4px 0; color: var(--muted-foreground); max-width: 760px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 24px; font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border); background: var(--background); }
+  .sw.new { background: var(--new); border-color: var(--new-border); }
+
+  .pair { display: grid; grid-template-columns: 1fr; gap: 20px; margin-bottom: 32px; }
+  @media (min-width: 900px) { .pair { grid-template-columns: 1fr 1fr; } }
+  .pair > div, .grid2 > div { min-width: 0; }
+  .input { overflow: hidden; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em;
+         text-transform: uppercase; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px; }
+  .tag.today { background: var(--muted); color: var(--muted-foreground); }
+  .tag.proposed { background: var(--new); color: hsl(32 81% 29%); }
+
+  /* The real screen */
+  .screen { background: var(--background); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .back { font-size: 12px; color: var(--muted-foreground); }
+  .screen h2 { font-size: 24px; font-weight: 700; margin: 4px 0 0; }
+  .sub { font-size: 14px; color: var(--muted-foreground); margin: 4px 0 24px; }
+  .card { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: grid; gap: 16px; }
+  .label { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+  .toggle { display: flex; align-items: center; gap: 8px; }
+  .toggle button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); }
+  .toggle button.on { background: var(--primary); color: var(--primary-foreground); }
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 640px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+  .field { display: grid; gap: 4px; }
+  .range { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); }
+  .input { height: 36px; flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 0 10px;
+           display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--foreground); background: var(--background); }
+  .input .gray { color: hsl(220 9% 70%); }
+  .input .cal { width: 14px; height: 14px; border: 1.5px solid var(--muted-foreground); border-radius: 2px; }
+  .input.focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .select { height: 36px; border: 1px solid var(--border); border-radius: 6px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; min-width: 160px; }
+  .act { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  .btn { height: 36px; padding: 0 16px; border-radius: 6px; border: 0; background: var(--primary); color: var(--primary-foreground);
+         font-size: 14px; font-weight: 500; }
+  .btn[disabled] { opacity: .5; }
+  .reason { font-size: 12px; max-width: 340px; text-align: right; }
+  .reason.wait { color: var(--muted-foreground); }
+  .reason.bad { color: var(--destructive); }
+  .new { background: var(--new); outline: 1.5px dashed var(--new-border); outline-offset: 3px; border-radius: 4px; padding: 1px 4px; }
+  .empty { margin-top: 24px; border: 1px dashed var(--border); border-radius: var(--radius); padding: 32px;
+           text-align: center; color: var(--muted-foreground); }
+  .empty b { color: var(--foreground); }
+  .note { font-size: 12px; color: var(--muted-foreground); margin-top: 8px; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--background); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 13px; }
+  th { background: var(--muted); font-weight: 600; font-size: 12px; color: var(--muted-foreground); }
+  td.line.wait { color: var(--muted-foreground); }
+  td.line.bad { color: var(--destructive); }
+  .was { color: var(--muted-foreground); font-size: 12px; }
+  h3 { font-size: 16px; margin: 32px 0 8px; }
+  .tablewrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="doc">
+    <h1>Compare runs: say why Compare is off</h1>
+    <p>When Compare is off, one line beside the button says which box it is waiting for. The line already exists for a reversed range and for two matching releases. This adds the missing cases and names the window.</p>
+    <p>The case from the report: in Safari, a date box shows the parts you haven't typed in gray, filled with today's date. It looks finished, but the page has no date yet.</p>
+    <div class="legend">
+      <span><i class="sw"></i> Today's screen, unchanged</span>
+      <span><i class="sw new"></i> New or changed</span>
+    </div>
+  </div>
+
+  <!-- The reported case, today and proposed -->
+  <div class="pair">
+    <div>
+      <span class="tag today">Today</span>
+      <div class="screen">
+        <div class="back">← Back to dashboard</div>
+        <h2>Compare runs</h2>
+        <p class="sub">Diff test outcomes between two releases or date ranges for Checkout.</p>
+        <div class="card">
+          <div class="toggle"><span class="label">Compare by</span><button>Release</button><button class="on">Date range</button></div>
+          <div class="grid2">
+            <div class="field"><span class="label">Baseline (A)</span>
+              <div class="range"><div class="input">12/01/2026<i class="cal"></i></div>to<div class="input">12/03/2026<i class="cal"></i></div></div></div>
+            <div class="field"><span class="label">Compare to (B)</span>
+              <div class="range"><div class="input">12/03/2026<i class="cal"></i></div>to<div class="input focus"><span>12/<span class="gray">06</span>/<span class="gray">2026</span></span><i class="cal"></i></div></div></div>
+          </div>
+          <div class="foot">
+            <div class="field"><span class="label">Suite filter (optional)</span><div class="select">All suites</div></div>
+            <div class="act"><button class="btn" disabled>Compare</button></div>
+          </div>
+        </div>
+        <div class="empty">Pick a baseline and a comparison above, then select <b>Compare</b>.</div>
+      </div>
+      <p class="note">The last box has only its month typed. The gray day and year are today's date, shown by the browser. Compare is off with no reason.</p>
+    </div>
+
+    <div>
+      <span class="tag proposed">Proposed</span>
+      <div class="screen">
+        <div class="back">← Back to dashboard</div>
+        <h2>Compare runs</h2>
+        <p class="sub">Diff test outcomes between two releases or date ranges for Checkout.</p>
+        <div class="card">
+          <div class="toggle"><span class="label">Compare by</span><button>Release</button><button class="on">Date range</button></div>
+          <div class="grid2">
+            <div class="field"><span class="label">Baseline (A)</span>
+              <div class="range"><div class="input">12/01/2026<i class="cal"></i></div>to<div class="input">12/03/2026<i class="cal"></i></div></div></div>
+            <div class="field"><span class="label">Compare to (B)</span>
+              <div class="range"><div class="input">12/03/2026<i class="cal"></i></div>to<div class="input focus"><span>12/<span class="gray">06</span>/<span class="gray">2026</span></span><i class="cal"></i></div></div></div>
+          </div>
+          <div class="foot">
+            <div class="field"><span class="label">Suite filter (optional)</span><div class="select">All suites</div></div>
+            <div class="act">
+              <span class="reason wait new">Compare to (B) needs an end date. Type every part, or pick it from the calendar.</span>
+              <button class="btn" disabled>Compare</button>
+            </div>
+          </div>
+        </div>
+        <div class="empty">Pick a baseline and a comparison above, then select <b>Compare</b>.</div>
+      </div>
+      <p class="note">Same boxes. The new line names the box Compare is waiting for. Once the last box is typed in full, the line goes away and Compare turns on.</p>
+    </div>
+  </div>
+
+  <!-- Every line -->
+  <h3>Every line, in the order they are checked</h3>
+  <p class="note" style="margin-bottom:12px">Only the first problem shows. Gray means Compare is waiting for something. Red means something entered is wrong. The line sits where today's two lines sit: left of Compare.</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Compare by</th><th>When</th><th>Line</th><th>Today</th></tr></thead>
+    <tbody>
+      <tr><td>Release</td><td>Baseline (A) is blank (also when both are)</td><td class="line wait"><span class="new">Pick a release for Baseline (A).</span></td><td class="was">No line</td></tr>
+      <tr><td>Release</td><td>Compare to (B) is blank</td><td class="line wait"><span class="new">Pick a release for Compare to (B).</span></td><td class="was">No line</td></tr>
+      <tr><td>Release</td><td>Both are the same release</td><td class="line bad">Pick two different releases.</td><td class="was">Same line</td></tr>
+      <tr><td>Date range</td><td>A box is empty or not finished. Checked A start, A end, B start, B end.</td><td class="line wait"><span class="new">Baseline (A) needs a start date. Type every part, or pick it from the calendar.</span></td><td class="was">No line</td></tr>
+      <tr><td>Date range</td><td>A year has more than four digits, such as 20266</td><td class="line bad"><span class="new">Baseline (A) start date needs a four-digit year.</span></td><td class="was">No line. Compare could turn on, then the comparison fails.</td></tr>
+      <tr><td>Date range</td><td>A window ends before it starts. Checked A, then B.</td><td class="line bad"><span class="new">Compare to (B) ends before it starts.</span></td><td class="was">"Each window's start must be on or before its end."</td></tr>
+      <tr><td>Either</td><td>Everything is valid</td><td class="line">No line. Compare is on.</td><td class="was">Same</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+</div>
+</body>
+</html>
