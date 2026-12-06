@@ -66,6 +66,41 @@ describe('DateField', () => {
     expect(onChange).toHaveBeenLastCalledWith('')
   })
 
+  it('refuses to turn February 31 into the 28th when focus leaves', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const onUnfinished = vi.fn()
+    function Leave() {
+      const [value, setValue] = useState('2026-12-04')
+      return <DateField aria-label="Start" value={value} onChange={(v) => { onChange(v); setValue(v) }} onUnfinishedChange={onUnfinished} />
+    }
+    render(<><Leave /><button type="button">Next</button></>)
+    await user.click(part('Start', 'month'))
+    await user.keyboard('0231')
+    await user.tab()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
+    // The field empties and says why, rather than quietly sending Feb 28.
+    expect(onChange).not.toHaveBeenCalledWith('2026-02-28')
+    expect(onChange).toHaveBeenLastCalledWith('')
+    expect(group('Start')).toHaveTextContent('mm/dd/yyyy')
+    expect(screen.getByText('February 2026 has 28 days. Type the date again.')).toBeInTheDocument()
+    expect(onUnfinished).toHaveBeenLastCalledWith(true)
+  })
+
+  it('says when some parts are typed but the date is not whole', async () => {
+    const user = userEvent.setup()
+    const onUnfinished = vi.fn()
+    render(<DateField aria-label="Start" value="" onChange={() => {}} onUnfinishedChange={onUnfinished} />)
+    await user.click(part('Start', 'month'))
+    await user.keyboard('12')
+    expect(onUnfinished).toHaveBeenLastCalledWith(true)
+    await user.keyboard('04202')
+    expect(onUnfinished).toHaveBeenLastCalledWith(true)
+    await user.keyboard('6')
+    expect(onUnfinished).toHaveBeenLastCalledWith(false)
+  })
+
   it('drops the warning when a real day is then picked from the calendar', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
@@ -73,11 +108,14 @@ describe('DateField', () => {
     await user.click(part('Start', 'month'))
     await user.keyboard('0231')
     expect(screen.getByText('February 2026 has 28 days.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Open calendar/ }))
-    const grid = await screen.findByRole('grid')
-    await user.click(within(grid).getByRole('button', { name: /February 10, 2026/ }))
-    expect(onChange).toHaveBeenLastCalledWith('2026-02-10')
-    expect(screen.queryByText('February 2026 has 28 days.')).toBeNull()
+    await user.tab()
+    expect(screen.getByRole('button', { name: /Open calendar/ })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('grid')
+    // The calendar opens on today; Enter picks it.
+    await user.keyboard('{Enter}')
+    expect(onChange).toHaveBeenLastCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
+    expect(screen.queryByText(/February 2026 has 28 days/)).toBeNull()
     expect(group('Start')).not.toHaveAttribute('data-invalid')
   })
 

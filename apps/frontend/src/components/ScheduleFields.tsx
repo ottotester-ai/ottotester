@@ -5,9 +5,10 @@
  * tab for both creating a schedule and editing one from Runs.
  *
  * Holds its own field state and reports the built schedule payload up through
- * `onChange` on mount and on every change. It reports null while the time
- * or start date is only part-typed, so the dialog can't save a timetable
- * that has no time or no start. Pass a stable `onChange` (a
+ * `onChange` on mount and on every change. It reports null while the time,
+ * the start date or the end date is only part-typed, so the dialog can't
+ * save a timetable that has no time, no start, or quietly no end. An end
+ * date left empty stays optional. Pass a stable `onChange` (a
  * useState setter, or a useCallback) — it is in the effect's dependency list.
  */
 import { useEffect, useState } from 'react'
@@ -132,8 +133,15 @@ export function ScheduleFields({ initial, onChange }: {
 
   // Report the built payload up on mount and on every field change. `onChange`
   // must be stable (a setState setter) so this does not loop.
-  // The shared time and date fields send '' until every part is typed.
-  const unfinished = startDate === '' || (frequency !== 'cron' && time === '')
+  // The shared time and date fields send '' until every part is typed. An
+  // empty end date is allowed, so the end field also says when it is only
+  // part-typed rather than empty.
+  const [endUnfinished, setEndUnfinished] = useState(false)
+  const unfinishedPart = startDate === '' ? 'start date'
+    : frequency !== 'cron' && time === '' ? 'time'
+    : endUnfinished ? 'end date'
+    : null
+  const unfinished = unfinishedPart !== null
 
   useEffect(() => {
     if (unfinished) {
@@ -152,7 +160,7 @@ export function ScheduleFields({ initial, onChange }: {
   }, [unfinished, frequency, time, timezone, startDate, endDate, daysOfWeek, cronExpression, onChange])
 
   const preview = unfinished
-    ? `Type every part of the ${startDate === '' ? 'start date' : 'time'} to see when it runs.`
+    ? `Type every part of the ${unfinishedPart} to see when it runs.`
     : describeCron(frequency, time, timezone, daysOfWeek, cronExpression, startDate)
 
   return (
@@ -243,7 +251,7 @@ export function ScheduleFields({ initial, onChange }: {
         </div>
         <div className="space-y-2 flex-1">
           <Label>End Date <span className="text-muted-foreground font-normal">(optional)</span></Label>
-          <DateField value={endDate} onChange={setEndDate} aria-label="End date" />
+          <DateField value={endDate} onChange={setEndDate} onUnfinishedChange={setEndUnfinished} aria-label="End date" />
         </div>
       </div>
 

@@ -38,4 +38,23 @@ describe('ScheduleFields', () => {
     expect(onChange).toHaveBeenLastCalledWith(null)
     expect(screen.getByText('Type every part of the start date to see when it runs.')).toBeInTheDocument()
   })
+
+  it('reports no schedule while the end date is part-typed, and allows an empty one', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<ScheduleFields onChange={onChange} initial={{ frequency: 'daily', startDate: '2026-12-01T00:00:00.000Z' }} />)
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ endDate: undefined }))
+
+    await user.click(within(group('End date')).getByRole('spinbutton', { name: /^month/ }))
+    await user.keyboard('1231')
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(screen.getByText('Type every part of the end date to see when it runs.')).toBeInTheDocument()
+
+    await user.keyboard('2026')
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ endDate: '2026-12-31' }))
+
+    // Cleared back to empty: no end date, and the schedule can be saved.
+    await user.keyboard('{Backspace}'.repeat(12))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ endDate: undefined }))
+  })
 })

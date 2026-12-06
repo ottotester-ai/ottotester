@@ -7,8 +7,14 @@
  * `YYYY-MM-DD` date, or '' when the field is cleared or not finished.
  * A part-typed date stays in the field and the screen gets ''. A day the
  * month doesn't have (February 31) is marked in red with a reason under
- * it, and the screen gets '' until it's fixed. When the field loses
- * focus, React Aria settles that day on the month's last day.
+ * it, and the screen gets '' until it's fixed. When focus leaves, React
+ * Aria changes such a day to the month's last day. The field refuses that
+ * change: it empties, keeps the reason, and counts as unfinished, so
+ * leaving the field can't change a comparison or schedule.
+ *
+ * A screen that must tell "left empty" from "not finished" (an optional
+ * end date) passes `onUnfinishedChange`. It hears true while some parts
+ * are typed but the field holds no whole date.
  *
  * The year counts as typed once it has four digits. React Aria sends a
  * date after each year digit (0002, 0020, 0202), so a year under 1000
@@ -54,6 +60,9 @@ export interface DateFieldProps {
   size?: FieldSize
   className?: string
   isDisabled?: boolean
+  /** Hears true while some parts are typed but there is no whole date
+   * yet, and false once the field is whole or empty again. */
+  onUnfinishedChange?: (unfinished: boolean) => void
 }
 
 /** A `YYYY-MM-DD` string as a calendar date, or null when it isn't one. */
@@ -84,6 +93,7 @@ export function DateField({
   size = 'default',
   className,
   isDisabled,
+  onUnfinishedChange,
   ...aria
 }: DateFieldProps) {
   // The field keeps its own date, apart from the screen's. Feeding the
@@ -96,11 +106,20 @@ export function DateField({
   // field can say why it isn't a date yet.
   const [overflow, setOverflow] = React.useState<string | null>(null)
 
+  const unfinishedSent = React.useRef(false)
+  const leaving = React.useRef(false)
+  function tellUnfinished(unfinished: boolean) {
+    if (unfinished === unfinishedSent.current) return
+    unfinishedSent.current = unfinished
+    onUnfinishedChange?.(unfinished)
+  }
+
   // A new value from the screen replaces whatever was typed, warning and all.
   if (value !== lastSent.current) {
     lastSent.current = value
     setInner(toCalendarDate(value))
     setOverflow(null)
+    unfinishedSent.current = false
   }
   const errorId = React.useId()
 
@@ -112,29 +131,53 @@ export function DateField({
 
   // While the day is past the month's end, the screen must not keep the
   // date it last got (typing 3 then 1 sends the 3rd first), so send ''.
-  function checkOverflow(wrapper: HTMLElement) {
-    const message = readOverflow(wrapper)
+  function checkParts(wrapper: HTMLElement) {
+    const { overflow: message, unfinished } = readParts(wrapper)
     setOverflow(message)
     if (message) send('')
+    tellUnfinished(unfinished)
   }
 
   return (
     <div
       className={cn('min-w-0', className)}
-      onKeyUp={(e) => checkOverflow(e.currentTarget)}
-      // On leaving, React Aria moves the day back into the month and sends
-      // that date. Read the parts after they redraw, not before.
-      onBlur={(e) => { const el = e.currentTarget; setTimeout(() => checkOverflow(el), 0) }}
+      // Only keys typed in the month, day or year count. The Tab that
+      // leaves lands its key release on the calendar button.
+      onKeyUp={(e) => { if ((e.target as HTMLElement).hasAttribute('data-type')) checkParts(e.currentTarget) }}
+      // On leaving with a day past the month's end, React Aria would move
+      // the day back into the month and send that date. Stop the leave
+      // from reaching it, so the typed date stays as it is, still marked.
+      // Focus leaving the typing area (month, day, year) is when React Aria
+      // moves a day past the month's end. Note it, so that change is refused.
+      onBlurCapture={(e) => {
+        if (!overflow) return
+        const typingArea = (e.target as HTMLElement).closest('[data-type]')?.parentElement
+        if (typingArea && !typingArea.contains(e.relatedTarget as Node | null)) {
+          leaving.current = true
+          setTimeout(() => { leaving.current = false }, 0)
+        }
+      }}
     >
       <DatePicker
         id={id}
         value={inner}
         onChange={(d) => {
+          if (leaving.current && overflow) {
+            // React Aria's own change on leaving: refuse it. Empty the
+            // field, keep the reason, and stay unfinished.
+            setInner(null)
+            setOverflow(`${overflow.replace(/ Type the date again\.$/, '')} Type the date again.`)
+            send('')
+            tellUnfinished(true)
+            return
+          }
           // A whole date (typed or picked) ends any warning. If the typing
           // goes on past the month's end, the key check sets it again.
           setOverflow(null)
           setInner(d)
-          send(d && d.year >= 1000 ? d.toString() : '')
+          const whole = d !== null && d.year >= 1000
+          send(whole ? d.toString() : '')
+          if (d) tellUnfinished(!whole)
         }}
         isDisabled={isDisabled}
         isInvalid={overflow !== null}
@@ -218,13 +261,21 @@ export function DateField({
   )
 }
 
-/** Read the month, day and year parts as shown, and return the reason
- * when the day is past the month's end. Parts not typed yet read as 0. */
-function readOverflow(input: HTMLElement): string | null {
+/** Read the month, day and year parts as shown. `overflow` is the reason
+ * when the day is past the month's end. `unfinished` is true when some
+ * parts are typed but they don't make a whole date. Parts not typed yet
+ * read as 0. */
+function readParts(input: HTMLElement): { overflow: string | null; unfinished: boolean } {
   const part = (type: string) => {
     const el = input.querySelector<HTMLElement>(`[data-type="${type}"]`)
     if (!el || el.hasAttribute('data-placeholder')) return 0
     return Number(el.getAttribute('aria-valuenow') ?? el.textContent)
   }
-  return overflowMessage(part('month'), part('day'), part('year'))
+  const month = part('month')
+  const day = part('day')
+  const year = part('year')
+  const overflow = overflowMessage(month, day, year)
+  const typed = month > 0 || day > 0 || year > 0
+  const whole = month > 0 && day > 0 && year >= 1000 && overflow === null
+  return { overflow, unfinished: typed && !whole }
 }
