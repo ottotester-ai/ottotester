@@ -47,6 +47,28 @@ describe('parseSelection', () => {
     })
   })
 
+  it('returns null when a date has more than four year digits', () => {
+    const sp = new URLSearchParams({
+      axis: 'date',
+      aFrom: '2026-01-01',
+      aTo: '2026-01-31',
+      bFrom: '2026-02-01',
+      bTo: '20266-02-28',
+    })
+    expect(parseSelection(sp)).toBeNull()
+  })
+
+  it('returns null when a date is not on the calendar', () => {
+    const sp = new URLSearchParams({
+      axis: 'date',
+      aFrom: '2026-01-01',
+      aTo: '2026-02-31',
+      bFrom: '2026-03-01',
+      bTo: '2026-03-31',
+    })
+    expect(parseSelection(sp)).toBeNull()
+  })
+
   it('returns null when a date window is reversed', () => {
     const sp = new URLSearchParams({
       axis: 'date',
