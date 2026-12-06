@@ -9,11 +9,11 @@
  * actually being compared. The page re-keys this component on the
  * committed selection, so the draft re-seeds after every Apply / nav.
  *
- * Date fields are `YYYY-MM-DD` (native date inputs); the page expands
+ * Date fields are `YYYY-MM-DD` (the shared `DateField`); the page expands
  * them to full ISO instants when calling the API.
  */
 import { useState, type ReactNode } from 'react'
-import { Button, Card, CardContent, Combobox, Input } from '@/components/ui'
+import { Button, Card, CardContent, Combobox, DateField } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { ComparisonAxis } from '@/types'
 import { compareBlocker, SIDE_LABEL } from '../compareBlocker'
@@ -132,10 +132,10 @@ export function ComparisonControls({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={SIDE_LABEL.a}>
-              <DateRange from={aFrom} to={aTo} onFrom={setAFrom} onTo={setATo} />
+              <DateRange side={SIDE_LABEL.a} from={aFrom} to={aTo} onFrom={setAFrom} onTo={setATo} />
             </Field>
             <Field label={SIDE_LABEL.b}>
-              <DateRange from={bFrom} to={bTo} onFrom={setBFrom} onTo={setBTo} />
+              <DateRange side={SIDE_LABEL.b} from={bFrom} to={bTo} onFrom={setBFrom} onTo={setBTo} />
             </Field>
           </div>
         )}
@@ -190,11 +190,13 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function DateRange({
+  side,
   from,
   to,
   onFrom,
   onTo,
 }: {
+  side: string
   from: string
   to: string
   onFrom: (v: string) => void
@@ -202,21 +204,9 @@ function DateRange({
 }) {
   return (
     <div className="flex items-center gap-1.5">
-      <Input
-        type="date"
-        value={from}
-        onChange={(e) => onFrom(e.target.value)}
-        className="text-sm"
-        aria-label="Window start"
-      />
+      <DateField value={from} onChange={onFrom} className="flex-1" aria-label={`${side} start`} />
       <span className="text-xs text-muted-foreground">to</span>
-      <Input
-        type="date"
-        value={to}
-        onChange={(e) => onTo(e.target.value)}
-        className="text-sm"
-        aria-label="Window end"
-      />
+      <DateField value={to} onChange={onTo} className="flex-1" aria-label={`${side} end`} />
     </div>
   )
 }

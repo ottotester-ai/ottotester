@@ -6,7 +6,7 @@
  *   - **Preset chips** (7d / 30d / 90d) — sets `filter.sinceDays`
  *     and clears `from / to`. The chip the operator clicks becomes
  *     visually pinned ("Last N days" hot pill).
- *   - **Custom range** — `from` / `to` ISO date inputs. Picking
+ *   - **Custom range** — `from` / `to` shared `DateField`s. Picking
  *     either side clears `sinceDays` so the URL is unambiguous
  *     about which mode is active. `to` defaults to "today" when
  *     left blank so an operator who only sets `from` gets the
@@ -16,7 +16,7 @@
  * It's a pure filter-state-shape component. Filter state lives in
  * `useSearchParams` upstream; this component is controlled.
  */
-import { Button, Input } from '@/components/ui'
+import { Button, DateField } from '@/components/ui'
 import type { BiFilter } from '@/lib/api'
 
 interface Props {
@@ -47,7 +47,7 @@ export function DateRangePicker({ filter, onChange }: Props) {
     })
   }
   function setFrom(value: string) {
-    // ISO date input emits YYYY-MM-DD. Empty = clear.
+    // DateField sends YYYY-MM-DD, or '' when cleared or not finished.
     onChange({
       ...filter,
       from: value || undefined,
@@ -85,21 +85,9 @@ export function DateRangePicker({ filter, onChange }: Props) {
         <span className="mx-2 text-xs text-muted-foreground">or</span>
 
         {/* Custom from/to */}
-        <Input
-          type="date"
-          value={filter.from ?? ''}
-          onChange={e => setFrom(e.target.value)}
-          className="h-8 w-36 text-xs"
-          aria-label="From date"
-        />
+        <DateField value={filter.from ?? ''} onChange={setFrom} size="sm" className="w-40" aria-label="From date" />
         <span className="text-xs text-muted-foreground">→</span>
-        <Input
-          type="date"
-          value={filter.to ?? ''}
-          onChange={e => setTo(e.target.value)}
-          className="h-8 w-36 text-xs"
-          aria-label="To date"
-        />
+        <DateField value={filter.to ?? ''} onChange={setTo} size="sm" className="w-40" aria-label="To date" />
       </div>
     </div>
   )

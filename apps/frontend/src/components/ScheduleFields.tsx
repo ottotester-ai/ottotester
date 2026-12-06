@@ -5,12 +5,14 @@
  * tab for both creating a schedule and editing one from Runs.
  *
  * Holds its own field state and reports the built schedule payload up through
- * `onChange` on mount and on every change. Pass a stable `onChange` (a
+ * `onChange` on mount and on every change. It reports null while the time
+ * or start date is only part-typed, so the dialog can't save a timetable
+ * that has no time or no start. Pass a stable `onChange` (a
  * useState setter, or a useCallback) — it is in the effect's dependency list.
  */
 import { useEffect, useState } from 'react'
 import { Clock } from 'lucide-react'
-import { Input, Label, Select } from '@/components/ui'
+import { DateField, Input, Label, Select, TimeField } from '@/components/ui'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { calendarDateInZone } from '@/lib/utils'
 
@@ -106,7 +108,7 @@ export interface ScheduleFieldsInitial {
 
 export function ScheduleFields({ initial, onChange }: {
   initial?: ScheduleFieldsInitial
-  onChange: (payload: SchedulePayload) => void
+  onChange: (payload: SchedulePayload | null) => void
 }) {
   const userTz = useUserTimezone()
   const [frequency, setFrequency] = useState<ScheduleFrequency>(initial?.frequency || 'daily')
@@ -130,7 +132,14 @@ export function ScheduleFields({ initial, onChange }: {
 
   // Report the built payload up on mount and on every field change. `onChange`
   // must be stable (a setState setter) so this does not loop.
+  // The shared time and date fields send '' until every part is typed.
+  const unfinished = startDate === '' || (frequency !== 'cron' && time === '')
+
   useEffect(() => {
+    if (unfinished) {
+      onChange(null)
+      return
+    }
     const cron = buildCronExpression(frequency, time, daysOfWeek, cronExpression, startDate)
     onChange({
       frequency,
@@ -140,9 +149,11 @@ export function ScheduleFields({ initial, onChange }: {
       endDate: endDate || undefined,
       daysOfWeek: frequency === 'weekly' ? daysOfWeek : undefined,
     })
-  }, [frequency, time, timezone, startDate, endDate, daysOfWeek, cronExpression, onChange])
+  }, [unfinished, frequency, time, timezone, startDate, endDate, daysOfWeek, cronExpression, onChange])
 
-  const preview = describeCron(frequency, time, timezone, daysOfWeek, cronExpression, startDate)
+  const preview = unfinished
+    ? `Type every part of the ${startDate === '' ? 'start date' : 'time'} to see when it runs.`
+    : describeCron(frequency, time, timezone, daysOfWeek, cronExpression, startDate)
 
   return (
     <div className="space-y-4">
@@ -168,7 +179,7 @@ export function ScheduleFields({ initial, onChange }: {
         <div className="flex gap-3">
           <div className="space-y-2 flex-1">
             <Label>Time</Label>
-            <Input type="time" value={time} onChange={e => setTime(e.target.value)} />
+            <TimeField value={time} onChange={setTime} aria-label="Time" />
           </div>
           <div className="space-y-2 flex-1">
             <Label>Timezone</Label>
@@ -228,11 +239,11 @@ export function ScheduleFields({ initial, onChange }: {
       <div className="flex gap-3">
         <div className="space-y-2 flex-1">
           <Label>Start Date</Label>
-          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+          <DateField value={startDate} onChange={setStartDate} aria-label="Start date" />
         </div>
         <div className="space-y-2 flex-1">
           <Label>End Date <span className="text-muted-foreground font-normal">(optional)</span></Label>
-          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
+          <DateField value={endDate} onChange={setEndDate} aria-label="End date" />
         </div>
       </div>
 

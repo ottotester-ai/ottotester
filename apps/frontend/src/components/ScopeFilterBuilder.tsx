@@ -21,7 +21,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
-import { Label, SearchableSelect } from '@/components/ui'
+import { DateField, Label, SearchableSelect } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import {
   isConditionComplete,
@@ -717,15 +717,7 @@ function RelativeOrDateInput({ op, value, onChange }: { op: OperatorKey; value: 
       </span>
     )
   }
-  return (
-    <input
-      type="date"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      aria-label="Date"
-      className="rounded-md border border-border bg-background px-2 py-1 text-xs"
-    />
-  )
+  return <DateField value={value} onChange={onChange} aria-label="Date" size="xs" className="w-36" />
 }
 
 // ── the live "matches N" line ──

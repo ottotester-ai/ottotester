@@ -4,7 +4,7 @@
  * shows the reason, in the right color, and that Compare follows it.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComparisonControls, type CompareSelection } from '../ComparisonControls'
 
@@ -18,9 +18,12 @@ function renderControls(committed: CompareSelection | null = null) {
 
 const reason = () => screen.queryByRole('status')
 
-/** The four date boxes, in screen order: A start, A end, B start, B end. */
-const dateBoxes = () => [...screen.getAllByLabelText('Window start'), ...screen.getAllByLabelText('Window end')]
-  .sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)) as HTMLInputElement[]
+/** Type a date into the named field with the keyboard, as `MMDDYYYY`. */
+async function typeDate(user: ReturnType<typeof userEvent.setup>, field: string, mmddyyyy: string) {
+  const group = screen.getAllByRole('group', { name: field })[0]!
+  await user.click(within(group).getByRole('spinbutton', { name: /^month/ }))
+  await user.keyboard(mmddyyyy)
+}
 
 describe('ComparisonControls reason line', () => {
   it('opens on Release with a gray line naming Baseline (A)', () => {
@@ -39,35 +42,40 @@ describe('ComparisonControls reason line', () => {
     expect(compare).toBeDisabled()
   })
 
-  it('names each date box until all four are filled, then turns Compare on', async () => {
+  it('names each date box until all four are typed, then turns Compare on', async () => {
+    const user = userEvent.setup()
     const { compare, onApply } = renderControls()
-    await userEvent.click(screen.getByRole('button', { name: 'Date range' }))
+    await user.click(screen.getByRole('button', { name: 'Date range' }))
     expect(reason()).toHaveTextContent('Baseline (A) needs a start date.')
 
-    const [aFrom, aTo, bFrom, bTo] = dateBoxes()
-    fireEvent.change(aFrom, { target: { value: '2026-12-01' } })
+    await typeDate(user, 'Baseline (A) start', '12012026')
     expect(reason()).toHaveTextContent('Baseline (A) needs an end date.')
-    fireEvent.change(aTo, { target: { value: '2026-12-03' } })
+    await typeDate(user, 'Baseline (A) end', '12032026')
     expect(reason()).toHaveTextContent('Compare to (B) needs a start date.')
-    fireEvent.change(bFrom, { target: { value: '2026-12-03' } })
+    await typeDate(user, 'Compare to (B) start', '12032026')
+    expect(reason()).toHaveTextContent('Compare to (B) needs an end date.')
+
+    // Part of the last date: still waiting, in gray.
+    await typeDate(user, 'Compare to (B) end', '12')
     expect(reason()).toHaveTextContent('Compare to (B) needs an end date.')
     expect(reason()).toHaveClass('text-muted-foreground')
     expect(compare).toBeDisabled()
 
-    // The last box keeps focus: Compare turns on without leaving it.
-    bTo.focus()
-    fireEvent.change(bTo, { target: { value: '2026-12-04' } })
-    expect(document.activeElement).toBe(bTo)
+    // The rest of it: Compare turns on while the year still has focus.
+    await user.keyboard('042026')
+    const year = within(screen.getAllByRole('group', { name: 'Compare to (B) end' })[0]!).getByRole('spinbutton', { name: /^year/ })
+    expect(year).toHaveFocus()
     expect(reason()).toBeNull()
     expect(compare).toBeEnabled()
 
-    await userEvent.click(compare)
+    await user.click(compare)
     expect(onApply).toHaveBeenCalledWith({ axis: 'date', aFrom: '2026-12-01', aTo: '2026-12-03', bFrom: '2026-12-03', bTo: '2026-12-04' })
   })
 
-  it('shows a reversed window in red and keeps Compare off', () => {
+  it('shows a reversed window in red and keeps Compare off', async () => {
+    const user = userEvent.setup()
     const { compare, onApply } = renderControls({ axis: 'date', aFrom: '2026-12-01', aTo: '2026-12-03', bFrom: '2026-12-03', bTo: '2026-12-04' })
-    fireEvent.change(dateBoxes()[3], { target: { value: '2026-12-02' } })
+    await typeDate(user, 'Compare to (B) end', '12022026')
     expect(reason()).toHaveTextContent('Compare to (B) ends before it starts.')
     expect(reason()).toHaveClass('text-destructive')
     expect(compare).toBeDisabled()
