@@ -296,7 +296,7 @@ describe.skipIf(!mongoReachable)("the Tests page's Plan badge and drawer on save
     expect(block!.scores.map(s => [s.id, s.score, s.setsColour ?? false, s.fields])).toEqual([
       ['objectiveCompletion', 0, true, { objectiveEvidence: 'Checks a report nobody asked for. More.' }],
       ['oracleQuality', 4, false, { strongestExpect: 'The total shows', faultCheck: 'If the total is wrong, "The total shows" would fail.' }],
-      ['stepExecutability', 3, false, {}],
+      ['stepExecutability', 3, false, { representativeStep: 's' }],
     ])
     expect(JSON.stringify(detail)).not.toMatch(/whole plan/i)
   })
