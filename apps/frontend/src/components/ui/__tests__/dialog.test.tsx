@@ -11,7 +11,7 @@
  * closability sufficiently, and a hint adds noise without information.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import {
@@ -157,5 +157,40 @@ describe('Dialog and a click outside it', () => {
     const overlay = dialog.closest('.fixed.inset-0') as HTMLElement
     await user.click(overlay)
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('Dialog with a toast showing', () => {
+  // The toast area stays readable and clickable over a dialog, but the
+  // Tab key still goes round inside the dialog, never to the toast.
+  it('keeps Tab inside the dialog while a toast with buttons is showing', async () => {
+    const user = userEvent.setup()
+    function Page() {
+      const toast = useToast()
+      return (
+        <Dialog open onOpenChange={() => {}}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Edit suite</DialogTitle></DialogHeader>
+            <DialogFooter>
+              <button type="button" onClick={() => toast({ title: 'Save failed', variant: 'error', kind: 'sticky' })}>Save</button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )
+    }
+    render(<ToastProvider><Page /></ToastProvider>)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Save failed')
+    // The toast has a button of its own (Dismiss) that Tab could reach.
+    expect(within(screen.getByRole('region', { name: 'Notifications' })).getAllByRole('button').length).toBeGreaterThan(0)
+    const dialog = screen.getByRole('dialog', { name: 'Edit suite' })
+    for (let i = 0; i < 6; i++) {
+      await user.tab()
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    }
+    for (let i = 0; i < 6; i++) {
+      await user.tab({ shift: true })
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    }
   })
 })
