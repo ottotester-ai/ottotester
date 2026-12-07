@@ -848,7 +848,7 @@ export default function Applications() {
 
       {/* Variant Dialog */}
       <Dialog open={isVariantDialogOpen} onOpenChange={setIsVariantDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               {editingVariant?.variant ? 'Edit Variant' : 'New Variant'}

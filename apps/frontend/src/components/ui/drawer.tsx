@@ -26,6 +26,7 @@ import * as React from 'react'
 import { Dialog as AriaDialog, Modal, ModalOverlay } from 'react-aria-components'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { PANEL_NO_SCROLL } from './dialog'
 
 // ── Context ─────────────────────────────────────────────────────────────
 
@@ -92,6 +93,8 @@ function DrawerContent({ children, className, ariaLabel, overlayClassName, ...re
           'animate-in slide-in-from-right duration-200',
           className,
         )}
+        // Only DrawerBody scrolls; see `PANEL_NO_SCROLL` in dialog.tsx.
+        style={PANEL_NO_SCROLL}
       >
         <AriaDialog
           aria-label={ariaLabel}

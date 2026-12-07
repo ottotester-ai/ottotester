@@ -231,7 +231,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit this test' : 'Add a test'}</DialogTitle>
         </DialogHeader>

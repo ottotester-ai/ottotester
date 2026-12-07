@@ -194,3 +194,87 @@ describe('Dialog with a toast showing', () => {
     }
   })
 })
+
+describe('Dialog scrolling', () => {
+  /** Every element in the dialog whose own classes or style let it
+   * scroll on a normal window. A class under a media rule, such as the
+   * short-window fallback, isn't counted. */
+  const scrollAreas = (root: HTMLElement) =>
+    [root, ...root.querySelectorAll<HTMLElement>('*')].filter(
+      (el) =>
+        [...el.classList].some((c) => /^overflow(-y)?-(auto|scroll)$/.test(c)) && el.style.overflow !== 'hidden',
+    )
+
+  it('has one scroll area, the body, even when a screen asks the panel to scroll', () => {
+    render(
+      <Dialog open onOpenChange={() => {}}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Long form</DialogTitle>
+          </DialogHeader>
+          <DialogBody>Long content</DialogBody>
+          <DialogFooter>Save</DialogFooter>
+        </DialogContent>
+      </Dialog>,
+    )
+    const panel = screen.getByRole('dialog').parentElement as HTMLElement
+    // The panel's inline style wins over any class a screen passes.
+    expect(panel.style.overflow).toBe('hidden')
+    const areas = scrollAreas(panel)
+    expect(areas).toHaveLength(1)
+    expect(areas[0]).toHaveTextContent('Long content')
+  })
+})
+
+describe('Dialog with a form around its body and footer', () => {
+  // jsdom applies no CSS, so this pins the rule rather than the layout,
+  // which the PR checked in Chromium: a <form> that is a direct child of
+  // the dialog joins its flex column. Without that, the body inside the
+  // form gets no height, never scrolls, and the clipped panel cuts off
+  // the footer (CandidateEditDialog, the typed ConfirmDialog).
+  it('makes the form a shrinking flex column, so the body inside still scrolls', () => {
+    render(
+      <Dialog open onOpenChange={() => {}}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add a test</DialogTitle>
+          </DialogHeader>
+          <form aria-label="Test form">
+            <DialogBody>Long content</DialogBody>
+            <DialogFooter>Save</DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>,
+    )
+    const dialog = screen.getByRole('dialog')
+    const form = screen.getByRole('form', { name: 'Test form' })
+    expect(form.parentElement).toBe(dialog)
+    for (const rule of ['[&>form]:flex', '[&>form]:min-h-0', '[&>form]:flex-1', '[&>form]:flex-col']) {
+      expect(dialog.classList).toContain(rule)
+    }
+  })
+})
+
+describe('Dialog on a short window', () => {
+  // jsdom has no window height and applies no CSS, so this pins the
+  // rules; Chromium on a 375 by 200 window showed every footer button
+  // reachable. Under 30rem tall, the dialog scrolls as one and the body
+  // stops scrolling on its own, so there is still one scroll area.
+  it('lets the whole dialog scroll, and not the body, under 30rem tall', () => {
+    render(
+      <Dialog open onOpenChange={() => {}}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New application</DialogTitle>
+          </DialogHeader>
+          <DialogBody>Step one</DialogBody>
+          <DialogFooter>Next</DialogFooter>
+        </DialogContent>
+      </Dialog>,
+    )
+    expect(screen.getByRole('dialog').classList).toContain('[@media(max-height:30rem)]:overflow-y-auto')
+    const body = screen.getByText('Step one')
+    expect(body.classList).toContain('[@media(max-height:30rem)]:overflow-visible')
+    expect(body.classList).toContain('[@media(max-height:30rem)]:flex-none')
+  })
+})
