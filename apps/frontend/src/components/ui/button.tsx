@@ -94,30 +94,33 @@ function classes(variant: ButtonProps['variant'], size: ButtonProps['size'], cla
   return cn(buttonVariants({ variant, size }), 'data-[disabled]:pointer-events-none data-[disabled]:opacity-50', className)
 }
 
-const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+// The ref is the element drawn: the button, or the link with `href`.
+const Button = React.forwardRef<HTMLElement, ButtonProps>(
   (
     { className, variant, size, disabled, title, type, href, target, rel, onPress, onClick, children, ...rest },
     ref,
   ) => {
     const titledButton = useTitle<HTMLButtonElement>(title)
     const titledLink = useTitle<HTMLAnchorElement>(title)
-    React.useImperativeHandle(ref, () => titledButton.current as HTMLButtonElement)
+    React.useImperativeHandle(
+      ref,
+      () => (href !== undefined ? titledLink.current : titledButton.current) as HTMLElement,
+      [href],
+    )
     const press = onPress || onClick ? (e: PressEvent) => { onPress?.(e); onClick?.(e) } : undefined
 
     if (href !== undefined) {
       return (
         <RouterLink
+          // The rest goes on too (aria-labelledby, aria-current and the
+          // like); React Aria's Link keeps what a link can carry.
+          {...(rest as React.ComponentProps<typeof RouterLink>)}
           ref={titledLink}
           href={href}
           target={target}
           rel={rel}
           isDisabled={disabled}
           onPress={press}
-          id={rest.id}
-          aria-label={rest['aria-label']}
-          aria-describedby={rest['aria-describedby']}
-          data-testid={rest['data-testid']}
-          style={rest.style}
           className={classes(variant, size, className)}
         >
           {children}

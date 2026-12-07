@@ -8,6 +8,11 @@
  * link. Ctrl, Cmd and middle-click still open a new tab, which React Aria
  * handles.
  *
+ * Only an in-app path (one starting with "/", but not "//") goes through
+ * the router. Anything else, such as `https:`, `mailto:` or an editor's
+ * `cursor://` or `vscode:` link, is left as it is: the router would read
+ * it as an app path.
+ *
  * Used by `Button` and `Chip` for their `href`. A screen wants one of
  * those, not this.
  */
@@ -24,8 +29,13 @@ function WithRouter({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** A path inside this app: "/runs/1", not "//host/x" or "cursor://x". */
+export function isAppPath(href: string | undefined): boolean {
+  return typeof href === 'string' && href.startsWith('/') && !href.startsWith('//')
+}
+
 export const RouterLink = React.forwardRef<HTMLAnchorElement, LinkProps>((props, ref) => {
   const link = <AriaLink ref={ref} {...props} />
-  return useInRouterContext() ? <WithRouter>{link}</WithRouter> : link
+  return useInRouterContext() && isAppPath(props.href) ? <WithRouter>{link}</WithRouter> : link
 })
 RouterLink.displayName = 'RouterLink'

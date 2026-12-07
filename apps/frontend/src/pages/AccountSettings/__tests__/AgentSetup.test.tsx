@@ -8,6 +8,7 @@
  * searched for the address, so a snippet that would not load in the
  * agent fails here.
  */
+import { MemoryRouter } from 'react-router-dom'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOCS_BASE_URL } from '@/help/HelpPanel'
@@ -303,7 +304,8 @@ describe('AgentSetup', () => {
   })
 
   it("links to Cursor's add-server prompt and shows its mcp.json", () => {
-    render(<AgentSetup origin={ORIGIN} />)
+    // Inside a router, as in the app: an editor's link must keep its scheme.
+    render(<MemoryRouter><AgentSetup origin={ORIGIN} /></MemoryRouter>)
     openTab('Cursor')
     const href = screen.getByRole('link', { name: 'Add to Cursor' }).getAttribute('href')!
     expect(href.startsWith('cursor://anysphere.cursor-deeplink/mcp/install?')).toBe(true)
@@ -321,7 +323,8 @@ describe('AgentSetup', () => {
   })
 
   it("links to VS Code's add-server prompt and shows the user mcp.json it saves to", () => {
-    render(<AgentSetup origin={ORIGIN} />)
+    // Inside a router, as in the app: an editor's link must keep its scheme.
+    render(<MemoryRouter><AgentSetup origin={ORIGIN} /></MemoryRouter>)
     openTab('VS Code')
     const href = screen.getByRole('link', { name: 'Add to VS Code' }).getAttribute('href')!
     expect(href.startsWith('vscode:mcp/install?')).toBe(true)

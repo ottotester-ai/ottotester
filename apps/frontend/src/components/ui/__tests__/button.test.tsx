@@ -110,4 +110,30 @@ describe('Button', () => {
     await user.click(link)
     expect(screen.getByText('The sign-in page')).toBeInTheDocument()
   })
+
+  it("leaves a link that isn't an app path to the browser, even inside a router", () => {
+    render(
+      <MemoryRouter>
+        <Button href="cursor://anysphere.cursor-deeplink/mcp/install?name=x">Add to Cursor</Button>
+        <Button href="vscode:mcp/install?x">Add to VS Code</Button>
+        <Button href="https://example.com/docs">Docs</Button>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Add to Cursor' })).toHaveAttribute('href', 'cursor://anysphere.cursor-deeplink/mcp/install?name=x')
+    expect(screen.getByRole('link', { name: 'Add to VS Code' })).toHaveAttribute('href', 'vscode:mcp/install?x')
+    expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', 'https://example.com/docs')
+  })
+
+  it("hands the caller's ref the link it draws, and passes its other props on", () => {
+    const ref = createRef<HTMLElement>()
+    render(
+      <MemoryRouter>
+        <span id="label">Prior run</span>
+        <Button ref={ref} href="/runs/1" aria-labelledby="label" aria-current="page">←</Button>
+      </MemoryRouter>,
+    )
+    const link = screen.getByRole('link', { name: 'Prior run' })
+    expect(ref.current).toBe(link)
+    expect(link).toHaveAttribute('aria-current', 'page')
+  })
 })
