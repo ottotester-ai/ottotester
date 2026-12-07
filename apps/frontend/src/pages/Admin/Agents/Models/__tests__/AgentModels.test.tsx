@@ -2992,23 +2992,41 @@ describe('AgentModelsPage — each agent saves on its own', () => {
     expect(apiState.verify).not.toHaveBeenCalled()
   })
 
+  /** Type in the planner's picker, then Tab on until focus reaches its Save:
+   * out through the filter chips (which leaves the picker and puts focus on
+   * its button) and on through the row. Keys only, as a keyboard user goes. */
+  async function typeThenTabToSave(user: ReturnType<typeof userEvent.setup>, text: string): Promise<HTMLElement> {
+    await openModelPicker('planner')
+    await waitForLayerFocus(() => screen.queryByRole('dialog'))
+    await user.keyboard(text)
+    const save = screen.getByTestId('planner-save')
+    for (let i = 0; i < 15 && document.activeElement !== save; i++) await user.tab()
+    expect(save).toHaveFocus()
+    return save
+  }
+
   it('saves typed text with the keyboard alone, tabbing out of the picker to Save', async () => {
+    const user = userEvent.setup()
     renderPage()
     await screen.findByText('Agent models')
-    await typeInPicker('planner', '4o-mini')
-    const save = screen.getByTestId('planner-save')
-    fireEvent.blur(screen.getByPlaceholderText(/search models/i), { relatedTarget: save })
-    fireEvent.click(save)
+    await typeThenTabToSave(user, '4o-mini')
+    await user.keyboard('{Enter}')
     await waitFor(() => expect(apiState.update).toHaveBeenCalledTimes(1))
     expect(apiState.check).toHaveBeenCalledWith('planner', 'openai:gpt-4o-mini')
   })
 
   it('holds a keyboard Save when the typed text matches several models', async () => {
+    const user = userEvent.setup()
     renderPage()
     await screen.findByText('Agent models')
-    await typeInPicker('planner', 'mini')
+    // The Save is held, so it can't take focus by Tab; tab out of the picker
+    // and check it from there.
+    await openModelPicker('planner')
+    await waitForLayerFocus(() => screen.queryByRole('dialog'))
+    await user.keyboard('mini')
+    for (let i = 0; i < 6 && screen.queryByRole('listbox'); i++) await user.tab()
+    expect(screen.queryByRole('listbox')).toBeNull()
     const save = screen.getByTestId('planner-save')
-    fireEvent.blur(screen.getByPlaceholderText(/search models/i), { relatedTarget: save })
     expect(save).toBeDisabled()
     expect(screen.getByTestId('planner-save-result')).toHaveTextContent(/Pick one from the list/)
     expect(apiState.update).not.toHaveBeenCalled()

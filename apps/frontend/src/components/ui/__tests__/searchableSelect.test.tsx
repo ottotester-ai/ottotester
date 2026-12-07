@@ -590,6 +590,32 @@ describe('SearchableSelect — keyboard picks and the page around it', () => {
     expect(keys).toEqual(PROVIDER_OPTIONS.map((o) => o.value))
   })
 
+  it('picks the first match on Enter after a deletion or a paste, as before', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
+    await openPicker(user)
+    await user.keyboard('claudex{Backspace}{Enter}')
+    expect(screen.getByTestId('current-value').textContent).toBe('anthropic:claude-3-5-sonnet')
+
+    await openPicker(user)
+    await user.paste('gemini')
+    await user.keyboard('{Enter}')
+    expect(screen.getByTestId('current-value').textContent).toBe('google:gemini-2.0-flash')
+  })
+
+  it('leaves Enter to an input method while it is composing text', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
+    await openPicker(user)
+    // An option is highlighted, so a plain Enter would pick it.
+    await user.keyboard('claude{ArrowDown}')
+    const search = screen.getByPlaceholderText('Search…')
+    await waitFor(() => expect(search).toHaveAttribute('aria-activedescendant'))
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(screen.getByTestId('current-value').textContent).toBe('')
+  })
+
   it('closes on Enter over the option already chosen, keeping it', async () => {
     const user = userEvent.setup()
     render(<Harness options={[{ value: 'a', label: 'alpha' }, { value: 'b', label: 'beta' }]} initialValue="b" />)

@@ -520,12 +520,19 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
                 return
               }
               if (e.key === 'Enter') {
+                // Enter while composing text (an input method) finishes the
+                // text; it doesn't pick.
+                if (e.nativeEvent.isComposing) return
                 // Enter picks the highlighted option, the one the search box
-                // points at. Done here because React Aria passes Enter on to
-                // the list only in some cases, and reports nothing for the
-                // option already chosen.
+                // points at. React Aria passes Enter on to the list only in
+                // some cases, and reports nothing for the option already
+                // chosen, so it is done here. With text typed and nothing
+                // highlighted (React Aria drops the highlight on a paste or a
+                // deletion), it picks the first match, as before.
                 const active = (e.target as HTMLElement).getAttribute('aria-activedescendant')
-                const key = active ? document.getElementById(active)?.getAttribute('data-key') : null
+                const highlighted = active ? document.getElementById(active)?.getAttribute('data-key') : null
+                const key = highlighted
+                  ?? (query.trim() ? bucketed.flatMap((b) => b.items).find((o) => !o.disabled)?.value : undefined)
                 if (key != null) {
                   e.preventDefault()
                   e.stopPropagation()
