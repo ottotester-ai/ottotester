@@ -313,8 +313,10 @@ export function OrgWorkspacePicker({
   // All three variants (inline / header-tile / header) open the same
   // panel below the trigger.
 
+  // A column: on a short screen React Aria caps the panel's height, and the
+  // list shrinks and scrolls (min-h-0) while the search box stays.
   const popoverBody = (
-    <div onKeyDown={handleKeyDown}>
+    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={handleKeyDown}>
       {/* Single-org users get a small read-only "in <Org>" cue so
           tenant context stays visible even though there's no org
           column. Multi-org users skip this — the section headers
@@ -347,7 +349,7 @@ export function OrgWorkspacePicker({
       </div>
 
       {/* Scrollable section list */}
-      <div className="max-h-[360px] overflow-y-auto p-1">
+      <div className="min-h-0 max-h-[360px] overflow-y-auto p-1">
         {visibleGroups.length === 0 ? (
           <div className="px-3 py-6 text-xs text-muted-foreground text-center">
             {workspaces.length === 0

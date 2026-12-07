@@ -39,6 +39,10 @@ export interface PopoverPanelProps {
   placement?: 'bottom end' | 'bottom start'
   /** The gap between the button and the panel, in pixels. */
   offset?: number
+  /** The panel's greatest height, in pixels. React Aria also caps it at the
+   * room on screen and uses the smaller, so pass a limit here, not as a
+   * max-height class, which its own cap would replace. */
+  maxHeight?: number
   /** The panel's classes: its width, height, padding and look. */
   className?: string
   children: React.ReactNode
@@ -55,6 +59,7 @@ export function PopoverPanel({
   onOpenChange,
   placement = 'bottom end',
   offset = 4,
+  maxHeight,
   className,
   children,
 }: PopoverPanelProps) {
@@ -73,9 +78,13 @@ export function PopoverPanel({
         placement={placement}
         offset={offset}
         containerPadding={8}
-        className={cn('z-50 rounded-lg border bg-popover shadow-lg outline-hidden', className)}
+        maxHeight={maxHeight}
+        // A column, so a panel capped to a short screen can let one part of
+        // its content shrink and scroll (give it min-h-0) while the rest
+        // keeps its size.
+        className={cn('z-50 flex flex-col rounded-lg border bg-popover shadow-lg outline-hidden', className)}
       >
-        <AriaDialog aria-label={ariaLabel} className="outline-hidden">
+        <AriaDialog aria-label={ariaLabel} className="flex min-h-0 flex-1 flex-col outline-hidden">
           {children}
         </AriaDialog>
       </Popover>

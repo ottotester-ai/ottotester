@@ -71,7 +71,8 @@ export function NotificationsBell() {
           )}
         </>
       }
-      className="w-[360px] max-h-[480px] overflow-y-auto"
+      maxHeight={480}
+      className="w-[360px] overflow-y-auto"
     >
 
         <div className="sticky top-0 bg-popover border-b px-3 py-2 flex items-center justify-between">
