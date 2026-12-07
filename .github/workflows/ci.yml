@@ -40,6 +40,12 @@ on:
     # but server tests read the README and CONTRIBUTING, so such a PR could
     # break one unseen. Now it runs only the cheap jobs: `changes` sorts it.
 
+# The token every job gets unless it sets its own: read the code, nothing
+# more. `changes` and `publish-test-results` set their own, and a job's own
+# block replaces this one.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   # Only a run that will DO something may cancel one already going. A run for
