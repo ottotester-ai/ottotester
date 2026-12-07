@@ -25,6 +25,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { optionValues } from '@/__tests__/chooseOption'
+import { openCard, cardIsOpen } from '@/__tests__/providerCard'
 
 const ciIntegrationsAPIMock = {
   list: vi.fn(),
@@ -195,15 +196,6 @@ beforeEach(() => {
 })
 
 
-/** Open every closed card, as a person clicks a card's header to see its
- * body. A closed card's body is hidden, so its buttons can't be reached. */
-function openCards(): void {
-  for (const header of Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="provider-card-"] h3 > button[aria-expanded="false"]'))) {
-    fireEvent.click(header)
-  }
-}
-/** Whether a card is open, from its header button. */
-const isOpen = (card: HTMLElement) => card.querySelector('h3 > button')?.getAttribute('aria-expanded') === 'true'
 
 describe('WorkspaceIntegrations — card rendering combinations', () => {
   it('renders one GitHub card, holding the install, and no separate GitHub card', async () => {
@@ -596,16 +588,16 @@ describe('WorkspaceIntegrations — collapsible provider cards', () => {
   it('collapses the Slack card when Slack is connected', async () => {
     slackAPIMock.listInstalls.mockResolvedValue([SAMPLE_SLACK_INSTALL])
     renderAt('/')
-    const slackCard = await screen.findByTestId('provider-card-slack')
+    await screen.findByTestId('provider-card-slack')
     // The default is set once both lists have loaded, which can take a
     // while on a busy test run.
-    await waitFor(() => expect(isOpen(slackCard)).toBe(false), { timeout: 10_000 })
+    await waitFor(() => expect(cardIsOpen('Slack')).toBe(false), { timeout: 10_000 })
   }, 15_000)
 
   it('expands the Slack card when Slack is not connected', async () => {
     renderAt('/')
-    const slackCard = await screen.findByTestId('provider-card-slack')
-    expect(isOpen(slackCard)).toBe(true)
+    await screen.findByTestId('provider-card-slack')
+    expect(cardIsOpen('Slack')).toBe(true)
   })
 })
 
@@ -617,7 +609,7 @@ describe('WorkspaceIntegrations — a failed Slack disconnect', () => {
     slackAPIMock.disconnectInstall.mockRejectedValue(new Error('Slack did not answer'))
     renderAt('/')
     await screen.findByText('Acme Corp')
-    openCards()
+    openCard('Slack')
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     const dialog = screen.getByRole('dialog', { name: 'Disconnect Slack?' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }))

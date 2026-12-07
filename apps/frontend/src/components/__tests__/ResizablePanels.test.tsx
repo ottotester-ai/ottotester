@@ -72,6 +72,20 @@ describe('ResizablePanels', () => {
     expect(bar()).toHaveAttribute('aria-valuenow', '500')
   })
 
+  it('keeps its place when the pointer passes a limit and comes back', () => {
+    panels()
+    pointer(bar(), 'pointerdown', 'mouse', 280)
+    pointer(window, 'pointermove', 'mouse', 600)
+    expect(bar()).toHaveAttribute('aria-valuenow', '500')
+    // Still past the widest (280 + 310 = 590 > 500): it stays at the limit.
+    pointer(window, 'pointermove', 'mouse', 590)
+    expect(bar()).toHaveAttribute('aria-valuenow', '500')
+    // Back inside: it follows the pointer from where the drag started.
+    pointer(window, 'pointermove', 'mouse', 400)
+    pointer(window, 'pointerup', 'mouse', 400)
+    expect(bar()).toHaveAttribute('aria-valuenow', '400')
+  })
+
   it('follows a touch drag', () => {
     panels()
     drag('touch', 100, 60)

@@ -8,7 +8,7 @@
  * or touch; Left and Right move it 16 pixels (the arrow keys come from
  * `useMove`); Home and End jump to the narrowest and widest.
  */
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { mergeProps, useMove } from 'react-aria'
 
 /** How far one arrow key press moves the bar, in pixels. */
@@ -32,11 +32,22 @@ export function ResizablePanels({
 }) {
   const [leftWidth, setLeftWidth] = useState(defaultWidth)
   const clamp = (w: number) => Math.max(minWidth, Math.min(maxWidth, w))
+  // A drag follows the pointer from where it started: the width then, plus
+  // how far the pointer has moved. Adding each move to the clamped width
+  // would lose the bar's place once the pointer passed a limit.
+  const drag = useRef({ start: defaultWidth, moved: 0 })
 
   const { moveProps } = useMove({
+    onMoveStart(e) {
+      if (e.pointerType !== 'keyboard') drag.current = { start: leftWidth, moved: 0 }
+    },
     onMove(e) {
-      const step = e.pointerType === 'keyboard' ? e.deltaX * KEY_STEP : e.deltaX
-      setLeftWidth((w) => clamp(w + step))
+      if (e.pointerType === 'keyboard') {
+        setLeftWidth((w) => clamp(w + e.deltaX * KEY_STEP))
+        return
+      }
+      drag.current.moved += e.deltaX
+      setLeftWidth(clamp(drag.current.start + drag.current.moved))
     },
   })
   const onKeyDown = (e: KeyboardEvent) => {
