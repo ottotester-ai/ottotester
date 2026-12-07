@@ -21,7 +21,7 @@ import { RouterLink } from './routerLink'
  *
  * `Badge` is a status pill; this is the chip shape, pressable or not.
  *
- * While the screens move (slice 7 of #11), `onClick` and `asChild` still
+ * While the screens move, `onClick` and `asChild` still
  * work; both go in the slice's last PR.
  */
 /** The chip's look, for a control that must be another element (a React
@@ -43,12 +43,12 @@ export interface ChipProps {
   'aria-label'?: string
   'aria-describedby'?: string
   'data-testid'?: string
-  /** Use `onPress`. Kept only while the screens move (slice 7 of #11). */
+  /** Use `onPress`. Kept only while the screens move. */
   onClick?: (e: PressEvent) => void
-  /** Kept only while the screens move (slice 7 of #11): a tag is a Chip
+  /** Kept only while the screens move: a tag is a Chip
    * with neither `onPress` nor `href`. */
   asChild?: boolean
-  /** Kept only while the screens move (slice 7 of #11). */
+  /** Kept only while the screens move. */
   type?: 'button' | 'submit' | 'reset'
 }
 

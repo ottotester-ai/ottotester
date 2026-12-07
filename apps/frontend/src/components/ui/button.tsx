@@ -16,7 +16,7 @@
  * - `disabled` can't be pressed or focused. A button that must keep its
  *   hover text while unusable takes `aria-disabled` instead.
  *
- * While the screens move to `onPress` (slice 7 of #11), `onClick` still
+ * While the screens move to `onPress`, `onClick` still
  * works, and `type` is "submit" unless set, as the browser's own button
  * was. Both go in the slice's last PR.
  */
@@ -79,7 +79,7 @@ export interface ButtonProps
    * can't be pressed. */
   'aria-disabled'?: boolean | 'true' | 'false'
   'data-testid'?: string
-  /** Use `onPress`. Kept only while the screens move (slice 7 of #11). */
+  /** Use `onPress`. Kept only while the screens move. */
   onClick?: (e: PressEvent) => void
 }
 
@@ -130,7 +130,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={titledButton}
         // The browser's own button submits a form unless told otherwise;
         // React Aria's doesn't. Kept as the browser's until the screens
-        // all say what they mean (slice 7 of #11).
+        // all say what they mean.
         type={type ?? 'submit'}
         isDisabled={disabled}
         onPress={press}
