@@ -295,6 +295,51 @@ export function resumeTestsReadyToRun(
 }
 
 /**
+ * The retried tests the run step runs for their own sake: a retried test
+ * whose saved script was written (`testsToCheck` from `writeResumeRetries`),
+ * and a retried sign-in step, whose script is already in the folder.
+ */
+export function retriesToRun(retryCases: readonly TestCaseRow[], written: readonly TestCaseRow[]): string[] {
+  const withScript = new Set(written.map(tc => tc._id))
+  return retryCases.filter(tc => tc.type === 'fixture' || withScript.has(tc._id)).map(tc => tc._id)
+}
+
+/** What the run step does with the scripts it has. */
+export type RunStepDecision =
+  | { run: true }
+  | { run: false; reason: 'no-scripts' | 'no-test-ready' }
+
+/**
+ * Whether the run step starts the final Playwright run, or takes the exit
+ * for "no scripts to run" and why. Called once, just before that exit,
+ * with what all three sources put in the folder: generated, retried and
+ * reloaded scripts.
+ *
+ * - `scriptCount`: the scripts in the folder.
+ * - `withScript`: the tests and setup steps among them the run runs for
+ *   their own sake.
+ * - `targeted`: what a Resume that picked a batch aimed at (the batch, its
+ *   planned retries and what the generator wrote). Undefined when no batch
+ *   was picked, such as a Resume that skips writing tests, or a replay.
+ * - `askedFor`: the run's scope, the tests a Run and Fix names.
+ * - `runsTests`: whether the run runs tests at all. A run that only writes
+ *   them ends at its own exit, so this one stays out of its way.
+ */
+export function decideRunStep(input: {
+  scriptCount: number
+  withScript: readonly string[]
+  targeted: ReadonlySet<string> | undefined
+  rowOf: (id: string) => Pick<TestCaseRow, 'type' | 'stateId'> | undefined
+  askedFor: ReadonlySet<string>
+  runsTests: boolean
+}): RunStepDecision {
+  if (input.scriptCount === 0) return { run: false, reason: 'no-scripts' }
+  if (!input.targeted || !input.runsTests) return { run: true }
+  const ready = resumeTestsReadyToRun(input.targeted, input.withScript, input.rowOf, input.askedFor)
+  return ready.length > 0 ? { run: true } : { run: false, reason: 'no-test-ready' }
+}
+
+/**
  * Resume-execute script filter.
  *
  * The execute-phase resume path reads every script in the plan from

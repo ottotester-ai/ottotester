@@ -16,7 +16,7 @@
  * way, and apply its real cap.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { planResumePass, writeResumeRetries, retriesThatFailed } from '@server/application/pipeline/resumeBatch.js'
+import { planResumePass, writeResumeRetries, retriesThatFailed, selectResumeExecuteScripts, decideRunStep, retriesToRun } from '@server/application/pipeline/resumeBatch.js'
 import { capTestsKeepingDependencies } from '@server/application/agents/generator.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { ITestScript } from '@server/domain/testScripts/scriptRepository.js'
@@ -221,5 +221,70 @@ describe('a Resume pass whose chains mix retries and writes (ADR 0041)', () => {
     expect(full.generationAllowance).toBe(0)
     expect(generatorWrites(full.toWrite, full.generationAllowance, [search], full.retriedNeeds).map(tc => tc.name))
       .toEqual(['create-an-employee'])
+  })
+})
+
+describe('the run step after a Resume that picked a batch', () => {
+  // "add-a-member" needs the admin's sign-in step. Each case builds what
+  // the run step has from the same steps the orchestrator takes, then asks
+  // `decideRunStep` whether to start the final run.
+  const member = testCase('add-a-member', 'planned', '2026-11-03', { dependencies: [signIn._id] })
+  const plan = [signIn, neverPassed, member]
+  const rowOf = (id: string) => plan.find(tc => tc._id === id)
+  const decide = (input: { scriptCount: number; withScript: string[]; targeted: Set<string> | undefined; askedFor?: Set<string> }) =>
+    decideRunStep({ rowOf, askedFor: new Set(), runsTests: true, ...input })
+  const aimedAt = (pass: ReturnType<typeof planResumePass>, written: string[]) =>
+    new Set([...pass.picked, ...pass.toRetry].map(tc => tc._id).concat(written))
+  const saved = (id: string, healthStatus: string) => ({ testCaseId: id, healthStatus } as unknown as ITestScript)
+
+  it('exits when the reload brings back only a sign-in step', () => {
+    const pass = planResumePass([member], [], { maxTestCases: 1, scope: allTests, runsTests: true })
+    expect(pass.toWrite.map(tc => tc.name)).toEqual(['add-a-member'])
+    // The generator wrote nothing, so the reload reads the whole plan. The
+    // batch's test has no script; the sign-in step and an older test do.
+    const reloaded = selectResumeExecuteScripts([saved(signIn._id, 'failing'), saved(neverPassed._id, 'failing')], plan)
+    const withScript = reloaded.scripts.map(s => s.testCaseId)
+    expect(withScript).toEqual([signIn._id, neverPassed._id])
+    expect(decide({ scriptCount: withScript.length, withScript, targeted: aimedAt(pass, []) }))
+      .toEqual({ run: false, reason: 'no-test-ready' })
+  })
+
+  it('exits when the generator wrote only the sign-in step', () => {
+    const pass = planResumePass([signIn, member], [], { maxTestCases: 1, scope: allTests, runsTests: true })
+    // The step comes first in the chain; the test after it failed.
+    const written = [signIn._id]
+    expect(decide({ scriptCount: written.length, withScript: written, targeted: aimedAt(pass, written) }))
+      .toEqual({ run: false, reason: 'no-test-ready' })
+  })
+
+  it('exits when the only script is a retried sign-in step', async () => {
+    const pass = planResumePass([signIn, neverPassed], failing, { maxTestCases: 1, scope: allTests, runsTests: true })
+    expect(pass.toRetry.map(tc => tc.name)).toEqual(['login-as-workspace-admin'])
+    const script = { _id: 'sc-signin', testCaseId: signIn._id, name: 'Login as Workspace Admin', scriptCode: 'x' } as unknown as ITestScript
+    const retries = await writeResumeRetries(pass.toRetry, async () => [script], async () => ({ byName: new Map(), byKey: new Map() }))
+    // The generator failed to write "sort-results".
+    const withScript = retriesToRun(pass.toRetry, retries.testsToCheck)
+    expect(decide({ scriptCount: retries.scriptCount, withScript, targeted: aimedAt(pass, []) }))
+      .toEqual({ run: false, reason: 'no-test-ready' })
+  })
+
+  it('runs when the generator wrote the test and its sign-in step', () => {
+    const pass = planResumePass([signIn, member], [], { maxTestCases: 1, scope: allTests, runsTests: true })
+    const written = [signIn._id, member._id]
+    expect(decide({ scriptCount: written.length, withScript: written, targeted: aimedAt(pass, written) })).toEqual({ run: true })
+  })
+
+  it('runs a sign-in step that Run and Fix asked for by name', () => {
+    const scope = new Set([signIn._id])
+    const pass = planResumePass([signIn], [], { maxTestCases: 1, scope, runsTests: true })
+    expect(decide({ scriptCount: 1, withScript: [signIn._id], targeted: aimedAt(pass, [signIn._id]), askedFor: scope })).toEqual({ run: true })
+  })
+
+  it('runs the saved scripts of a Resume that skipped writing tests, which picks no batch', () => {
+    expect(decide({ scriptCount: 1, withScript: [signIn._id], targeted: undefined })).toEqual({ run: true })
+  })
+
+  it('exits with no scripts when there are none', () => {
+    expect(decide({ scriptCount: 0, withScript: [], targeted: undefined })).toEqual({ run: false, reason: 'no-scripts' })
   })
 })
