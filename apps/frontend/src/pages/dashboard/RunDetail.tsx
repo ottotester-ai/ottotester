@@ -16,7 +16,7 @@
  * silently disappear on failure.
  */
 import { useMemo, useState, type KeyboardEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -399,11 +399,9 @@ export function RunHeader({
       <div className="flex items-center gap-2 shrink-0">
         <div className="flex items-center rounded-md border bg-background">
           {prior ? (
-            <Button variant="ghost" size="sm" asChild className="rounded-r-none">
-              <Link to={wp(`/variants/${variantId}/runs/${prior.runId}`)} title="Prior run">
-                <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-                Prior
-              </Link>
+            <Button variant="ghost" size="sm" href={wp(`/variants/${variantId}/runs/${prior.runId}`)} title="Prior run" className="rounded-r-none">
+              <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+              Prior
             </Button>
           ) : (
             <Button
@@ -419,11 +417,9 @@ export function RunHeader({
           )}
           <div className="w-px h-6 bg-border" />
           {next ? (
-            <Button variant="ghost" size="sm" asChild className="rounded-l-none">
-              <Link to={wp(`/variants/${variantId}/runs/${next.runId}`)} title="Next run">
-                Next
-                <ArrowRight className="h-3.5 w-3.5 ml-1" />
-              </Link>
+            <Button variant="ghost" size="sm" href={wp(`/variants/${variantId}/runs/${next.runId}`)} title="Next run" className="rounded-l-none">
+              Next
+              <ArrowRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           ) : (
             <Button

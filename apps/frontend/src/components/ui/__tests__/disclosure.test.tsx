@@ -4,6 +4,7 @@
  * panel renders nothing; the state can be held outside.
  */
 import { useState } from 'react'
+import { Button } from '../button'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -83,7 +84,8 @@ describe('Disclosure', () => {
       return (
         <table>
           <tbody>
-            <tr><td><button ref={details.triggerRef} {...details.triggerProps}>Show</button></td></tr>
+            {/* Its props are React Aria button props, for the shared Button. */}
+            <tr><td><Button ref={details.triggerRef} {...details.triggerProps}>Show</Button></td></tr>
             <tr ref={details.panelRef} {...details.panelProps} role="row" className={SPLIT_PANEL_CLASS}>
               {open && <td>Before: 1</td>}
             </tr>

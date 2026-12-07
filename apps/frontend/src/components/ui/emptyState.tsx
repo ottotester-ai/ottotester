@@ -36,7 +36,6 @@
  * default is the card-bordered shape every existing call site already
  * uses.
  */
-import { Link } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 // Direct imports rather than the `@/components/ui` barrel — this file
 // IS re-exported by the barrel, and pulling siblings through it creates
@@ -70,9 +69,7 @@ export function EmptyState({ title, body, icon: Icon, action }: EmptyStateProps)
         <p className="text-sm text-muted-foreground mb-4 max-w-md">{body}</p>
         {action && (
           action.to ? (
-            <Button asChild>
-              <Link to={action.to}>{action.label}</Link>
-            </Button>
+            <Button href={action.to}>{action.label}</Button>
           ) : (
             <Button onClick={action.onClick}>{action.label}</Button>
           )

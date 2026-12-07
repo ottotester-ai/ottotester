@@ -32,7 +32,6 @@
  *     never shows a button the backend would 403 on click.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Settings as SettingsIcon, Trash2 } from 'lucide-react'
 import {
   Button,
@@ -197,22 +196,17 @@ function WorkspaceRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
+          {/* Land on the workspace's General tab — without an explicit
+              `?tab=`, the Settings shell defaults to Account → Profile and
+              the click lands on the wrong surface. */}
           <Button
             variant="ghost"
             size="icon-sm"
-            asChild
+            href={`/workspaces/${workspace._id}/settings?tab=workspace.general`}
             title={`Open ${workspace.name} settings`}
+            aria-label={`Open ${workspace.name} settings`}
           >
-            {/* Land on the workspace's General tab — without an
-                explicit `?tab=`, the Settings shell defaults to
-                Account → Profile and the click lands on the wrong
-                surface. */}
-            <Link
-              to={`/workspaces/${workspace._id}/settings?tab=workspace.general`}
-              aria-label={`Open ${workspace.name} settings`}
-            >
-              <SettingsIcon className="h-4 w-4" />
-            </Link>
+            <SettingsIcon className="h-4 w-4" />
           </Button>
           {canDelete && (
             <Button

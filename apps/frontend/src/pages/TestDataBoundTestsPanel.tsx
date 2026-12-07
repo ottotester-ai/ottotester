@@ -164,7 +164,8 @@ export function TestDataBoundTestsPanel({
   )
 }
 
-function BoundTestRow({
+/** Exported for tests. */
+export function BoundTestRow({
   binding,
   onOpen,
 }: {
@@ -229,10 +230,9 @@ function BoundTestRow({
         <Button
           size="sm"
           variant="ghost"
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpen()
-          }}
+          // A press stops at the button, so the row's own click doesn't
+          // also run.
+          onPress={onOpen}
           aria-label="Open this test"
         >
           <ExternalLink className="h-4 w-4" />

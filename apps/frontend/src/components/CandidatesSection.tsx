@@ -41,6 +41,7 @@ import {
   DisclosurePanel,
   DisclosureTrigger,
   SearchField,
+  chipClassName,
 } from '@/components/ui'
 import { ResizablePanels } from '@/components/ResizablePanels'
 import { ConfirmDeleteDialog } from '@/components/ConfirmDeleteDialog'
@@ -1307,8 +1308,10 @@ export function CandidatesSection({
           {sourcesPanel != null && (
             // The whole section is the Disclosure, so this toolbar chip and
             // the sources panel further down share it.
-            <Chip asChild>
-            <DisclosureTrigger title="Add, remove, or edit the documents, links and issues we suggest tests from">
+            <DisclosureTrigger
+              className={chipClassName}
+              title="Add, remove, or edit the documents, links and issues we suggest tests from"
+            >
               <span className="text-muted-foreground font-normal">Sources:</span>
               {sourcesDocLabel === null && sourcesIssueLabel === null && <span>none yet</span>}
               {/* A long file name is shortened; the issue count never is. */}
@@ -1318,7 +1321,6 @@ export function CandidatesSection({
               <span className="text-primary font-semibold">Manage</span>
               {sourcesOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
             </DisclosureTrigger>
-            </Chip>
           )}
           {coverageStat && (
             <>

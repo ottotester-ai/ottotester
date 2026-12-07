@@ -20,7 +20,7 @@
  * have hit a callback at all) but does NOT require workspace context
  * — sibling of `/onboarding` and `/account` in the route tree.
  */
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, ChevronRight } from 'lucide-react'
 
 import { Button, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui'
@@ -122,8 +122,8 @@ export function IntegrationsError() {
             redirect. From there the user can navigate to Integrations
             and retry. */}
         <div className="flex gap-2 w-full mt-2">
-          <Button asChild variant="default" className="flex-1">
-            <Link to="/account">Go to your workspace</Link>
+          <Button href="/account" variant="default" className="flex-1">
+            Go to your workspace
           </Button>
         </div>
       </div>

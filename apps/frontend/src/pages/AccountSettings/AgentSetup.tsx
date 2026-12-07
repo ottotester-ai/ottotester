@@ -164,11 +164,9 @@ function Snippet({ label, file, code, copyTitle }: { label: string; file?: strin
 function AddLink({ href, label, note }: { href: string; label: string; note: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Button asChild variant="outline" size="sm">
-        <a href={href}>
-          <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-          {label}
-        </a>
+      <Button href={href} variant="outline" size="sm">
+        <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+        {label}
       </Button>
       <span className="text-xs text-muted-foreground">{note}</span>
     </div>
