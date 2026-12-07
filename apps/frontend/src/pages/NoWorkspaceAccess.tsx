@@ -76,14 +76,14 @@ export function NoWorkspaceAccess() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => void handleRefresh()} disabled={refreshing} className="flex-1">
+          <Button onPress={() => void handleRefresh()} disabled={refreshing} className="flex-1">
             <RefreshCw
               className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
             {refreshing ? 'Checking…' : 'Refresh'}
           </Button>
-          <Button variant="outline" onClick={() => void handleSignOut()} disabled={signingOut}>
+          <Button variant="outline" onPress={() => void handleSignOut()} disabled={signingOut}>
             <LogOut className="h-4 w-4 mr-2" aria-hidden="true" />
             Sign out
           </Button>

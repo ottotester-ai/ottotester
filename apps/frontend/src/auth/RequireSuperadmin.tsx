@@ -83,7 +83,7 @@ export function RequireSuperadmin() {
         </p>
         <Button
           variant="destructive"
-          onClick={() => setSuperadminMode(true)}
+          onPress={() => setSuperadminMode(true)}
           className="gap-2"
         >
           <Shield className="h-4 w-4" />

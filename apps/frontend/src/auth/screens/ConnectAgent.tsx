@@ -196,9 +196,9 @@ export function ConnectAgent() {
           {user.name && <div className="text-sm font-medium truncate">{user.name}</div>}
           <div className="text-xs text-muted-foreground truncate">{user.email}</div>
         </div>
-        <button type="button" className="text-sm text-primary hover:underline" onClick={notYou}>
+        <Button variant="bare" type="button" className="text-sm text-primary hover:underline" onPress={notYou}>
           Not you?
-        </button>
+        </Button>
       </div>
 
       <div className="rounded-md border border-border p-3 text-sm space-y-1.5">
@@ -270,10 +270,10 @@ export function ConnectAgent() {
       )}
 
       <div className="space-y-2">
-        <Button className="w-full" onClick={() => decide(true)} disabled={!canAllow || submitting !== null}>
+        <Button className="w-full" onPress={() => decide(true)} disabled={!canAllow || submitting !== null}>
           {submitting === 'allow' ? 'Allowing…' : 'Allow'}
         </Button>
-        <Button className="w-full" variant="ghost" onClick={() => decide(false)} disabled={submitting !== null}>
+        <Button className="w-full" variant="ghost" onPress={() => decide(false)} disabled={submitting !== null}>
           {submitting === 'cancel' ? 'Canceling…' : 'Cancel'}
         </Button>
       </div>

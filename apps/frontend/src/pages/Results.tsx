@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useWorkspacePath } from '@/hooks/useWorkspacePath'
 import { ChevronRight, FileText, Pause, Play, Trash2, Calendar, Pencil } from 'lucide-react'
 import { TriggerAttribution } from '@/components/TriggerAttribution'
 import {
   Button,
   Badge,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  ToggleButton,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -104,7 +109,6 @@ function WorkspaceResults() {
   }, [finishedRunId])
 
   const wp = useWorkspacePath()
-  const navigate = useNavigate()
   const tz = useUserTimezone()
   const [tab, setTab] = useState<'completed' | 'scheduled'>('completed')
   const [variantNames, setVariantNames] = useState<Record<string, string>>({})
@@ -256,11 +260,13 @@ function WorkspaceResults() {
     }
   }
 
+  // The look these tabs had as plain buttons. An unpicked tab keeps its gray
+  // text on hover, which the shared tab's own style would darken.
   const tabClass = (t: string) =>
-    `px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`
+    `px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-muted-foreground'}`
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-3.5rem)]">
+    <Tabs defaultValue="completed" value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="flex flex-col h-[calc(100dvh-3.5rem)]">
       <div className="px-6 pt-6 pb-3 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Runs</h1>
@@ -268,14 +274,15 @@ function WorkspaceResults() {
             Review past test run results and schedules
           </p>
         </div>
-        <div className="flex gap-1 bg-muted/50 p-1 rounded-lg">
-          <button className={tabClass('completed')} onClick={() => setTab('completed')}>
+        {/* Completed or scheduled runs: two views of the page, so tabs. */}
+        <TabsList aria-label="Runs" className="flex h-auto gap-1 bg-muted/50 p-1 rounded-lg text-current">
+          <TabsTrigger value="completed" className={`shadow-none ${tabClass('completed')}`}>
             Completed{filteredRuns.length > 0 ? ` (${filteredRuns.length})` : ''}
-          </button>
-          <button className={tabClass('scheduled')} onClick={() => setTab('scheduled')}>
+          </TabsTrigger>
+          <TabsTrigger value="scheduled" className={`shadow-none ${tabClass('scheduled')}`}>
             Scheduled{filteredSchedules.length > 0 ? ` (${filteredSchedules.length})` : ''}
-          </button>
-        </div>
+          </TabsTrigger>
+        </TabsList>
       </div>
       {/* The live run and the list SHARE what is left of the viewport.
           The card used to sit above this boundary in a block that
@@ -304,7 +311,7 @@ function WorkspaceResults() {
               </p>
               <div className="flex items-center gap-2">
                 {liveRun.run.status === 'running' && (
-                  <Button variant="destructive" size="sm" onClick={() => { void liveRun.stop() }}>
+                  <Button variant="destructive" size="sm" onPress={() => { void liveRun.stop() }}>
                     Stop
                   </Button>
                 )}
@@ -317,13 +324,13 @@ function WorkspaceResults() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate(wp(`/runs/${liveRun.run!.id}/report`))}
+                    href={wp(`/runs/${liveRun.run!.id}/report`)}
                   >
                     <FileText className="h-3.5 w-3.5 mr-1" />
                     Detailed test results
                   </Button>
                 )}
-                <Button variant="ghost" size="sm" onClick={() => { setHistoryExpanded(false); liveRun.reset(); void loadData() }}>
+                <Button variant="ghost" size="sm" onPress={() => { setHistoryExpanded(false); liveRun.reset(); void loadData() }}>
                   Dismiss
                 </Button>
               </div>
@@ -348,7 +355,7 @@ function WorkspaceResults() {
         )}
 
         <div data-testid="run-list" className={collapseCompleted ? 'flex-none' : 'flex-1 min-h-[14rem]'}>
-        {tab === 'scheduled' ? (
+        <TabsContent value="scheduled" className="mt-0 h-full">
           <div className="h-full border rounded-lg overflow-auto p-4 space-y-6">
             <div className="space-y-2">
             {filteredSchedules.length === 0 ? (
@@ -376,13 +383,13 @@ function WorkspaceResults() {
                     </p>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button variant="ghost" size="icon-sm" onClick={() => { void openEditSchedule(s) }} title="Edit">
+                    <Button variant="ghost" size="icon-sm" onPress={() => { void openEditSchedule(s) }} title="Edit">
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon-sm" onClick={() => toggleSchedulePause(s._id)} title={s.status === 'active' ? 'Pause' : 'Resume'}>
+                    <Button variant="ghost" size="icon-sm" onPress={() => toggleSchedulePause(s._id)} title={s.status === 'active' ? 'Pause' : 'Resume'}>
                       {s.status === 'active' ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                     </Button>
-                    <Button variant="ghost" size="icon-sm" onClick={() => deleteSchedule(s)} title="Delete">
+                    <Button variant="ghost" size="icon-sm" onPress={() => deleteSchedule(s)} title="Delete">
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -391,14 +398,17 @@ function WorkspaceResults() {
             )}
             </div>
           </div>
-        ) : collapseCompleted ? (
+        </TabsContent>
+        <TabsContent value="completed" className="mt-0 h-full">
+        {collapseCompleted ? (
           /* A run is on the card, so the past-runs list is a strip
              that keeps the focus on the current run. Clicking it opens the
              two-pane browser without dismissing the run; Dismiss (or no run)
              expands it back on its own. */
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={() => setHistoryExpanded(true)}
+            onPress={() => setHistoryExpanded(true)}
             className="w-full flex items-center gap-2 rounded-lg border bg-card px-4 py-3 text-left hover:bg-muted/50 transition-colors"
           >
             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -406,7 +416,7 @@ function WorkspaceResults() {
               Past runs{filteredRuns.length > 0 ? ` (${filteredRuns.length})` : ''}
             </span>
             <span className="text-xs text-muted-foreground ml-1">Click to browse earlier runs</span>
-          </button>
+          </Button>
         ) : (
         <div className="h-full border rounded-lg overflow-hidden">
           <ResizablePanels
@@ -428,9 +438,12 @@ function WorkspaceResults() {
                     </p>
                   )}
                   {filteredRuns.map((run) => (
-                    <button
+                    // The run shown on the right: pressed while it's shown.
+                    <ToggleButton
                       key={run.id}
-                      onClick={() => setSelectedRunId(run.id)}
+                      pressed={selectedRunId === run.id}
+                      insetFocus
+                      onPressedChange={() => setSelectedRunId(run.id)}
                       className={`w-full p-3 text-left border-b border-border/50 transition-colors ${
                         selectedRunId === run.id ? 'bg-primary/10 border-l-2 border-l-primary' : 'hover:bg-muted/50'
                       }`}
@@ -460,7 +473,7 @@ function WorkspaceResults() {
                           buildMetadata present with repoIdentifier. Manual
                           and Option-B CI-YAML runs don't have buildMetadata. */}
                       <TriggerAttribution buildMetadata={run.buildMetadata} />
-                    </button>
+                    </ToggleButton>
                   ))}
                 </div>
               </div>
@@ -502,7 +515,7 @@ function WorkspaceResults() {
                         // available." The Playwright HTML report is
                         // the strictly-richer source that already
                         // worked end-to-end.
-                        onClick={() => navigate(wp(`/runs/${selectedRun.id}/report`))}
+                        href={wp(`/runs/${selectedRun.id}/report`)}
                       >
                         <FileText className="h-3.5 w-3.5 mr-1" />
                         Detailed test results
@@ -528,6 +541,7 @@ function WorkspaceResults() {
           />
         </div>
         )}
+        </TabsContent>
         </div>
       </div>
 
@@ -556,11 +570,11 @@ function WorkspaceResults() {
             <p className="text-sm text-muted-foreground">{confirmDialog?.message}</p>
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDialog(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => { confirmDialog?.onConfirm(); setConfirmDialog(null) }}>Delete</Button>
+            <Button variant="outline" onPress={() => setConfirmDialog(null)}>Cancel</Button>
+            <Button variant="destructive" onPress={() => { confirmDialog?.onConfirm(); setConfirmDialog(null) }}>Delete</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Tabs>
   )
 }

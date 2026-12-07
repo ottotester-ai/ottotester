@@ -42,7 +42,7 @@
  * is updated.
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   Plus,
   Lock,
@@ -122,7 +122,6 @@ type ColumnEditorState = {
 
 export default function TestDataSetEditor() {
   const { setId } = useParams<{ setId: string }>()
-  const navigate = useNavigate()
   const wp = useWorkspacePath()
   const tz = useUserTimezone()
   const toast = useToast()
@@ -192,7 +191,7 @@ export default function TestDataSetEditor() {
         <div className="border border-destructive bg-destructive/10 text-destructive rounded p-3">
           {error}
         </div>
-        <Button variant="outline" onClick={() => navigate(wp('/test-data'))} className="mt-4">
+        <Button variant="outline" href={wp('/test-data')} className="mt-4">
           <ChevronLeft className="h-4 w-4 mr-1" /> Back to catalog
         </Button>
       </div>
@@ -279,13 +278,14 @@ export default function TestDataSetEditor() {
       {/* Header */}
       <div className="px-6 py-4 border-b sticky top-0 bg-background z-20">
         <div className="flex items-center gap-3 mb-1">
-          <button
+          <Button
+            variant="bare"
             className="text-muted-foreground hover:text-foreground"
-            onClick={() => navigate(wp('/test-data'))}
+            href={wp('/test-data')}
             aria-label="Back to Test Data catalog"
           >
             <ChevronLeft className="h-5 w-5" />
-          </button>
+          </Button>
           <EditableTitle initial={set.name} onSave={handleRename} />
         </div>
         <p className="text-xs text-muted-foreground ml-7">
@@ -346,7 +346,7 @@ export default function TestDataSetEditor() {
                 variant="outline"
                 aria-label="How this test uses its data"
                 title="How this test uses its data"
-                onClick={() => navigate(wp(`/test-data/${set._id}/bindings/${encodeURIComponent(fromScriptId)}`))}
+                href={wp(`/test-data/${set._id}/bindings/${encodeURIComponent(fromScriptId)}`)}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </Button>
@@ -358,7 +358,7 @@ export default function TestDataSetEditor() {
               variant="outline"
               aria-label="Add column"
               title="Add column"
-              onClick={() => setAddColumnOpen(true)}
+              onPress={() => setAddColumnOpen(true)}
             >
               <Plus className="h-3.5 w-3.5" />
             </Button>
@@ -367,7 +367,7 @@ export default function TestDataSetEditor() {
               variant="outline"
               aria-label="Upload CSV"
               title="Upload CSV"
-              onClick={() => setCsvOpen(true)}
+              onPress={() => setCsvOpen(true)}
             >
               <Upload className="h-3.5 w-3.5" />
             </Button>
@@ -376,7 +376,7 @@ export default function TestDataSetEditor() {
               variant="outline"
               aria-label="Export CSV"
               title="Export CSV"
-              onClick={handleExport}
+              onPress={handleExport}
             >
               <Download className="h-3.5 w-3.5" />
             </Button>
@@ -386,13 +386,13 @@ export default function TestDataSetEditor() {
                 variant="outline"
                 aria-label="Update from form schema"
                 title="Update from form schema"
-                onClick={() => setFormSchemaOpen(true)}
+                onPress={() => setFormSchemaOpen(true)}
               >
                 <FileBraces className="h-3.5 w-3.5" />
               </Button>
             )}
             {consumedCount > 0 && (
-              <Button size="sm" variant="outline" onClick={handleResetConsumed}>
+              <Button size="sm" variant="outline" onPress={handleResetConsumed}>
                 <RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset used rows
               </Button>
             )}
@@ -753,14 +753,15 @@ function EditableTitle({
 
   if (!editing) {
     return (
-      <button
+      <Button
+        variant="bare"
         className="text-xl font-semibold hover:bg-muted/30 px-1 -mx-1 rounded inline-flex items-center gap-2"
-        onClick={() => setEditing(true)}
+        onPress={() => setEditing(true)}
         aria-label="Rename Test Data Set"
       >
         {initial}
         <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-      </button>
+      </Button>
     )
   }
   return (
@@ -876,33 +877,35 @@ function ColumnHeaderCell({
           {column.freshPerRun && (
             <RefreshCw className="h-3 w-3 text-emerald-600" aria-label="Gets a new value each run" />
           )}
-          <span className="font-medium">{column.name}</span>
+          {/* The header opens the column editor on a mouse click; the
+              name is the button, so the keyboard reaches it too. */}
+          <Button variant="bare" type="button" className="font-medium text-left" onPress={() => onOpen(column)}>
+            {column.name}
+          </Button>
           <span className="text-xs text-muted-foreground font-normal">{column.type}</span>
         </div>
         {field?.label && <div className="text-xs text-muted-foreground font-normal">{field.label}</div>}
         {(required || gone || column.needsReview) && (
           <div className="flex flex-wrap items-center gap-1">
             {required && (
-              // A tag, so the shared Chip, as a plain span: the header
-              // itself is what opens the column editor.
-              <Chip asChild className="px-1.5 py-0 text-[11px] font-normal hover:bg-transparent">
-                <span>Required</span>
+              // A tag, so the shared Chip with no press or link: the
+              // column's name is what opens the column editor.
+              <Chip className="px-1.5 py-0 text-[11px] font-normal hover:bg-transparent">
+                Required
               </Chip>
             )}
             {gone && <Badge variant="statusOff">Not in the form</Badge>}
             {column.needsReview && (
               // The same badge a guessed row shows in `VariationCell`.
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 className={cn(badgeVariants({ variant: 'statusWarn' }), 'w-fit hover:bg-amber-200 dark:hover:bg-amber-900')}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  void onClearReview(column.name)
-                }}
+                onPress={() => void onClearReview(column.name)}
                 title="OttoTester added this column during a run. Click to confirm its values are right and clear this flag"
               >
                 Please confirm
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -1035,9 +1038,13 @@ function MatrixTable(props: MatrixTableProps) {
               <td colSpan={spanCols} />
             </tr>
           )}
+          {/* A mouse click anywhere on the row adds one; the words are the
+              button, so the keyboard reaches it too. */}
           <tr className="bg-muted/20 hover:bg-muted/40 cursor-pointer transition-colors" onClick={onAddRow}>
             <td colSpan={spanCols} className="text-center text-muted-foreground py-2 text-xs border-t">
-              <Plus className="h-3 w-3 inline mr-1" /> Add row
+              <Button variant="bare" type="button" onPress={onAddRow}>
+                <Plus className="h-3 w-3 inline mr-1" /> Add row
+              </Button>
             </td>
           </tr>
         </tbody>
@@ -1160,25 +1167,29 @@ function MatrixRow({
         )}
       </td>
       <td className="px-2 py-1 w-10">
-        <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100">
+        {/* Shown on hover, and while one of them has keyboard focus, so Tab
+            never lands on a button nobody can see. */}
+        <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
           {row.consumed && (
-            <button
+            <Button
+              variant="bare"
               className="text-muted-foreground hover:text-emerald-700"
               aria-label={`Mark row ${rowIndex} Ready`}
               title="Mark Ready — let a single-use run take this row again"
-              onClick={() => onToggleConsumed(row.id, false)}
+              onPress={() => onToggleConsumed(row.id, false)}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           )}
-          <button
+          <Button
+            variant="bare"
             className="text-muted-foreground hover:text-destructive"
             aria-label={`Remove row ${rowIndex}`}
             title="Remove row"
-            onClick={() => onDeleteRow(row.id)}
+            onPress={() => onDeleteRow(row.id)}
           >
             <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       </td>
     </tr>
@@ -1232,24 +1243,26 @@ export function VariationCell({
           }}
         />
       ) : (
-        <button
+        <Button
+          variant="bare"
           className="text-left text-xs font-medium text-foreground hover:underline"
-          onClick={() => setEditing(true)}
+          onPress={() => setEditing(true)}
           title="Rename this variation"
         >
           {row.label || <span className="italic text-muted-foreground">unnamed</span>}
-        </button>
+        </Button>
       )}
       {row.needsReview && (
         // A status you can press to clear: the soft amber status look, kept
         // a real button so the click and its tooltip still work.
-        <button
+        <Button
+          variant="bare"
           className={cn(badgeVariants({ variant: 'statusWarn' }), 'w-fit hover:bg-amber-200 dark:hover:bg-amber-900')}
-          onClick={() => void onClearReview(row.id)}
+          onPress={() => void onClearReview(row.id)}
           title="This value was a guess — click to confirm it's right and clear this flag"
         >
           Please confirm
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -1407,28 +1420,30 @@ function SensitiveCell({
 }) {
   if (!isRevealed) {
     return (
-      <button
+      <Button
+        variant="bare"
         className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground w-full text-left"
-        onClick={onReveal}
+        onPress={onReveal}
         aria-label="Reveal sensitive value (logged to audit)"
         title="Click to reveal — the reveal is recorded in the audit log"
       >
         <span className="font-mono">{value ? '*****' : <em>empty</em>}</span>
         <Eye className="h-3.5 w-3.5 ml-auto opacity-60" />
-      </button>
+      </Button>
     )
   }
   return (
     <div className="flex items-center gap-1">
       <CellEditor type="string" value={value} onSave={onSave} />
-      <button
+      <Button
+        variant="bare"
         className="text-muted-foreground hover:text-foreground"
-        onClick={onHide}
+        onPress={onHide}
         aria-label="Hide value"
         title="Hide value"
       >
         <EyeOff className="h-3.5 w-3.5" />
-      </button>
+      </Button>
     </div>
   )
 }
@@ -1467,12 +1482,13 @@ function FileCellSlot({
         }}
       />
       {file && (
-        <button
+        <Button
+          variant="bare"
           className="text-xs text-muted-foreground hover:text-destructive mt-1 flex items-center gap-1"
-          onClick={() => onClear(rowId, columnName)}
+          onPress={() => onClear(rowId, columnName)}
         >
           <X className="h-3 w-3" /> Clear ({humanizeBytes(file.size)})
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -1561,7 +1577,7 @@ function FreshPerRunControl({
             size="sm"
             variant="outline"
             className="h-7 gap-1.5 border-emerald-300 text-emerald-800"
-            onClick={roll}
+            onPress={roll}
             disabled={loading}
           >
             <RefreshCw className={'h-3.5 w-3.5' + (loading ? ' animate-spin' : '')} /> See a sample
@@ -1713,8 +1729,8 @@ export function AddColumnModal({
           />
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
-          <Button onClick={submit} disabled={!canSubmit}>
+          <Button variant="outline" onPress={onClose} disabled={submitting}>Cancel</Button>
+          <Button onPress={submit} disabled={!canSubmit}>
             {submitting ? 'Adding…' : 'Add column'}
           </Button>
         </DialogFooter>
@@ -1834,14 +1850,14 @@ function ColumnEditorModal({
           <Button
             variant="outline"
             className="mr-auto text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground"
-            onClick={() => onDelete(column.name)}
+            onPress={() => onDelete(column.name)}
           >
             <Trash2 className="h-4 w-4 mr-1" /> Delete column
           </Button>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onPress={onClose}>Cancel</Button>
           <Button
             disabled={name.startsWith('$') || !name.trim()}
-            onClick={async () => {
+            onPress={async () => {
               const oldName = column.name
               const newName = name.trim()
               if (newName !== oldName) await onRename(oldName, newName)
@@ -2066,9 +2082,9 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
               <div className="text-sm flex items-center gap-2">
                 <strong>{filename}</strong>
                 <span className="text-muted-foreground">{rows.length} row{rows.length === 1 ? '' : 's'}</span>
-                <button className="text-xs text-muted-foreground hover:underline ml-auto" onClick={() => { readCount.current++; setFilename(null); setRows([]); setHeaders([]) }}>
+                <Button variant="bare" className="text-xs text-muted-foreground hover:underline ml-auto" onPress={() => { readCount.current++; setFilename(null); setRows([]); setHeaders([]) }}>
                   Replace
-                </button>
+                </Button>
               </div>
             )}
             {parseError && (
@@ -2134,9 +2150,9 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
           </p>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
+          <Button variant="outline" onPress={onClose} disabled={submitting}>Cancel</Button>
           <Button
-            onClick={handleUpload}
+            onPress={handleUpload}
             disabled={rows.length === 0 || submitting || (mode === 'merge' && !keyColumn)}
           >
             {submitting ? 'Uploading…' : 'Upload'}

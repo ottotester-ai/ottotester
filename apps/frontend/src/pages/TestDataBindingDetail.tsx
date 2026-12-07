@@ -185,7 +185,7 @@ export default function TestDataBindingDetail() {
   if (error || !set) {
     return (
       <div className="p-8 max-w-3xl mx-auto">
-        <Button variant="ghost" onClick={() => navigate(wp(`/test-data/${setId}`))} className="mb-4">
+        <Button variant="ghost" href={wp(`/test-data/${setId}`)} className="mb-4">
           <ChevronLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <div className="border border-destructive bg-destructive/10 text-destructive rounded p-3">
@@ -201,9 +201,9 @@ export default function TestDataBindingDetail() {
     <div className="p-8 max-w-3xl mx-auto">
       {/* Breadcrumb */}
       <nav className="text-xs text-muted-foreground mb-3 flex items-center gap-1.5">
-        <button className="hover:text-foreground" onClick={() => navigate(wp('/tests'))}>
+        <Button variant="bare" className="hover:text-foreground" href={wp('/tests')}>
           Tests
-        </button>
+        </Button>
         <span>›</span>
         <span className="truncate max-w-[280px]">{scriptName || 'This test'}</span>
         <span>›</span>
@@ -239,9 +239,9 @@ export default function TestDataBindingDetail() {
             {binding && (
               <>
                 {' · '}
-                <button onClick={handleStopUsing} className="text-primary hover:underline">
+                <Button variant="bare" type="button" onPress={handleStopUsing} className="text-primary hover:underline">
                   Stop using this Set
-                </button>
+                </Button>
               </>
             )}
           </p>

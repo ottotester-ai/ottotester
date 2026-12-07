@@ -51,6 +51,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { Button } from '@/components/ui'
 
 export type ToastVariant = 'error' | 'success' | 'info'
 export type ToastKind = 'transient' | 'sticky'
@@ -246,25 +247,27 @@ function ToastCard({
         {actions.length > 0 && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             {actions.map((action, i) => (
-              <button
+              <Button
+                variant="bare"
                 key={`${action.label}-${i}`}
                 type="button"
-                onClick={() => runAction(action)}
+                onPress={() => runAction(action)}
                 className="text-primary underline-offset-2 hover:underline"
               >
                 {action.label}
-              </button>
+              </Button>
             ))}
           </div>
         )}
-        <button
+        <Button
+          variant="bare"
           type="button"
-          onClick={onDismiss}
+          onPress={onDismiss}
           aria-label="Dismiss notification"
           className="absolute right-2 top-2 text-muted-foreground transition-colors hover:text-foreground"
         >
           ✕
-        </button>
+        </Button>
       </div>
       {copyOpen && toast.rawDetails && (
         <CopyDetailsDialog
@@ -321,6 +324,8 @@ function CopyDetailsDialog({
     >
       <div
         className="w-full max-w-lg rounded-md border bg-card p-4 text-card-foreground shadow-xl"
+        // Keeps a click inside the card (on the text box, say) from
+        // reaching the backdrop, which closes the dialog.
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="text-sm font-semibold">Error details</h3>
@@ -333,20 +338,22 @@ function CopyDetailsDialog({
           className="mt-2 h-32 w-full resize-none rounded border bg-background p-2 font-mono text-xs"
         />
         <div className="mt-3 flex justify-end gap-2">
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={onClose}
+            onPress={onClose}
             className="rounded border px-3 py-1 text-xs hover:bg-muted"
           >
             Close
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
             type="button"
-            onClick={doCopy}
+            onPress={() => void doCopy()}
             className="rounded bg-primary px-3 py-1 text-xs text-primary-foreground hover:opacity-90"
           >
             {copied ? 'Copied' : 'Copy'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

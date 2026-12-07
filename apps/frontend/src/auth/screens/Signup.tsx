@@ -195,7 +195,7 @@ export function Signup() {
       {publicSettings.status === 'error' && (
         <div role="alert" className="space-y-2 text-sm text-destructive">
           <p>We couldn't load this sign-up page. Check your connection and try again.</p>
-          <Button type="button" variant="outline" size="sm" onClick={publicSettings.retry}>
+          <Button type="button" variant="outline" size="sm" onPress={publicSettings.retry}>
             Try again
           </Button>
         </div>
@@ -461,7 +461,7 @@ function ResendableInboxCard({
           <Button
             type="button"
             variant="outline"
-            onClick={handleResend}
+            onPress={handleResend}
             disabled={buttonDisabled}
             aria-disabled={buttonDisabled}
             className="w-full border-primary/40 text-primary hover:bg-primary/5 hover:text-primary"

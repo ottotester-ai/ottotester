@@ -240,7 +240,7 @@ export default function TestDataSetsCatalog() {
           {canImport && selectedVariant && (
             // Shown exactly when "Import from another variant" is: both
             // bring Test Data in, and both need Test Data permission.
-            <Button variant="outline" onClick={() => setFormSchemaOpen(true)}>
+            <Button variant="outline" onPress={() => setFormSchemaOpen(true)}>
               <FileBraces className="h-4 w-4 mr-1" /> Import form schema
             </Button>
           )}
@@ -261,7 +261,7 @@ export default function TestDataSetsCatalog() {
                 aria-disabled={variants.length < 2 ? true : undefined}
                 // Looks like a disabled Button: faded, and no hover highlight.
                 className={variants.length < 2 ? 'opacity-50 hover:bg-background hover:text-foreground' : undefined}
-                onClick={() => {
+                onPress={() => {
                   if (variants.length >= 2) setImportOpen(true)
                 }}
               >
@@ -269,7 +269,7 @@ export default function TestDataSetsCatalog() {
               </Button>
             </Tooltip>
           )}
-          <Button onClick={() => setNewOpen(true)}>
+          <Button onPress={() => setNewOpen(true)}>
             <Plus className="h-4 w-4 mr-1" /> New Set
           </Button>
         </div>
@@ -349,8 +349,9 @@ export default function TestDataSetsCatalog() {
                   set={s}
                   copiedFrom={s.copiedFromVariantId ? (variantName.get(s.copiedFromVariantId) ?? 'another variant') : undefined}
                   refusedFrom={s.refusedRowsOf ? setById.get(s.refusedRowsOf) : undefined}
+                  href={wp(`/test-data/${s._id}`)}
+                  usedByHref={wp(`/test-data/${s._id}?tab=used-by`)}
                   onOpen={() => navigate(wp(`/test-data/${s._id}`))}
-                  onOpenUsedBy={() => navigate(wp(`/test-data/${s._id}?tab=used-by`))}
                   onDelete={() => handleDelete(s)}
                 />
               ))}
@@ -384,10 +385,10 @@ export default function TestDataSetsCatalog() {
             />
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setNewOpen(false); setNewName('') }} disabled={creating}>
+            <Button variant="outline" onPress={() => { setNewOpen(false); setNewName('') }} disabled={creating}>
               Cancel
             </Button>
-            <Button onClick={handleCreate} disabled={!newName.trim() || creating}>
+            <Button onPress={handleCreate} disabled={!newName.trim() || creating}>
               {creating ? 'Creating…' : 'Create'}
             </Button>
           </DialogFooter>
@@ -571,10 +572,10 @@ function ImportTestDataDialog({
           {error && <p className="text-sm text-destructive mt-3">{error}</p>}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={importing}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={importing}>
             Cancel
           </Button>
-          <Button onClick={() => void handleImport()} disabled={!ready}>
+          <Button onPress={() => void handleImport()} disabled={!ready}>
             {importing ? 'Importing…' : 'Import'}
           </Button>
         </DialogFooter>
@@ -596,8 +597,9 @@ function CatalogRow({
   set,
   copiedFrom,
   refusedFrom,
+  href,
+  usedByHref,
   onOpen,
-  onOpenUsedBy,
   onDelete,
 }: {
   set: TestDataSetSummary
@@ -606,8 +608,11 @@ function CatalogRow({
   /** On a Set of rows a form should refuse: the Set it was made from,
    * when it is in the list. */
   refusedFrom?: TestDataSetSummary
+  /** The Set's page: its name links there. */
+  href: string
+  /** The Set's "Tests using this Set" tab. */
+  usedByHref: string
   onOpen: () => void
-  onOpenUsedBy: () => void
   onDelete: () => void
 }) {
   const tz = useUserTimezone()
@@ -628,24 +633,23 @@ function CatalogRow({
   ].filter((part): part is string => part !== null)
 
   return (
+    // A row can't be a link, so the Set's name is the link: Tab reaches
+    // it and Enter opens the Set. A mouse click anywhere else on the row
+    // still opens it too, through the row's own onClick. Same shape
+    // SystemFixtures uses.
     <tr
-      className="border-t cursor-pointer hover:bg-muted/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="border-t cursor-pointer hover:bg-muted/30 transition-colors"
       onClick={onOpen}
-      // Native <tr> isn't keyboard-operable — without tabIndex +
-      // role + onKeyDown, a keyboard or screen-reader user can't
-      // trigger the row drill-down. Same shape SystemFixtures uses.
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onOpen()
-        }
-      }}
-      tabIndex={0}
-      role="link"
-      aria-label={`Open Set ${set.name}`}
     >
       <td className="px-3 py-3">
-        <div className="font-medium">{set.name}</div>
+        <Button
+          variant="bare"
+          href={href}
+          aria-label={`Open Set ${set.name}`}
+          className="block font-medium"
+        >
+          {set.name}
+        </Button>
         <div className="text-xs text-muted-foreground mt-0.5">
           {/* A Set of rows to refuse says what it is and where it came
               from instead. Its own time is in Last modified. */}
@@ -658,14 +662,12 @@ function CatalogRow({
       </td>
       <td className="px-3 py-3 text-muted-foreground">
         <div className="flex items-center gap-1 flex-wrap">
-          {/* Column names are tags, so the shared Chip, as a plain span:
-              the row itself is the link. */}
+          {/* Column names are tags, so the shared Chip with no press or
+              link: the Set's name is the link. */}
           {visibleCols.map((c) => (
-            <Chip key={c.name} asChild className="gap-1 py-0.5 font-normal hover:bg-transparent">
-              <span>
-                {c.sensitive && <Lock className="h-3 w-3 text-amber-600" />}
-                {c.name}
-              </span>
+            <Chip key={c.name} className="gap-1 py-0.5 font-normal hover:bg-transparent">
+              {c.sensitive && <Lock className="h-3 w-3 text-amber-600" />}
+              {c.name}
             </Chip>
           ))}
           {overflow > 0 && (
@@ -685,17 +687,15 @@ function CatalogRow({
         {set.usedByCount === 0 ? (
           <span className="text-muted-foreground tabular-nums">—</span>
         ) : (
-          <button
+          <Button
+            variant="bare"
+            href={usedByHref}
             className="inline-flex items-center gap-1 text-xs hover:underline text-foreground tabular-nums"
-            onClick={(e) => {
-              e.stopPropagation()
-              onOpenUsedBy()
-            }}
             title={`See the ${set.usedByCount} test${set.usedByCount === 1 ? '' : 's'} using this Set`}
           >
             <Link2 className="h-3 w-3 text-muted-foreground" />
             {set.usedByCount.toLocaleString()}
-          </button>
+          </Button>
         )}
       </td>
       <td className="px-3 py-3 text-muted-foreground text-xs">
@@ -709,16 +709,15 @@ function CatalogRow({
         )}
       </td>
       <td className="px-3 py-3 w-12">
-        <button
+        <Button
+          variant="bare"
+          type="button"
           aria-label={`Delete ${set.name}`}
           className="text-muted-foreground hover:text-destructive p-1"
-          onClick={(e) => {
-            e.stopPropagation()
-            onDelete()
-          }}
+          onPress={onDelete}
         >
           <Trash2 className="h-4 w-4" />
-        </button>
+        </Button>
       </td>
     </tr>
   )

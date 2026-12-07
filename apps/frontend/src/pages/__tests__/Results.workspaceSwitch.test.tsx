@@ -146,13 +146,17 @@ function switchTo(rerender: (ui: ReactElement) => void, ws: { ctx: Ctx }) {
   rerender(page())
 }
 
-const completedTab = () => screen.getByRole('button', { name: /^Completed/ })
+const completedTab = () => screen.getByRole('tab', { name: /^Completed/ })
 
 describe('Runs page after a workspace switch', () => {
   it('lists none of the old workspace\'s runs after switching to an empty one on the page', async () => {
     const { rerender } = render(page())
     expect(await screen.findByText('Checkout A')).toBeInTheDocument()
     expect(completedTab()).toHaveTextContent('Completed (2)')
+    // A run in the list is a toggle: pressed while it's the one shown.
+    const run = screen.getByText('Checkout A').closest('[aria-pressed]')!
+    fireEvent.click(run)
+    expect(run).toHaveAttribute('aria-pressed', 'true')
 
     switchTo(rerender, B)
 
@@ -197,11 +201,16 @@ describe('Runs page after a workspace switch', () => {
 
   it('shows only the current workspace\'s schedules on the Scheduled tab', async () => {
     const { rerender } = render(page())
-    fireEvent.click(await screen.findByRole('button', { name: /^Scheduled/ }))
+    // Completed and Scheduled are tabs, each with its own panel.
+    expect(screen.getByRole('tablist', { name: 'Runs' })).toBeInTheDocument()
+    expect(completedTab()).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(await screen.findByRole('tab', { name: /^Scheduled/ }))
+    expect(screen.getByRole('tab', { name: /^Scheduled/ })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('Nightly A')).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Nightly A')
 
     switchTo(rerender, C)
-    fireEvent.click(await screen.findByRole('button', { name: /^Scheduled/ }))
+    fireEvent.click(await screen.findByRole('tab', { name: /^Scheduled/ }))
 
     expect(await screen.findByText('Weekly C')).toBeInTheDocument()
     expect(screen.queryByText('Nightly A')).not.toBeInTheDocument()

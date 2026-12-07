@@ -95,7 +95,7 @@ export function Recover() {
           <Card>
             <CardContent className="p-6 space-y-2">
               <p className="text-sm text-destructive">{loadError}</p>
-              <Button variant="outline" onClick={load}>Retry</Button>
+              <Button variant="outline" onPress={load}>Retry</Button>
             </CardContent>
           </Card>
         )}
@@ -216,7 +216,7 @@ function RecoverRow({
           {subtitle} · deleted {formatDate(deletedAt, tz)} · {remaining}
         </div>
       </div>
-      <Button variant="outline" size="sm" onClick={onRecover}>Recover</Button>
+      <Button variant="outline" size="sm" onPress={onRecover}>Recover</Button>
     </li>
   )
 }

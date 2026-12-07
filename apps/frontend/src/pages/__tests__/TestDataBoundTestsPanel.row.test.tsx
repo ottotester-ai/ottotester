@@ -1,13 +1,19 @@
 /**
- * A bound test's row opens it on a click, and so does the Open button in
- * it. The button's press stays with the button, so it opens the test once,
- * not once for the button and again for the row.
+ * A bound test's row: its name is the link to the binding page, so Tab
+ * and Enter reach it, and a mouse click anywhere else in the row opens
+ * it too. The Open button does the same. Each opens the page once, not
+ * once for the link or button and again for the row.
  */
-import { render, screen } from '@testing-library/react'
+import { useEffect } from 'react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi } from 'vitest'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { describe, it, expect } from 'vitest'
 
 import { BoundTestRow } from '../TestDataBoundTestsPanel'
+
+const LIST = '/test-data/set-1'
+const HREF = '/test-data/set-1/bindings/s-1'
 
 const binding = {
   _id: 'b-1',
@@ -19,30 +25,70 @@ const binding = {
   updatedAt: '2026-12-01T00:00:00.000Z',
 } as never
 
-function renderRow(onOpen: () => void) {
-  render(
+/** Steps back one entry in the history, as the browser's Back does. */
+let goBack: () => void = () => {}
+
+/** Records each move to a new page, and opens the row as the panel does. */
+function Harness({ log }: { log: string[] }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  goBack = () => navigate(-1)
+  useEffect(() => {
+    log.push(location.pathname)
+  }, [location.key, location.pathname, log])
+  return (
     <table>
       <tbody>
-        <BoundTestRow binding={binding} onOpen={onOpen} />
+        <BoundTestRow binding={binding} href={HREF} onOpen={() => navigate(HREF)} />
       </tbody>
-    </table>,
+    </table>
   )
 }
 
+function renderRow() {
+  const log: string[] = []
+  render(
+    <MemoryRouter initialEntries={[LIST]}>
+      <Harness log={log} />
+    </MemoryRouter>,
+  )
+  return log
+}
+
 describe('BoundTestRow', () => {
-  it('opens the test once when its Open button is pressed', async () => {
-    const user = userEvent.setup()
-    const onOpen = vi.fn()
-    renderRow(onOpen)
-    await user.click(screen.getByRole('button', { name: 'Open this test' }))
-    expect(onOpen).toHaveBeenCalledTimes(1)
+  it("makes the test's name a link to its binding page, and the row no tab stop", () => {
+    renderRow()
+    const link = screen.getByRole('link', { name: 'Open Search patents' })
+    expect(link).toHaveAttribute('href', HREF)
+    const row = link.closest('tr')
+    expect(row).not.toHaveAttribute('role')
+    expect(row).not.toHaveAttribute('tabindex')
   })
 
-  it('opens the test on a click anywhere else in the row', async () => {
+  it('opens the binding page once when the name link is pressed', async () => {
     const user = userEvent.setup()
-    const onOpen = vi.fn()
-    renderRow(onOpen)
-    await user.click(screen.getByText('Search patents'))
-    expect(onOpen).toHaveBeenCalledTimes(1)
+    const log = renderRow()
+    await user.click(screen.getByRole('link', { name: 'Open Search patents' }))
+    expect(log).toEqual([LIST, HREF])
+    // One Back must land on the list: a second history entry from the
+    // row's own click would leave it on the binding page.
+    act(() => goBack())
+    expect(log.at(-1)).toBe(LIST)
+  })
+
+  it('opens the binding page once when its Open button is pressed', async () => {
+    const user = userEvent.setup()
+    const log = renderRow()
+    await user.click(screen.getByRole('link', { name: 'Open this test' }))
+    expect(log).toEqual([LIST, HREF])
+    act(() => goBack())
+    expect(log.at(-1)).toBe(LIST)
+  })
+
+  it('opens the binding page on a click anywhere else in the row', async () => {
+    const user = userEvent.setup()
+    const log = renderRow()
+    await user.click(screen.getByText('Reusable'))
+    expect(log).toEqual([LIST, HREF])
   })
 })

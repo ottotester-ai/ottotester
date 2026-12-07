@@ -125,8 +125,9 @@ export default function RunReport() {
   //       useTheme.ts applies — so the report visually matches the
   //       surrounding chrome.
   //
-  //   (2) Hide the report's settings gear. PW renders it as
-  //       `<div role="button" class="subnav-item" title="Settings">`;
+  //   (2) Hide the report's settings gear. PW renders it as a div
+  //       with the button role, the `subnav-item` class and the title
+  //       "Settings";
   //       since the parent app drives the theme now, the gear is
   //       redundant and visually inconsistent with our chrome.
   //
@@ -226,7 +227,7 @@ export default function RunReport() {
             affordance. Acceptable trade-off given discovery runs
             are rarely navigated to from this page. */}
         <div className="mt-3 flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
+          <Button variant="ghost" size="sm" onPress={() => navigate(-1)}>
             <ArrowLeft className="h-3.5 w-3.5 mr-1" />
             Back
           </Button>

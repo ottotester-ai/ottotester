@@ -589,7 +589,7 @@ export function AppIssueSourceCard({
           // not be read, with none to pick.
           <div className="space-y-3">
             {noConnections}
-            <Button size="sm" variant="ghost" onClick={cancelEditing}>Cancel</Button>
+            <Button size="sm" variant="ghost" onPress={cancelEditing}>Cancel</Button>
           </div>
         ) : (
         <div className="space-y-4">
@@ -766,11 +766,11 @@ export function AppIssueSourceCard({
           {discoveryError && <p className="text-xs text-amber-700 dark:text-amber-300">Couldn’t reach the tracker: {discoveryError}</p>}
 
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={() => void handleSave()} disabled={!canSave}>
+            <Button size="sm" onPress={() => void handleSave()} disabled={!canSave}>
               {saving ? 'Saving…' : binding ? 'Save changes' : 'Save'}
             </Button>
             {binding && (
-              <Button size="sm" variant="ghost" onClick={cancelEditing} disabled={saving}>Cancel</Button>
+              <Button size="sm" variant="ghost" onPress={cancelEditing} disabled={saving}>Cancel</Button>
             )}
           </div>
         </div>
@@ -895,14 +895,15 @@ function LabelMapping({
               {name}
             </span>
             <ClassPicker ariaLabel={`How ${name} is sorted`} value={classification[id]!} onChange={(c) => set(id, c)} withIgnore={false} />
-            <button
+            <Button
+              variant="bare"
               type="button"
-              onClick={() => set(id, 'ignore')}
+              onPress={() => set(id, 'ignore')}
               aria-label={`Remove ${name}`}
               className="text-muted-foreground hover:text-foreground"
             >
               ×
-            </button>
+            </Button>
             {!label && (
               <span className="basis-full text-[11px] text-amber-700 dark:text-amber-400">
                 Not found in {whichSelected(selectedProjectNames.length, words.project)}. It was renamed or deleted on {trackerName}.
@@ -960,7 +961,7 @@ function FieldPicker({
           <span key={id} className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-xs">
             {labelFor(id)}
             {notSeen(id) && <span className="text-[11px] text-amber-700 dark:text-amber-400">· not seen in recent issues</span>}
-            <button type="button" onClick={() => onChange(selected.filter((s) => s !== id))} aria-label={`Remove ${labelFor(id)}`} className="text-muted-foreground hover:text-foreground">×</button>
+            <Button variant="bare" type="button" onPress={() => onChange(selected.filter((s) => s !== id))} aria-label={`Remove ${labelFor(id)}`} className="text-muted-foreground hover:text-foreground">×</Button>
           </span>
         ))}
       </div>
@@ -1069,8 +1070,8 @@ export function BoundSummary({
       )}
       {onEdit && onUnbind && (
         <div className="flex items-center gap-2 pt-1">
-          <Button size="sm" variant="outline" onClick={onEdit}>Edit</Button>
-          <Button size="sm" variant="ghost" onClick={onUnbind} disabled={unbinding} className="text-destructive hover:bg-destructive/10">
+          <Button size="sm" variant="outline" onPress={onEdit}>Edit</Button>
+          <Button size="sm" variant="ghost" onPress={onUnbind} disabled={unbinding} className="text-destructive hover:bg-destructive/10">
             {unbinding ? 'Removing…' : 'Remove'}
           </Button>
         </div>
@@ -1551,7 +1552,7 @@ export function IssueSourceBrowser({
       <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Issues in this app</h4>
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => void handleImport()} disabled={importing || selected.size === 0}>
+          <Button size="sm" onPress={() => void handleImport()} disabled={importing || selected.size === 0}>
             {importing ? 'Starting…' : `Import selected${selected.size > 0 ? ` (${selected.size})` : ''}`}
           </Button>
           <Select
@@ -1564,7 +1565,7 @@ export function IssueSourceBrowser({
             ]}
             className="h-7 w-auto px-2 text-xs shadow-none"
           />
-          <button type="button" onClick={() => void load(true)} aria-label="Refresh" className="text-muted-foreground hover:text-foreground"><RefreshCw className="h-3.5 w-3.5" /></button>
+          <Button variant="bare" type="button" onPress={() => void load(true)} aria-label="Refresh" className="text-muted-foreground hover:text-foreground"><RefreshCw className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
 
@@ -1607,9 +1608,9 @@ export function IssueSourceBrowser({
               <> {hiddenPicks.length} {hiddenPicks.length === 1 ? 'isn’t' : 'aren’t'} {search && !quickFiltered ? 'in this search' : 'shown'}: {hiddenNames}.</>
             )}
           </span>
-          <button type="button" onClick={() => setSelected(new Map())} className="font-medium text-primary hover:underline">
+          <Button variant="bare" type="button" onPress={() => setSelected(new Map())} className="font-medium text-primary hover:underline">
             Clear
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1686,7 +1687,7 @@ export function IssueSourceBrowser({
       <div className="mt-2 flex items-center gap-3">
         {loading && <span className="text-xs text-muted-foreground inline-flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Loading…</span>}
         {cursor && !loading && (
-          <Button size="sm" variant="outline" onClick={() => void load(false)}>Load more</Button>
+          <Button size="sm" variant="outline" onPress={() => void load(false)}>Load more</Button>
         )}
         {(search || quickFiltered) && !cursor && !loading && issues.length > 0 && (
           <span className="text-xs text-muted-foreground">That’s every match.</span>

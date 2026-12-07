@@ -63,10 +63,10 @@ export function AccountDeletionPending({ recoverableUntil }: { recoverableUntil?
             </p>
           )}
           <div className="space-y-2">
-            <Button className="w-full" onClick={handleRestore} disabled={busy}>
+            <Button className="w-full" onPress={handleRestore} disabled={busy}>
               {busy ? 'Restoring…' : 'Restore my account'}
             </Button>
-            <Button variant="ghost" className="w-full" onClick={handleLogout} disabled={busy}>
+            <Button variant="ghost" className="w-full" onPress={handleLogout} disabled={busy}>
               Log out — keep it scheduled
             </Button>
           </div>

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { ConfirmProvider } from '@/hooks/useConfirm'
 import { ToastProvider } from '@/hooks/useToast'
+import { Button } from '@/components/ui'
 // Frontend error reporter. App code
 // imports from `@/lib/errorReporter` — never from `@sentry/*`
 // directly. The adapter's master toggle
@@ -69,9 +70,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <pre style={{ background: '#f5f5f5', padding: 12, fontSize: 12, overflow: 'auto', borderRadius: 6 }}>
             {error instanceof Error ? error.message : String(error)}
           </pre>
-          <button onClick={resetError} style={{ marginTop: 12, padding: '8px 16px' }}>
+          <Button variant="bare" type="button" onPress={() => resetError()} style={{ marginTop: 12, padding: '8px 16px' }}>
             Reload
-          </button>
+          </Button>
         </div>
       )}
     >

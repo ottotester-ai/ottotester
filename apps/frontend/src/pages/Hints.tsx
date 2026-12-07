@@ -4,6 +4,7 @@ import { useQueryParamState } from '@/hooks/useQueryParamState'
 import { Plus, Trash2, Pencil, RotateCcw, BookOpen, Info } from 'lucide-react'
 import {
   Button,
+  ToggleButton,
   EmptyState,
   Badge,
   Chip,
@@ -305,14 +306,14 @@ export default function HintsPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={openAddDialog}>
+          <Button variant="outline" size="sm" onPress={openAddDialog}>
             <Plus className="h-3 w-3 mr-1" /> Add entry
           </Button>
           <Button
             variant="outline"
             size="sm"
             className="text-destructive"
-            onClick={() => setConfirmingDeleteAll(true)}
+            onPress={() => setConfirmingDeleteAll(true)}
             disabled={hints.length === 0}
           >
             <Trash2 className="h-3 w-3 mr-1" /> Delete Agent Memory
@@ -383,26 +384,29 @@ export default function HintsPage() {
                   </p>
                 ) : (
                   filtered.map(hint => (
-                    <button
+                    // The entry shown on the right: pressed while it's shown.
+                    <ToggleButton
                       key={hint.id}
-                      onClick={() => setSelectedId(hint.id)}
+                      pressed={selectedId === hint.id}
+                      insetFocus
+                      onPressedChange={() => setSelectedId(hint.id)}
                       className={`w-full p-3 text-left border-b border-border/50 transition-colors ${
                         selectedId === hint.id ? 'bg-primary/10 border-l-2 border-l-primary' : 'hover:bg-muted/50'
                       } ${!hint.active ? 'opacity-50' : ''}`}
                     >
                       <div className="flex items-center gap-2">
                         <span className={`w-2 h-2 rounded-full shrink-0 ${healthDot(hint)}`} />
-                        <Chip asChild className={`text-[10px] px-1.5 py-0 shrink-0 ${CATEGORY_BADGE[hint.category] || ''} hover:bg-transparent`}>
-                          <span>{hint.category}</span>
+                        <Chip className={`text-[10px] px-1.5 py-0 shrink-0 ${CATEGORY_BADGE[hint.category] || ''} hover:bg-transparent`}>
+                          {hint.category}
                         </Chip>
                         {injectedIds.has(hint.id) && (
-                          <Chip asChild className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent"><span>inj</span></Chip>
+                          <Chip className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent">inj</Chip>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">
                         {hint.pattern || hint.selector || 'No pattern'}
                       </p>
-                    </button>
+                    </ToggleButton>
                   ))
                 )}
               </div>
@@ -430,30 +434,30 @@ export default function HintsPage() {
                 {/* Header */}
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2">
-                    <Chip asChild className={`${CATEGORY_BADGE[selected.category] || ''} hover:bg-transparent`}><span>{selected.category}</span></Chip>
-                    <Chip asChild className="hover:bg-transparent"><span>{selected.source}</span></Chip>
+                    <Chip className={`${CATEGORY_BADGE[selected.category] || ''} hover:bg-transparent`}>{selected.category}</Chip>
+                    <Chip className="hover:bg-transparent">{selected.source}</Chip>
                     <Badge variant={selected.active ? 'statusOk' : 'statusOff'}>
                       {selected.active ? 'active' : 'inactive'}
                     </Badge>
                     {injectedIds.has(selected.id) && (
-                      <Chip asChild className="hover:bg-transparent"><span>injected</span></Chip>
+                      <Chip className="hover:bg-transparent">injected</Chip>
                     )}
                   </div>
                   <div className="flex gap-1">
                     {!selected.active && (
-                      <Button variant="ghost" size="icon-sm" title="Reactivate" onClick={() => reactivateHint(selected.id)}>
+                      <Button variant="ghost" size="icon-sm" title="Reactivate" onPress={() => reactivateHint(selected.id)}>
                         <RotateCcw className="h-3.5 w-3.5 text-green-500" />
                       </Button>
                     )}
-                    <Button variant="ghost" size="icon-sm" title="Edit" onClick={() => openEditDialog(selected)}>
+                    <Button variant="ghost" size="icon-sm" title="Edit" onPress={() => openEditDialog(selected)}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                     {selected.active ? (
-                      <Button variant="ghost" size="icon-sm" title="Deactivate" onClick={() => void deactivateHint(selected.id)}>
+                      <Button variant="ghost" size="icon-sm" title="Deactivate" onPress={() => void deactivateHint(selected.id)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     ) : (
-                      <Button variant="ghost" size="icon-sm" title="Delete permanently" onClick={() => void deleteHint(selected.id)}>
+                      <Button variant="ghost" size="icon-sm" title="Delete permanently" onPress={() => void deleteHint(selected.id)}>
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
                     )}
@@ -702,9 +706,9 @@ export default function HintsPage() {
             />
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saveAction.isRunning}>Cancel</Button>
+            <Button variant="outline" onPress={() => setIsDialogOpen(false)} disabled={saveAction.isRunning}>Cancel</Button>
             <Button
-              onClick={saveAction.trigger}
+              onPress={saveAction.trigger}
               disabled={(!formPattern && !formSelector) || saveAction.isRunning}
             >
               {saveAction.isRunning ? 'Saving…' : 'Save'}

@@ -136,11 +136,11 @@ export default function Preferences() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={resetSettings}>
+          <Button variant="outline" onPress={resetSettings}>
             <RotateCcw className="h-4 w-4 mr-2" />
             Reset
           </Button>
-          <Button onClick={saveSettings} disabled={!hasChanges}>
+          <Button onPress={saveSettings} disabled={!hasChanges}>
             <Save className="h-4 w-4 mr-2" />
             Save
           </Button>
@@ -192,7 +192,7 @@ export default function Preferences() {
               />
               <Button
                 variant="outline"
-                onClick={testApiKey}
+                onPress={testApiKey}
                 disabled={!settings.openai.apiKey || apiKeyStatus === 'testing'}
               >
                 {apiKeyStatus === 'testing' ? 'Testing...' : 'Test'}

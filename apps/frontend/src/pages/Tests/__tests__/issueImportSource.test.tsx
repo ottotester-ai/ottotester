@@ -499,6 +499,12 @@ describe("Sources panel — the app's issue settings above the list", () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select SRCH-1' }))
     await chooseOption(screen.getByLabelText('Filter by project'), 'SRCH')
     await settle()
+    // The closed list hands focus back to its button a frame later. A
+    // drawer opened before then has that late hand-back pull focus out.
+    await act(async () => {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+    })
     expect(screen.getByText('1 selected.')).toBeInTheDocument()
   }
 

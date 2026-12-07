@@ -80,7 +80,7 @@ function libraryCred(libraryId: string, step: Record<string, unknown>): Cred {
 
 /** Expand the (single) credential card and wait for the catalog fetch. */
 async function expandAndLoad(requiredLabel: RegExp) {
-  fireEvent.click(screen.getByLabelText('expand'))
+  fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
   await screen.findByText(requiredLabel)
 }
 
@@ -173,7 +173,7 @@ describe("CredentialsEditor — warns when the sign-in address is the provider's
     // not from an edit.
     listMock.mockResolvedValueOnce(providerCatalog)
     renderEditor(autoCredWithAddress('https://idp.int.identitysandbox.gov/'))
-    fireEvent.click(screen.getByLabelText('expand'))
+    fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
 
     const warning = await screen.findByText(WARNING)
     // Teaches the round trip, not just "wrong".
@@ -183,7 +183,7 @@ describe("CredentialsEditor — warns when the sign-in address is the provider's
   it('clears the warning when the address is replaced with an app address', async () => {
     listMock.mockResolvedValueOnce(providerCatalog)
     renderEditor(autoCredWithAddress('https://idp.int.identitysandbox.gov/'))
-    fireEvent.click(screen.getByLabelText('expand'))
+    fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
     await screen.findByText(WARNING)
 
     fireEvent.change(screen.getByPlaceholderText('https://app.example.com/sign-in'), {
@@ -195,7 +195,7 @@ describe("CredentialsEditor — warns when the sign-in address is the provider's
   it('clears the warning when the address is emptied', async () => {
     listMock.mockResolvedValueOnce(providerCatalog)
     renderEditor(autoCredWithAddress('https://idp.int.identitysandbox.gov/'))
-    fireEvent.click(screen.getByLabelText('expand'))
+    fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
     await screen.findByText(WARNING)
 
     fireEvent.change(screen.getByPlaceholderText('https://app.example.com/sign-in'), {
@@ -207,7 +207,7 @@ describe("CredentialsEditor — warns when the sign-in address is the provider's
   it('does not warn on an ordinary app address', async () => {
     listMock.mockResolvedValueOnce(providerCatalog)
     renderEditor(autoCredWithAddress('https://staging.simpler.grants.gov/api/auth/login'))
-    fireEvent.click(screen.getByLabelText('expand'))
+    fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
     await screen.findByPlaceholderText('https://app.example.com/sign-in')
     expect(screen.queryByText(WARNING)).toBeNull()
   })
@@ -230,7 +230,7 @@ describe('CredentialsEditor — one credential, several roles', () => {
 
   it('takes a list separated by commas or semicolons, and keeps the text as typed while editing', async () => {
     renderEditor(basic())
-    fireEvent.click(screen.getByLabelText('expand'))
+    fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
     fireEvent.change(rolesBox(), { target: { value: 'Workspace Admin; Workspace Member, ' } })
     // The trailing separator being typed is kept, not swallowed.
     expect(rolesBox().value).toBe('Workspace Admin; Workspace Member, ')
@@ -240,7 +240,7 @@ describe('CredentialsEditor — one credential, several roles', () => {
 
   it('saves the parsed roles, not the typed text', async () => {
     const onChange = renderEditor(basic())
-    fireEvent.click(screen.getByLabelText('expand'))
+    fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
     fireEvent.change(rolesBox(), { target: { value: ' Admin ; Member ;' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     const saved = onChange.mock.calls[0]![0][0]
@@ -250,7 +250,7 @@ describe('CredentialsEditor — one credential, several roles', () => {
 
   it('explains how to name roles, and when to list more than one', () => {
     renderEditor(basic())
-    fireEvent.click(screen.getByLabelText('expand'))
+    fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
     expect(screen.getByRole('button', { name: 'How should I name roles?' })).toBeInTheDocument()
     expect(screen.getByText(/Separate roles with a comma or semicolon\. List more than one only when this account can act as each of them\./)).toBeInTheDocument()
   })
@@ -260,7 +260,7 @@ describe('CredentialsEditor — one credential, several roles', () => {
       basic({ id: 'cred-1' }),
       basic({ id: 'cred-2', roles: ['Workspace Member'], label: 'Member account' }),
     ])
-    fireEvent.click(screen.getAllByLabelText('expand')[0]!)
+    fireEvent.click(screen.getAllByLabelText(/^Show sign-in details for /)[0]!)
     fireEvent.change(rolesBox(), { target: { value: 'Workspace Admin; workspace member' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(/\u201cworkspace member\u201d is already a role on the credential \u201cMember account\u201d/)).toBeInTheDocument()
@@ -279,7 +279,7 @@ describe('CredentialsEditor — one credential, several roles', () => {
       roles: ['Workspace Admin', 'Workspace Member'],
       steps: [{ name: 'step-1', method: 'basic' }],
     }))
-    fireEvent.click(screen.getByLabelText('expand'))
+    fireEvent.click(screen.getByLabelText(/^Show sign-in details for /))
     expect(screen.getByText('Saved for this variant and available to all its tests.')).toBeInTheDocument()
     expect(screen.queryByText(/Apply only to this variant/)).toBeNull()
     expect(screen.queryByText('Login details')).toBeNull()
@@ -304,5 +304,23 @@ describe('CredentialsEditor — one credential, several roles', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add another step' }))
     expect(screen.getByText('Step 2')).toBeInTheDocument()
+  })
+})
+
+describe('CredentialsEditor — the card chevron shows and hides the sign-in details', () => {
+  it('names the role, says whether it is open, and points at the section it controls', async () => {
+    renderEditor(libraryCred('basicIdp', { loginUrl: '' }))
+    const show = screen.getByRole('button', { name: 'Show sign-in details for grantee' })
+    expect(show).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(show)
+    await screen.findByText(/Sign-in address \(optional\)/)
+    const hide = screen.getByRole('button', { name: 'Hide sign-in details for grantee' })
+    expect(hide).toHaveAttribute('aria-expanded', 'true')
+    const panelId = hide.getAttribute('aria-controls')
+    expect(panelId).toBeTruthy()
+    const panel = document.getElementById(panelId!)
+    expect(panel).not.toBeNull()
+    expect(panel).toContainElement(screen.getByText(/Sign-in address \(optional\)/))
   })
 })

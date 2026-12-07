@@ -111,9 +111,10 @@ export function summarizeVariantSignIn(
 function VariantSignInTile({ summary, onOpen }: { summary?: VariantSignInSummary; onOpen: () => void }) {
   if (!summary || summary.roleCount === 0) return null
   return (
-    <button
+    <Button
+      variant="bare"
       type="button"
-      onClick={onOpen}
+      onPress={onOpen}
       className="p-2 rounded border bg-background text-left hover:bg-muted/40 transition-colors"
       title="Open the Credentials tab on Test Data to set up sign-in"
     >
@@ -125,7 +126,7 @@ function VariantSignInTile({ summary, onOpen }: { summary?: VariantSignInSummary
         {summary.roleCount} {summary.roleCount === 1 ? 'role' : 'roles'}
         {summary.address && <> · {displaySignInUrl(summary.address)}</>}
       </p>
-    </button>
+    </Button>
   )
 }
 
@@ -590,7 +591,7 @@ export default function Applications() {
             Configure applications and variants
           </p>
         </div>
-        <Button onClick={() => setIsNewAppOpen(true)}>
+        <Button onPress={() => setIsNewAppOpen(true)}>
           <Plus className="h-4 w-4 mr-2" />
           New App
         </Button>
@@ -625,14 +626,14 @@ export default function Applications() {
                       variant="ghost"
                       size="icon-sm"
                       aria-label="Edit application"
-                      onClick={() => openAppDialog(app)}
+                      onPress={() => openAppDialog(app)}
                     >
                       <Pencil className="h-4 w-4" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      onClick={() => deleteApp(app.id)}
+                      onPress={() => deleteApp(app.id)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -672,7 +673,7 @@ export default function Applications() {
                             <span className="ml-1.5 font-normal tabular-nums">{variantsByApp[app.id]!.length}</span>
                           )}
                         </h3>
-                        <Button variant="outline" size="sm" onClick={() => openVariantDialog(app.id)}>
+                        <Button variant="outline" size="sm" onPress={() => openVariantDialog(app.id)}>
                           <Plus className="h-3 w-3 mr-1" />
                           Add variant
                         </Button>
@@ -697,11 +698,12 @@ export default function Applications() {
                                     <Badge variant={variant.status} className="text-[10px]">{variant.status}</Badge>
                                     {variant.ciProtected && (
                                       // A tag naming what the variant is for,
-                                      // not a status: the shared Chip, as a span.
-                                      <Chip asChild className="px-1.5 py-0 text-[10px] hover:bg-transparent">
-                                        <span title="This variant is marked as a CI/CD entry point. Deletion requires name-typed confirmation.">
-                                          CI
-                                        </span>
+                                      // not a status: the shared Chip, as a tag.
+                                      <Chip
+                                        className="px-1.5 py-0 text-[10px] hover:bg-transparent"
+                                        title="This variant is marked as a CI/CD entry point. Deletion requires name-typed confirmation."
+                                      >
+                                        CI
                                       </Chip>
                                     )}
                                     <span className="text-sm text-muted-foreground">{variant.baseUrl}</span>
@@ -712,16 +714,16 @@ export default function Applications() {
                                       size="icon-sm"
                                       title={scan ? 'Rescan' : 'Scan URL'}
                                       disabled={scanning}
-                                      onClick={() => scanVariant(app.id, variant.id)}
+                                      onPress={() => scanVariant(app.id, variant.id)}
                                     >
                                       {scanning
                                         ? <Loader2 className="h-3 w-3 animate-spin" />
                                         : <Search className="h-3 w-3" />}
                                     </Button>
-                                    <Button variant="ghost" size="icon-sm" onClick={() => openVariantDialog(app.id, variant)}>
+                                    <Button variant="ghost" size="icon-sm" onPress={() => openVariantDialog(app.id, variant)}>
                                       <Pencil className="h-3 w-3" />
                                     </Button>
-                                    <Button variant="ghost" size="icon-sm" onClick={() => deleteVariant(app.id, variant.id)}>
+                                    <Button variant="ghost" size="icon-sm" onPress={() => deleteVariant(app.id, variant.id)}>
                                       <Trash2 className="h-3 w-3" />
                                     </Button>
                                   </div>
@@ -829,10 +831,10 @@ export default function Applications() {
             )}
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAppDialogOpen(false)}>
+            <Button variant="outline" onPress={() => setIsAppDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={saveApp} disabled={!appName}>
+            <Button onPress={saveApp} disabled={!appName}>
               Save
             </Button>
           </DialogFooter>
@@ -854,19 +856,20 @@ export default function Applications() {
             <VariantFormFields value={variantForm} onChange={setVariantForm} />
           </DialogBody>
           <DialogFooter className="flex items-center justify-between">
-            <button
+            <Button
+              variant="bare"
               type="button"
               className="text-xs text-muted-foreground hover:text-foreground underline"
               disabled={!isVariantFormComplete(variantForm)}
-              onClick={() => saveVariant(false)}
+              onPress={() => saveVariant(false)}
             >
               Save without scanning
-            </button>
+            </Button>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setIsVariantDialogOpen(false)}>
+              <Button variant="outline" onPress={() => setIsVariantDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={() => saveVariant(true)} disabled={!isVariantFormComplete(variantForm)}>
+              <Button onPress={() => saveVariant(true)} disabled={!isVariantFormComplete(variantForm)}>
                 <Search className="h-3 w-3 mr-1" />
                 Save &amp; Scan
               </Button>

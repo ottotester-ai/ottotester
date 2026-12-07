@@ -226,7 +226,7 @@ export function Login() {
             <Button
               type="button"
               className="w-full"
-              onClick={handleSsoSignIn}
+              onPress={handleSsoSignIn}
               disabled={ssoSubmitting || emailSubmitting || oauthSubmitting}
             >
               {ssoSubmitting ? 'Taking you there…' : 'Sign in with your organization'}

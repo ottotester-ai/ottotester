@@ -707,10 +707,10 @@ function ImportDialog({ open, onOpenChange, variantId, applicationId, variantNam
           <RowsToRefuseCheckbox checked={makeRefused} onChange={setMakeRefused} help={ROWS_TO_REFUSE_HELP} />
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={() => void handleSave()} disabled={!ready}>
+          <Button onPress={() => void handleSave()} disabled={!ready}>
             {saving ? 'Saving…' : importButtonLabel(creates.length + newRefused, updates.length)}
           </Button>
         </DialogFooter>
@@ -1003,11 +1003,11 @@ function UpdateDialog({ open, onOpenChange, set, onDone }: UpdateModeProps) {
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={saving}>
             Cancel
           </Button>
           {!form?.problem && (
-            <Button onClick={() => void handleUpdate()} disabled={!canUpdate}>
+            <Button onPress={() => void handleUpdate()} disabled={!canUpdate}>
               {saving ? 'Updating…' : 'Update'}
             </Button>
           )}
