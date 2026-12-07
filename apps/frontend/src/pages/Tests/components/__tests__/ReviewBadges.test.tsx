@@ -187,16 +187,16 @@ describe('ReviewDrawer', () => {
     expect(screen.getByTestId('diff').textContent).toBe('Before the repair: old | Now: new')
   })
 
-  it("shows the plan's three scores, marks the test's objective as setting the color, says which has no words, and when the steps changed", async () => {
+  it("shows the plan's three scores with their words, marks the test's objective as setting the color, and when the steps changed", async () => {
     await open({
       ...base, current: false, kind: 'plan', score: 0,
       blocks: [{
         testName: 'Apply a discount code', score: 0, rules: [],
-        context: { representativeStep: 'Enter SAVE10.' },
+        context: {},
         scores: [
           { id: 'objectiveCompletion', score: 0, setsColour: true, fields: { objectiveEvidence: 'Checks a report nobody asked for.' } },
           { id: 'oracleQuality', score: 2, fields: { strongestExpect: 'The total shows.', faultCheck: 'No check would fail.' } },
-          { id: 'stepExecutability', score: 4, fields: {} },
+          { id: 'stepExecutability', score: 4, fields: { representativeStep: 'Enter SAVE10.' } },
         ],
       }],
     }, 'plan')
@@ -208,7 +208,10 @@ describe('ReviewDrawer', () => {
     expect(within(objective).getByText('Checks a report nobody asked for.')).toBeTruthy()
     expect(screen.getAllByText('Sets the badge color')).toHaveLength(1)
     expect(screen.queryByText(/whole plan/i)).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Steps can run' })).getByText('The review saves no words for this score.')).toBeTruthy()
+    const steps = within(screen.getByRole('region', { name: 'Steps can run' }))
+    expect(steps.getByText('The step that matters')).toBeTruthy()
+    expect(steps.getByText('Enter SAVE10.')).toBeTruthy()
+    expect(screen.queryByText('The review saves no words for this score.')).toBeNull()
     expect(screen.queryByText("What OttoTester's rules found")).toBeNull()
     expect(screen.getByText(/steps have changed since this review/)).toBeTruthy()
   })
@@ -218,14 +221,16 @@ describe('ReviewDrawer', () => {
       ...base, kind: 'plan', score: 1,
       blocks: [{
         testName: 'Apply a discount code', score: 1, rules: [],
-        context: { representativeStep: 'Enter SAVE10.' },
+        context: {},
         scores: [
           { id: 'oracleQuality', score: 1, setsColour: true, fields: { strongestExpect: 'The list is visible.' } },
+          // A review whose quoted step was blank.
           { id: 'stepExecutability', score: 3, fields: {} },
         ],
       }],
     }, 'plan')
     expect(sections()).toEqual(['Strong checks', 'Steps can run'])
+    expect(within(screen.getByRole('region', { name: 'Steps can run' })).getByText('The review saves no words for this score.')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Strong checks' })).getByText('Sets the badge color')).toBeTruthy()
     expect(screen.queryByText(/whole plan/i)).toBeNull()
   })

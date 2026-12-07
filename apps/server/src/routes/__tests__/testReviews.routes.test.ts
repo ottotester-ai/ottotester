@@ -167,11 +167,12 @@ describe('the test-reviews route', () => {
     const text = await (await fetch(`${root}/ws-a/test-reviews/tc-5/plan`)).text()
     expect(text).not.toContain(SECRET)
     const { blocks: [block] } = JSON.parse(text) as { blocks: Array<{ context: Record<string, string>; scores: Array<{ id: string; score: number; fields: Record<string, string>; capReason?: string }> }> }
-    expect(block!.context).toEqual({ representativeStep: 'types [redacted]' })
+    // The quoted step is the words for "Steps can run", not the scene.
+    expect(block!.context).toEqual({})
     expect(block!.scores.map(s => [s.id, s.score])).toEqual([['objectiveCompletion', 3], ['oracleQuality', 1], ['stepExecutability', 4]])
     expect(block!.scores[0]!.fields).toEqual({ objectiveEvidence: 'Covers it, using [redacted].' })
     expect(block!.scores[1]).toMatchObject({ fields: { strongestExpect: 'sees [redacted]', faultCheck: 'none: [redacted] is never read' }, capReason: expect.stringContaining('no check would fail') })
-    expect(block!.scores[2]!.fields).toEqual({})
+    expect(block!.scores[2]!.fields).toEqual({ representativeStep: 'types [redacted]' })
     // A plan whose fault check doesn't say "none" names no rule.
     const plain = await (await fetch(`${root}/ws-a/test-reviews/tc-1/plan`)).json() as { blocks: Array<{ scores: Array<{ id: string; capReason?: string }> }> }
     expect(plain.blocks[0]!.scores.find(s => s.id === 'oracleQuality')).not.toHaveProperty('capReason')
