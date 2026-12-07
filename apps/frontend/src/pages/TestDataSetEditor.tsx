@@ -1273,6 +1273,8 @@ export function CellEditor({
   useEffect(() => setLocal(value), [value])
   const dateUnfinished = useRef(false)
   const numberCancelled = useRef(false)
+  /** The number cell's latest draft, read when focus leaves it. */
+  const numberDraft = useRef(value)
 
   if (type === 'boolean' && !asText) {
     return (
@@ -1334,9 +1336,10 @@ export function CellEditor({
       </div>
     )
   }
-  // A number cell keeps its value as text; NumberField reports a number
-  // when the box is left or Enter is pressed, and the cell saves then.
-  // Escape puts the saved value back and saves nothing.
+  // A number cell keeps its value as text. What NumberField reports, an
+  // arrow-key step included, only changes the draft; the cell saves the
+  // draft when focus leaves it (Enter leaves it too). Escape puts the saved
+  // value back and saves nothing.
   return (
     <NumberField
       aria-label={label}
@@ -1344,10 +1347,20 @@ export function CellEditor({
       onChange={(n) => {
         if (numberCancelled.current) return
         const next = n === undefined ? '' : String(n)
+        numberDraft.current = next
         setLocal(next)
-        if (next !== value) onSave(next)
       }}
-      onFocus={() => { numberCancelled.current = false }}
+      onFocus={() => {
+        numberCancelled.current = false
+        numberDraft.current = value
+      }}
+      onBlur={() => {
+        // The box reports its last number as it is left; read the draft
+        // once that has happened.
+        setTimeout(() => {
+          if (!numberCancelled.current && numberDraft.current !== value) onSave(numberDraft.current)
+        }, 0)
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()
         if (e.key === 'Escape') {

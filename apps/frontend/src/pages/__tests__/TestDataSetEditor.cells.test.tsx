@@ -2,7 +2,7 @@
  * The number and date cells of a Test Data Set: they keep their value as
  * text, save when the person is done, and never save a half-finished edit.
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 
@@ -16,7 +16,7 @@ describe('a number cell', () => {
     const box = screen.getByRole('textbox', { name: 'count, row 1' })
     await user.clear(box)
     await user.type(box, '42{Enter}')
-    expect(onSave).toHaveBeenLastCalledWith('42')
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('42'))
   })
 
   it('saves nothing on Escape, and shows the saved value again', async () => {
@@ -26,8 +26,29 @@ describe('a number cell', () => {
     const box = screen.getByRole('textbox', { name: 'count, row 1' })
     await user.clear(box)
     await user.type(box, '42{Escape}')
+    await new Promise((r) => setTimeout(r, 10))
     expect(onSave).not.toHaveBeenCalled()
     expect(box).toHaveValue('3')
+  })
+
+  it('saves an arrow-key step only when the cell is left, and Escape cancels it', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<CellEditor type="number" value="3" onSave={onSave} label="count, row 1" />)
+    const box = screen.getByRole('textbox', { name: 'count, row 1' })
+    await user.click(box)
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(box).toHaveValue('5')
+    expect(onSave).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(box).toHaveValue('3'))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onSave).not.toHaveBeenCalled()
+
+    await user.click(box)
+    await user.keyboard('{ArrowUp}')
+    await user.tab()
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('4'))
   })
 
   it('saves an emptied cell as empty text', async () => {
@@ -37,7 +58,7 @@ describe('a number cell', () => {
     const box = screen.getByRole('textbox', { name: 'count, row 1' })
     await user.clear(box)
     await user.tab()
-    expect(onSave).toHaveBeenLastCalledWith('')
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(''))
   })
 })
 
