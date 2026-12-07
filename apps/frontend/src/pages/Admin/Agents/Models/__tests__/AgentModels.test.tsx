@@ -1593,7 +1593,9 @@ describe('AgentModelsPage — folded-in model health', () => {
     renderPage()
     await screen.findByText('Agent models')
     expect(await screen.findByText(/One or more models are not working/i)).toBeInTheDocument()
-    expect(screen.getByText(/Check OPENAI_API_KEY/i)).toBeInTheDocument()
+    // The failing row opens itself one render after the banner shows, so
+    // wait for its note rather than reading it at once.
+    expect(await screen.findByText(/Check OPENAI_API_KEY/i)).toBeInTheDocument()
   })
 
   it('shows neither the red banner nor a fix note for a not-working row whose key is missing', async () => {
