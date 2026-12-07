@@ -7,7 +7,7 @@
  * Renders the real `VariantFormFields` (not a stub), so the variant the
  * dialog saves is checked whole, browser overrides included.
  */
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -197,6 +197,8 @@ describe('NewAppWizard — finishing', () => {
     expect((screen.getByPlaceholderText('Production') as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Close' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    // Escape is pressed with focus in the dialog, where it would close it.
+    act(() => screen.getByRole('dialog').focus())
     await user.keyboard('{Escape}')
     expect(screen.getByRole('dialog')).toBeTruthy()
 

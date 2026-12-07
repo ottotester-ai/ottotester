@@ -487,6 +487,9 @@ describe("Sources panel — the app's issue settings above the list", () => {
   async function openDrawer() {
     fireEvent.click(within(settingsBox()).getByRole('button', { name: 'Change' }))
     await waitFor(() => expect(within(drawer()!).getByRole('button', { name: 'Save changes' })).toBeEnabled())
+    // The drawer moves focus into itself on opening; keys pressed before
+    // that land on the page instead.
+    await waitFor(() => expect(drawer()!.contains(document.activeElement)).toBe(true))
   }
   /** Open the list with two issues, pick the first, and narrow the list to
    * one project. */
