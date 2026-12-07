@@ -34,14 +34,40 @@ describe('a run over the connection limit', () => {
     expect(orchestrator.lastIndexOf('await failIfConnectionsRefused()')).toBeLessThan(orchestrator.indexOf('await runUser.release()'))
   })
 
+  const helper = () => {
+    const from = orchestrator.slice(orchestrator.indexOf('const failIfConnectionsRefused = async'))
+    return from.slice(0, from.indexOf('\n  }\n'))
+  }
+
   it('fails the run with the fixed reason, saved on the run, and keeps the test results', () => {
-    const helper = orchestrator.slice(orchestrator.indexOf('const failIfConnectionsRefused = async'))
-    const body = helper.slice(0, helper.indexOf('\n  }\n'))
+    const body = helper()
     expect(body).toContain("if (progress.status !== 'completed') return")
-    expect(body).toContain('refused = await runUser.connectionsRefused()')
+    expect(body).toContain('const refused = await runUser.connectionsRefused()')
+    expect(body).toContain('reason = CONNECTION_LIMIT_REASON')
     expect(body).toContain("progress.status = 'failed'")
-    expect(body).toContain('progress.errorReason = CONNECTION_LIMIT_REASON')
-    expect(body).toContain('runRepo.updateRunStatus(runningTest.id, { errorReason: CONNECTION_LIMIT_REASON })')
+    expect(body).toContain('progress.errorReason = reason')
+    expect(body).toContain('runRepo.updateRunStatus(runningTest.id, { errorReason: reason })')
     expect(body).not.toContain('progress.results')
+  })
+
+  it("fails the run, with its own reason, when the count can't be read", () => {
+    const body = helper()
+    const caught = body.indexOf('} catch (err) {')
+    expect(caught).toBeGreaterThan(body.indexOf('runUser.connectionsRefused()'))
+    expect(body.slice(caught, caught + 200)).toContain('reason = CONNECTION_LIMIT_UNCHECKED_REASON')
+    // No early return in the catch: it falls through to the failure below.
+    expect(body.slice(caught, body.indexOf("progress.status = 'failed'"))).not.toContain('return')
+  })
+
+  it('sends run.failed with the reason, and never run.completed or a second run.failed', () => {
+    const body = helper()
+    expect(body).toContain("eventType: 'run.failed'")
+    expect(body).toContain('errorMessage: reason')
+    expect(orchestrator).toContain('if (generationFailures.length > 0 && !connectionLimitFailed) await notifyRunCompleted()')
+    expect(orchestrator).toContain('if (!connectionLimitFailed) await notifyRunCompleted(issues)')
+    expect(orchestrator).toContain('if (runSummaryHasFailure(progress.summary) && !connectionLimitFailed) {')
+    // The other early exit sends run.completed only for a completed run.
+    expect(orchestrator).toContain("if (generationFailures.length > 0 && progress.status === 'completed') await notifyRunCompleted()")
+    expect([...orchestrator.matchAll(/await notifyRunCompleted\(/g)]).toHaveLength(3)
   })
 })

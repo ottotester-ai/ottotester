@@ -5,7 +5,7 @@
  * Sequence: scaffold → [AI: cleanup → plan → generate] OR [suite: load] →
  *   lint → substitute → execute → heal → verify → multi-row → update status → analyze
  */
-import { CONNECTION_LIMIT_REASON, reserveRunUser, type RunUserLease } from '@server/infrastructure/playwright/testUser.js'
+import { CONNECTION_LIMIT_REASON, CONNECTION_LIMIT_UNCHECKED_REASON, reserveRunUser, type RunUserLease } from '@server/infrastructure/playwright/testUser.js'
 import { removeUnder, writeFileInFolder } from '@server/infrastructure/pathSafety.js'
 import { runOutputDir } from '@server/infrastructure/playwright/runFolderNames.js'
 import { testBackendUrl } from '@server/infrastructure/web/testRuntimePort.js'
@@ -979,24 +979,47 @@ async function executeTestRun(
   // its tests passed: a test can catch the refused connection. The count
   // is the run's own, shared by every launch, the browser tool's included
   // (`connectionsRefused`). Called where a run would end as completed, and
-  // before the run's user is released, which removes the count. The test
-  // results are kept as they ran.
+  // before the run's user is released, which removes the count. A count
+  // that can't be read fails the run too: it may have gone over. The test
+  // results are kept as they ran. Such a run sends the run.failed alert,
+  // with its reason, instead of run.completed.
+  let connectionLimitFailed = false
   const failIfConnectionsRefused = async (): Promise<void> => {
     if (progress.status !== 'completed') return
-    let refused = 0
+    let reason: string
     try {
-      refused = await runUser.connectionsRefused()
+      const refused = await runUser.connectionsRefused()
+      if (refused === 0) return
+      reason = CONNECTION_LIMIT_REASON
+      log(progress, 'error', `${reason} Refused: ${refused}.`)
     } catch (err) {
-      log(progress, 'warn', `Couldn't read how many connections the limit refused: ${err instanceof Error ? err.message : String(err)}`)
-      return
+      reason = CONNECTION_LIMIT_UNCHECKED_REASON
+      log(progress, 'error', `${reason} ${err instanceof Error ? err.message : String(err)}`)
     }
-    if (refused === 0) return
+    connectionLimitFailed = true
     progress.status = 'failed'
-    progress.errorReason = CONNECTION_LIMIT_REASON
-    log(progress, 'error', `${CONNECTION_LIMIT_REASON} Refused: ${refused}.`)
-    void runRepo.updateRunStatus(runningTest.id, { errorReason: CONNECTION_LIMIT_REASON }).catch((err) => {
+    progress.errorReason = reason
+    void runRepo.updateRunStatus(runningTest.id, { errorReason: reason }).catch((err) => {
       log(progress, 'warn', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
     })
+    try {
+      await notifications.notifyEvent({
+        workspaceId,
+        applicationId: request.applicationId,
+        variantId,
+        runType,
+        runId: runningTest.id,
+        eventType: 'run.failed',
+        severity: 'warning',
+        payload: {
+          errorMessage: reason,
+          ...(generationFailures.length > 0 ? { generationFailedCount: generationFailures.length } : {}),
+          applicationName: applicationDoc?.name,
+        },
+      })
+    } catch (notifyErr) {
+      log(progress, 'warn', `[notifications] notifyEvent(run.failed, connection limit) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+    }
   }
   const repoHandle = await appRepo.checkoutWorktree({
     appId: request.applicationId,
@@ -2473,7 +2496,7 @@ async function executeTestRun(
       onProgress(progress)
       // A run that only writes tests ends here: it still says how many it
       // couldn't write.
-      if (generationFailures.length > 0) await notifyRunCompleted()
+      if (generationFailures.length > 0 && !connectionLimitFailed) await notifyRunCompleted()
       return
     }
 
@@ -3710,7 +3733,7 @@ async function executeTestRun(
     // failure: a failed test or a failed setup step, which the
     // counts leave out. Crash-path emit lives in the outer catch.
     // Wrapped — notification failure must NEVER affect run status.
-    if (runSummaryHasFailure(progress.summary)) {
+    if (runSummaryHasFailure(progress.summary) && !connectionLimitFailed) {
       try {
         await notifications.notifyEvent({
           workspaceId,
@@ -3796,7 +3819,8 @@ async function executeTestRun(
       log(progress, 'warn', `[notifications] run issues count failed: ${issuesErr instanceof Error ? issuesErr.message : String(issuesErr)}`)
     }
 
-    await notifyRunCompleted(issues)
+    // A run the connection limit failed already sent run.failed.
+    if (!connectionLimitFailed) await notifyRunCompleted(issues)
 
   } catch (err) {
     progress.status = 'failed'

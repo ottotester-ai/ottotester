@@ -126,6 +126,10 @@ export function testConnectionsPerSecond(env: NodeJS.ProcessEnv = process.env): 
  * so the run page always says the same thing. */
 export const CONNECTION_LIMIT_REASON = "This run's test code opened new connections faster than this server allows (TEST_CONNECTIONS_PER_SECOND), so the run failed. The test results below are kept as they ran."
 
+/** The reason saved when the run's count couldn't be read: the run may
+ * have gone over, so it fails rather than pass unchecked. */
+export const CONNECTION_LIMIT_UNCHECKED_REASON = "This server couldn't check whether this run's test code stayed within its connection limit (TEST_CONNECTIONS_PER_SECOND), so the run failed. The test results below are kept as they ran."
+
 /** On unless `TEST_ISOLATION_ENABLED` is exactly `false`. Anything else,
  * unset included, keeps it on: a typo must not turn the fence off. */
 export function testIsolationEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -1055,6 +1059,14 @@ export function closeStorageFolders(folders: readonly string[], appDir: string =
  * starts, and refuses only to run test code.
  */
 export async function checkTestIsolationAtStartup(env: NodeJS.ProcessEnv = process.env, storageFolders: readonly string[] = []): Promise<void> {
+  // A bad connection limit stops every launch, the fence's off switch
+  // included, so it is said here whichever way the fence is set.
+  try {
+    testConnectionsPerSecond(env)
+  } catch (err) {
+    console.error(`[testUser] No tests or setup steps will run. ${err instanceof Error ? err.message : String(err)}`)
+    return
+  }
   if (!testIsolationEnabled(env)) {
     console.warn('[testUser] TEST_ISOLATION_ENABLED is false: test code will run as the server\'s own user. Never turn this off on a server other people use.')
     return

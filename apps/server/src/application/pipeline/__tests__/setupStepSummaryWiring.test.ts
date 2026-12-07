@@ -53,13 +53,18 @@ describe('every run summary goes through summarizeResults', () => {
   })
 })
 
+/** The run-failed alert sent from the run's summary, after its tests ran.
+ * The connection limit sends its own, with its reason, earlier in the file. */
+const summaryAlertAt = orchestrator.indexOf("eventType: 'run.failed',", orchestrator.indexOf('if (runSummaryHasFailure(progress.summary)'))
+
 describe('the run-failed alert', () => {
-  const alertAt = orchestrator.indexOf("eventType: 'run.failed',")
+  const alertAt = summaryAlertAt
   const gate = orchestrator.lastIndexOf('if (', alertAt)
 
   it('fires on a failed setup step, not only on a failed test', () => {
     expect(alertAt).toBeGreaterThan(-1)
-    expect(orchestrator.slice(gate, gate + 60)).toMatch(/^if \(runSummaryHasFailure\(progress\.summary\)\)/)
+    // A run the connection limit failed has sent its own run.failed.
+    expect(orchestrator.slice(gate, gate + 80)).toMatch(/^if \(runSummaryHasFailure\(progress\.summary\) && !connectionLimitFailed\)/)
   })
 
   it('tells the renderers how many setup steps failed', () => {
@@ -84,7 +89,7 @@ describe('the run-completed alert', () => {
 // and the count does not make a run fail.
 describe('tests that were not written', () => {
   it('reach both run alerts as a count', () => {
-    const failedAt = orchestrator.indexOf("eventType: 'run.failed',")
+    const failedAt = summaryAlertAt
     const completedAt = orchestrator.indexOf("eventType: 'run.completed',")
     expect(orchestrator.slice(failedAt, failedAt + 600)).toMatch(/generationFailedCount: progress\.summary\.generationFailed/)
     expect(orchestrator.slice(completedAt, completedAt + 1000)).toMatch(/generationFailedCount: summary\.generationFailed/)

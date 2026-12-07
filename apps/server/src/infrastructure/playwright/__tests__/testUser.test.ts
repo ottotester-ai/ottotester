@@ -32,6 +32,7 @@ import {
   CONNECTIONS_PER_SECOND_MAX,
   runLimitRules,
   refusalsInListing,
+  checkTestIsolationAtStartup,
 } from '../testUser.js'
 import { readFdBounded, readFileUnder, removeUnder, writeFileInFolder } from '../../pathSafety.js'
 import { runOutputDir } from '../runFolderNames.js'
@@ -292,6 +293,22 @@ describe('testConnectionsPerSecond', () => {
   it.each(['ten', '0', '-5', '2.5', '1e3', String(CONNECTIONS_PER_SECOND_MAX + 1), '20/sec'])('refuses %s with a plain reason, never turning the limit off', (value) => {
     expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: value })).toThrow(TestSettingInvalid)
     expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: value })).toThrow(/TEST_CONNECTIONS_PER_SECOND\) is ".*"\. It must be a whole number from 1 to 10000, or blank for no limit/)
+  })
+
+  it('says at startup that no tests will run, with the fence on or off', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      await checkTestIsolationAtStartup({ TEST_CONNECTIONS_PER_SECOND: '20', TEST_ISOLATION_ENABLED: 'false' })
+      await checkTestIsolationAtStartup({ TEST_CONNECTIONS_PER_SECOND: 'lots', TEST_ISOLATION_ENABLED: 'false' })
+      expect(errors.mock.calls.map((c) => String(c[0]))).toEqual([
+        expect.stringMatching(/No tests or setup steps will run\..*TEST_ISOLATION_ENABLED is false/),
+        expect.stringMatching(/No tests or setup steps will run\..*TEST_CONNECTIONS_PER_SECOND\) is "lots"/),
+      ])
+    } finally {
+      errors.mockRestore()
+      warns.mockRestore()
+    }
   })
 
   it('refuses a limit with the fence turned off', () => {
