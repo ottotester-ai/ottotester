@@ -147,7 +147,15 @@ export function ComparisonControls({
               aria-label="Suite filter (optional)"
               value={suiteId}
               onChange={(v) => setSuiteId(v)}
-              options={[{ value: '', label: 'All suites' }, ...suites.map((s) => ({ value: s.id, label: s.name }))]}
+              options={[
+                { value: '', label: 'All suites' },
+                ...suites.map((s) => ({ value: s.id, label: s.name })),
+                // A saved link can name a suite since deleted. Show it, so the
+                // filter Apply sends is never hidden behind a blank picker.
+                ...(suiteId && !suites.some((s) => s.id === suiteId)
+                  ? [{ value: suiteId, label: 'Unavailable suite' }]
+                  : []),
+              ]}
               className="w-auto"
             />
           </Field>

@@ -7,6 +7,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComparisonControls, type CompareSelection } from '../ComparisonControls'
+import { optionLabels, selectedLabel, selectedValue } from '@/__tests__/chooseOption'
 
 function renderControls(committed: CompareSelection | null = null) {
   const onApply = vi.fn()
@@ -87,5 +88,38 @@ describe('ComparisonControls reason line', () => {
     const { compare } = renderControls({ axis: 'release', a: 'v2.2', b: 'v2.3' })
     expect(reason()).toBeNull()
     expect(compare).toBeEnabled()
+  })
+})
+
+describe('ComparisonControls suite filter', () => {
+  it('shows a saved suite that no longer exists, instead of a blank picker', () => {
+    render(
+      <ComparisonControls
+        releases={['v2.2', 'v2.3']}
+        releasesLoading={false}
+        suites={[{ id: 's-1', name: 'Smoke' }]}
+        committed={{ axis: 'release', a: 'v2.2', b: 'v2.3', suiteId: 's-gone' }}
+        onApply={vi.fn()}
+      />,
+    )
+    const filter = screen.getByLabelText('Suite filter (optional)')
+    expect(selectedValue(filter)).toBe('s-gone')
+    expect(selectedLabel(filter)).toBe('Unavailable suite')
+    expect(optionLabels(filter)).toEqual(['All suites', 'Smoke', 'Unavailable suite'])
+  })
+
+  it('lists no extra row when the saved suite still exists', () => {
+    render(
+      <ComparisonControls
+        releases={['v2.2', 'v2.3']}
+        releasesLoading={false}
+        suites={[{ id: 's-1', name: 'Smoke' }]}
+        committed={{ axis: 'release', a: 'v2.2', b: 'v2.3', suiteId: 's-1' }}
+        onApply={vi.fn()}
+      />,
+    )
+    const filter = screen.getByLabelText('Suite filter (optional)')
+    expect(selectedLabel(filter)).toBe('Smoke')
+    expect(optionLabels(filter)).toEqual(['All suites', 'Smoke'])
   })
 })
