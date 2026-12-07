@@ -29,6 +29,10 @@ on:
       - docker-compose.dev.yml
       - .github/workflows/embeddings-smoke.yml
 
+# The job's token can read the code, nothing more.
+permissions:
+  contents: read
+
 concurrency:
   group: embeddings-smoke-${{ github.ref }}
   cancel-in-progress: true
