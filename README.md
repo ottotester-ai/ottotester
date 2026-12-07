@@ -1,6 +1,6 @@
 # OttoTester
 
-OttoTester's AI agents explore your web app, write end-to-end tests for it as ordinary [Playwright](https://playwright.dev) files, run them, and fix them when the app changes. The tests are yours to read, change and export.
+OttoTester helps testers plan, draft and maintain end-to-end tests for web apps, as ordinary [Playwright](https://playwright.dev) files they review and change. The tests are yours to keep and export.
 
 ## Who it is for
 
@@ -46,11 +46,16 @@ On Windows, that is `.\ottotester.ps1 demo`. The first time, the demo app takes 
 
 Then open the application "OrangeHRM demo" in OttoTester, go to its run templates, and start "OrangeHRM demo — seeded generation". The demo app itself is at <http://localhost:8080>. Sign in to it as `Admin` / `Ohrm@1423`, OrangeHRM's own defaults.
 
-## What you get
+## What it does
 
-- **Tests for your app**, planned and written by the agents. Each one is a real Playwright test file you can open, read, change and export. OttoTester runs them for you, with the test data and sign-ins they need.
-- **A report for every run**, with each test's result and Playwright's own report for each test.
-- **Tests that keep working.** When a test breaks because the app changed, OttoTester reads what happened, fixes the test and runs it again.
+- **Tests from your requirements.** Turns Jira or GitHub issues and your requirement documents into proposed tests, and you pick which ones to build.
+- **Coverage you can see.** Shows which requirements and defects have a passing test, and which don't.
+- **A second opinion on every test.** Reviews each plan and script, and says in plain words where it falls short.
+- **Better with use.** Remembers what it learns about your app, such as fixes and sign-ins, so later runs go better.
+- **Your choice of AI models.** Use the supplier you want with your own key, or OttoCloud.
+- **Analytics across runs.** Shows which tests keep passing, which fail, and where the time and cost go.
+
+Each test is a real Playwright file you can open, read, change and export. OttoTester runs them for you, with the test data and sign-ins they need, and every run gets a report.
 
 The [docs](https://docs.ottotester.ai) cover the rest: [what OttoTester is](https://docs.ottotester.ai/what-is-ottotester/), a [quickstart](https://docs.ottotester.ai/quickstart/) for testing your own app, and running it [from your CI](https://docs.ottotester.ai/run-from-ci/).
 
@@ -58,7 +63,9 @@ The [docs](https://docs.ottotester.ai) cover the rest: [what OttoTester is](http
 
 OttoTester is source available under the Business Source License. It is free for individual developers and testers working for themselves, and for companies of 10 people or fewer with US $500,000 or less in revenue. If you work for a larger company, its trial or license covers you. Larger companies get one free 30-day trial, then need a license from us. The full terms are in [LICENSE](LICENSE), with a plain-words summary on the [docs site](https://docs.ottotester.ai/license/). Your install folder holds a copy of the license for the version you run, and Global Admin → About links to it.
 
-## Contributing
+## Help us build it
+
+OttoTester is in use, and its future will be shaped by the people who test with it. Please report what breaks, tell us what's missing, or send a fix, and help it become a tool that keeps testers in charge and makes them more productive.
 
 - **Changing the code:** [CONTRIBUTING.md](CONTRIBUTING.md) sets up a clone, which needs Node and pnpm too, and says how a pull request is reviewed.
 - **A place to start:** issues labeled [good first issue](https://github.com/ottotester-ai/ottotester/labels/good%20first%20issue) are small and come with everything you need to begin.
