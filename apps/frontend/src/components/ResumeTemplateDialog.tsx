@@ -423,31 +423,28 @@ export function ResumeTemplateDialog({
               two editors for symmetric operator mental model. */}
           <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
             <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Issue reporting</Label>
-            <label className="flex items-start gap-2">
-              <Checkbox checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors} />
+            <Checkbox labelClassName="flex items-start gap-2" checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors}>
               <span className="text-sm leading-snug">
                 Report console errors
                 <span className="block text-xs text-muted-foreground">
                   Surface uncaught <code>pageError</code>, <code>console.error</code>, and <code>console.warn</code> captured during runs from this template.
                 </span>
               </span>
-            </label>
-            <label className="flex items-start gap-2">
-              <Checkbox checked={reportNetworkErrors} onCheckedChange={setReportNetworkErrors} />
+            </Checkbox>
+            <Checkbox labelClassName="flex items-start gap-2" checked={reportNetworkErrors} onCheckedChange={setReportNetworkErrors}>
               <span className="text-sm leading-snug">
                 Report network errors
                 <span className="block text-xs text-muted-foreground">
                   Surface HTTP 4xx / 5xx and failed network requests captured during runs from this template.
                 </span>
               </span>
-            </label>
+            </Checkbox>
           </div>
 
           {!oneTest && (
-            <label className="flex items-center gap-2">
-              <Checkbox checked={isDefault} onCheckedChange={setIsDefault} />
+            <Checkbox labelClassName="flex items-center gap-2" checked={isDefault} onCheckedChange={setIsDefault}>
               <span className="text-sm">Set as default template</span>
-            </label>
+            </Checkbox>
           )}
         </DialogBody>
         {launch ? (

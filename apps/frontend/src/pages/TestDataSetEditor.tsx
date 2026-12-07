@@ -1440,15 +1440,13 @@ function FreshPerRunControl({
 
   return (
     <div className="rounded-md border border-emerald-200 bg-emerald-50/60 p-3">
-      <label className={'flex items-start gap-2 text-sm' + (supported ? '' : ' opacity-60')}>
-        <Checkbox
+      <Checkbox labelClassName={'flex items-start gap-2 text-sm' + (supported ? '' : ' opacity-60')}
           checked={checked && supported}
           disabled={!supported}
           onCheckedChange={(v) => onChange(v === true)}
-          className="mt-0.5"
-        />
+          className="mt-0.5">
         <span className="font-medium text-emerald-900">New value each run</span>
-      </label>
+      </Checkbox>
       <p className="text-xs text-emerald-800/80 mt-1 ml-6">
         <span className="font-medium">Keeps the same value through one run; changes on the next run.</span>{' '}
         Turn this on for something the test creates — a new user, account, or order — so the second run doesn't
@@ -1608,10 +1606,9 @@ function AddColumnModal({
           </div>
 
           <div className="mb-2">
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={sensitive} onCheckedChange={(v) => setSensitive(v === true)} />
+            <Checkbox labelClassName="flex items-center gap-2 text-sm" checked={sensitive} onCheckedChange={(v) => setSensitive(v === true)}>
               <span>Mark as sensitive</span>
-            </label>
+            </Checkbox>
             <p className="text-xs text-muted-foreground mt-1 ml-6">
               Cells in this column render masked by default. Click-to-reveal is recorded in the audit log. For real secrets, use the workspace's credentials system instead.
             </p>

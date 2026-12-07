@@ -521,15 +521,14 @@ function TestSimilaritySection({
           </div>
 
           {/* Dedup judge toggle. */}
-          <label className="flex items-start gap-2">
-            <Checkbox checked={judgeEnabled} onCheckedChange={(v) => setJudgeEnabled(v === true)} disabled={submitting} />
+          <Checkbox labelClassName="flex items-start gap-2" checked={judgeEnabled} onCheckedChange={(v) => setJudgeEnabled(v === true)} disabled={submitting}>
             <span className="text-sm leading-snug">
               Use the AI judge for borderline duplicates
               <span className="block text-xs text-muted-foreground">
                 On (default): when two tests look similar enough to be flagged, an AI check decides whether they really test the same thing before one is skipped — it can only keep a test, never drop an extra one. Off: a test that scores above the threshold is skipped on the score alone.
               </span>
             </span>
-          </label>
+          </Checkbox>
 
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
           {savedAt && !error && <p className="text-sm text-success" key={savedAt}>Saved.</p>}

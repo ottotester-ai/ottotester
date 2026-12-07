@@ -55,7 +55,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronRight, FileArchive, FileText, Link2, Loader2, Plus, RotateCw, Upload, X } from 'lucide-react'
-import { Button, Chip, Tooltip } from '@/components/ui'
+import { Button, Chip, Tooltip, Checkbox } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useWorkspacePath } from '@/hooks/useWorkspacePath'
@@ -250,19 +250,19 @@ function ReferenceDocKindsEditor({
       <div className="text-[11px] font-semibold">Kinds to suggest from this document</div>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
         {KIND_ORDER.map(kind => (
-          <label key={kind} className="flex max-w-[220px] items-start gap-2 text-xs">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={selected.has(kind)}
-              disabled={busy}
-              onChange={() => toggle(kind)}
-            />
+          <Checkbox
+            key={kind}
+            labelClassName="flex max-w-[220px] items-start text-xs"
+            className="mt-0.5"
+            checked={selected.has(kind)}
+            disabled={busy}
+            onCheckedChange={() => toggle(kind)}
+          >
             <span>
               <span className="font-medium">{KIND_LABEL[kind]}</span>
               <span className="block text-[11px] font-normal text-muted-foreground">{KIND_HINT[kind]}</span>
             </span>
-          </label>
+          </Checkbox>
         ))}
       </div>
       {error && <p className="mt-1.5 text-[11px] text-destructive" role="alert">{error}</p>}

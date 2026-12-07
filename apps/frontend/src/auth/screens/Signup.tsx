@@ -16,7 +16,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2, MailCheck, ShieldCheck } from 'lucide-react'
 
-import { Button, Input, Label, PasswordInput } from '@/components/ui'
+import { Button, Input, Label, PasswordInput, Checkbox } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { AuthLayout } from '@/auth/AuthLayout'
 import { OAuthRow, type OAuthProvider } from '@/auth/OAuthRow'
@@ -324,12 +324,15 @@ function AgreementCheckbox({
   const linkClass = 'text-primary hover:underline'
   const names = [termsUrl && 'Terms of Service', privacyUrl && 'Privacy Policy'].filter(Boolean)
   return (
-    <label className="flex items-start gap-2 text-xs text-muted-foreground">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
+    // The links sit beside the box, not inside it: React Aria's checkbox is
+    // a label, and a click anywhere inside it ticks the box, so reading a
+    // policy would also accept it.
+    <div className="flex items-start gap-2 text-xs text-muted-foreground">
+      <Checkbox
+        labelClassName="self-start"
         className="mt-0.5 h-3.5 w-3.5"
+        checked={checked}
+        onCheckedChange={onChange}
         aria-label={`I agree to the ${names.join(' and ')}`}
       />
       <span>
@@ -347,7 +350,7 @@ function AgreementCheckbox({
         )}
         .
       </span>
-    </label>
+    </div>
   )
 }
 

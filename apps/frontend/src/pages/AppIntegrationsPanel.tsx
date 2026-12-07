@@ -48,6 +48,7 @@ import {
   DrawerBody,
   DrawerContent,
   DrawerHeader,
+  Checkbox,
 } from '@/components/ui'
 import { applicationsAPI, type AppIntegrationsResponse } from '@/lib/api'
 import { AppIssueSourceCard } from './AppIssueSourceCard'
@@ -481,15 +482,14 @@ function IntegrationCards({ data }: { data: AppIntegrationsResponse }) {
                     const meta = SLACK_EVENT_LABELS[ev]
                     return (
                       <li key={ev} className="flex items-start gap-2">
-                        <input
+                        <Checkbox
                           id={`slack-event-${ev}`}
-                          type="checkbox"
-                          className="mt-1"
+                          labelClassName="mt-0.5 self-start"
                           checked={checked}
-                          onChange={(e) =>
+                          onCheckedChange={(on) =>
                             setSlackForm((prev) => {
                               const current = prev.defaultEventSubscriptions ?? []
-                              const next = e.target.checked
+                              const next = on
                                 ? Array.from(new Set([...current, ev]))
                                 : current.filter((x) => x !== ev)
                               return {

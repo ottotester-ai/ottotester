@@ -315,19 +315,19 @@ function FilterBuilder({
         {choices && (
           <div className="flex flex-wrap items-center gap-3 pb-1">
             {choices.map(c => (
-              <label key={c.value} className="flex items-center gap-1.5 text-sm">
-                <input
-                  type="checkbox"
-                  aria-label={c.label}
-                  checked={picked.includes(c.value)}
-                  onChange={(e) =>
-                    setPicked(prev =>
-                      e.target.checked ? [...prev, c.value] : prev.filter(v => v !== c.value),
-                    )
-                  }
-                />
+              <Checkbox
+                key={c.value}
+                labelClassName="gap-1.5 text-sm"
+                aria-label={c.label}
+                checked={picked.includes(c.value)}
+                onCheckedChange={(on) =>
+                  setPicked(prev =>
+                    on ? [...prev, c.value] : prev.filter(v => v !== c.value),
+                  )
+                }
+              >
                 {c.label}
-              </label>
+              </Checkbox>
             ))}
           </div>
         )}

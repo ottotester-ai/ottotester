@@ -60,10 +60,9 @@ export function RunTemplateLaunchFooter({
   return (
     <DialogFooter className="sm:items-center">
       {offerSave && (
-        <label className="flex items-center gap-2 text-sm sm:mr-auto" title="Keep these changes for later runs">
-          <Checkbox checked={save} onCheckedChange={setSave} disabled={busy} aria-label="Save settings" />
+        <Checkbox labelClassName="flex items-center gap-2 text-sm sm:mr-auto" title="Keep these changes for later runs" checked={save} onCheckedChange={setSave} disabled={busy} aria-label="Save settings">
           <span>Save settings</span>
-        </label>
+        </Checkbox>
       )}
       <Button variant="outline" onClick={onCancel} disabled={busy}>Cancel</Button>
       {/* The hint sits on a wrapping span, not on the button. A disabled

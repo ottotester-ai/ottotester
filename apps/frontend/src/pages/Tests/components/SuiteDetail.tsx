@@ -59,6 +59,7 @@ import {
   Input,
   Label,
   Textarea,
+  Checkbox,
 } from '@/components/ui'
 import { SearchInput } from '@/components/SearchInput'
 import { healthIcon } from '@/components/TestCaseListItem'
@@ -378,20 +379,19 @@ export function SuiteDetail({
           attached to the workflow itself. */}
       {suite.isWorkflow && (
         <div className="flex-none px-5 py-2 border-b text-xs bg-muted/30">
-          <label className="flex items-start gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={suite.onMemberFailure === 'skip-rest'}
-              onChange={toggleSkipRest}
-              className="mt-0.5 accent-primary"
-            />
+          <Checkbox
+            labelClassName="flex items-start cursor-pointer"
+            className="mt-0.5"
+            checked={suite.onMemberFailure === 'skip-rest'}
+            onCheckedChange={() => toggleSkipRest()}
+          >
             <div>
               <div className="font-medium">Skip remaining tests if an earlier one fails</div>
               <div className="text-muted-foreground mt-0.5">
                 When enabled, OttoTester runs the workflow's tests in order and skips later tests once any test fails — useful for long-running workflows. Off by default; tests run independently in parallel.
               </div>
             </div>
-          </label>
+          </Checkbox>
         </div>
       )}
 

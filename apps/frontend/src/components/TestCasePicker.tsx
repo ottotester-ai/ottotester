@@ -241,14 +241,10 @@ export function TestCasePicker({ open, onOpenChange, testCases, onSelect }: Test
             ) : (
               <div className="divide-y">
                 {filteredTestCases.map(tc => (
-                  <label
-                    key={tc.id}
-                    className="flex items-center gap-3 p-3 hover:bg-muted/50 cursor-pointer transition-colors"
-                  >
-                    <Checkbox
+                  <Checkbox key={tc.id}
+                    labelClassName="flex items-center gap-3 p-3 hover:bg-muted/50 cursor-pointer transition-colors"
                       checked={selectedIds.has(tc.id)}
-                      onCheckedChange={() => toggleCase(tc.id)}
-                    />
+                      onCheckedChange={() => toggleCase(tc.id)}>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium truncate">{tc.name}</span>
@@ -268,7 +264,7 @@ export function TestCasePicker({ open, onOpenChange, testCases, onSelect }: Test
                         {getHealthLabel(tc.healthStatus)}
                       </Badge>
                     </div>
-                  </label>
+                  </Checkbox>
                 ))}
               </div>
             )}

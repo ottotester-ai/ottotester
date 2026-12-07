@@ -358,13 +358,12 @@ function RowsToRefuseCheckbox({
   help: string
 }) {
   return (
-    <label className="flex items-start gap-2 text-sm cursor-pointer">
-      <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5" />
+    <Checkbox labelClassName="flex items-start gap-2 text-sm cursor-pointer" checked={checked} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5">
       <span>
         <span className="font-medium">Also make a Set of rows the form should refuse</span>
         <span className="block text-xs text-muted-foreground mt-0.5">{help}</span>
       </span>
-    </label>
+    </Checkbox>
   )
 }
 

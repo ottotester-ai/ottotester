@@ -558,13 +558,11 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
               ) : (
                 <div className="max-h-44 overflow-auto">
                   {availableTests.map(tc => (
-                    <label key={tc.id} className="flex items-center gap-2 px-3 py-1.5 text-xs border-b last:border-b-0 cursor-pointer">
-                      <Checkbox
+                    <Checkbox key={tc.id} labelClassName="flex items-center gap-2 px-3 py-1.5 text-xs border-b last:border-b-0 cursor-pointer"
                         checked={pickedTestIds.has(tc.id)}
-                        onCheckedChange={() => togglePickedTest(tc.id)}
-                      />
+                        onCheckedChange={() => togglePickedTest(tc.id)}>
                       <span className="truncate">{tc.name}</span>
-                    </label>
+                    </Checkbox>
                   ))}
                 </div>
               )}
@@ -617,26 +615,22 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
               value={logLevel} onChange={v => setLogLevel(v as any)} />
           </div>
           <div className="space-y-2">
-            <label className="flex items-center gap-2">
-              <Checkbox
+            <Checkbox labelClassName="flex items-center gap-2"
                 checked={healOnFailure}
-                onCheckedChange={setHealOnFailure}
-              />
+                onCheckedChange={setHealOnFailure}>
               <span className="text-sm">Heal on failure</span>
-            </label>
-            <label className="flex items-center gap-2">
-              <Checkbox
+            </Checkbox>
+            <Checkbox labelClassName="flex items-center gap-2"
                 checked={createIssueOnFailure}
                 onCheckedChange={setCreateIssueOnFailure}
-                disabled={!issueTrackingConfigured}
-              />
+                disabled={!issueTrackingConfigured}>
               <span className={`text-sm ${!issueTrackingConfigured ? 'text-muted-foreground' : ''}`}>Create issue on failure</span>
               {issueTrackingConfigured && (
                 <Badge variant="statusOk" className="ml-1">
                   ● GitHub{failedTestRepoName ? <> &middot; {failedTestRepoName}</> : null}
                 </Badge>
               )}
-            </label>
+            </Checkbox>
             {!issueTrackingConfigured && (
               <p className="text-xs text-muted-foreground pl-6">
                 Pick a repository in the app's settings first, under "When a test fails, open a GitHub issue in".
@@ -657,11 +651,9 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
                 viewport on small screens. The Tooltip primitive has
                 no flip-on-collision today; if a second use site needs
                 one, promote at that time. */}
-            <label className="flex items-center gap-2">
-              <Checkbox
+            <Checkbox labelClassName="flex items-center gap-2"
                 checked={postCheckRunOnFailure}
-                onCheckedChange={setPostCheckRunOnFailure}
-              />
+                onCheckedChange={setPostCheckRunOnFailure}>
               <span className="text-sm">Notify GitHub on failure (Check Run)</span>
               <Tooltip
                 content="Posts a Check Run result to your workspace's GitHub connection whenever this template's runs fail. Requires a GitHub connection in Workspace Settings → Integrations, plus a trigger that carries the commit SHA and repo."
@@ -670,7 +662,7 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
               >
                 <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               </Tooltip>
-            </label>
+            </Checkbox>
           </div>
 
           {/* Issue reporting section. Twin
@@ -680,24 +672,22 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
               model is symmetric across both template surfaces. */}
           <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
             <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Issue reporting</Label>
-            <label className="flex items-start gap-2">
-              <Checkbox checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors} />
+            <Checkbox labelClassName="flex items-start gap-2" checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors}>
               <span className="text-sm leading-snug">
                 Report console errors
                 <span className="block text-xs text-muted-foreground">
                   Surface uncaught <code>pageError</code>, <code>console.error</code>, and <code>console.warn</code> captured during runs from this template.
                 </span>
               </span>
-            </label>
-            <label className="flex items-start gap-2">
-              <Checkbox checked={reportNetworkErrors} onCheckedChange={setReportNetworkErrors} />
+            </Checkbox>
+            <Checkbox labelClassName="flex items-start gap-2" checked={reportNetworkErrors} onCheckedChange={setReportNetworkErrors}>
               <span className="text-sm leading-snug">
                 Report network errors
                 <span className="block text-xs text-muted-foreground">
                   Surface HTTP 4xx / 5xx and failed network requests captured during runs from this template.
                 </span>
               </span>
-            </label>
+            </Checkbox>
           </div>
           {/* Triggers section.
               Only Replay templates get this section (Q7, ADR 0018).

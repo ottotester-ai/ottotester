@@ -20,6 +20,7 @@ import {
   Input,
   Label,
   Textarea,
+  Checkbox,
 } from '@/components/ui'
 
 export interface SaveVersionDialogProps {
@@ -106,15 +107,14 @@ export function SaveVersionDialog({
               rows={3}
             />
           </div>
-          <label className="flex items-start gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={publish}
-              onChange={(e) => setPublish(e.target.checked)}
-            />
+          <Checkbox
+            labelClassName="flex items-start cursor-pointer"
+            className="mt-0.5"
+            checked={publish}
+            onCheckedChange={setPublish}
+          >
             <span className="text-sm">Publish immediately (make this the active version)</span>
-          </label>
+          </Checkbox>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>

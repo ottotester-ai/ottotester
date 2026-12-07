@@ -64,6 +64,7 @@ import {
   DialogHeader,
   DialogTitle,
   Switch,
+  Checkbox,
 } from '@/components/ui'
 import {
   slackAPI,
@@ -601,20 +602,17 @@ function RoutingMatrix({
                       {RUN_TYPES.map((rt) => {
                         const on = ruleRunTypes.has(rt)
                         return (
-                          <label
+                          <Checkbox
                             key={rt}
-                            className="inline-flex cursor-pointer items-center gap-1.5 text-xs"
+                            labelClassName="cursor-pointer gap-1.5 text-xs"
+                            className="h-3.5 w-3.5"
+                            checked={on}
+                            disabled={busy || anySaving}
+                            onCheckedChange={() => onToggleRunType(rule, rt)}
+                            aria-label={`Toggle ${runTypeDisplayLabel(rt)} for ${appName} / ${variantName}`}
                           >
-                            <input
-                              type="checkbox"
-                              checked={on}
-                              disabled={busy || anySaving}
-                              onChange={() => onToggleRunType(rule, rt)}
-                              aria-label={`Toggle ${runTypeDisplayLabel(rt)} for ${appName} / ${variantName}`}
-                              className="h-3.5 w-3.5"
-                            />
                             <span>{runTypeDisplayLabel(rt)}</span>
-                          </label>
+                          </Checkbox>
                         )
                       })}
                     </div>
@@ -772,13 +770,11 @@ function BulkPickerInline({
                     const isOn = ticked.has(rt)
                     return (
                       <td key={rt} className="px-2 py-1.5 text-center">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={taken || isOn}
                           disabled={taken || busy}
-                          onChange={() => togglePairRunType(k, rt)}
+                          onCheckedChange={() => togglePairRunType(k, rt)}
                           aria-label={`Add row for ${p.applicationName} / ${p.variantName} / ${runTypeDisplayLabel(rt)}`}
-                          className="h-4 w-4"
                         />
                       </td>
                     )

@@ -731,10 +731,9 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
                 plans. Selected by default. The ⓘ is outside the <label>,
                 so clicking it opens the tooltip without toggling the box. */}
             <div className="flex items-center gap-1.5">
-              <label className="flex items-center gap-2">
-                <Checkbox checked={planPrerequisiteTests} onCheckedChange={v => setPlanPrerequisiteTests(v === true)} />
+              <Checkbox labelClassName="flex items-center gap-2" checked={planPrerequisiteTests} onCheckedChange={v => setPlanPrerequisiteTests(v === true)}>
                 <span className="text-sm leading-snug">Automatically plan prerequisite tests</span>
-              </label>
+              </Checkbox>
               <Tooltip
                 content={'Some tests need another test to run first, like "Create an employee" before "Terminate an employee". OttoTester plans those tests and runs them first. Clear this to have each test set up its own data.'}
                 triggerLabel="What are prerequisite tests?"
@@ -749,10 +748,9 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
                 setting because both are about what a run plans. Cleared by
                 default: the tester's own checks are kept as written. */}
             <div className="flex items-center gap-1.5">
-              <label className="flex items-center gap-2">
-                <Checkbox checked={replaceWeakChecks} onCheckedChange={v => setReplaceWeakChecks(v === true)} />
+              <Checkbox labelClassName="flex items-center gap-2" checked={replaceWeakChecks} onCheckedChange={v => setReplaceWeakChecks(v === true)}>
                 <span className="text-sm leading-snug">Automatically replace weak checks</span>
-              </label>
+              </Checkbox>
               <Tooltip
                 content={REPLACE_WEAK_CHECKS_TIP}
                 triggerLabel="What are weak checks?"
@@ -794,15 +792,14 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
 
           {/* "Add input variations". Sits under the Test data control
               because it fills the rows All rows runs. Off by default. */}
-          <label className="flex items-start gap-2">
-            <Checkbox checked={addInputVariations} onCheckedChange={v => setAddInputVariations(v === true)} />
+          <Checkbox labelClassName="flex items-start gap-2" checked={addInputVariations} onCheckedChange={v => setAddInputVariations(v === true)}>
             <span className="text-sm leading-snug">
               Add input variations
               <span className="block text-xs text-muted-foreground">
                 For each field, add test-data rows covering the different kinds of values it accepts — dropdown options, smallest/largest numbers, and formats. Run with &lsquo;All rows&rsquo; to try them all.
               </span>
             </span>
-          </label>
+          </Checkbox>
 
           {/* Issue reporting section — twin
               toggles that gate the run-health UI surfaces (row pill,
@@ -812,30 +809,27 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
               template type owns the signal. */}
           <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
             <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Issue reporting</Label>
-            <label className="flex items-start gap-2">
-              <Checkbox checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors} />
+            <Checkbox labelClassName="flex items-start gap-2" checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors}>
               <span className="text-sm leading-snug">
                 Report console errors
                 <span className="block text-xs text-muted-foreground">
                   Surface uncaught <code>pageError</code>, <code>console.error</code>, and <code>console.warn</code> captured during runs from this template.
                 </span>
               </span>
-            </label>
-            <label className="flex items-start gap-2">
-              <Checkbox checked={reportNetworkErrors} onCheckedChange={setReportNetworkErrors} />
+            </Checkbox>
+            <Checkbox labelClassName="flex items-start gap-2" checked={reportNetworkErrors} onCheckedChange={setReportNetworkErrors}>
               <span className="text-sm leading-snug">
                 Report network errors
                 <span className="block text-xs text-muted-foreground">
                   Surface HTTP 4xx / 5xx and failed network requests captured during runs from this template.
                 </span>
               </span>
-            </label>
+            </Checkbox>
           </div>
 
-          <label className="flex items-center gap-2">
-            <Checkbox checked={isDefault} onCheckedChange={setIsDefault} />
+          <Checkbox labelClassName="flex items-center gap-2" checked={isDefault} onCheckedChange={setIsDefault}>
             <span className="text-sm">Set as default template</span>
-          </label>
+          </Checkbox>
         </DialogBody>
         {launch ? (
           <RunTemplateLaunchFooter
