@@ -299,6 +299,7 @@ If a job isn't listed, look in `apps/frontend/src/components/ui/` and `apps/fron
 | Confirm any other action that can't be undone (transfer ownership, for example) | `TypedConfirmDialog` | The person types to confirm, and the button names the action. |
 | Details beside the current page | `Drawer` | |
 | A focused task on top of the page | `Dialog` | |
+| Say why a dialog's action failed | `DialogError` | Inside the dialog, which stays open. Never on the page behind it: an open dialog hides the page from screen readers, so an error there is never read out. A `ConfirmDialog`'s `onConfirm` throws instead, and the dialog shows it. |
 | A row's extra actions | `KebabMenu` | |
 | Pick one item from a known list | `SearchableSelect` | For free text with suggestions, use `Combobox`. |
 | A password or secret field | `PasswordInput` | |
