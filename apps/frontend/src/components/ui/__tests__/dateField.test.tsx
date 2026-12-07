@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { closeLayerWithEscape } from '@/__tests__/popupLayer'
 import { DateField, TimeField, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody } from '@/components/ui'
@@ -172,7 +172,7 @@ describe('DateField', () => {
     // Escape only reaches the calendar once focus has moved into it.
     await closeLayerWithEscape(() => screen.queryByRole('grid'), button)
     expect(onClose).not.toHaveBeenCalled()
-    expect(button).toHaveFocus()
+    await waitFor(() => expect(button).toHaveFocus())
     await user.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledWith(false)
   })

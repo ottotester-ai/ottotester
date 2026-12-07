@@ -5,9 +5,10 @@
  * its value directly.
  *
  * - `chooseOption(button, value)` picks the option whose value is `value`.
- *   It waits for the open list to take focus first, and after the pick for
- *   the list to close and focus to come back (`popupLayer`), so whatever
- *   the test opens next isn't robbed of focus a frame later.
+ *   It waits for the open list to take focus first. After the pick, it
+ *   waits for that list to close and for focus's hand-back to its button
+ *   (`popupLayer`), so whatever the test opens next isn't robbed of focus a
+ *   frame later.
  * - `chooseOptionAsUser(user, button, value)` does the same with
  *   user-event.
  *
@@ -44,8 +45,8 @@ function optionFor(list: HTMLElement, value: string): HTMLElement {
 
 const isNative = (el: HTMLElement): el is HTMLSelectElement => el.tagName === 'SELECT'
 
-/** After a pick: the list that opened has left the page, and focus has
- * come back. */
+/** After a pick: the list that opened has left the page, and focus's
+ * hand-back is over. */
 async function listClosed(list: HTMLElement, button: HTMLElement): Promise<void> {
   await waitFor(() => expect(list.isConnected, 'the open list is still on the page').toBe(false))
   await waitForFocusBack(button)

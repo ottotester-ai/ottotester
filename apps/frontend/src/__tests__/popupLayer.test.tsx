@@ -1,7 +1,7 @@
 /**
  * The shared waits for a pop-up layer (`popupLayer.ts`, `chooseOption.ts`):
- * after a layer closes, they wait through the frame where focus sits on
- * nothing, and no longer than they must.
+ * after a layer closes, they wait out the frame where focus sits on nothing,
+ * and give up after two frames when focus never comes back.
  */
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -26,10 +26,16 @@ describe('waitForFocusBack', () => {
     expect(opener).toHaveFocus()
   })
 
-  it('ends when the screen sent focus somewhere else', () => {
+  it('gives up after two frames when focus never comes back, without failing', async () => {
     const { opener, elsewhere } = twoButtons()
     elsewhere.focus()
-    expect(focusIsBack(opener)).toBe(true)
+    let frames = 0
+    const count = () => { frames++; if (frames < 10) requestAnimationFrame(count) }
+    requestAnimationFrame(count)
+    await waitForFocusBack(opener)
+    expect(elsewhere).toHaveFocus()
+    expect(frames).toBeGreaterThanOrEqual(2)
+    expect(frames).toBeLessThan(10)
   })
 
   it('ends when the button has left the page', () => {

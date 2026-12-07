@@ -14,19 +14,22 @@
  * So:
  *
  * - `waitForLayerFocus(layer)` waits until focus is inside the layer.
- * - `waitForFocusBack(trigger)` waits until focus has come back after a
- *   layer closed: on `trigger`, or anywhere else the screen sent it, or
- *   `trigger` has left the page. It waits through the frame where focus is
- *   on nothing.
+ * - `waitForFocusBack(trigger)` waits out the hand-back after a layer
+ *   closed: until focus is on `trigger`, or `trigger` has left the page, or
+ *   two animation frames have passed. React Aria hands focus back in the
+ *   frame after a layer closes, so two frames cover it. It never fails: a
+ *   screen may redraw or disable the button after a pick, and then focus
+ *   never comes back to it. A test that cares where focus ends up checks
+ *   that itself.
  * - `closeLayerWithEscape(layer, trigger?)` waits for focus in the layer,
  *   presses Escape, waits until the layer has left the page, and then, given
- *   the button that opened it, waits for focus to come back.
+ *   the button that opened it, waits out the hand-back.
  *
  * `layer` is a function that finds the layer, such as
  * `() => screen.queryByRole('menu')`, so each wait looks again.
  */
 import { expect } from 'vitest'
-import { waitFor } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 type FindLayer = () => HTMLElement | null
@@ -41,17 +44,21 @@ export async function waitForLayerFocus(layer: FindLayer): Promise<HTMLElement> 
   return found!
 }
 
-/** True once focus has come back after a layer closed. */
+/** True once there is nothing left to wait for: focus is on the button, or
+ * the button has left the page. */
 export function focusIsBack(trigger: HTMLElement): boolean {
-  const active = document.activeElement
-  if (!trigger.isConnected || active === trigger) return true
-  return active !== null && active !== document.body
+  return !trigger.isConnected || document.activeElement === trigger
 }
 
+/** Frames to wait at most. The hand-back comes in the first. */
+const HAND_BACK_FRAMES = 2
+
 export async function waitForFocusBack(trigger: HTMLElement): Promise<void> {
-  await waitFor(() => {
-    expect(focusIsBack(trigger), 'focus is still on nothing after the layer closed').toBe(true)
-  })
+  for (let i = 0; i < HAND_BACK_FRAMES && !focusIsBack(trigger); i++) {
+    await act(async () => {
+      await new Promise(requestAnimationFrame)
+    })
+  }
 }
 
 export async function closeLayerWithEscape(layer: FindLayer, trigger?: HTMLElement): Promise<void> {
