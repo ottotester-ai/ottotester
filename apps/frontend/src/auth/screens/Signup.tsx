@@ -324,13 +324,17 @@ function AgreementCheckbox({
   const linkClass = 'text-primary hover:underline'
   const names = [termsUrl && 'Terms of Service', privacyUrl && 'Privacy Policy'].filter(Boolean)
   return (
-    <Checkbox
-      labelClassName="flex items-start text-xs text-muted-foreground"
-      className="mt-0.5 h-3.5 w-3.5"
-      checked={checked}
-      onCheckedChange={onChange}
-      aria-label={`I agree to the ${names.join(' and ')}`}
-    >
+    // The links sit beside the box, not inside it: React Aria's checkbox is
+    // a label, and a click anywhere inside it ticks the box, so reading a
+    // policy would also accept it.
+    <div className="flex items-start gap-2 text-xs text-muted-foreground">
+      <Checkbox
+        labelClassName="self-start"
+        className="mt-0.5 h-3.5 w-3.5"
+        checked={checked}
+        onCheckedChange={onChange}
+        aria-label={`I agree to the ${names.join(' and ')}`}
+      />
       <span>
         I agree to the{' '}
         {termsUrl && (
@@ -346,7 +350,7 @@ function AgreementCheckbox({
         )}
         .
       </span>
-    </Checkbox>
+    </div>
   )
 }
 

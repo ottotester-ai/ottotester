@@ -403,6 +403,16 @@ describe('Signup agreement pages', () => {
     expect(screen.getByRole('button', { name: SUBMIT })).toBeEnabled()
   })
 
+  it('opens a policy without ticking the box', async () => {
+    const user = userEvent.setup()
+    renderSignup()
+    const link = await screen.findByRole('link', { name: 'Terms of Service' })
+    // Keep the click from leaving the page, so the box can be read after.
+    link.addEventListener('click', (e) => e.preventDefault())
+    await user.click(link)
+    expect(screen.getByRole('checkbox', { name: 'I agree to the Terms of Service and Privacy Policy' })).not.toBeChecked()
+  })
+
   it('links the pages the server names, not ours', async () => {
     renderSignup()
     expect(await screen.findByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', 'https://example.com/terms')
