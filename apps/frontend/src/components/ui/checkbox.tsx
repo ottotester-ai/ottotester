@@ -16,6 +16,7 @@ import * as React from 'react'
 import { Checkbox as AriaCheckbox } from 'react-aria-components'
 import { Check, Minus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useTitle } from './useTitle'
 
 export interface CheckboxProps {
   checked?: boolean
@@ -37,15 +38,8 @@ export interface CheckboxProps {
 
 const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
   ({ className, checked, onCheckedChange, disabled, indeterminate, id, children, labelClassName, title, ...aria }, ref) => {
-    // React Aria's label takes no title, so it is set on the label itself,
-    // where it covers the box and its text.
-    const labelRef = React.useRef<HTMLLabelElement>(null)
-    React.useLayoutEffect(() => {
-      const label = labelRef.current
-      if (!label) return
-      if (title) label.setAttribute('title', title)
-      else label.removeAttribute('title')
-    }, [title])
+    // Set on the label, where it covers the box and its text.
+    const labelRef = useTitle<HTMLLabelElement>(title)
     return (
       <AriaCheckbox
         ref={labelRef}

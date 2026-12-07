@@ -25,6 +25,7 @@ import {
   type Key,
 } from 'react-aria-components'
 import { cn } from '@/lib/utils'
+import { useTitle } from './useTitle'
 
 export interface ToggleButtonProps {
   /** Pressed or not, for a lone button. Leave out inside a group. */
@@ -55,23 +56,11 @@ const SingleRowContext = React.createContext(false)
 
 const FOCUS_RING = 'outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring'
 
-/** Sets `title` on an element React Aria draws, which drops the prop. */
-function useTitle(title: string | undefined) {
-  const ref = React.useRef<HTMLElement>(null)
-  React.useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (title) el.setAttribute('title', title)
-    else el.removeAttribute('title')
-  }, [title])
-  return ref
-}
-
 // The ref is the button, or in a one-at-a-time group the choice's label.
 export const ToggleButton = React.forwardRef<HTMLElement, ToggleButtonProps>(
   ({ pressed, onPressedChange, value, children, disabled, className, style, title, preventFocusOnPress, ...rest }, ref) => {
     const inSingleRow = React.useContext(SingleRowContext)
-    const titled = useTitle(title)
+    const titled = useTitle<HTMLElement>(title)
     React.useImperativeHandle(ref, () => titled.current as HTMLElement)
     if (inSingleRow && value !== undefined) {
       return (
