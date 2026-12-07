@@ -226,7 +226,7 @@ export function checkSiteList(
 function describeProblem(line: number, text: string): SiteListProblem {
   const withoutCredentials = text
     .replace(/\/\/[^/@\s]*@/, '//')
-    .replace(/^[^/@\s]*:[^/@\s]*@/, '')
+    .replace(/^[^/@\s:]*:[^/@\s]*@/, '')
   const shown = withoutCredentials.length > 60
     ? `${withoutCredentials.slice(0, 59)}…`
     : withoutCredentials

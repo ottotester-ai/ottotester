@@ -46,9 +46,21 @@ export function isFreshenableType(type: TestDataSetColumnType): boolean {
   return (FRESHENABLE_COLUMN_TYPES as readonly string[]).includes(type)
 }
 
-/** Matches a plain `local@domain.tld` shape. Deliberately strict — a
- * seed that isn't cleanly an email falls through to string suffixing. */
-const EMAIL_RE = /^([^@\s]+)@([^@\s]+\.[^@\s]+)$/
+/** Splits a plain `local@domain.tld` seed into its two parts, or null.
+ * Deliberately strict: exactly one `@`, no whitespace, a non-empty local
+ * part, and a dot inside the domain with something on each side. A seed
+ * that isn't cleanly an email falls through to string suffixing. Done by
+ * hand, not with a regex, so a long seed takes time in step with its
+ * length. */
+export function splitEmail(seed: string): [local: string, domain: string] | null {
+  if (/\s/.test(seed)) return null
+  const at = seed.indexOf('@')
+  if (at <= 0 || at !== seed.lastIndexOf('@')) return null
+  const domain = seed.slice(at + 1)
+  // A dot that isn't the domain's first or last character.
+  if (!domain.slice(1, -1).includes('.')) return null
+  return [seed.slice(0, at), domain]
+}
 
 /** Keep tokens to lowercase alphanumerics so a freshened value never
  * introduces a character the seed's field would reject (spaces, `|`,
@@ -98,8 +110,8 @@ export function freshenValue(
   }
 
   if (type === 'string') {
-    const email = seed.match(EMAIL_RE)
-    if (email) return `${email[1]}+${t}@${email[2]}`
+    const email = splitEmail(seed)
+    if (email) return `${email[0]}+${t}@${email[1]}`
     return seed.length > 0 ? `${seed}-${t}` : `val-${t}`
   }
 

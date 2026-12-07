@@ -23,7 +23,9 @@ router.get('/', async (req, res) => {
   try {
     const { applicationId } = req.query
     const filter: any = { workspaceId: req.workspaceId }
-    if (applicationId) filter.applicationId = applicationId
+    // One application id, as text. Anything else, such as a repeated
+    // parameter, is ignored rather than passed into the query.
+    if (typeof applicationId === 'string' && applicationId) filter.applicationId = applicationId
     const plans = await TestPlan.find(filter).sort({ updatedAt: -1 })
     res.json(plans)
   } catch (error) {

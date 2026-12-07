@@ -76,6 +76,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 import {
+  assertSafeSha256Hex,
   getSharedSetFileStore,
   type SharedSetFileStore,
 } from '@server/infrastructure/runArtifacts/index.js'
@@ -399,6 +400,9 @@ export function createRunFileCellMaterializer(
     // re-sanitize here as a defense-in-depth seam against a
     // pre-sanitization-era ref reaching the materializer through
     // an old snapshot.
+    // The hash names a folder, so it must be 64 hex characters before
+    // any folder is made from it, not only when the store reads it.
+    assertSafeSha256Hex(spec.ref.sha256)
     const localDir = path.join(materializedRoot, spec.ref.sha256)
     const safeName = sanitizeLocalFilename(spec.ref.originalName)
     const localPath = path.join(localDir, safeName)

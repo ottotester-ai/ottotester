@@ -212,6 +212,21 @@ describe('checkSiteList', () => {
     },
   )
 
+  it('shows a line with a user and password but no scheme without them', () => {
+    for (const line of ['admin:s3cret@docs.corp.local', 'admin:s3:cret@docs.corp.local']) {
+      const r = checkSiteList([line])
+      expect(r.ok).toBe(false)
+      if (!r.ok) expect(r.problem.shown).toBe('docs.corp.local')
+    }
+  })
+
+  it('handles a long line of colons quickly', () => {
+    const started = Date.now()
+    const r = checkSiteList([':'.repeat(20_000)])
+    expect(r.ok).toBe(false)
+    expect(Date.now() - started).toBeLessThan(100)
+  })
+
   it('cuts a long line to 60 characters', () => {
     const r = checkSiteList([`not a site ${'x'.repeat(100)}`])
     expect(r.ok).toBe(false)

@@ -329,6 +329,20 @@ describe('POST /reference-docs/link — add by link', () => {
     expect(pushedDoc.text).not.toMatch(/All rights reserved/i)
   })
 
+  it("names the doc after the page's title, keeping a title's first line when a later one holds a slash", async () => {
+    applicationState.findOneByIdInWorkspace.mockResolvedValue({ _id: 'app-1', referenceDocs: [] })
+    applicationState.pushReferenceDoc.mockResolvedValue({ kind: 'ok', app: {} })
+    fetchState.fetchRemoteDocument.mockResolvedValue({
+      bytes: Buffer.from(HTML_BYTES.toString('utf8').replace('<title>Search Spec</title>', '<title>Guide\nSetup / Troubleshooting</title>')),
+      contentType: 'text/html; charset=utf-8',
+      finalUrl: 'https://wiki.acme.com/qa/guide',
+    })
+
+    const res = await postLink('/x', { url: 'https://wiki.acme.com/qa/guide' })
+    expect(res.status).toBe(201)
+    expect(applicationState.pushReferenceDoc.mock.calls[0]![2].filename).toBe('Guide Troubleshooting')
+  })
+
   it('adds a text file at a URL (same extracted text as an upload)', async () => {
     applicationState.findOneByIdInWorkspace.mockResolvedValue({ _id: 'app-1', referenceDocs: [] })
     applicationState.pushReferenceDoc.mockResolvedValue({ kind: 'ok', app: {} })

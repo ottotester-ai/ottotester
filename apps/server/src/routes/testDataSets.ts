@@ -28,6 +28,7 @@
  */
 
 import { Router } from 'express'
+import { sanitizeFilename } from './uploadFilename.js'
 import multer from 'multer'
 import { hasWorkspacePermission } from '@ottotester/permissions'
 import { requireWorkspacePermission } from '@server/infrastructure/auth/middleware.js'
@@ -1066,17 +1067,6 @@ function uploadWithErrorMapping(
     }
     next()
   })
-}
-
-/** Strip path components / control chars / cap length. Mirrors
- * the legacy testData.ts helper — kept inline rather than
- * extracted to avoid a third cross-cut import (route filename is
- * stable across renames). */
-function sanitizeFilename(raw: string): string {
-  const stripped = raw.replace(/.*[\\/]/, '')
-  // eslint-disable-next-line no-control-regex
-  const controlsStripped = stripped.replace(/[\x00-\x1F\x7F]+/g, '')
-  return controlsStripped.slice(0, 200)
 }
 
 router.post(
