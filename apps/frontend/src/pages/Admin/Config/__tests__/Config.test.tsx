@@ -404,3 +404,17 @@ describe('ConfigPage — Links OttoTester can read', () => {
     expect(screen.queryByText('Saved.')).not.toBeInTheDocument()
   })
 })
+
+describe('ConfigPage — planner memory caps take whole numbers', () => {
+  it.each([
+    ['Hard K cap (max candidates injected)', 'K cap must be a positive integer'],
+    ['Background context char budget', 'Background char cap must be a positive integer'],
+  ])('refuses 2.5 in %s with its own message, saving nothing', async (label, message) => {
+    renderPage()
+    const box = await screen.findByLabelText(label)
+    await typeInto(box, '2.5')
+    fireEvent.click(screen.getByRole('button', { name: 'Save planner Agent Memory settings' }))
+    expect(await within(screen.getByRole('form', { name: 'planner-rag' })).findByRole('alert')).toHaveTextContent(message)
+    expect(apiState.update).not.toHaveBeenCalled()
+  })
+})

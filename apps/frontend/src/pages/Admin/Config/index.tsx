@@ -169,12 +169,14 @@ function PlannerRagSection({
         plannerRag.similarityThreshold = n
       }
       if (hardKCap.trim()) {
-        const n = parseInt(hardKCap, 10)
+        // The whole text, so 2.5 is refused, not cut to 2.
+        const n = Number(hardKCap)
         if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) throw new Error('K cap must be a positive integer')
         plannerRag.hardKCap = n
       }
       if (backgroundCap.trim()) {
-        const n = parseInt(backgroundCap, 10)
+        // The whole text, so 2.5 is refused, not cut to 2.
+        const n = Number(backgroundCap)
         if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) throw new Error('Background char cap must be a positive integer')
         plannerRag.backgroundTotalCapChars = n
       }

@@ -38,6 +38,8 @@ export function RagInspectorPage() {
   const [agentKind, setAgentKind] = useState<RagAgentKind>('generator')
   const [queryText, setQueryText] = useState('')
   const [k, setK] = useState<number>(K_DEFAULT)
+  /** Why the hit count can't be sent, or null when it can. */
+  const kProblem = Number.isInteger(k) && k >= 1 && k <= K_MAX ? null : `Use a whole number from 1 to ${K_MAX}.`
 
   const [result, setResult] = useState<RagInspectorResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -129,6 +131,8 @@ export function RagInspectorPage() {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault()
+    // Run uses the count as entered, never a rounded one.
+    if (kProblem) return
     setError(null)
     setLoading(true)
     try {
@@ -151,7 +155,7 @@ export function RagInspectorPage() {
     }
   }
 
-  const canSubmit = variantId.trim().length > 0 && queryText.trim().length > 0 && !loading
+  const canSubmit = variantId.trim().length > 0 && queryText.trim().length > 0 && !loading && kProblem === null
 
   return (
     <div className="space-y-6 max-w-[1400px]">
@@ -330,8 +334,9 @@ export function RagInspectorPage() {
                 // Reported when the box is left or Enter is pressed; empty
                 // or 0 takes the default, as before.
                 onChange={(n) => setK(n || K_DEFAULT)}
-                // The server takes 1 to K_MAX; say so before a run is refused.
-                errorMessage={k < 1 || k > K_MAX ? `Use 1 to ${K_MAX}.` : undefined}
+                // The server takes a whole number from 1 to K_MAX; say so,
+                // and Run waits until it is.
+                errorMessage={kProblem ?? undefined}
                 className="w-20"
               />
             </div>
