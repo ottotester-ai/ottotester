@@ -113,6 +113,6 @@ describe('Runs page after switching workspace on another page', () => {
     await waitFor(() => expect(getActiveWorkspaceId()).toBe('ws-b'))
     expect(await screen.findByText('No runs yet.')).toBeInTheDocument()
     expect(screen.queryByText('Checkout A')).not.toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /^Completed/ }).closest('label')).toHaveTextContent(/^Completed$/)
+    expect(screen.getByRole('tab', { name: /^Completed/ })).toHaveTextContent(/^Completed$/)
   })
 })

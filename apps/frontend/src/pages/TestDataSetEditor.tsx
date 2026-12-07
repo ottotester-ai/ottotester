@@ -1167,7 +1167,9 @@ function MatrixRow({
         )}
       </td>
       <td className="px-2 py-1 w-10">
-        <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100">
+        {/* Shown on hover, and while one of them has keyboard focus, so Tab
+            never lands on a button nobody can see. */}
+        <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
           {row.consumed && (
             <Button
               variant="bare"

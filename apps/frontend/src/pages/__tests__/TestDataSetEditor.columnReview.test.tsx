@@ -63,10 +63,10 @@ const SET: TestDataSet = {
   updatedAt: '2026-11-01T00:00:00.000Z',
 }
 
-function renderEditor() {
+function renderEditor(path = '/test-data/set-1') {
   render(
     <ConfirmProvider>
-      <MemoryRouter initialEntries={['/test-data/set-1']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/test-data/:setId" element={<TestDataSetEditor />} />
         </Routes>
@@ -159,6 +159,13 @@ describe('Test Data Set editor: Add row and the way back', () => {
     await screen.findByText('congressional_district')
     expect(screen.getByRole('link', { name: 'Back to Test Data catalog' }))
       .toHaveAttribute('href', expect.stringMatching(/\/test-data$/))
+  })
+
+  it("links to how a test uses its data when it was opened from that test", async () => {
+    renderEditor('/test-data/set-1?test=script-9')
+    await screen.findByText('congressional_district')
+    expect(screen.getByRole('link', { name: 'How this test uses its data' }))
+      .toHaveAttribute('href', expect.stringMatching(/\/test-data\/set-1\/bindings\/script-9$/))
   })
 
   it('makes "Back to catalog" a link when the Set does not load', async () => {

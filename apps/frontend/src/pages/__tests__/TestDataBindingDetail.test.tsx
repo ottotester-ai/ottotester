@@ -140,3 +140,18 @@ describe('TestDataBindingDetail — reuse-choice-only settings', () => {
     expect(screen.queryByText(/Stop using this Set/i)).toBeNull()
   })
 })
+
+describe('TestDataBindingDetail — its links', () => {
+  it('makes the "Tests" breadcrumb a link to the Tests page', async () => {
+    getByScript.mockResolvedValue({ binding: { setId: 'set-1', scriptId: 's1', consumption: 'reusable', fieldMappings: {} } })
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'Tests' })).toHaveAttribute('href', '/workspaces/w1/tests')
+  })
+
+  it('makes Back a link to the Set when the settings do not load', async () => {
+    getSet.mockRejectedValue(new Error('gone'))
+    getByScript.mockRejectedValue(new Error('gone'))
+    renderPage()
+    expect(await screen.findByRole('link', { name: /Back/ })).toHaveAttribute('href', '/workspaces/w1/test-data/set-1')
+  })
+})

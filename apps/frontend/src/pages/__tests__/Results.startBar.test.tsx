@@ -133,6 +133,10 @@ describe('Runs — a live run must not squeeze the list off the page', () => {
     const list = screen.getByTestId('run-list')
     expect(list.className).toContain('min-h-[14rem]')
     expect(within(list).queryByRole('button', { name: /Past runs/i })).toBeNull()
+    // Picking the run shows it on the right, with a link to its report.
+    fireEvent.click(screen.getByText('Test Run'))
+    expect(await screen.findByRole('link', { name: /Detailed test results/i }))
+      .toHaveAttribute('href', expect.stringMatching(/\/runs\/r1\/report$/))
   })
 })
 

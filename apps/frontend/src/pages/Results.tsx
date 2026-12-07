@@ -6,8 +6,11 @@ import { TriggerAttribution } from '@/components/TriggerAttribution'
 import {
   Button,
   Badge,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   ToggleButton,
-  ToggleButtonGroup,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -257,11 +260,13 @@ function WorkspaceResults() {
     }
   }
 
+  // The look these tabs had as plain buttons. An unpicked tab keeps its gray
+  // text on hover, which the shared tab's own style would darken.
   const tabClass = (t: string) =>
-    `px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`
+    `px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-muted-foreground'}`
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-3.5rem)]">
+    <Tabs defaultValue="completed" value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="flex flex-col h-[calc(100dvh-3.5rem)]">
       <div className="px-6 pt-6 pb-3 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Runs</h1>
@@ -269,22 +274,15 @@ function WorkspaceResults() {
             Review past test run results and schedules
           </p>
         </div>
-        {/* Completed or scheduled runs, one at a time: a radio group, so
-            a screen reader hears which is picked and the arrow keys move. */}
-        <ToggleButtonGroup
-          selectionMode="single"
-          aria-label="Show runs"
-          value={tab}
-          onChange={(v) => setTab(v as typeof tab)}
-          className="flex gap-1 bg-muted/50 p-1 rounded-lg"
-        >
-          <ToggleButton value="completed" className={tabClass('completed')}>
+        {/* Completed or scheduled runs: two views of the page, so tabs. */}
+        <TabsList aria-label="Runs" className="flex h-auto gap-1 bg-muted/50 p-1 rounded-lg text-current">
+          <TabsTrigger value="completed" className={`shadow-none ${tabClass('completed')}`}>
             Completed{filteredRuns.length > 0 ? ` (${filteredRuns.length})` : ''}
-          </ToggleButton>
-          <ToggleButton value="scheduled" className={tabClass('scheduled')}>
+          </TabsTrigger>
+          <TabsTrigger value="scheduled" className={`shadow-none ${tabClass('scheduled')}`}>
             Scheduled{filteredSchedules.length > 0 ? ` (${filteredSchedules.length})` : ''}
-          </ToggleButton>
-        </ToggleButtonGroup>
+          </TabsTrigger>
+        </TabsList>
       </div>
       {/* The live run and the list SHARE what is left of the viewport.
           The card used to sit above this boundary in a block that
@@ -357,7 +355,7 @@ function WorkspaceResults() {
         )}
 
         <div data-testid="run-list" className={collapseCompleted ? 'flex-none' : 'flex-1 min-h-[14rem]'}>
-        {tab === 'scheduled' ? (
+        <TabsContent value="scheduled" className="mt-0 h-full">
           <div className="h-full border rounded-lg overflow-auto p-4 space-y-6">
             <div className="space-y-2">
             {filteredSchedules.length === 0 ? (
@@ -400,7 +398,9 @@ function WorkspaceResults() {
             )}
             </div>
           </div>
-        ) : collapseCompleted ? (
+        </TabsContent>
+        <TabsContent value="completed" className="mt-0 h-full">
+        {collapseCompleted ? (
           /* A run is on the card, so the past-runs list is a strip
              that keeps the focus on the current run. Clicking it opens the
              two-pane browser without dismissing the run; Dismiss (or no run)
@@ -541,6 +541,7 @@ function WorkspaceResults() {
           />
         </div>
         )}
+        </TabsContent>
         </div>
       </div>
 
@@ -574,6 +575,6 @@ function WorkspaceResults() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Tabs>
   )
 }
