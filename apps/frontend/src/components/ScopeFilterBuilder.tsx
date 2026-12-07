@@ -21,7 +21,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
-import { Combobox, DateField, NumberField, SearchableSelect, Select, TextField } from '@/components/ui'
+import { Button, Combobox, DateField, NumberField, SearchableSelect, Select, TextField } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import {
   isConditionComplete,
@@ -338,9 +338,9 @@ export function ScopeFilterBuilder({
             <p className="text-[11px] text-muted-foreground">This filter is edited as {translator.languageName} — it can’t be shown as a visual rule.</p>
           )}
           <AdvancedValueMarks marks={valueMarks} />
-          <button type="button" onClick={tryBackToBuilder} className="text-xs text-primary hover:underline">
+          <Button variant="bare" type="button" onPress={tryBackToBuilder} className="text-xs text-primary hover:underline">
             ← Back to the visual builder
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="space-y-2">
@@ -368,17 +368,18 @@ export function ScopeFilterBuilder({
             />
           ))}
 
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={addCondition}
+            onPress={addCondition}
             className="rounded-md border border-dashed border-primary/50 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/5"
           >
             + Add condition
-          </button>
+          </Button>
 
-          <button type="button" onClick={toAdvanced} className="block text-xs text-muted-foreground hover:text-foreground">
+          <Button variant="bare" type="button" onPress={toAdvanced} className="block text-xs text-muted-foreground hover:text-foreground">
             Advanced — edit as {translator.languageName}
-          </button>
+          </Button>
           {compiled && (
             <p className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
               <span className="font-sans font-medium text-foreground">This rule becomes: </span>
@@ -429,14 +430,15 @@ function ConditionRow({
         className="h-7 w-auto px-2 text-xs shadow-none"
       />
       {valueEditor}
-      <button
+      <Button
+        variant="bare"
         type="button"
-        onClick={onRemove}
+        onPress={onRemove}
         aria-label="Remove condition"
         className="ml-auto text-muted-foreground hover:text-foreground text-base leading-none px-1"
       >
         ×
-      </button>
+      </Button>
     </div>
   )
 }
@@ -477,7 +479,7 @@ function Chips({
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${m ? m.cls : 'border-primary/40 bg-primary/10 text-primary'}`}
           >
             {label(v)}{m?.suffix}
-            <button type="button" onClick={() => onRemove(v)} aria-label={`Remove ${label(v)}`} className="opacity-70 hover:opacity-100">×</button>
+            <Button variant="bare" type="button" onPress={() => onRemove(v)} aria-label={`Remove ${label(v)}`} className="opacity-70 hover:opacity-100">×</Button>
           </span>
         )
       })}

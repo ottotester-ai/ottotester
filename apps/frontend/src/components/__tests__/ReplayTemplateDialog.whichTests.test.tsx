@@ -10,7 +10,7 @@
  * That is the assertion worth having. A control that merely *looks* right
  * while writing both fields would run the picks and show the suite.
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import type { ReactNode } from 'react'
@@ -222,6 +222,20 @@ describe('ReplayTemplateDialog — Which tests', () => {
       expect(screen.getByRole('checkbox', { name: 'Save settings' })).toBeInTheDocument()
     })
 
+    it('shows Settings and Schedule as tabs, and the two ways to run as radio cards', async () => {
+      renderDialog({ id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-1'] }, { schedulable: true })
+      const tabs = await screen.findByRole('tablist', { name: 'Run settings or schedule' })
+      expect(within(tabs).getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
+      await userEvent.click(within(tabs).getByRole('tab', { name: 'Schedule' }))
+      expect(within(tabs).getByRole('tab', { name: 'Schedule' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tabpanel', { name: 'Schedule' })).toBeInTheDocument()
+
+      const when = screen.getByRole('radiogroup', { name: 'When to run' })
+      expect(within(when).getByRole('radio', { name: /Run now/ })).toBeChecked()
+      await userEvent.click(within(when).getByRole('radio', { name: /Schedule for later/ }))
+      expect(within(when).getByRole('radio', { name: /Schedule for later/ })).toBeChecked()
+    })
+
     it('blocks updating a schedule when every chosen test was deleted', async () => {
       renderDialog(
         { id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-gone'] },
@@ -230,7 +244,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
       await screen.findByText('0 of 2 chosen')
       // The timetable is read from the Schedule tab. Opening it means the
       // button can only be off because no chosen test is left.
-      await userEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+      await userEvent.click(screen.getByRole('tab', { name: 'Schedule' }))
       await screen.findAllByText(/daily/i)
 
       expect(screen.getByRole('button', { name: 'Update Schedule' })).toBeDisabled()

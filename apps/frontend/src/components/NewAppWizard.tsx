@@ -203,10 +203,10 @@ export function NewAppWizard({
               />
             </DialogBody>
             <DialogFooter>
-              <Button variant="outline" onClick={() => handleOpenChange(false)}>
+              <Button variant="outline" onPress={() => handleOpenChange(false)}>
                 Cancel
               </Button>
-              <Button onClick={() => setStep(2)} disabled={!appName}>
+              <Button onPress={() => setStep(2)} disabled={!appName}>
                 Next
                 <ArrowRight className="h-3 w-3 ml-1" />
               </Button>
@@ -226,22 +226,23 @@ export function NewAppWizard({
               )}
             </DialogBody>
             <DialogFooter className="flex items-center justify-between">
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 className="text-xs text-muted-foreground hover:text-foreground underline disabled:no-underline disabled:opacity-50"
                 disabled={!canFinish}
-                onClick={() => finish(false)}
+                onPress={() => finish(false)}
               >
                 Create without scanning
-              </button>
+              </Button>
               <div className="flex gap-2">
                 {!savedAppId && (
-                  <Button variant="outline" onClick={() => setStep(1)} disabled={saving}>
+                  <Button variant="outline" onPress={() => setStep(1)} disabled={saving}>
                     <ArrowLeft className="h-3 w-3 mr-1" />
                     Back
                   </Button>
                 )}
-                <Button onClick={() => finish(true)} disabled={!canFinish}>
+                <Button onPress={() => finish(true)} disabled={!canFinish}>
                   {saving ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Search className="h-3 w-3 mr-1" />}
                   Create &amp; Scan
                 </Button>

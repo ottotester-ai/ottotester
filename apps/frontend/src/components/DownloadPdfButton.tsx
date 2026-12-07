@@ -148,7 +148,7 @@ export function DownloadPdfButton({
       <Button
         variant="ghost"
         size="icon-sm"
-        onClick={handleClick}
+        onPress={handleClick}
         disabled={loading}
         title={loading ? 'Generating…' : title}
         aria-label={loading ? 'Generating PDF' : title}
@@ -169,10 +169,10 @@ export function DownloadPdfButton({
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setConfirmOpen(false)}>
+              <Button variant="outline" onPress={() => setConfirmOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleClick}>
+              <Button onPress={handleClick}>
                 {confirm.confirmLabel ?? 'Generate'}
               </Button>
             </DialogFooter>

@@ -12,7 +12,7 @@
  * caller, because the two callers save differently (create or update,
  * scan or not, one save or two).
  */
-import { NumberField, Select, TextField } from '@/components/ui'
+import { Button, NumberField, Select, TextField } from '@/components/ui'
 import type { Variant, VariantStatus } from '@/types'
 
 const ENVIRONMENT_OPTIONS = [
@@ -146,14 +146,15 @@ export function VariantFormFields({
       />
 
       <div className="space-y-2">
-        <button
+        <Button
+          variant="bare"
           type="button"
-          onClick={() => set('browserOpen', !value.browserOpen)}
+          onPress={() => set('browserOpen', !value.browserOpen)}
           disabled={disabled}
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
         >
           {value.browserOpen ? '▾' : '▸'} Browser overrides (optional)
-        </button>
+        </Button>
         {value.browserOpen && (
           <div className="grid grid-cols-2 gap-3 pt-1 pl-4 border-l border-border/40">
             <TextField

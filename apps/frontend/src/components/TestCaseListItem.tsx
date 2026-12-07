@@ -1,5 +1,6 @@
 import { CheckCircle2, XCircle } from 'lucide-react'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
+import { Button } from '@/components/ui'
 
 /** Health icon from execution timestamps — same logic used across
  * TestPlan, TestData, and TestSuites pages. */
@@ -29,9 +30,10 @@ export function TestCaseListItem({ index, name, isActive, onClick, subtitle, dat
   const { Icon: HealthIcon, cls: healthCls } = healthIcon({ lastPassedAt, lastFailedAt })
 
   return (
-    <button
+    <Button
+      variant="bare"
       className={`w-full text-left px-3 py-2 rounded-md transition-colors ${isActive ? 'bg-primary/10 border border-primary/30' : 'hover:bg-muted/50'}`}
-      onClick={onClick}
+      onPress={onClick}
     >
       <div className="flex items-start gap-2">
         <span className="text-xs text-muted-foreground w-5 shrink-0 mt-0.5">{index}.</span>
@@ -44,6 +46,6 @@ export function TestCaseListItem({ index, name, isActive, onClick, subtitle, dat
           </div>
         </div>
       </div>
-    </button>
+    </Button>
   )
 }

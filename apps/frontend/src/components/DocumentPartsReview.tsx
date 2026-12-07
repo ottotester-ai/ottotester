@@ -211,7 +211,7 @@ export function DocumentReviewDialog({
                   ? 'This document changed after these were found, so they can’t be confirmed. Reading it again finds them in the new text.'
                   : 'These were found before OttoTester kept the document’s words, so they can’t be confirmed. Reading it again finds them with quotes.'}
               </span>
-              <Button size="sm" disabled={busy !== null} onClick={() => void readDocumentAgain()}>
+              <Button size="sm" disabled={busy !== null} onPress={() => void readDocumentAgain()}>
                 {busy === 'read' ? 'Starting…' : 'Read this document again'}
               </Button>
             </div>
@@ -257,8 +257,8 @@ export function DocumentReviewDialog({
               ? 'Only this document is read again. Your other documents and their tests stay as they are.'
               : `${kept.size} of ${inDocument.length} kept.`}
           </span>
-          <Button size="sm" variant="outline" disabled={busy !== null} onClick={onClose}>Later</Button>
-          <Button size="sm" disabled={busy !== null || readAgain || !doc.partsContentHash} onClick={() => void confirm()}>
+          <Button size="sm" variant="outline" disabled={busy !== null} onPress={onClose}>Later</Button>
+          <Button size="sm" disabled={busy !== null || readAgain || !doc.partsContentHash} onPress={() => void confirm()}>
             {busy === 'confirm' ? 'Confirming…' : `Confirm ${countOf(kind, kept.size)}`}
           </Button>
         </DialogFooter>
@@ -294,15 +294,16 @@ export function DocumentPartsReview({
   // No spacing of its own: it sits in the row's "Found" line.
   return (
     <div>
-      <button
+      <Button
+        variant="bare"
         type="button"
-        onClick={() => setOpen(true)}
+        onPress={() => setOpen(true)}
         className={confirmed
           ? 'text-[11px] font-semibold text-primary underline hover:no-underline'
           : 'inline-flex items-center rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400'}
       >
         {confirmed ? countOf(kind, countedNow) : `${countOf(kind, inDocument.length)} found · Review`}
-      </button>
+      </Button>
       {open && (
         <DocumentReviewDialog
           key={documentPartsReviewKey(doc)}

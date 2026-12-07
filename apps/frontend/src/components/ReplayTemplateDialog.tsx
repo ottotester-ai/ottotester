@@ -19,7 +19,7 @@
  * that suite from then on. Its Schedule tab still saves the schedule's own
  * copy.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 import {
   Button,
@@ -35,6 +35,12 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
+  RadioGroup,
+  Radio,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
 } from '@/components/ui'
 import { BrowserSelect, type BrowserOption } from '@/components/BrowserSelect'
 import { BetweenTestsPauseRow } from '@/components/BetweenTestsPauseRow'
@@ -302,6 +308,9 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
   // caller allows scheduling (a suite's Run Suite). Settings holds how the
   // suite runs; When picks run-now (ephemeral) or a schedule (its own copy).
   const [activeTab, setActiveTab] = useState<'settings' | 'when'>('settings')
+  /** A tab's panel when the dialog has tabs; the content alone when not. */
+  const inTab = (id: 'settings' | 'when', content: ReactNode) =>
+    schedulable ? <TabsContent value={id} className="mt-0">{content}</TabsContent> : content
   // Editing a schedule is always a schedule (no run-now); creating defaults to
   // run-now so the dialog behaves like today's Run Suite until you pick When.
   const [whenMode, setWhenMode] = useState<'now' | 'schedule'>(editingSchedule ? 'schedule' : 'now')
@@ -471,21 +480,31 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
           <DialogTitle>{oneTest ? oneTest.title : editingSchedule ? 'Edit Schedule' : schedulable ? 'Run Suite' : template ? 'Edit Replay Template' : 'New Replay Template'}</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4">
+          <Tabs
+            defaultValue="settings"
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as 'settings' | 'when')}
+            className="space-y-4"
+          >
+          {/* Settings and Schedule: real tabs, so a screen reader hears a tab
+              row and the arrow keys move. The row keeps its underline look. */}
           {schedulable && (
-            <div className="flex gap-1 border-b border-border">
+            <TabsList
+              aria-label="Run settings or schedule"
+              className="flex h-auto w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0 text-current"
+            >
               {(['settings', 'when'] as const).map(t => (
-                <button
+                <TabsTrigger
                   key={t}
-                  type="button"
-                  onClick={() => setActiveTab(t)}
-                  className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${activeTab === t ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+                  value={t}
+                  className="-mb-px rounded-none border-b-2 border-transparent bg-transparent px-3 py-2 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground data-[selected]:border-primary data-[selected]:bg-transparent data-[selected]:text-foreground data-[selected]:shadow-none"
                 >
                   {t === 'settings' ? 'Settings' : 'Schedule'}
-                </button>
+                </TabsTrigger>
               ))}
-            </div>
+            </TabsList>
           )}
-          {activeTab === 'settings' && (
+          {activeTab === 'settings' && inTab('settings', (
           <div className="space-y-4">
           {oneTest ? (
             <p className="text-xs text-muted-foreground">
@@ -691,29 +710,36 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
             <TriggersSection templateId={template.id} templateName={template.name} />
           )}
           </div>
-          )}
-          {schedulable && activeTab === 'when' && (
+          ))}
+          {schedulable && activeTab === 'when' && inTab('when', (
             <div className="space-y-3">
               {/* Editing an existing schedule is always a schedule — no
                   run-now choice; just its timetable, seeded. */}
               {!editingSchedule && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => setWhenMode('now')}
-                    className={`w-full text-left rounded-md border p-3 transition-colors ${whenMode === 'now' ? 'border-primary bg-muted/40' : 'border-border hover:bg-muted/20'}`}
+                  {/* Two ways to run: radio cards, one picked at a time. */}
+                  <RadioGroup
+                    aria-label="When to run"
+                    value={whenMode}
+                    onChange={(v) => setWhenMode(v as typeof whenMode)}
                   >
-                    <div className="font-medium text-sm">Run now</div>
-                    <div className="text-xs text-muted-foreground mt-0.5">Run once, right now, with the settings on the Settings tab. Nothing is saved.</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWhenMode('schedule')}
-                    className={`w-full text-left rounded-md border p-3 transition-colors ${whenMode === 'schedule' ? 'border-primary bg-muted/40' : 'border-border hover:bg-muted/20'}`}
-                  >
-                    <div className="font-medium text-sm">Schedule for later</div>
-                    <div className="text-xs text-muted-foreground mt-0.5">Run on a repeating timetable. Saves these settings as the schedule's own copy.</div>
-                  </button>
+                    <Radio
+                      value="now"
+                      hideCircle
+                      className="block w-full text-left rounded-md border p-3 transition-colors border-border hover:bg-muted/20 data-[selected]:border-primary data-[selected]:bg-muted/40"
+                    >
+                      <div className="font-medium text-sm">Run now</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">Run once, right now, with the settings on the Settings tab. Nothing is saved.</div>
+                    </Radio>
+                    <Radio
+                      value="schedule"
+                      hideCircle
+                      className="block w-full text-left rounded-md border p-3 transition-colors border-border hover:bg-muted/20 data-[selected]:border-primary data-[selected]:bg-muted/40"
+                    >
+                      <div className="font-medium text-sm">Schedule for later</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">Run on a repeating timetable. Saves these settings as the schedule's own copy.</div>
+                    </Radio>
+                  </RadioGroup>
                 </>
               )}
               {/* The timetable is always mounted so the popup keeps ONE height
@@ -739,7 +765,8 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
                 />
               </div>
             </div>
-          )}
+          ))}
+          </Tabs>
         </DialogBody>
         {schedulable ? (
           // Run now shows the launch footer, with no Save settings box (see
@@ -754,9 +781,9 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
             />
           ) : (
             <DialogFooter>
-              <Button variant="outline" onClick={onClose}>Cancel</Button>
+              <Button variant="outline" onPress={onClose}>Cancel</Button>
               <Button
-                onClick={() => { void (editingSchedule ? handleUpdateSchedule() : handleCreateSchedule()) }}
+                onPress={() => { void (editingSchedule ? handleUpdateSchedule() : handleCreateSchedule()) }}
                 disabled={saving || !name.trim() || pickedNothing || !schedulePayload}
               >
                 {saving ? 'Saving…' : editingSchedule ? 'Update Schedule' : 'Create Schedule'}
@@ -775,8 +802,8 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
           />
         ) : (
           <DialogFooter>
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={!name.trim() || saving || pickedNothing}>
+            <Button variant="outline" onPress={onClose}>Cancel</Button>
+            <Button onPress={handleSave} disabled={!name.trim() || saving || pickedNothing}>
               {saving ? 'Saving...' : template ? 'Update' : 'Create'}
             </Button>
           </DialogFooter>

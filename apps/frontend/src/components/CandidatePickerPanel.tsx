@@ -1,4 +1,4 @@
-import { Badge, Checkbox, Chip } from '@/components/ui'
+import { Badge, Button, Checkbox, Chip } from '@/components/ui'
 import type { CandidateTest, CandidateScriptedTier } from '@/types'
 import { PRIORITY_BADGE } from '@/lib/priorityBadge'
 
@@ -89,9 +89,9 @@ export function CandidatePickerPanel({ candidates, selectedIds, onChange, script
         <span className="text-muted-foreground">· {candidates.length} found, highest priority first</span>
         <span className="text-muted-foreground" data-testid="selected-count">· {count} selected</span>
         <div className="ml-auto flex items-center gap-3">
-          <button type="button" onClick={clear} className="text-primary font-medium hover:underline">
+          <Button variant="bare" type="button" onPress={clear} className="text-primary font-medium hover:underline">
             Clear
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -132,8 +132,8 @@ export function CandidatePickerPanel({ candidates, selectedIds, onChange, script
                 className="group-data-[disabled]:opacity-100"
               >
                 {c.priority && (
-                  <Chip asChild className={`text-[10px] px-1.5 py-0 shrink-0 ${PRIORITY_BADGE[c.priority] || ''} hover:bg-transparent`}>
-                    <span>{c.priority}</span>
+                  <Chip className={`text-[10px] px-1.5 py-0 shrink-0 ${PRIORITY_BADGE[c.priority] || ''} hover:bg-transparent`}>
+                    {c.priority}
                   </Chip>
                 )}
                 <span className="font-medium truncate min-w-0">{c.name}</span>

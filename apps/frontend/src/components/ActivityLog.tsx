@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Terminal, Loader2, ChevronsUpDown, ChevronsDownUp } from 'lucide-react'
 import {
+  Button,
   Card,
   CardHeader,
   CardContent,
@@ -503,20 +504,19 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
         <CardTitle className="flex items-center gap-2">
           <Terminal className="h-4 w-4" />
           Run Log
-          <Chip asChild className="ml-1 px-1.5 py-0 hover:bg-transparent"><span>{displayLogs.length}</span></Chip>
+          <Chip className="ml-1 px-1.5 py-0 hover:bg-transparent">{displayLogs.length}</Chip>
         </CardTitle>
         {/* Expand/collapse every thinking panel at once. Shown only
             when the panel is open and at least one entry has thinking.
-            stopPropagation so it doesn't also toggle the whole panel.
+            A press stays with the button, so it doesn't also toggle the
+            whole panel.
             No separate panel-toggle chevron — clicking the header
             itself already expands/collapses the Run Log window. */}
         {expanded && hasAnyThinking && (
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              setAllVisible(!isAllExpanded)
-            }}
+            onPress={() => setAllVisible(!isAllExpanded)}
             className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {isAllExpanded ? (
@@ -524,7 +524,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
             ) : (
               <><ChevronsUpDown className="h-3 w-3" />Expand all</>
             )}
-          </button>
+          </Button>
         )}
       </CardHeader>
       {expanded && (

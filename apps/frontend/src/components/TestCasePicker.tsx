@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { CheckCircle2, XCircle, Clock } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter, Button, SearchField, Checkbox, Badge, Chip, Select } from '@/components/ui'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter, Button, SearchField, Checkbox, Badge, Chip, Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import type { TestCase, ScriptHealthStatus } from '@/types'
 
 interface TestCasePickerProps {
@@ -165,30 +165,31 @@ export function TestCasePicker({ open, onOpenChange, testCases, onSelect }: Test
 
           {/* Filters */}
           <div className="flex flex-wrap gap-2">
-            {/* Health filter chips */}
-            <div className="flex gap-1">
+            {/* Health filter: one at a time, so it reads as radio buttons
+                and the arrow keys move. */}
+            <ToggleButtonGroup
+              selectionMode="single"
+              aria-label="Show tests by health"
+              value={healthFilter}
+              onChange={(v) => setHealthFilter(v as typeof healthFilter)}
+              className="flex gap-1"
+            >
               {(['all', 'passing', 'failing', 'unknown'] as const).map(filter => {
-                const isSelected = healthFilter === filter
                 const count = filter === 'all' ? testCases.length : healthCounts[filter]
                 return (
-                  <button
+                  <ToggleButton
                     key={filter}
-                    type="button"
-                    onClick={() => setHealthFilter(filter)}
-                    className={`px-2.5 py-1 text-xs rounded-full transition-colors flex items-center gap-1 ${
-                      isSelected
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    }`}
+                    value={filter}
+                    className="px-2.5 py-1 text-xs rounded-full transition-colors flex items-center gap-1 bg-muted text-muted-foreground hover:bg-muted/80 data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:hover:bg-primary"
                   >
                     {filter === 'passing' && <CheckCircle2 className="h-3 w-3" />}
                     {filter === 'failing' && <XCircle className="h-3 w-3" />}
                     {filter === 'unknown' && <Clock className="h-3 w-3" />}
                     {filter.charAt(0).toUpperCase() + filter.slice(1)} ({count})
-                  </button>
+                  </ToggleButton>
                 )
               })}
-            </div>
+            </ToggleButtonGroup>
 
             {/* Category filter */}
             {categories.length > 0 && (
@@ -208,21 +209,23 @@ export function TestCasePicker({ open, onOpenChange, testCases, onSelect }: Test
               {selectedIds.size} of {filteredTestCases.length} selected
             </span>
             <div className="flex gap-2">
-              <button
+              <Button
+                variant="bare"
                 type="button"
-                onClick={selectAll}
+                onPress={selectAll}
                 className="text-primary hover:underline text-xs"
               >
                 Select all visible
-              </button>
+              </Button>
               {selectedIds.size > 0 && (
-                <button
+                <Button
+                  variant="bare"
                   type="button"
-                  onClick={clearSelection}
+                  onPress={clearSelection}
                   className="text-muted-foreground hover:underline text-xs"
                 >
                   Clear
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -245,8 +248,8 @@ export function TestCasePicker({ open, onOpenChange, testCases, onSelect }: Test
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium truncate">{tc.name}</span>
-                        <Chip asChild className="shrink-0 hover:bg-transparent">
-                          <span>{tc.category}</span>
+                        <Chip className="shrink-0 hover:bg-transparent">
+                          {tc.category}
                         </Chip>
                       </div>
                       {tc.description && (
@@ -268,10 +271,10 @@ export function TestCasePicker({ open, onOpenChange, testCases, onSelect }: Test
           </div>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={handleCancel}>
+          <Button variant="outline" onPress={handleCancel}>
             Cancel
           </Button>
-          <Button onClick={handleConfirm} disabled={selectedIds.size === 0}>
+          <Button onPress={handleConfirm} disabled={selectedIds.size === 0}>
             Run {selectedIds.size} Test{selectedIds.size !== 1 ? 's' : ''}
           </Button>
         </DialogFooter>

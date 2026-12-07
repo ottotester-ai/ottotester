@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui'
 import { KIND_OF_TESTS, buildPromptHintExample } from '@/lib/promptHints'
 
 /**
@@ -40,14 +41,15 @@ export function PromptHints({ domain, onInsert, onUseExample, hideExample = fals
       <div className="flex items-center gap-2 flex-wrap mb-2">
         <span className="text-muted-foreground w-20 shrink-0">Kind of tests</span>
         {KIND_OF_TESTS.map(k => (
-          <button
+          <Button
+            variant="bare"
             key={k.label}
             type="button"
-            onClick={() => onInsert(k.starter)}
+            onPress={() => onInsert(k.starter)}
             className="rounded-full border border-border bg-card px-2.5 py-0.5 font-medium hover:border-primary/40"
           >
             {k.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -57,13 +59,14 @@ export function PromptHints({ domain, onInsert, onUseExample, hideExample = fals
             <span className="text-muted-foreground font-medium">Example:</span>{' '}
             <span className="italic">{example}</span>
           </div>
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={() => onUseExample(example)}
+            onPress={() => onUseExample(example)}
             className="shrink-0 rounded border border-primary/30 bg-primary/10 px-2 py-1 font-semibold text-primary"
           >
             Use this
-          </button>
+          </Button>
         </div>
       )}
 

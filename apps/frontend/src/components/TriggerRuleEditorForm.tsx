@@ -348,10 +348,10 @@ export function TriggerRuleEditorForm({
             Pick a Replay template to enable Save
           </p>
         )}
-        <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>
+        <Button variant="outline" size="sm" onPress={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={!canSave}>
+        <Button size="sm" onPress={handleSave} disabled={!canSave}>
           {saving ? 'Saving…' : saveLabel}
         </Button>
       </div>

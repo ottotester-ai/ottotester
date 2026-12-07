@@ -232,6 +232,26 @@ describe('ActivityLog — expand all thinking', () => {
     expect(screen.queryByText('Generator reasoning line.')).not.toBeInTheDocument()
   })
 
+  it('the header button only expands the thinking panels; a click on the title still toggles the Run Log', () => {
+    render(<ActivityLog logs={TWO_THINKING} />)
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
+    // The button sits inside the clickable header. Pressing it opens the
+    // thinking panels and leaves the Run Log itself open.
+    fireEvent.click(screen.getByRole('button', { name: /expand all/i }))
+    expect(screen.getByText('Planner reasoning line.')).toBeInTheDocument()
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /collapse all/i }))
+    expect(screen.queryByText('Planner reasoning line.')).not.toBeInTheDocument()
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
+    // A click elsewhere in the header still closes the Run Log, and
+    // another opens it again.
+    fireEvent.click(screen.getByText('Run Log'))
+    expect(screen.queryByText('Planner step')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /expand all/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Run Log'))
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
+  })
+
   it('hides the expand-all control when no entry has a thinking payload', () => {
     render(
       <ActivityLog

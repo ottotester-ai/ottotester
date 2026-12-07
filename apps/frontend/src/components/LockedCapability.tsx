@@ -12,7 +12,7 @@
  * SSO, audit log export, etc. — the only per-feature variation is
  * the title + description text, supplied as props.
  */
-import { Card, CardContent, CardHeader, CardTitle, Chip } from '@/components/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, Chip } from '@/components/ui'
 import { Lock } from 'lucide-react'
 
 export interface LockedCapabilityProps {
@@ -54,21 +54,22 @@ export function LockedCapability({
             <span className="text-muted-foreground">Available on</span>
             {/* Plan names are tags, so the shared Chip, as a plain span. */}
             {entitlingPlans.map((name) => (
-              <Chip key={name} asChild className="px-2 py-0.5 text-[11px] text-primary hover:bg-transparent">
-                <span>{name}</span>
+              <Chip key={name} className="px-2 py-0.5 text-[11px] text-primary hover:bg-transparent">
+                {name}
               </Chip>
             ))}
           </div>
         )}
 
         {onUpgrade && (
-          <button
-            onClick={onUpgrade}
+          <Button
+            variant="bare"
+            onPress={onUpgrade}
             type="button"
             className="mt-3 inline-flex items-center rounded border border-primary bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
           >
             See plans
-          </button>
+          </Button>
         )}
       </div>
     </div>

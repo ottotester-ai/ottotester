@@ -26,6 +26,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
+import { Button } from '@/components/ui'
 
 export interface CopyIconButtonProps {
   /** The string copied to the clipboard on click. When empty/falsy
@@ -89,7 +90,7 @@ export function CopyIconButton({
 
   if (!value) return null
 
-  async function onClick() {
+  async function copy() {
     try {
       await navigator.clipboard.writeText(value)
       setCopied(true)
@@ -123,9 +124,10 @@ export function CopyIconButton({
     : 'inline-flex items-center gap-1 rounded border border-[#444c56] bg-[#373e47] px-2 py-0.5 text-[11px] text-[#adbac7] hover:text-white hover:bg-[#444c56] transition-colors'
 
   return (
-    <button
+    <Button
+      variant="bare"
       type="button"
-      onClick={() => void onClick()}
+      onPress={() => void copy()}
       title={hoverTitle}
       aria-label={accessibleName}
       data-testid={testId}
@@ -133,6 +135,6 @@ export function CopyIconButton({
     >
       <Icon className="h-3 w-3" />
       {visibleLabel}
-    </button>
+    </Button>
   )
 }

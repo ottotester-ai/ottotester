@@ -179,7 +179,7 @@ export function TriggersSection({ templateId }: TriggersSectionProps) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  onClick={() => openEditModal(rule)}
+                  onPress={() => openEditModal(rule)}
                   title="Edit"
                 >
                   <Pencil className="h-3 w-3" />
@@ -187,7 +187,7 @@ export function TriggersSection({ templateId }: TriggersSectionProps) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  onClick={() => void handleDelete(rule)}
+                  onPress={() => void handleDelete(rule)}
                   disabled={deletingId === rule.id}
                   title="Delete"
                   className="text-destructive hover:bg-destructive/10"

@@ -511,8 +511,8 @@ const STATUS_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
 function IntentBadge({ intent, className = '' }: { intent: string; className?: string }) {
   const norm = normalizeIntent(intent)
   return (
-    <Chip asChild className={`${className} ${norm ? INTENT_BADGE[norm] : INTENT_NEUTRAL} hover:bg-transparent`}>
-      <span>{norm ?? intent}</span>
+    <Chip className={`${className} ${norm ? INTENT_BADGE[norm] : INTENT_NEUTRAL} hover:bg-transparent`}>
+      {norm ?? intent}
     </Chip>
   )
 }
@@ -1274,13 +1274,14 @@ export function CandidatesSection({
       {onShowUncounted && (
         <>
           {' · '}
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={onShowUncounted}
+            onPress={onShowUncounted}
             className="font-semibold text-primary hover:underline"
           >
             Show them
-          </button>
+          </Button>
         </>
       )}
     </span>
@@ -1389,7 +1390,7 @@ export function CandidatesSection({
                   {!genTemplateId && (
                     <span className="text-xs text-muted-foreground">{NO_RUN_SETTINGS}</span>
                   )}
-                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setPicked(new Set())} disabled={creating}>
+                  <Button variant="ghost" size="sm" className="h-7 text-xs" onPress={() => setPicked(new Set())} disabled={creating}>
                     Clear
                   </Button>
                 </>
@@ -1397,7 +1398,7 @@ export function CandidatesSection({
               <Button
                 size="sm"
                 className="h-7 text-xs"
-                onClick={handleCreateTests}
+                onPress={handleCreateTests}
                 disabled={creating || !genTemplateId || selectedIds.length === 0}
               >
                 {/* With nothing selected `willCreate` is 0, which would read
@@ -1412,14 +1413,14 @@ export function CandidatesSection({
           <Tooltip content="Tests we suggested from your documents, plus any you added yourself. The planner draws on them when it plans a run." triggerLabel="About suggested tests" align="end">
             <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           </Tooltip>
-          <Button variant="ghost" size="icon-sm" onClick={openCreate} disabled={busyAction !== null} title="Add a Test manually" aria-label="Add a Test manually">
+          <Button variant="ghost" size="icon-sm" onPress={openCreate} disabled={busyAction !== null} title="Add a Test manually" aria-label="Add a Test manually">
             <Plus className="h-4 w-4" />
           </Button>
           {(referenceDocs?.length ?? 0) > 0 && (
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={handleReproposeAll}
+              onPress={handleReproposeAll}
               disabled={busyAction !== null}
               title="Suggest again"
               aria-label="Suggest again"
@@ -1432,7 +1433,7 @@ export function CandidatesSection({
               variant="ghost"
               size="icon-sm"
               className="text-destructive hover:text-destructive"
-              onClick={() => void openDeleteAll()}
+              onPress={() => void openDeleteAll()}
               disabled={busyAction !== null}
               title="Delete all proposed tests"
               aria-label="Delete all proposed tests"
@@ -1479,13 +1480,14 @@ export function CandidatesSection({
               route serves the Playwright HTML report, which does not exist
               until the run has finished. The id keeps the page on THIS run
               rather than whichever the active list returns first. */}
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={() => navigate(wp(`/results?run=${createdRunId}`))}
+            onPress={() => navigate(wp(`/results?run=${createdRunId}`))}
             className="text-xs font-medium text-primary underline underline-offset-2 shrink-0"
           >
             Open this run
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1521,16 +1523,17 @@ export function CandidatesSection({
           {onAddExistingTests && (
             <p className="mt-2 text-xs text-muted-foreground max-w-md mx-auto">
               Already have Playwright tests?{' '}
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 className="font-semibold text-primary underline underline-offset-2 hover:no-underline"
-                onClick={() => {
+                onPress={() => {
                   setSourcesOpen(true)
                   onAddExistingTests()
                 }}
               >
                 {ADD_EXISTING_TESTS_LABEL}
-              </button>{' '}
+              </Button>{' '}
               to turn each one into a proposed test.
             </p>
           )}
@@ -1584,45 +1587,43 @@ export function CandidatesSection({
                   {issueFilter && (
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span className="text-muted-foreground">Showing</span>
-                      <Chip asChild className="py-0.5 text-[11px] hover:bg-transparent">
-                      <span>
+                      <Chip className="py-0.5 text-[11px] hover:bg-transparent">
                         From: {candidates.find(c =>
                           c.linkedConnectionId === issueFilter.connectionId
                           && c.linkedExternalId === issueFilter.externalId)?.linkedDisplayKey ?? issueFilter.externalId}
                         {onClearIssueFilter && (
-                          <button
+                          <Button
+                            variant="bare"
                             type="button"
-                            onClick={onClearIssueFilter}
+                            onPress={onClearIssueFilter}
                             aria-label="Show proposed tests from every source"
                             className="opacity-70 hover:opacity-100"
                           >
                             <X className="h-3 w-3" />
-                          </button>
+                          </Button>
                         )}
-                      </span>
                       </Chip>
                     </div>
                   )}
                   {referenceDocId && (
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span className="text-muted-foreground">Showing</span>
-                      <Chip asChild className="py-0.5 text-[11px] hover:bg-transparent">
-                      <span>
+                      <Chip className="py-0.5 text-[11px] hover:bg-transparent">
                         From: {docFilenameById.get(referenceDocId) ?? referenceDocId}
                         {partId && (
                           <> › {referenceDocs?.find(d => d.id === referenceDocId)?.parts?.find(p => p.id === partId)?.title ?? 'one part'}</>
                         )}
                         {onClearReferenceDocFilter && (
-                          <button
+                          <Button
+                            variant="bare"
                             type="button"
-                            onClick={onClearReferenceDocFilter}
+                            onPress={onClearReferenceDocFilter}
                             aria-label="Show proposed tests from every document"
                             className="opacity-70 hover:opacity-100"
                           >
                             <X className="h-3 w-3" />
-                          </button>
+                          </Button>
                         )}
-                      </span>
                       </Chip>
                     </div>
                   )}
@@ -1805,8 +1806,9 @@ export function CandidatesSection({
                               ? `${c.name} — ${blockedReason}`
                               : `Select ${c.name}`}
                           />
-                        <button
-                          onClick={() => setSelectedId(c._id)}
+                        <Button
+                          variant="bare"
+                          onPress={() => setSelectedId(c._id)}
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -1821,20 +1823,20 @@ export function CandidatesSection({
                               </Badge>
                             )}
                             {c.priority && (
-                              <Chip asChild className={`text-[10px] px-1.5 py-0 shrink-0 ${PRIORITY_BADGE[c.priority] || ''} hover:bg-transparent`}>
-                                <span>{c.priority}</span>
+                              <Chip className={`text-[10px] px-1.5 py-0 shrink-0 ${PRIORITY_BADGE[c.priority] || ''} hover:bg-transparent`}>
+                                {c.priority}
                               </Chip>
                             )}
                             {c.intent && (
                               <IntentBadge intent={c.intent} className="text-[10px] px-1.5 py-0 shrink-0" />
                             )}
                             {c.wasOrphaned && (
-                              <Chip asChild className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent" title="The document this came from was deleted. Your edits were kept."><span>document deleted</span></Chip>
+                              <Chip className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent" title="The document this came from was deleted. Your edits were kept.">document deleted</Chip>
                             )}
                             {(() => {
                               const missing = sourceMissingBadge(c, tz)
                               return missing && (
-                                <Chip asChild className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent" title={missing.title}><span>{missing.label}</span></Chip>
+                                <Chip className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent" title={missing.title}>{missing.label}</Chip>
                               )
                             })()}
                             {c.writeProblem && (
@@ -1885,7 +1887,7 @@ export function CandidatesSection({
                               Suggested {formatDateTime(c.createdAt, 'relative', tz)}
                             </span>
                           </div>
-                        </button>
+                        </Button>
                         </div>
                       )
                     })
@@ -2021,11 +2023,11 @@ export function CandidatesSection({
                 </p>
               </DialogBody>
               <DialogFooter>
-                <Button variant="outline" onClick={closeDeleteDialog}>
+                <Button variant="outline" onPress={closeDeleteDialog}>
                   Cancel
                 </Button>
                 <Button
-                  onClick={() => {
+                  onPress={() => {
                     const c = candidates.find(x => x._id === confirmingDeleteId)
                     closeDeleteDialog()
                     if (c) void handleArchive(c)
@@ -2051,12 +2053,12 @@ export function CandidatesSection({
                 <DialogError className="mt-2">{deleteError}</DialogError>
               </DialogBody>
               <DialogFooter>
-                <Button variant="outline" onClick={closeDeleteDialog} disabled={deleting}>
+                <Button variant="outline" onPress={closeDeleteDialog} disabled={deleting}>
                   Cancel
                 </Button>
                 <Button
                   variant="destructive"
-                  onClick={() => { void handleDelete() }}
+                  onPress={() => { void handleDelete() }}
                   disabled={busyAction === confirmingDeleteId}
                 >
                   {busyAction === confirmingDeleteId ? 'Deleting…' : 'Delete'}
@@ -2150,19 +2152,19 @@ function CandidateDetailPanel({
             allowUnset
             disabled={busy}
           />
-          <Chip asChild className="hover:bg-transparent"><span>{sourceMeta(effectiveSource(candidate), trackers).label}</span></Chip>
+          <Chip className="hover:bg-transparent">{sourceMeta(effectiveSource(candidate), trackers).label}</Chip>
           <Badge variant={candidate.active ? 'statusOk' : 'statusOff'}>
             {candidate.active ? 'active' : 'archived'}
           </Badge>
           {candidate.wasOrphaned && (
-            <Chip asChild className="hover:bg-transparent" title="The document this came from was deleted. Your edits were kept.">
-              <span>document deleted</span>
+            <Chip className="hover:bg-transparent" title="The document this came from was deleted. Your edits were kept.">
+              document deleted
             </Chip>
           )}
           {(() => {
             const missing = sourceMissingBadge(candidate, tz)
             return missing && (
-              <Chip asChild className="hover:bg-transparent" title={missing.title}><span>{missing.label}</span></Chip>
+              <Chip className="hover:bg-transparent" title={missing.title}>{missing.label}</Chip>
             )
           })()}
           {/* Last changed lives here rather than on the row. Scanning
@@ -2190,21 +2192,21 @@ function CandidateDetailPanel({
               size="sm"
               className="h-7 text-xs"
               title="Make this proposed test active again, so its tests count toward coverage."
-              onClick={onRestore}
+              onPress={onRestore}
               disabled={busy}
             >
               <RotateCcw className="h-3.5 w-3.5 mr-1" />
               Restore
             </Button>
           )}
-          <Button variant="ghost" size="icon-sm" title="Edit" onClick={onEdit} disabled={busy}>
+          <Button variant="ghost" size="icon-sm" title="Edit" onPress={onEdit} disabled={busy}>
             <Pencil className="h-3.5 w-3.5" />
           </Button>
           <Button
             variant="ghost"
             size="icon-sm"
             title={candidate.active ? 'Archive' : 'Archived'}
-            onClick={onArchive}
+            onPress={onArchive}
             disabled={busy || !candidate.active}
           >
             <Archive className="h-3.5 w-3.5" />
@@ -2218,7 +2220,7 @@ function CandidateDetailPanel({
             variant="ghost"
             size="icon-sm"
             title="Delete permanently"
-            onClick={onDelete}
+            onPress={onDelete}
             disabled={busy}
             className="text-destructive hover:text-destructive hover:bg-destructive/10"
           >
@@ -2251,7 +2253,7 @@ function CandidateDetailPanel({
           )}
           <p className="mt-1.5">Change the steps to match what the app does, then select this test and create it again.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onEdit} disabled={busy}>Edit steps</Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs" onPress={onEdit} disabled={busy}>Edit steps</Button>
           </div>
         </div>
       )}
@@ -2264,13 +2266,14 @@ function CandidateDetailPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold text-primary">Requirement: {requirement.title}</span>
             {onFilterByPart && (
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 className="text-xs font-medium text-primary underline hover:no-underline"
-                onClick={() => onFilterByPart(requirement.documentId, requirement.partId)}
+                onPress={() => onFilterByPart(requirement.documentId, requirement.partId)}
               >
                 All {requirement.testCount} {requirement.testCount === 1 ? 'test' : 'tests'} for it
-              </button>
+              </Button>
             )}
           </div>
           {requirement.quote && (
@@ -2324,7 +2327,7 @@ function CandidateDetailPanel({
                       variant="ghost"
                       size="sm"
                       className="text-xs h-7 shrink-0 px-2"
-                      onClick={() => onOpenTest(link.testCaseId)}
+                      onPress={() => onOpenTest(link.testCaseId)}
                       title={`Open "${link.testCaseName}" in the Tests page`}
                     >
                       Open in Tests

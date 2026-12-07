@@ -1,4 +1,4 @@
-import { Chip } from '@/components/ui'
+import { Button, Chip } from '@/components/ui'
 import { PROMPT_EXAMPLES, type PromptExample } from '@/lib/promptHints'
 
 /**
@@ -36,20 +36,21 @@ export function PromptExamples({ onUse }: { onUse: (prompt: string) => void }) {
         <div key={`${ex.kind}-${ex.prompt}`} className="border-t border-border pt-2 mt-2 first:border-t-0 first:pt-0 first:mt-0">
           <div className="flex items-start gap-2">
             {/* The kind of example is a tag, on a span: only "Use this" is pressed. */}
-            <Chip asChild className={`shrink-0 px-2 py-0.5 text-[10px] font-semibold hover:bg-transparent ${KIND_BADGE[ex.kind] ?? ''}`}>
-              <span>{ex.label}</span>
+            <Chip className={`shrink-0 px-2 py-0.5 text-[10px] font-semibold hover:bg-transparent ${KIND_BADGE[ex.kind] ?? ''}`}>
+              {ex.label}
             </Chip>
             <span className="font-medium min-w-0">{ex.prompt}</span>
-            <button
+            <Button
+              variant="bare"
               type="button"
               // Don't steal focus from the textarea (matches the Clear
               // affordance) so a keyboard user keeps typing.
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => onUse(ex.prompt)}
+              preventFocusOnPress
+              onPress={() => onUse(ex.prompt)}
               className="ml-auto shrink-0 font-medium text-primary hover:underline"
             >
               Use this
-            </button>
+            </Button>
           </div>
           <div className="mt-1 text-muted-foreground">Steps: {ex.steps.join(' → ')}</div>
         </div>

@@ -76,8 +76,8 @@ export function ConfirmDialog({
           </DialogBody>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant={confirmVariant} onClick={handleConfirm} disabled={busy}>
+          <Button variant="ghost" onPress={onClose} disabled={busy}>Cancel</Button>
+          <Button variant={confirmVariant} onPress={handleConfirm} disabled={busy}>
             {busy ? 'Working…' : confirmLabel}
           </Button>
         </DialogFooter>
@@ -163,7 +163,7 @@ export function TypedConfirmDialog({
             <DialogError className="mt-2">{error}</DialogError>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+            <Button type="button" variant="ghost" onPress={onClose} disabled={busy}>Cancel</Button>
             <Button type="submit" variant="destructive" disabled={!matches || busy}>
               {busy ? 'Working…' : confirmLabel}
             </Button>
