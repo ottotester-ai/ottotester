@@ -1,7 +1,7 @@
 /**
  * The entitlement implementation that asks OttoCloud.
  *
- * Selected by `ENTITLEMENT_SOURCE=remote`. Everything it does not answer
+ * Selected by `PLAN_ENTITLEMENT_SOURCE=remote`. Everything it does not answer
  * itself it inherits from {@link openBackedEntitlement} (it spreads it), so
  * the metering and always-writable behavior is shared with the self-hosted
  * impl and only the account-service questions are overridden here.

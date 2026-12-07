@@ -92,6 +92,10 @@ If other people's tests run on your copy, their traffic leaves from your address
 
 The firewall rule needs the container to have the `NET_ADMIN` capability. The Compose file the helper installs gives it. If the rule can't be put up, or OttoTester can't close its data folder to tests when it starts, it still starts but runs no tests, and its log says why. Never turn this off on a copy other people use.
 
+## Plans and limits
+
+Your copy sets its own plans and limits: every feature is on, with no limits. That is `PLAN_ENTITLEMENT_SOURCE` left blank, which is how the install ships. Leave it that way. If your `.env` still has the old name, `ENTITLEMENT_SOURCE`, the server says so at startup; rename it to `PLAN_ENTITLEMENT_SOURCE`.
+
 ## Behind a proxy
 
 Sign-in is rate limited by the caller's address: a few tries every few seconds from one address. With nothing in front of OttoTester, that address is the connection's own, and there's nothing to set.

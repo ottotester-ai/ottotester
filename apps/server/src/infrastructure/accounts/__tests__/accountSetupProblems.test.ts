@@ -14,7 +14,7 @@ import {
   describeRetiredAddresses,
 } from '../accountServiceConfig.js'
 
-const KEYS = ['ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'MODEL_API_KEY_OTTOCLOUD', 'ACCOUNT_SERVICE_URL'] as const
+const KEYS = ['PLAN_ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'MODEL_API_KEY_OTTOCLOUD', 'ACCOUNT_SERVICE_URL'] as const
 let before: Record<string, string | undefined> = {}
 
 beforeEach(() => {
@@ -32,8 +32,8 @@ afterEach(() => {
 const SECRET_ADDRESS = 'https://admin:hunter2@accounts.example.test'
 
 describe('an install left on local', () => {
-  it.each([undefined, 'local', 'remot', ''])('is never checked (ENTITLEMENT_SOURCE=%s)', value => {
-    if (value !== undefined) process.env.ENTITLEMENT_SOURCE = value
+  it.each([undefined, 'local', 'remot', ''])('is never checked (PLAN_ENTITLEMENT_SOURCE=%s)', value => {
+    if (value !== undefined) process.env.PLAN_ENTITLEMENT_SOURCE = value
     process.env.ACCOUNT_SERVICE_URL = 'not a url'
     expect(accountSetupProblems()).toEqual([])
     expect(accountHealth()).toBeNull()
@@ -42,7 +42,7 @@ describe('an install left on local', () => {
 
 describe('a remote install', () => {
   beforeEach(() => {
-    process.env.ENTITLEMENT_SOURCE = 'remote'
+    process.env.PLAN_ENTITLEMENT_SOURCE = 'remote'
   })
 
   it('names the empty account key under install scope', () => {
@@ -51,7 +51,7 @@ describe('a remote install', () => {
       problem: 'is empty, so entitlement answers fall back to local rules until it is set',
     }])
     expect(describeAccountSetupProblem(accountSetupProblems()[0])).toBe(
-      '[accounts] Account setup is incomplete: MODEL_API_KEY_OTTOCLOUD is empty, so entitlement answers fall back to local rules until it is set.',
+      '[accounts] Account setup for PLAN_ENTITLEMENT_SOURCE=remote is incomplete: MODEL_API_KEY_OTTOCLOUD is empty, so entitlement answers fall back to local rules until it is set.',
     )
   })
 
@@ -104,8 +104,8 @@ describe('a remote install', () => {
     expect(accountHealth()).toEqual({
       status: 'degraded',
       problems: [
-        'MODEL_API_KEY_OTTOCLOUD is empty, so entitlement answers fall back to local rules until it is set',
-        'ACCOUNT_SERVICE_URL must not hold a user name or password',
+        'MODEL_API_KEY_OTTOCLOUD is empty, so entitlement answers fall back to local rules until it is set (needed with PLAN_ENTITLEMENT_SOURCE=remote)',
+        'ACCOUNT_SERVICE_URL must not hold a user name or password (needed with PLAN_ENTITLEMENT_SOURCE=remote)',
       ],
     })
     process.env.MODEL_API_KEY_OTTOCLOUD = 'key'

@@ -40,6 +40,7 @@ import {
   accountScope,
   entitlementSource,
   billingHandoffStartUrl,
+  PLAN_SOURCE_SETTING,
 } from '@server/infrastructure/accounts/index.js'
 
 /**
@@ -131,7 +132,7 @@ export function billingHandoffGapWarning(): string | null {
   if (!gateApplies()) return null
   if (billingHandoffStartUrl()) return null
   return (
-    '[accounts] this deployment bills its customers but the customer sign-in ' +
+    `[accounts] this deployment bills its customers (${PLAN_SOURCE_SETTING}=remote with ACCOUNT_SCOPE=organization) but the customer sign-in ` +
     'handoff is not configured (the account service address or the OAuth ' +
     'client), so the Billing tab is hidden and a customer cannot reach billing.'
   )
