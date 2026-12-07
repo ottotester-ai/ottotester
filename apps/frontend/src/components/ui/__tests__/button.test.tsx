@@ -24,14 +24,6 @@ describe('Button', () => {
     expect(onPress).toHaveBeenCalledTimes(3)
   })
 
-  it('still runs onClick while the screens move to onPress', async () => {
-    const user = userEvent.setup()
-    const onClick = vi.fn()
-    render(<Button onClick={onClick}>Save</Button>)
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(onClick).toHaveBeenCalledTimes(1)
-  })
-
   it("keeps a press to itself: a clickable row around it doesn't hear it", async () => {
     const user = userEvent.setup()
     const onRow = vi.fn()

@@ -1052,7 +1052,7 @@ function AgentRowHeader({
  * agent the bundle knows about (the refiner) is missing from the
  * response. Hiding the row would read as the agent having been deleted;
  * showing it grayed out says what is actually true, which is that it is not
- * ready yet. Not a `<button>`: there is nothing to open, and a disabled
+ * ready yet. Not a button: there is nothing to open, and a disabled
  * control the operator can tab to but not use is worse than plain text.
  */
 function UnavailableAgentRow({ agent }: { agent: AdminAgentName }) {

@@ -267,7 +267,12 @@ const ALL_AGENTS = [
 /** The header button that opens one agent's settings. Its accessible
  * name starts with the agent, then the summary of what it is set to. */
 function agentHeader(agent: string): HTMLElement {
-  return screen.getByRole('button', { name: new RegExp(`^${agent}\\b`, 'i') })
+  // The model picker is a button too ("planner model"); it opens a list.
+  const headers = screen
+    .getAllByRole('button', { name: new RegExp(`^${agent}\\b`, 'i') })
+    .filter((b) => !b.hasAttribute('aria-haspopup'))
+  expect(headers).toHaveLength(1)
+  return headers[0]!
 }
 
 /** Expand one agent so its controls are mounted (every row starts

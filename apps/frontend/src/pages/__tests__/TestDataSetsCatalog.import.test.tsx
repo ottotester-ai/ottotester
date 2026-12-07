@@ -76,7 +76,7 @@ function renderPage() {
 
 async function openAndPick(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(await screen.findByRole('button', { name: /Import from another variant/ }))
-  await user.click(screen.getByRole('combobox', { name: 'Copy from' }))
+  await user.click(screen.getByRole('button', { name: 'Copy from' }))
   const option = within(screen.getByRole('listbox')).getByRole('option', { name: new RegExp(name) })
   await user.click(option)
 }
@@ -153,7 +153,7 @@ describe('importing Test Data from another variant', () => {
       await user.hover(button)
       expect((await screen.findByRole('tooltip')).textContent).toContain('Acme Shop has no other variant to import from.')
       await user.click(button)
-      expect(screen.queryByRole('combobox', { name: 'Copy from' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Copy from' })).toBeNull()
     } finally {
       ctx.variants = all
     }
@@ -170,7 +170,7 @@ describe('importing Test Data from another variant', () => {
       expect((await screen.findByRole('tooltip')).textContent).toContain('Acme Shop has no other variant to import from.')
       await user.keyboard('{Enter}')
       await user.keyboard(' ')
-      expect(screen.queryByRole('combobox', { name: 'Copy from' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Copy from' })).toBeNull()
     } finally {
       ctx.variants = all
     }
@@ -189,7 +189,7 @@ describe('importing Test Data from another variant', () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('button', { name: /Import from another variant/ }))
-    await user.click(screen.getByRole('combobox', { name: 'Copy from' }))
+    await user.click(screen.getByRole('button', { name: 'Copy from' }))
     const options = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent ?? '')
     expect(options).toHaveLength(2)
     expect(options[0]).toContain('Local')

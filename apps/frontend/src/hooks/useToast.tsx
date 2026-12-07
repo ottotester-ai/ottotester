@@ -51,7 +51,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { Button } from '@/components/ui'
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui'
 
 export type ToastVariant = 'error' | 'success' | 'info'
 export type ToastKind = 'transient' | 'sticky'
@@ -269,8 +269,9 @@ function ToastCard({
           ✕
         </Button>
       </div>
-      {copyOpen && toast.rawDetails && (
+      {toast.rawDetails && (
         <CopyDetailsDialog
+          open={copyOpen}
           details={toast.rawDetails}
           onClose={() => setCopyOpen(false)}
         />
@@ -280,28 +281,21 @@ function ToastCard({
 }
 
 /**
- * Small modal-ish overlay for the "Copy details" pattern — shows the raw
- * underlying error text in a copyable textarea. Not a full Dialog primitive
- * because the toast is already a passive surface; this is a one-off
- * "select-all + copy" affordance, not a flow that needs focus-trapping or
- * routing. ESC closes it; clicking the backdrop closes it.
+ * The "Copy details" panel: the raw error text in a box that can be
+ * selected and copied. The shared `Dialog`, so focus moves into it and
+ * stays there while it's open, Escape closes it, and focus goes back to
+ * "Copy details" afterwards.
  */
 function CopyDetailsDialog({
+  open,
   details,
   onClose,
 }: {
+  open: boolean
   details: string
   onClose: () => void
 }) {
   const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   async function doCopy() {
     try {
@@ -310,53 +304,35 @@ function CopyDetailsDialog({
       setTimeout(() => setCopied(false), 1500)
     } catch {
       // Clipboard write can fail (permissions, insecure context). The
-      // textarea is selectable manually as a fallback; no toast-on-toast.
+      // text box can still be selected by hand; no toast on a toast.
     }
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Error details"
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg rounded-md border bg-card p-4 text-card-foreground shadow-xl"
-        // Keeps a click inside the card (on the text box, say) from
-        // reaching the backdrop, which closes the dialog.
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="text-sm font-semibold">Error details</h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Copy and paste this into a support ticket if you need help.
-        </p>
-        <textarea
-          readOnly
-          value={details}
-          className="mt-2 h-32 w-full resize-none rounded border bg-background p-2 font-mono text-xs"
-        />
-        <div className="mt-3 flex justify-end gap-2">
-          <Button
-            variant="bare"
-            type="button"
-            onPress={onClose}
-            className="rounded border px-3 py-1 text-xs hover:bg-muted"
-          >
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Error details</DialogTitle>
+          <DialogDescription>Copy and paste this into a support ticket if you need help.</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <textarea
+            readOnly
+            aria-label="Error details"
+            value={details}
+            className="h-32 w-full resize-none rounded border bg-background p-2 font-mono text-xs"
+          />
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" type="button" onPress={onClose}>
             Close
           </Button>
-          <Button
-            variant="bare"
-            type="button"
-            onPress={() => void doCopy()}
-            className="rounded bg-primary px-3 py-1 text-xs text-primary-foreground hover:opacity-90"
-          >
+          <Button type="button" onPress={() => void doCopy()}>
             {copied ? 'Copied' : 'Copy'}
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

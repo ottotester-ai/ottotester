@@ -371,14 +371,14 @@ describe('Tests page — Import Tests', () => {
     shown.variants = [{ id: 'v-1', name: 'Staging' }, { id: 'v-2', name: 'Local' }]
     const page = renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Import Tests' }))
-    expect(await screen.findByRole('combobox', { name: 'Into' })).toHaveTextContent('Staging')
+    expect(await screen.findByRole('button', { name: 'Into' })).toHaveTextContent('Staging')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Into' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Into' })).toBeNull())
 
     shown.variant = { id: 'v-2', name: 'Local' }
     page.rerender(<MemoryRouter><TestsPage /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Import Tests' }))
-    expect(await screen.findByRole('combobox', { name: 'Into' })).toHaveTextContent('Local')
+    expect(await screen.findByRole('button', { name: 'Into' })).toHaveTextContent('Local')
   })
 
   it('sits after Export Tests, says in its tooltip where tests come from, and opens the import', async () => {

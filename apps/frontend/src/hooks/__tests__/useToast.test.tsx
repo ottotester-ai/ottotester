@@ -189,6 +189,19 @@ describe('useToast', () => {
     expect(textarea?.value).toBe(raw)
   })
 
+  it('the details panel is the shared dialog: named, holds focus, and Escape closes it back to "Copy details"', async () => {
+    const user = userEvent.setup()
+    renderHarness({ title: 'Failed', variant: 'error', rawDetails: 'boom' })
+    await user.click(screen.getByText('fire'))
+    const open = screen.getByRole('button', { name: 'Copy details' })
+    await user.click(open)
+    const dialog = await screen.findByRole('dialog', { name: 'Error details' })
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(open).toHaveFocus())
+  })
+
   it('throws when used outside a <ToastProvider>', () => {
     function Bare() {
       useToast()

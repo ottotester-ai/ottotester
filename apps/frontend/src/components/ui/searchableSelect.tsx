@@ -40,6 +40,7 @@ import {
 } from 'react'
 import {
   Autocomplete,
+  Button as AriaButton,
   Dialog as AriaDialog,
   Header,
   Input as AriaInput,
@@ -455,34 +456,34 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
 
     return (
       <div className="relative">
-        <button
+        {/* A React Aria button that opens a list, as React Aria's own
+            Select trigger is: a screen reader hears a button with a pop-up
+            list, and whether it's open. */}
+        <AriaButton
           ref={setTriggerRef}
           type="button"
           id={id}
-          role="combobox"
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? listboxId : undefined}
           aria-label={ariaLabel}
-          disabled={disabled}
-          onClick={() => {
-            if (!disabled) setOpen((o) => !o)
-          }}
-          // Open on ArrowDown/Enter/Space when the trigger has focus —
-          // matches native <select> behavior so keyboard-only operators
-          // can reach the popover without clicking.
+          isDisabled={disabled}
+          onPress={() => setOpen((o) => !o)}
+          // ArrowDown opens it too, as a native <select> does; Enter and
+          // Space press the button.
           onKeyDown={(e) => {
-            if (disabled) return
-            if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+            if (e.key === 'ArrowDown') {
               e.preventDefault()
               setOpen(true)
+            } else {
+              e.continuePropagation()
             }
           }}
           // Match the visual weight of `Select` — same height, border,
           // focus ring, chevron — so the picker doesn't jump out next
           // to a sibling Select on the same form.
           className={cn(
-            'flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+            'flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors outline-hidden data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
             className,
           )}
         >
@@ -490,7 +491,7 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
             {triggerLabel}
           </span>
           <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
-        </button>
+        </AriaButton>
         <Popover
           ref={popoverRef}
           triggerRef={triggerRef}

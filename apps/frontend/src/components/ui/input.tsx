@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from './button'
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   /**
@@ -73,12 +74,6 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       onKeyDown?.(e)
     }
 
-    const handleClearKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        emitClear()
-      }
-    }
 
     // Shared classes for the underlying <input>.
     const inputClass = cn(
@@ -123,20 +118,21 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           {...props}
         />
         {hasValue && (
-          <button
+          <Button
+            variant="bare"
             type="button"
             aria-label="Clear"
-            onClick={emitClear}
-            onKeyDown={handleClearKeyDown}
-            // `mousedown` would steal focus from the input before the
-            // click fires; preventing default keeps focus on the input
-            // until our handler runs and re-focuses it explicitly.
-            onMouseDown={(e) => e.preventDefault()}
-            tabIndex={0}
-            className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+            onPress={emitClear}
+            // Its own button, even inside a React Aria field that hands its
+            // buttons a job (a number box's step buttons).
+            slot={null}
+            // Keeps focus in the box: a press would move it to the X
+            // before the handler puts it back.
+            preventFocusOnPress
+            className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted"
           >
             <X className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         )}
       </div>
     )

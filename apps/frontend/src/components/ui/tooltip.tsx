@@ -7,7 +7,7 @@
  * dialog is never cut off.
  *
  * Accessibility:
- *   - By default the trigger is a real `<button>` holding `children`
+ *   - By default the trigger is a real button holding `children`
  *     (typically the lucide `Info` icon), so it can be reached with Tab.
  *     `triggerLabel` names it.
  *   - While the tip shows, the trigger is described by it
@@ -39,6 +39,7 @@ import {
   type RefObject,
 } from 'react'
 import {
+  Button as AriaButton,
   Dialog as AriaDialog,
   Popover,
   Tooltip as AriaTooltip,
@@ -52,7 +53,7 @@ interface TooltipProps {
    * nothing to say yet. */
   content: ReactNode
   /** The trigger contents — typically the `(i)` icon. Rendered inside
-   * a `<button>` for keyboard focus, so the icon itself does NOT
+   * a button for keyboard focus, so the icon itself does NOT
    * need to be tabbable. */
   children: ReactNode
   /** Which side of the trigger to open on. Default `bottom`. It opens on
@@ -211,23 +212,32 @@ function ButtonTooltip({
   const ref = useRef<HTMLButtonElement>(null)
   const [shown, setOpen] = useTipOpen((open) => open && content != null)
   return (
-    <span className="relative inline-flex items-center">
-      <button
+    <span
+      className="relative inline-flex items-center"
+      // On the box around the button, as the wrap form does: React's focus
+      // and mouse events reach it from the button inside.
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={(e) => {
+        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
+        setOpen(false)
+      }}
+    >
+      <AriaButton
         ref={ref}
         type="button"
         aria-label={triggerLabel}
         aria-describedby={shown ? id : undefined}
         // No background / border on the button — the visible affordance
-        // is the icon inside. `focus-visible` keeps a focus ring only
-        // for keyboard navigation, not mouse clicks.
-        className="inline-flex items-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        // is the icon inside. The ring shows for the keyboard only.
+        className="inline-flex items-center rounded-sm outline-none data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring data-[focus-visible]:ring-offset-1"
+        // Its own button, even inside a React Aria part that hands its
+        // buttons a job.
+        slot={null}
       >
         {children}
-      </button>
+      </AriaButton>
       {content != null && (
         <TipPopup
           triggerRef={ref}

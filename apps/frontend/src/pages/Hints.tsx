@@ -420,7 +420,7 @@ export default function HintsPage() {
                       icon={BookOpen}
                       title="No memory entries yet"
                       body="The agents will populate this as they run. You can also seed an initial pattern manually — categorize by selector, assertion, timing, or navigation."
-                      action={{ label: 'Add entry', onClick: openAddDialog }}
+                      action={{ label: 'Add entry', onPress: openAddDialog }}
                     />
                   </div>
                 </div>

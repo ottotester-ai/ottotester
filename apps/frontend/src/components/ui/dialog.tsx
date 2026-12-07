@@ -16,6 +16,7 @@ import {
 } from 'react-aria-components'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from './button'
 
 interface DialogContextValue {
   open: boolean
@@ -43,23 +44,6 @@ function Dialog({ open = false, onOpenChange, closeOnEscape = true, children }: 
     <DialogContext.Provider value={{ open, onOpenChange: onOpenChange ?? (() => {}), closeOnEscape, titleId }}>
       {children}
     </DialogContext.Provider>
-  )
-}
-
-function DialogTrigger({ children, asChild }: { children: React.ReactNode; asChild?: boolean }) {
-  const context = React.useContext(DialogContext)
-  if (!context) throw new Error('DialogTrigger must be used within Dialog')
-
-  if (asChild && React.isValidElement(children)) {
-    return React.cloneElement(children as React.ReactElement<{ onClick?: () => void }>, {
-      onClick: () => context.onOpenChange(true),
-    })
-  }
-
-  return (
-    <button onClick={() => context.onOpenChange(true)}>
-      {children}
-    </button>
   )
 }
 
@@ -106,15 +90,16 @@ function DialogContent({ children, className, closeDisabled = false }: { childre
           )}
         >
           {children}
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={() => context.onOpenChange(false)}
+            onPress={() => context.onOpenChange(false)}
             disabled={closeDisabled}
-            className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-30"
+            className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring data-[focus-visible]:ring-offset-2 disabled:pointer-events-none disabled:opacity-30"
           >
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
-          </button>
+          </Button>
         </AriaDialog>
       </Modal>
     </ModalOverlay>
@@ -189,7 +174,6 @@ function DialogError({ children, className }: { children?: React.ReactNode; clas
 export {
   Dialog,
   DialogError,
-  DialogTrigger,
   DialogContent,
   DialogHeader,
   DialogBody,

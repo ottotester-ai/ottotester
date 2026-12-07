@@ -43,7 +43,7 @@ function StatCard({
         {label}
         {tooltip && (
           // Same info-icon Tooltip the chart cards use — a focusable
-          // <button> (keyboard + touch), not a mouse-only native title.
+          // button (keyboard + touch), not a mouse-only native title.
           <Tooltip content={tooltip} triggerLabel={`About ${label}`}>
             <Info aria-hidden="true" className="h-3 w-3 text-muted-foreground/70 cursor-help" />
           </Tooltip>

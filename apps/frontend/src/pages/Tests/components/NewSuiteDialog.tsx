@@ -28,7 +28,7 @@
  * the suite doesn't exist until Save.
  */
 import { useMemo, useState, type CSSProperties } from 'react'
-import { GripVertical, Plus, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import {
   DndContext,
   type DragEndEvent,
@@ -60,6 +60,7 @@ import {
   Radio,
   SearchField,
   TextField,
+  DragHandle,
 } from '@/components/ui'
 import { testSuitesAPI } from '@/lib/api'
 import type { PlanTestCase, TestSuite, WorkflowMemberMetadata } from '@/types'
@@ -586,15 +587,7 @@ function WorkflowStepRow({
       style={style}
       className="flex items-center gap-2 px-2 py-1.5 rounded border bg-background"
     >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        className="touch-none text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
-        aria-label="Drag to reorder"
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
+      <DragHandle attributes={attributes} listeners={listeners} />
       <span
         className="flex items-center justify-center h-5 w-5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold shrink-0"
         aria-label={`Step ${position}`}

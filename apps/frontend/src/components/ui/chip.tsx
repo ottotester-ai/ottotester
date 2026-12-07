@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { Slot } from '@radix-ui/react-slot'
 import { Button as AriaButton, type PressEvent } from 'react-aria-components'
 import { cn } from '@/lib/utils'
 import { useTitle } from './useTitle'
@@ -20,9 +19,7 @@ import { RouterLink } from './routerLink'
  * truncation and icon. `title` is set on the element itself.
  *
  * `Badge` is a status pill; this is the chip shape, pressable or not.
- *
- * While the screens move, `onClick` and `asChild` still
- * work; both go in the slice's last PR.
+
  */
 /** The chip's look, for a control that must be another element (a React
  * Aria button that opens a panel) but look like a chip. */
@@ -43,28 +40,14 @@ export interface ChipProps {
   'aria-label'?: string
   'aria-describedby'?: string
   'data-testid'?: string
-  /** Use `onPress`. Kept only while the screens move. */
-  onClick?: (e: PressEvent) => void
-  /** Kept only while the screens move: a tag is a Chip
-   * with neither `onPress` nor `href`. */
-  asChild?: boolean
-  /** Kept only while the screens move. */
-  type?: 'button' | 'submit' | 'reset'
 }
 
 const Chip = React.forwardRef<HTMLElement, ChipProps>(
-  ({ children, className, title, onPress, onClick, href, asChild, type, ...aria }, ref) => {
+  ({ children, className, title, onPress, href, ...aria }, ref) => {
     const titled = useTitle<HTMLElement>(title)
     React.useImperativeHandle(ref, () => titled.current as HTMLElement)
     const cls = cn(chipClassName, className)
 
-    if (asChild) {
-      return (
-        <Slot ref={titled} className={cls} {...aria}>
-          {children}
-        </Slot>
-      )
-    }
     if (href !== undefined) {
       return (
         <RouterLink ref={titled as React.Ref<HTMLAnchorElement>} href={href} className={cn(cls, FOCUS)} {...aria}>
@@ -72,13 +55,12 @@ const Chip = React.forwardRef<HTMLElement, ChipProps>(
         </RouterLink>
       )
     }
-    const press = onPress ?? onClick
-    if (press) {
+    if (onPress) {
       return (
         <AriaButton
           ref={titled as React.Ref<HTMLButtonElement>}
-          type={type ?? 'button'}
-          onPress={press}
+          type="button"
+          onPress={onPress}
           className={cn(cls, FOCUS)}
           {...aria}
         >

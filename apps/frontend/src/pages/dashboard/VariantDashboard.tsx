@@ -12,13 +12,13 @@
  * No writes — the dashboard is read-only.
  */
 import { useMemo, useState, useEffect, useRef, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
   GitCompare,
 } from 'lucide-react'
-import { Badge, Button, buttonVariants, SearchField, Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
+import { Badge, Button, SearchField, Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import { DownloadPdfButton } from '@/components/DownloadPdfButton'
 import { EmailPdfButton } from '@/components/EmailPdfButton'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -317,13 +317,10 @@ export default function VariantDashboard() {
               rules now live on the parent App's Integrations tab via a
               drawer; the dashboard stays focused on its read-only
               role. */}
-          <Link
-            to={wp(`/variants/${variantId}/compare`)}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
+          <Button variant="outline" size="sm" href={wp(`/variants/${variantId}/compare`)}>
             <GitCompare className="h-3.5 w-3.5 mr-1.5" />
             Compare runs
-          </Link>
+          </Button>
           <DownloadPdfButton
             url={pdfUrl}
             title="Save quality report as PDF"

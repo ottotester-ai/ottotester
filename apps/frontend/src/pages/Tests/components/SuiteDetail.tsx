@@ -29,7 +29,7 @@
  *     (member test cases stay).
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { GripVertical, PlayCircle, Plus, Trash2, X } from 'lucide-react'
+import { PlayCircle, Plus, Trash2, X } from 'lucide-react'
 import {
   DndContext,
   type DragEndEvent,
@@ -59,6 +59,7 @@ import {
   Checkbox,
   SearchField,
   TextField,
+  DragHandle,
 } from '@/components/ui'
 import { healthIcon } from '@/components/TestCaseListItem'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -670,14 +671,7 @@ function SortableMemberRow({
 
   return (
     <div ref={setNodeRef} style={style} className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted/40 group">
-      <button
-        {...attributes}
-        {...listeners}
-        className="touch-none text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
-        aria-label="Drag to reorder"
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
+      <DragHandle attributes={attributes} listeners={listeners} />
       <span className="text-[10px] text-muted-foreground w-6">{index}.</span>
       <HealthIcon className={`h-3.5 w-3.5 shrink-0 ${healthCls}`} />
       <Button variant="bare" onPress={onOpen} className="flex-1 text-left text-sm truncate hover:text-primary" title={planCase.name}>

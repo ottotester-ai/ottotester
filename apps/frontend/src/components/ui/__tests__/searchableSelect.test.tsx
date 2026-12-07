@@ -95,6 +95,19 @@ describe('SearchableSelect', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
 
+  it('its trigger is a button that opens a list, as a select trigger is, and the keyboard opens it', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
+    const trigger = screen.getByRole('button', { name: 'test picker' })
+    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
+    await waitForLayerFocus(() => screen.queryByRole('dialog'))
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(trigger).toHaveAttribute('aria-controls', screen.getByRole('listbox').id)
+  })
+
   it('filters options by case-insensitive substring on the label', async () => {
     render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
     fireEvent.click(screen.getByLabelText('test picker'))
