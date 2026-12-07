@@ -1858,8 +1858,12 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
   const [submitting, setSubmitting] = useState(false)
   const [consumedSummary, setConsumedSummary] = useState<{ consumed: number; total: number } | null>(null)
 
+  /** Counts reads, so only the latest one sets the rows. */
+  const readCount = useRef(0)
+
   useEffect(() => {
     if (open) {
+      readCount.current++
       setFilename(null)
       setHeaders([])
       setRows([])
@@ -1876,12 +1880,18 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
    * `normalizeLineEndings`).
    */
   async function handleFile(file: File) {
+    // Each read takes a number. A slow read that finishes after the file
+    // was replaced, or the dialog reopened, is no longer the latest, and
+    // must not set the rows Upload sends.
+    const read = ++readCount.current
+    const stale = () => read !== readCount.current
     setFilename(file.name)
     setParseError(null)
     let Papa: typeof import('papaparse')
     try {
       Papa = await loadCsvParser()
     } catch {
+      if (stale()) return
       setParseError("Couldn't load the CSV reader. Reload the page and try again.")
       return
     }
@@ -1889,9 +1899,11 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
     try {
       text = await file.text()
     } catch (err) {
+      if (stale()) return
       setParseError(`Failed to read file: ${err instanceof Error ? err.message : String(err)}`)
       return
     }
+    if (stale()) return
     // Pick the separator once, from the file as chosen, and use it for both
     // the line-ending step and the read, so the two agree on where a quoted
     // value starts. A file with one column has no separator to find:
@@ -1950,6 +1962,12 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
                 linkText="browse files"
                 detail="First row must be column headers matching the Set's columns."
                 onFiles={(files) => {
+                  // One CSV at a time: taking the first of several dropped
+                  // files would quietly ignore the rest.
+                  if (files.length > 1) {
+                    setParseError(`Drop one CSV at a time (got ${files.length}).`)
+                    return
+                  }
                   const f = files[0]
                   if (f) void handleFile(f)
                 }}
@@ -1958,7 +1976,7 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
               <div className="text-sm flex items-center gap-2">
                 <strong>{filename}</strong>
                 <span className="text-muted-foreground">{rows.length} row{rows.length === 1 ? '' : 's'}</span>
-                <button className="text-xs text-muted-foreground hover:underline ml-auto" onClick={() => { setFilename(null); setRows([]); setHeaders([]) }}>
+                <button className="text-xs text-muted-foreground hover:underline ml-auto" onClick={() => { readCount.current++; setFilename(null); setRows([]); setHeaders([]) }}>
                   Replace
                 </button>
               </div>

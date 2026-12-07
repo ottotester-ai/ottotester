@@ -16,6 +16,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { TestDataSetColumn } from '@/lib/api'
+import { dropFiles } from '@/__tests__/dropFiles'
 
 const apiState = vi.hoisted(() => ({
   consumedSummary: vi.fn(),
@@ -222,5 +223,51 @@ describe('CsvUploadModal reading awkward files', () => {
 
     const rows = await uploadedRows()
     expect(rows).toEqual([{ patentNumber: '  US174465' }, { patentNumber: 'US174466  ' }])
+  })
+})
+
+describe('CsvUploadModal replacing and dropping files', () => {
+  function open() {
+    apiState.consumedSummary.mockResolvedValue({ consumed: 0, total: 0 })
+    apiState.importCsv.mockReset()
+    apiState.importCsv.mockResolvedValue({ summary: { rowCount: 0 }, write: { appended: 0, total: 0 } })
+    render(
+      <CsvUploadModal open setId="set-1" setName="People" columns={COLUMNS} onClose={() => {}} onUploaded={() => {}} />,
+    )
+  }
+  const choose = (file: File) =>
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } })
+
+  it('uploads the replacing file, even when the replaced one finishes reading later', async () => {
+    open()
+    // old.csv reads slowly: its text arrives only when the test says so.
+    let finishOld!: (text: string) => void
+    const oldFile = new File([''], 'old.csv', { type: 'text/csv' })
+    oldFile.text = () => new Promise<string>((resolve) => { finishOld = resolve })
+    choose(oldFile)
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace' }))
+
+    choose(new File(['firstName,lastName\nGrace,Hopper\n'], 'new.csv', { type: 'text/csv' }))
+    expect(await screen.findByText('1 row')).toBeInTheDocument()
+
+    finishOld('firstName,lastName\nOld,One\nOld,Two\n')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByText('new.csv')).toBeInTheDocument()
+    expect(screen.getByText('1 row')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }))
+    await waitFor(() => expect(apiState.importCsv).toHaveBeenCalledTimes(1))
+    expect(apiState.importCsv.mock.calls[0][1].rows).toEqual([{ firstName: 'Grace', lastName: 'Hopper' }])
+  })
+
+  it('refuses a drop of several files, with a message', async () => {
+    open()
+    const zone = screen.getByRole('group', { name: /Drop a CSV here/ })
+    await dropFiles(zone, [
+      new File(['a'], 'a.csv', { type: 'text/csv' }),
+      new File(['b'], 'b.csv', { type: 'text/csv' }),
+    ])
+    expect(await screen.findByText('Drop one CSV at a time (got 2).')).toBeInTheDocument()
+    expect(screen.queryByText('a.csv')).toBeNull()
   })
 })
