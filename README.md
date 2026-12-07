@@ -1,6 +1,6 @@
 # OttoTester
 
-OttoTester's AI agents explore your web app, write end-to-end tests for it as ordinary [Playwright](https://playwright.dev) files, run them, and fix them when the app changes. The tests are yours to read, keep and run without OttoTester.
+OttoTester's AI agents explore your web app, write end-to-end tests for it as ordinary [Playwright](https://playwright.dev) files, run them, and fix them when the app changes. The tests are yours to read, change and export.
 
 ## Who it is for
 
@@ -48,7 +48,7 @@ Then open the application "OrangeHRM demo" in OttoTester, go to its run template
 
 ## What you get
 
-- **Tests for your app**, planned and written by the agents. Each one is a real Playwright test file you can open and read. It runs under plain `npx playwright test`, with no OttoTester in the loop.
+- **Tests for your app**, planned and written by the agents. Each one is a real Playwright test file you can open, read, change and export. OttoTester runs them for you, with the test data and sign-ins they need.
 - **A report for every run**, with each test's result and Playwright's own report for each test.
 - **Tests that keep working.** When a test breaks because the app changed, OttoTester reads what happened, fixes the test and runs it again.
 
