@@ -19,7 +19,8 @@ vi.mock('@/lib/api', async () => {
   }
 })
 
-vi.mock('@/hooks/useCanI', () => ({ useCanI: () => false }))
+const canState = vi.hoisted(() => ({ manage: false }))
+vi.mock('@/hooks/useCanI', () => ({ useCanI: () => canState.manage }))
 vi.mock('@/hooks/useConfirm', () => ({ useConfirm: () => vi.fn() }))
 
 const { OrgTeams } = await import('../Teams')
@@ -42,6 +43,7 @@ const QA: Team = {
 }
 
 beforeEach(() => {
+  canState.manage = false
   apiState.list.mockReset().mockResolvedValue([QA])
   apiState.listMembers.mockReset().mockResolvedValue({
     members: [{ _id: 'm1', teamId: 'team-qa', userId: 'u1', addedBy: 'u0', addedAt: '2026-01-01T00:00:00Z' }],
@@ -75,4 +77,21 @@ it('opens the member list from the members button, which names the list it contr
   await userEvent.click(trigger)
   expect(await screen.findByText('Dana Lee')).toBeInTheDocument()
   expect(apiState.listMembers).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the members button while the team is edited, so the open list stays named and can be closed', async () => {
+  canState.manage = true
+  render(<OrgTeams org={ACME} />)
+  const trigger = await screen.findByRole('button', { name: /members/ })
+  await userEvent.click(trigger)
+  await screen.findByText('Dana Lee')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+
+  // The list is still open, and the button that names it is still there.
+  const during = screen.getByRole('button', { name: /member\(s\)/ })
+  expect(during).toHaveAttribute('aria-expanded', 'true')
+  expect(document.getElementById(during.getAttribute('aria-controls')!)).toHaveTextContent('Dana Lee')
+  await userEvent.click(during)
+  expect(screen.queryByText('Dana Lee')).not.toBeInTheDocument()
 })

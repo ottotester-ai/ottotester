@@ -209,20 +209,31 @@ function TeamCard({
     }
   }
 
+  // Shows and hides the member list. It stays while the team is being
+  // edited, so the open list keeps the button that names it.
+  const membersToggle = (
+    <DisclosureTrigger className="text-xs text-muted-foreground hover:text-foreground mt-1 rounded-sm outline-none data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring">
+      {expanded ? '▾' : '▸'} {membersLoaded ? `${members.length} member(s)` : 'members'}
+    </DisclosureTrigger>
+  )
+
   return (
     <Card>
       <CardContent className="p-4">
-        <Disclosure className="contents" expanded={expanded} onExpandedChange={toggleExpanded}>
+        <Disclosure expanded={expanded} onExpandedChange={toggleExpanded}>
           {isEditing ? (
-            <EditTeamForm
-              orgId={org._id}
-              team={team}
-              onCancel={onStopEdit}
-              onSaved={async () => {
-                onStopEdit()
-                await onChanged()
-              }}
-            />
+            <>
+              <EditTeamForm
+                orgId={org._id}
+                team={team}
+                onCancel={onStopEdit}
+                onSaved={async () => {
+                  onStopEdit()
+                  await onChanged()
+                }}
+              />
+              {membersToggle}
+            </>
           ) : (
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -230,9 +241,7 @@ function TeamCard({
                 {team.description && (
                   <div className="text-sm text-muted-foreground">{team.description}</div>
                 )}
-                <DisclosureTrigger className="text-xs text-muted-foreground hover:text-foreground mt-1 rounded-sm outline-none data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring">
-                  {expanded ? '▾' : '▸'} {membersLoaded ? `${members.length} member(s)` : 'members'}
-                </DisclosureTrigger>
+                {membersToggle}
               </div>
               {canManage && (
                 <div className="flex gap-2">
