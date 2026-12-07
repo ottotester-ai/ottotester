@@ -144,7 +144,7 @@ export function AdminsPage() {
             remove yourself.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>Add admin</Button>
+        <Button onPress={() => setCreateOpen(true)}>Add admin</Button>
       </div>
 
       {revokeError && (
@@ -193,7 +193,7 @@ export function AdminsPage() {
                           variant="outline"
                           disabled={isSelf || revokingUserId === row.userId}
                           title={isSelf ? 'You cannot revoke your own grant' : undefined}
-                          onClick={() => void handleRevoke(row.userId)}
+                          onPress={() => void handleRevoke(row.userId)}
                         >
                           {revokingUserId === row.userId ? 'Revoking…' : 'Revoke'}
                         </Button>
@@ -299,7 +299,7 @@ function AddAdminDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onPress={() => onOpenChange(false)}
               disabled={submitting}
             >
               Cancel

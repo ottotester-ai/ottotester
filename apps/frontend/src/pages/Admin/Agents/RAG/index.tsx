@@ -191,7 +191,7 @@ export function RagInspectorPage() {
               type="button"
               variant="outline"
               className="w-full"
-              onClick={handleLoadRecent}
+              onPress={handleLoadRecent}
             >
               {listShown ? 'Reload recent searches' : 'Load recent searches'}
             </Button>

@@ -24,6 +24,7 @@ import { biAPI, runTypeDisplayLabel, type RetrievedHintEntry, type RetrievedHint
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { cn, formatLocalDateTime } from '@/lib/utils'
 import { Tooltip } from '@/components/ui/tooltip'
+import { Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui'
 import { badgeVariants } from '@/components/ui/badge'
 import { DimensionRadar, type RadarAxis } from '@/components/bi/DimensionRadar'
 import { DimensionLegend } from '@/components/bi/qualityCharts/DimensionLegend'
@@ -255,12 +256,8 @@ function RetrievedHintsRow({ row }: { row: RetrievedHintRow }) {
   const Icon = open ? ChevronDown : ChevronRight
   const phaseColor = row.agentPhase === 'healer' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-blue-500/10 text-blue-700 dark:text-blue-300'
   return (
-    <div className="border rounded-md">
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-2 w-full p-2 text-left hover:bg-muted/40 transition-colors"
-      >
+    <Disclosure expanded={open} onExpandedChange={setOpen} className="border rounded-md">
+      <DisclosureTrigger className="flex items-center gap-2 w-full p-2 text-left hover:bg-muted/40 transition-colors">
         <Icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
         <span className={`px-1.5 py-0.5 rounded text-xs ${phaseColor}`}>{row.agentPhase}</span>
         <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
@@ -280,14 +277,12 @@ function RetrievedHintsRow({ row }: { row: RetrievedHintRow }) {
         <span className="text-sm truncate flex-1 text-muted-foreground" title={row.queryText}>
           {row.queryText.split('\n')[0]}
         </span>
-      </button>
-      {open && (
-        <div className="border-t p-3 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <HintColumn title="topk" entries={row.topkHints} />
-          <HintColumn title="rag" entries={row.ragHints} />
-        </div>
-      )}
-    </div>
+      </DisclosureTrigger>
+      <DisclosurePanel className="border-t p-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <HintColumn title="topk" entries={row.topkHints} />
+        <HintColumn title="rag" entries={row.ragHints} />
+      </DisclosurePanel>
+    </Disclosure>
   )
 }
 

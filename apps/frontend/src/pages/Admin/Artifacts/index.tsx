@@ -351,7 +351,7 @@ export function ArtifactsPage() {
                 variant="outline"
                 size="sm"
                 className="mt-3"
-                onClick={() => void handleRetrySync()}
+                onPress={() => void handleRetrySync()}
                 disabled={saving}
               >
                 {saving ? 'Retrying…' : 'Retry sync'}

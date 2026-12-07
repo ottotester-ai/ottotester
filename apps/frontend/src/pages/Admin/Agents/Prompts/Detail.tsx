@@ -380,9 +380,9 @@ export function PromptDetailPage() {
               ) : (
                 <>
                   {usedBy.map(agent => (
-                    // A label, not a button: a Chip on a span.
-                    <Chip key={agent} asChild className="px-2 py-0.5 text-[11px] text-foreground hover:bg-transparent">
-                      <span>{TYPE_LABEL[agent]}</span>
+                    // A label, not a button: a plain Chip.
+                    <Chip key={agent} className="px-2 py-0.5 text-[11px] text-foreground hover:bg-transparent">
+                      {TYPE_LABEL[agent]}
                     </Chip>
                   ))}
                   <span>· Activating a new version changes what each of these agents is told.</span>
@@ -396,15 +396,15 @@ export function PromptDetailPage() {
         </div>
         <div className="flex gap-2 items-center">
           {!editMode && (
-            <Button onClick={() => { setEditMode(true); setSelectedVersionId(null) }}>
+            <Button onPress={() => { setEditMode(true); setSelectedVersionId(null) }}>
               Edit body
             </Button>
           )}
           {editMode && (
             <>
-              <Button variant="outline" onClick={() => setEditMode(false)} disabled={saving}>Cancel</Button>
+              <Button variant="outline" onPress={() => setEditMode(false)} disabled={saving}>Cancel</Button>
               <Button
-                onClick={() => setSaveDialogOpen(true)}
+                onPress={() => setSaveDialogOpen(true)}
                 disabled={
                   saving
                   || draftBody === (activeVersion?.body ?? '')
@@ -426,13 +426,14 @@ export function PromptDetailPage() {
         {prompt.tags.map(t => (
           <span key={t} className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-muted">
             {t}
-            <button
+            <Button
+              variant="bare"
               type="button"
-              onClick={() => void handleRemoveTag(t)}
+              onPress={() => void handleRemoveTag(t)}
               disabled={tagSaving}
               className="text-muted-foreground hover:text-destructive"
               aria-label={`Remove tag ${t}`}
-            >×</button>
+            >×</Button>
           </span>
         ))}
         <TextField
@@ -461,14 +462,14 @@ export function PromptDetailPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => { setComparingDefault(c => !c); setSelectedVersionId(null) }}
+              onPress={() => { setComparingDefault(c => !c); setSelectedVersionId(null) }}
             >
               {comparingDefault ? 'Hide comparison' : 'Compare'}
             </Button>
             <Button
               size="sm"
               disabled={notActive !== null}
-              onClick={() => setActivateTarget({ version: prompt.nextVersion, commitMessage: USE_CURRENT_DEFAULT_MESSAGE, pending: true })}
+              onPress={() => setActivateTarget({ version: prompt.nextVersion, commitMessage: USE_CURRENT_DEFAULT_MESSAGE, pending: true })}
             >
               Use the current default
             </Button>
@@ -480,7 +481,7 @@ export function PromptDetailPage() {
         <div role="alert" className="rounded-md border border-warning bg-warning/10 px-3.5 py-3 text-sm">
           <div className="flex items-center gap-2">
             <span className="font-medium">v{notActive.version} was saved, but it isn't active yet.</span>
-            <Button variant="outline" size="sm" className="ml-auto" onClick={() => void handleRetryActivate()} disabled={activating}>
+            <Button variant="outline" size="sm" className="ml-auto" onPress={() => void handleRetryActivate()} disabled={activating}>
               Try again
             </Button>
           </div>
@@ -543,16 +544,17 @@ export function PromptDetailPage() {
                     </div>
                   </ToggleButton>
                   {!isCurrent && !editMode && (
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); setActivateTarget({ version: v.version, commitMessage: v.commitMessage, versionId: v._id }) }}
+                      onPress={() => setActivateTarget({ version: v.version, commitMessage: v.commitMessage, versionId: v._id })}
                       aria-label={`Activate v${v.version}`}
                       className={`absolute right-2 bottom-2 text-[10px] px-2 py-0.5 rounded border bg-background hover:bg-muted ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     >
                       Activate
-                    </button>
+                    </Button>
                   )}
                 </div>
               )
@@ -622,16 +624,17 @@ export function PromptDetailPage() {
             <div key={c.id} className="border rounded-md p-3 bg-muted/20 group">
               <div className="flex items-center gap-2 text-xs">
                 {/* Who wrote the version: a tag, on a span. */}
-                <Chip asChild className="px-2 py-0.5 font-mono text-[10px] font-normal hover:bg-transparent">
-                  <span>{c.authorUserId.slice(0, 8)}</span>
+                <Chip className="px-2 py-0.5 font-mono text-[10px] font-normal hover:bg-transparent">
+                  {c.authorUserId.slice(0, 8)}
                 </Chip>
                 <span className="text-muted-foreground">{formatLocalDateTime(c.createdAt, tz)}</span>
-                <button
+                <Button
+                  variant="bare"
                   type="button"
-                  onClick={() => void handleRemoveComment(c.id)}
+                  onPress={() => void handleRemoveComment(c.id)}
                   className="ml-auto text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100"
                   aria-label="Delete comment"
-                >Delete</button>
+                >Delete</Button>
               </div>
               <p className="text-sm mt-1 whitespace-pre-wrap">{c.text}</p>
             </div>
@@ -648,7 +651,7 @@ export function PromptDetailPage() {
               className="text-sm"
             />
             <Button
-              onClick={() => void handleAddComment()}
+              onPress={() => void handleAddComment()}
               disabled={commentPosting || !newComment.trim()}
             >
               Post
@@ -697,7 +700,7 @@ function SaveCheckBox({ version, check, onClose }: { version: number; check: Adm
             <span className="font-medium">Saved as v{version}. Its text couldn't be checked this time.</span>
           </>
         )}
-        <button type="button" onClick={onClose} aria-label="Close" className="ml-auto text-muted-foreground hover:text-foreground">×</button>
+        <Button variant="bare" type="button" onPress={onClose} aria-label="Close" className="ml-auto text-muted-foreground hover:text-foreground">×</Button>
       </div>
       {check.status === 'checked' ? (
         <ul className="mt-2 space-y-1.5">

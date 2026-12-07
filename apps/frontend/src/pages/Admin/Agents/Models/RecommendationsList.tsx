@@ -70,12 +70,12 @@ const RESULT_STYLE: Record<ItemResult['tone'], string> = {
  * count. */
 function BasisPill({ rec }: { rec: Extract<AgentRecommendation, { status: 'recommended' }> }) {
   return rec.basis === 'community' ? (
-    <Chip asChild className="bg-muted px-1.5 py-px text-[10px] font-semibold text-muted-foreground hover:bg-muted">
-      <span>From {rec.runs.toLocaleString()} community shared run{rec.runs === 1 ? '' : 's'}</span>
+    <Chip className="bg-muted px-1.5 py-px text-[10px] font-semibold text-muted-foreground hover:bg-muted">
+      From {rec.runs.toLocaleString()} community shared run{rec.runs === 1 ? '' : 's'}
     </Chip>
   ) : (
-    <Chip asChild className="border-success/30 bg-success/15 px-1.5 py-px text-[10px] font-semibold text-success hover:bg-success/15">
-      <span>Lab-tested</span>
+    <Chip className="border-success/30 bg-success/15 px-1.5 py-px text-[10px] font-semibold text-success hover:bg-success/15">
+      Lab-tested
     </Chip>
   )
 }
@@ -247,10 +247,10 @@ export function RecommendationsList({
             })}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Button type="button" onClick={() => void apply()} disabled={running || busy || count === 0}>
+            <Button type="button" onPress={() => void apply()} disabled={running || busy || count === 0}>
               {count === 0 ? 'Apply' : `Apply ${count} recommendation${count === 1 ? '' : 's'}`}
             </Button>
-            <Button type="button" variant="outline" onClick={onClose} disabled={running}>
+            <Button type="button" variant="outline" onPress={onClose} disabled={running}>
               Close
             </Button>
             <span className="text-xs text-muted-foreground">
@@ -266,7 +266,7 @@ export function RecommendationsList({
 
       {view.phase !== 'ready' && (
         <div>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onPress={onClose}>
             Close
           </Button>
         </div>

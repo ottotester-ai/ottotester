@@ -267,10 +267,10 @@ export function CiSettingsModal({ open, onOpenChange, org, onSaved }: CiSettings
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={() => void handleSave()} disabled={!canSave}>
+          <Button onPress={() => void handleSave()} disabled={!canSave}>
             {saving ? 'Saving…' : 'Save'}
           </Button>
         </DialogFooter>

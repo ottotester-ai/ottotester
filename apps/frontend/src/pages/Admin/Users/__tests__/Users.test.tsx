@@ -86,10 +86,14 @@ beforeEach(() => {
   })
 })
 
-function renderPage(initialEntries: string[] = ['/admin/users']) {
+function renderPage(initialEntries: string[] = ['/admin/users'], onClickAround?: () => void) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
-      <UsersPage />
+      {/* A click handler around the page hears every click that a row
+          would hear, so a test can tell whether one got past a button. */}
+      <div onClick={onClickAround}>
+        <UsersPage />
+      </div>
     </MemoryRouter>,
   )
 }
@@ -192,6 +196,64 @@ describe('UsersPage — filters', () => {
 })
 
 describe('UsersPage — detail modal', () => {
+  function aliceDetail(): import('@/lib/api').AdminUserDetail {
+    return {
+      id: 'u-1',
+      email: 'alice@x.io',
+      name: 'Alice',
+      emailVerified: true,
+      createdAt: '2026-05-01T00:00:00Z',
+      lastSignInAt: null,
+      providers: ['credential'],
+      suspended: false,
+      isSuperadmin: false,
+      orgs: [],
+      workspaces: [],
+    }
+  }
+
+  it('pressing the email button opens that user\'s detail once, and it stays open', async () => {
+    apiState.detail.mockResolvedValue(aliceDetail())
+    const user = userEvent.setup()
+    // Both the button and its row open the same user, so a click that
+    // also reached the row would look the same on screen. A handler
+    // around the page hears whatever the row would: the press must stay
+    // with the button.
+    const clicksPastTheButton = vi.fn()
+    renderPage(undefined, clicksPastTheButton)
+    const emailButton = await screen.findByRole('button', { name: 'alice@x.io' })
+    await user.click(emailButton)
+    expect(clicksPastTheButton).not.toHaveBeenCalled()
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(apiState.detail).toHaveBeenCalledTimes(1)
+    expect(apiState.detail).toHaveBeenCalledWith('u-1')
+  })
+
+  it('the keyboard reaches the email button, and Enter opens the detail', async () => {
+    apiState.detail.mockResolvedValue(aliceDetail())
+    const user = userEvent.setup()
+    renderPage()
+    const emailButton = await screen.findByRole('button', { name: 'alice@x.io' })
+    emailButton.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(apiState.detail).toHaveBeenCalledTimes(1)
+    expect(apiState.detail).toHaveBeenCalledWith('u-1')
+  })
+
+  it('a click on another cell of the row still opens the detail', async () => {
+    apiState.detail.mockResolvedValue(aliceDetail())
+    const user = userEvent.setup()
+    const clicksAround = vi.fn()
+    renderPage(undefined, clicksAround)
+    await user.click(await screen.findByText('Alice'))
+    // The same handler does hear a click on the row, so the button test
+    // above isn't a check that proves nothing.
+    expect(clicksAround).toHaveBeenCalled()
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(apiState.detail).toHaveBeenCalledWith('u-1')
+  })
+
   it('clicking a row opens the modal and loads the membership graph', async () => {
     apiState.detail.mockResolvedValue({
       id: 'u-1',

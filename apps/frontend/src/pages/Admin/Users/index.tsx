@@ -366,7 +366,7 @@ export function UsersPage() {
             </div>
             <div className="md:col-span-2 flex items-center justify-end gap-2">
               {totalActiveFilters > 0 && (
-                <Button variant="outline" size="sm" onClick={handleClearFilters}>
+                <Button variant="outline" size="sm" onPress={handleClearFilters}>
                   Clear {totalActiveFilters} filter{totalActiveFilters === 1 ? '' : 's'}
                 </Button>
               )}
@@ -420,7 +420,11 @@ export function UsersPage() {
                     className="cursor-pointer hover:bg-muted/30"
                   >
                     <TableCell className="font-medium">
-                      {row.email}
+                      {/* The row's click is for the mouse; this button is
+                          how the keyboard opens the same detail. */}
+                      <Button variant="bare" type="button" onPress={() => setDetailUserId(row.id)} className="text-left">
+                        {row.email}
+                      </Button>
                       {row.isOrphan && (
                         // Gray: a fact about the account, not an alarm.
                         <Badge variant="statusOff" className="ml-2">
@@ -468,7 +472,7 @@ export function UsersPage() {
                 variant="outline"
                 size="sm"
                 disabled={offset === 0 || loading}
-                onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
+                onPress={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
               >
                 Previous
               </Button>
@@ -476,7 +480,7 @@ export function UsersPage() {
                 variant="outline"
                 size="sm"
                 disabled={endReached || loading}
-                onClick={() => setOffset((o) => o + PAGE_SIZE)}
+                onPress={() => setOffset((o) => o + PAGE_SIZE)}
               >
                 Next
               </Button>
@@ -621,8 +625,8 @@ function UserDetailDialog({
                       <div className="flex flex-wrap gap-1">
                         {/* How they sign in: tags, on spans. */}
                         {detail.providers.map((p) => (
-                          <Chip key={p} asChild className="py-0.5 hover:bg-transparent">
-                            <span>{p === 'credential' ? 'Email / password' : p}</span>
+                          <Chip key={p} className="py-0.5 hover:bg-transparent">
+                            {p === 'credential' ? 'Email / password' : p}
                           </Chip>
                         ))}
                       </div>
@@ -721,7 +725,7 @@ function UserDetailDialog({
               <Button
                 variant="destructive"
                 size="sm"
-                onClick={() => {
+                onPress={() => {
                   setDeleteError(null)
                   setConfirmOpen(true)
                 }}
@@ -735,7 +739,7 @@ function UserDetailDialog({
                   : 'Revoke this user’s admin access first.'}
               </span>
             )}
-            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" size="sm" onPress={() => onOpenChange(false)}>
               Close
             </Button>
           </DialogFooter>
@@ -769,14 +773,14 @@ function UserDetailDialog({
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setConfirmOpen(false)}
+              onPress={() => setConfirmOpen(false)}
               disabled={deleting}
             >
               Cancel
             </Button>
             <Button
               variant="destructive"
-              onClick={() => void handleConfirmDelete()}
+              onPress={() => void handleConfirmDelete()}
               disabled={deleting}
             >
               {deleting ? 'Deleting…' : 'Delete user'}

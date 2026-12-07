@@ -34,7 +34,7 @@
  * which rows they can't retime.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Eye, Pause, Play, Power, RotateCw, Settings } from 'lucide-react'
 import {
   Badge,
@@ -57,7 +57,6 @@ import {
 import { ScheduledJobConfigureDialog } from './ConfigureDialog'
 
 export function ScheduledJobsPage() {
-  const navigate = useNavigate()
   const toast = useToast()
   const tz = useUserTimezone()
   const [rows, setRows] = useState<ScheduledJobRow[] | null>(null)
@@ -230,7 +229,7 @@ export function ScheduledJobsPage() {
                   onConfigure={() => setConfigureJobId(row.jobId)}
                   onRunNow={() => handleRunNow(row.jobId, row.displayName)}
                   onStatusChange={(next) => handleStatusChange(row, next)}
-                  onViewDetail={() => navigate(`/admin/scheduled-jobs/${row.jobId}`)}
+                  detailHref={`/admin/scheduled-jobs/${row.jobId}`}
                   onDelete={() => handleDelete(row)}
                 />
               ))}
@@ -274,7 +273,7 @@ interface CatalogRowProps {
   onConfigure: () => void
   onRunNow: () => void
   onStatusChange: (next: 'active' | 'paused' | 'disabled') => void
-  onViewDetail: () => void
+  detailHref: string
   onDelete: () => void
 }
 
@@ -284,7 +283,7 @@ function CatalogRow({
   onConfigure,
   onRunNow,
   onStatusChange,
-  onViewDetail,
+  detailHref,
   onDelete,
 }: CatalogRowProps) {
   const isUnregistered = !row.registered
@@ -301,10 +300,10 @@ function CatalogRow({
       )}
       <TableRow className={isUnregistered ? 'bg-amber-50/40 dark:bg-amber-950/15' : undefined}>
         <TableCell>
-          <button type="button" onClick={onViewDetail} className="text-left hover:underline">
+          <Button variant="bare" href={detailHref} className="inline-block text-left hover:underline">
             <div className="font-medium">{row.displayName}</div>
             <div className="text-xs text-muted-foreground">{row.description}</div>
-          </button>
+          </Button>
         </TableCell>
         <TableCell>
           <div className="text-sm">{describeCron(row.cron)}</div>
@@ -320,8 +319,8 @@ function CatalogRow({
           />
           {isCodeOwned && (
             // Who owns the schedule: a tag, on a span.
-            <Chip asChild className="ml-1 px-2 py-0.5 text-[10px] hover:bg-transparent">
-              <span>Code-owned</span>
+            <Chip className="ml-1 px-2 py-0.5 text-[10px] hover:bg-transparent">
+              Code-owned
             </Chip>
           )}
           {row.off && <div className="mt-1 max-w-[32ch] text-xs text-foreground/80">{row.off.reason}</div>}
@@ -358,7 +357,7 @@ function CatalogRow({
             onConfigure={onConfigure}
             onRunNow={onRunNow}
             onStatusChange={onStatusChange}
-            onViewDetail={onViewDetail}
+            detailHref={detailHref}
             onDelete={onDelete}
           />
         </TableCell>
@@ -372,12 +371,12 @@ function RowMenu({
   onConfigure,
   onRunNow,
   onStatusChange,
-  onViewDetail,
+  detailHref,
   onDelete,
 }: Omit<CatalogRowProps, 'tz'>) {
   if (!row.registered) {
     return (
-      <Button size="sm" variant="destructive" onClick={onDelete}>
+      <Button size="sm" variant="destructive" onPress={onDelete}>
         Delete
       </Button>
     )
@@ -393,7 +392,7 @@ function RowMenu({
       <Button
         size="icon-sm"
         variant="ghost"
-        onClick={onViewDetail}
+        href={detailHref}
         title="View details"
         aria-label="View details"
       >
@@ -402,7 +401,7 @@ function RowMenu({
       <Button
         size="icon-sm"
         variant="ghost"
-        onClick={onConfigure}
+        onPress={onConfigure}
         title="Configure"
         aria-label="Configure"
       >
@@ -414,7 +413,7 @@ function RowMenu({
         <Button
           size="icon-sm"
           variant="ghost"
-          onClick={onRunNow}
+          onPress={onRunNow}
           disabled={row.runInProgress}
           title="Run now"
           aria-label="Run now"
@@ -426,7 +425,7 @@ function RowMenu({
         <Button
           size="icon-sm"
           variant="ghost"
-          onClick={() => onStatusChange('paused')}
+          onPress={() => onStatusChange('paused')}
           title="Pause"
           aria-label="Pause"
         >
@@ -437,7 +436,7 @@ function RowMenu({
         <Button
           size="icon-sm"
           variant="ghost"
-          onClick={() => onStatusChange('active')}
+          onPress={() => onStatusChange('active')}
           title="Resume"
           aria-label="Resume"
         >
@@ -448,7 +447,7 @@ function RowMenu({
         <Button
           size="icon-sm"
           variant="ghost"
-          onClick={() => onStatusChange('active')}
+          onPress={() => onStatusChange('active')}
           title="Re-enable"
           aria-label="Re-enable"
         >

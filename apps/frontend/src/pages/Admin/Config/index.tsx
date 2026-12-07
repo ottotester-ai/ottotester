@@ -233,7 +233,7 @@ function PlannerRagSection({
               variant="ghost"
               size="sm"
               className="text-xs"
-              onClick={() => setAugmentationEnabled(null)}
+              onPress={() => setAugmentationEnabled(null)}
               disabled={submitting || augmentationEnabled === null}
             >
               Clear override (fall through to env)
@@ -790,7 +790,7 @@ function ReferenceDocLinksSection({
             <Button
               type="button"
               variant="outline"
-              onClick={resetToDefaults}
+              onPress={resetToDefaults}
               disabled={submitting || showsDefaults}
             >
               Reset to default settings

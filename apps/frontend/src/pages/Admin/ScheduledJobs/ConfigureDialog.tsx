@@ -224,8 +224,8 @@ export function ScheduledJobConfigureDialog({ jobId, open, onClose, onSaved }: P
                   </span>
                   <span>
                     Edit policy:{' '}
-                    <Chip asChild className="px-2 py-0.5 text-[10px] hover:bg-transparent">
-                      <span>{job.editPolicy === 'code-owned-schedule' ? 'Code-owned' : 'Editable'}</span>
+                    <Chip className="px-2 py-0.5 text-[10px] hover:bg-transparent">
+                      {job.editPolicy === 'code-owned-schedule' ? 'Code-owned' : 'Editable'}
                     </Chip>
                   </span>
                 </div>
@@ -290,10 +290,10 @@ export function ScheduledJobConfigureDialog({ jobId, open, onClose, onSaved }: P
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
+          <Button variant="outline" onPress={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={saving || loading || !job || Boolean(cronError)}>
+          <Button onPress={handleSave} disabled={saving || loading || !job || Boolean(cronError)}>
             {saving ? 'Saving…' : 'Save changes'}
           </Button>
         </DialogFooter>

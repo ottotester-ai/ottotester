@@ -19,10 +19,8 @@
  *
  * Failure mode: `navigator.clipboard.writeText` rejects (insecure
  * context, denied permission) → button stays in the "Copy" state and
- * the failure is logged at console.warn. Surfacing the error in the
- * UI would over-complicate a deliberately minimal affordance; the
- * operator notices via the missing "Copied" feedback and falls back
- * to manual selection.
+ * the failure is logged at console.warn. A caller that shows the
+ * failure in words passes `onCopyFailed`.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
@@ -59,6 +57,9 @@ export interface CopyIconButtonProps {
    * re-implementing the success/failure handling. Not invoked when
    * the write rejects. */
   onCopied?: () => void
+  /** Optional callback fired when the clipboard write fails, for a
+   * caller that says so in words beside the button. */
+  onCopyFailed?: () => void
   /** Optional `data-testid` forwarded to the rendered button. Call
    * sites that had a stable testid on their previous inline button
    * (e.g. existing E2E selectors) pass it through here so the test
@@ -78,6 +79,7 @@ export function CopyIconButton({
   className,
   label,
   onCopied,
+  onCopyFailed,
   testId,
 }: CopyIconButtonProps) {
   const [copied, setCopied] = useState(false)
@@ -103,6 +105,7 @@ export function CopyIconButton({
       // operator notices the absent "Copied" feedback and falls back
       // to manual selection.
       console.warn('[CopyIconButton] clipboard write failed', e)
+      onCopyFailed?.()
     }
   }
 

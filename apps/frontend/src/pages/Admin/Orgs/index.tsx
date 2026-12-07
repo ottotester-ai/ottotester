@@ -118,7 +118,7 @@ export function OrgsPage() {
             account.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>New organization</Button>
+        <Button onPress={() => setCreateOpen(true)}>New organization</Button>
       </div>
 
       <Card>
@@ -171,7 +171,7 @@ export function OrgsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setCiSettingsOrg(row)}
+                        onPress={() => setCiSettingsOrg(row)}
                       >
                         CI settings
                       </Button>
@@ -300,7 +300,7 @@ function CreateOrgDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onPress={() => onOpenChange(false)}
               disabled={submitting}
             >
               Cancel

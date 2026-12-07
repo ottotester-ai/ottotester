@@ -505,7 +505,7 @@ export function AuditPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={refetchFromBadge}
+              onPress={refetchFromBadge}
               className="w-full"
               aria-label={`${newCount} new event${newCount === 1 ? '' : 's'} — click to refresh`}
             >
@@ -527,15 +527,16 @@ export function AuditPage() {
                       the current sort state. The button remains the
                       interactive control. */}
                   <TableHead aria-sort={filter.sortDir === 'desc' ? 'descending' : 'ascending'}>
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
-                      onClick={toggleSort}
+                      onPress={toggleSort}
                       className="inline-flex items-center gap-1 hover:text-foreground"
                       aria-label={`Sort by timestamp ${filter.sortDir === 'desc' ? 'ascending' : 'descending'}`}
                     >
                       Timestamp
                       <span aria-hidden="true">{filter.sortDir === 'desc' ? '↓' : '↑'}</span>
-                    </button>
+                    </Button>
                   </TableHead>
                   <TableHead>Actor</TableHead>
                   <TableHead>Action</TableHead>
@@ -582,7 +583,7 @@ export function AuditPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={loadMore}
+              onPress={loadMore}
               disabled={loading || !hasMore}
             >
               {loading && rows.length > 0 ? 'Loading…' : hasMore ? 'Load more' : 'No more events'}

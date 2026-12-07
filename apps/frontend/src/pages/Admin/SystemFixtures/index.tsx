@@ -27,6 +27,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -135,31 +136,26 @@ export function SystemFixturesPage() {
               <TableBody>
                 {rows.map((row) => {
                   const href = `/admin/system-fixtures/${encodeURIComponent(row.id)}`
-                  // Native `<tr>` isn't keyboard-operable for navigation
-                  // — without `tabIndex` + `role` + `onKeyDown`, a
-                  // keyboard or screen-reader user can't trigger the
-                  // row drill-down (caught in review). Tab focuses
-                  // the row, Enter / Space navigates. Kept on the
-                  // `<tr>` itself rather than wrapping a single cell in
-                  // an `<a>` so the click target stays the whole row
-                  // and the `table-fixed` column geometry isn't disturbed.
+                  // A row can't be a link, so the id is the link: Tab
+                  // reaches it and Enter opens the fixture. A mouse click
+                  // anywhere else on the row still opens it too, through
+                  // the row's own onClick. The link sits inside the cell,
+                  // so the `table-fixed` column geometry isn't disturbed.
                   return (
                     <TableRow
                       key={row.id}
                       onClick={() => navigate(href)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          navigate(href)
-                        }
-                      }}
-                      tabIndex={0}
-                      role="link"
-                      aria-label={`View ${row.name} fixture (id ${row.id})`}
-                      className="cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="cursor-pointer"
                     >
                       <TableCell className="font-mono text-xs truncate" title={row.id}>
-                        {row.id}
+                        <Button
+                          variant="bare"
+                          href={href}
+                          aria-label={`View ${row.name} fixture (id ${row.id})`}
+                          className="block truncate"
+                        >
+                          {row.id}
+                        </Button>
                       </TableCell>
                       <TableCell className="text-sm truncate" title={row.name}>
                         {row.name}
