@@ -67,11 +67,12 @@ function useTitle(title: string | undefined) {
   return ref
 }
 
-export const ToggleButton = React.forwardRef<HTMLButtonElement, ToggleButtonProps>(
+// The ref is the button, or in a one-at-a-time group the choice's label.
+export const ToggleButton = React.forwardRef<HTMLElement, ToggleButtonProps>(
   ({ pressed, onPressedChange, value, children, disabled, className, style, title, preventFocusOnPress, ...rest }, ref) => {
     const inSingleRow = React.useContext(SingleRowContext)
     const titled = useTitle(title)
-    React.useImperativeHandle(ref, () => titled.current as HTMLButtonElement)
+    React.useImperativeHandle(ref, () => titled.current as HTMLElement)
     if (inSingleRow && value !== undefined) {
       return (
         <AriaRadio

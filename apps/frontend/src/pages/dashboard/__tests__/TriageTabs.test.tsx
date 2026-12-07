@@ -54,6 +54,15 @@ describe('TriageTabs', () => {
     expect(screen.queryByTestId('triage-tab-skipped')).not.toBeInTheDocument()
   })
 
+  it('keeps Skipped while it is picked, even at 0, so the row keeps a Tab stop', async () => {
+    const user = userEvent.setup()
+    const meta = mkMeta({ newFailures: 3, skipped: 0 })
+    render(<TriageTabs active="skipped" bucketMeta={meta} onChange={vi.fn()} />)
+    expect(screen.getByTestId('triage-tab-skipped').querySelector('input')).toBeChecked()
+    await user.tab()
+    expect(screen.getByTestId('triage-tab-skipped').querySelector('input')).toHaveFocus()
+  })
+
   it('shows the active bucket as picked', () => {
     const meta = mkMeta({ newFailures: 3, persistentFailures: 5 })
     render(

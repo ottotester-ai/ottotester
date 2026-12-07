@@ -9,7 +9,7 @@
  *
  * The component is presentational — the parent owns the active key
  * and the per-bucket meta passed in. The Skipped tab is hidden when
- * its count is 0 (per spec).
+ * its count is 0 (per spec), unless it is the one picked.
  */
 import { cn } from '@/lib/utils'
 import { Chip, ToggleButton, ToggleButtonGroup } from '@/components/ui'
@@ -48,7 +48,9 @@ export function TriageTabs({ active, bucketMeta, onChange }: TriageTabsProps) {
     >
       {TABS.map((tab) => {
         const count = bucketMeta[tab.key]?.total ?? 0
-        if (!tab.alwaysShow && count === 0) return null
+        // A bucket shown only when it has rows stays while it's picked:
+        // with the picked choice gone, the group would have no Tab stop.
+        if (!tab.alwaysShow && count === 0 && tab.key !== active) return null
         const isActive = active === tab.key
         return (
           <ToggleButton
