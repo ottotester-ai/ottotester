@@ -41,7 +41,7 @@
  * It has no "Update from form schema": it is made again when its main Set
  * is updated.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Plus,
@@ -65,7 +65,10 @@ import {
   badgeVariants,
   Button,
   Chip,
-  Input,
+  SearchField,
+  DateField,
+  NumberField,
+  TextField,
   Label,
   Dialog,
   DialogContent,
@@ -391,11 +394,13 @@ export default function TestDataSetEditor() {
               </Button>
             )}
             <div className="flex-1" />
-            <Input
+            <SearchField
               placeholder="Filter rows…"
+              aria-label="Filter rows"
               value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
-              className="max-w-xs h-8"
+              onChange={setFilterText}
+              className="w-full max-w-xs"
+              inputClassName="h-8 text-sm"
             />
           </div>
         )}
@@ -729,7 +734,7 @@ export default function TestDataSetEditor() {
   )
 }
 
-/** Click-to-edit Set name in the header. Single-line `<input>`
+/** Click-to-edit Set name in the header. Single-line text box
  * collapses to a `<span>` on blur — keeps the editor lightweight
  * without needing an explicit "edit" pencil. */
 function EditableTitle({
@@ -756,11 +761,13 @@ function EditableTitle({
     )
   }
   return (
-    <input
+    <TextField
       autoFocus
-      className="text-xl font-semibold bg-background border-b border-primary outline-none"
+      aria-label="Test Data Set name"
+      fieldClassName="inline-flex"
+      className="h-auto w-auto rounded-none border-0 border-b border-primary bg-background px-0.5 py-0 text-xl font-semibold shadow-none outline-none"
       value={value}
-      onChange={(e) => setValue(e.target.value)}
+      onChange={setValue}
       onBlur={() => {
         setEditing(false)
         if (value.trim() && value !== initial) onSave(value)
@@ -1202,11 +1209,12 @@ export function VariationCell({
   return (
     <div className="flex flex-col gap-1 min-w-[150px]">
       {editing ? (
-        <input
+        <TextField
           autoFocus
-          className="bg-transparent text-xs font-medium focus:outline-none w-full px-1 py-0.5 rounded focus:ring-2 focus:ring-primary"
+          aria-label="Variation name"
+          className="h-auto border-0 bg-transparent text-xs font-medium shadow-none focus:outline-none w-full px-1 py-0.5 rounded focus:ring-2 focus:ring-primary"
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={setValue}
           onBlur={() => {
             setEditing(false)
             const next = value.trim()
@@ -1244,7 +1252,8 @@ export function VariationCell({
   )
 }
 
-function CellEditor({
+/** Exported for tests. */
+export function CellEditor({
   value,
   type,
   onSave,
@@ -1262,6 +1271,8 @@ function CellEditor({
 }) {
   const [local, setLocal] = useState(value)
   useEffect(() => setLocal(value), [value])
+  const dateUnfinished = useRef(false)
+  const numberCancelled = useRef(false)
 
   if (type === 'boolean' && !asText) {
     return (
@@ -1277,22 +1288,75 @@ function CellEditor({
       />
     )
   }
+  const boxType = asText ? 'text' : type === 'number' ? 'number' : type === 'date' ? 'date' : 'text'
+  const onBlur = () => {
+    if (local !== value) onSave(local)
+  }
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') e.currentTarget.blur()
+    if (e.key === 'Escape') {
+      setLocal(value)
+      e.currentTarget.blur()
+    }
+  }
+  const look = 'bg-transparent text-sm focus:outline-none w-full px-1 py-0.5 rounded focus:ring-2 focus:ring-primary'
+  if (boxType === 'text') {
+    return (
+      <TextField
+        aria-label={label}
+        value={local}
+        onChange={setLocal}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+        className={cn('h-auto border-0 shadow-none', look)}
+      />
+    )
+  }
+  if (boxType === 'date') {
+    // DateField sends a whole YYYY-MM-DD, or '' while the date is cleared
+    // or part-typed. The cell saves when focus leaves it, and never a
+    // part-typed date: that one stays on screen to finish.
+    return (
+      <div
+        onBlur={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+          if (!dateUnfinished.current && local !== value) onSave(local)
+        }}
+      >
+        <DateField
+          aria-label={label}
+          value={local}
+          onChange={setLocal}
+          onUnfinishedChange={(u) => { dateUnfinished.current = u }}
+          size="xs"
+          className="border-0 bg-transparent shadow-none"
+        />
+      </div>
+    )
+  }
+  // A number cell keeps its value as text; NumberField reports a number
+  // when the box is left or Enter is pressed, and the cell saves then.
+  // Escape puts the saved value back and saves nothing.
   return (
-    <input
-      type={asText ? 'text' : type === 'number' ? 'number' : type === 'date' ? 'date' : 'text'}
-      value={local}
-      onChange={(e) => setLocal(e.target.value)}
-      onBlur={() => {
-        if (local !== value) onSave(local)
+    <NumberField
+      aria-label={label}
+      value={local === '' || Number.isNaN(Number(local)) ? undefined : Number(local)}
+      onChange={(n) => {
+        if (numberCancelled.current) return
+        const next = n === undefined ? '' : String(n)
+        setLocal(next)
+        if (next !== value) onSave(next)
       }}
+      onFocus={() => { numberCancelled.current = false }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        if (e.key === 'Enter') e.currentTarget.blur()
         if (e.key === 'Escape') {
+          numberCancelled.current = true
           setLocal(value)
-          ;(e.target as HTMLInputElement).blur()
+          e.currentTarget.blur()
         }
       }}
-      className="bg-transparent text-sm focus:outline-none w-full px-1 py-0.5 rounded focus:ring-2 focus:ring-primary"
+      className={cn('h-auto border-0 shadow-none', look)}
     />
   )
 }
@@ -1552,25 +1616,19 @@ function AddColumnModal({
           <DialogTitle>Add column</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <div className="mb-4">
-            <Label>Column name</Label>
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="LoyaltyTier"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') submit()
-              }}
-            />
-            {nameError && (
-              <p className="text-xs text-destructive mt-1">{nameError}</p>
-            )}
-            <p className="text-xs text-muted-foreground mt-1">
-              Match the field your test fills or asserts against — the data
-              mapper auto-wires when names agree.
-            </p>
-          </div>
+          <TextField
+            label="Column name"
+            fieldClassName="mb-4"
+            autoFocus
+            value={name}
+            onChange={setName}
+            placeholder="LoyaltyTier"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submit()
+            }}
+            errorMessage={nameError || undefined}
+            description="Match the field your test fills or asserts against — the data mapper auto-wires when names agree."
+          />
 
           <div className="mb-4">
             <Label>Type</Label>
@@ -1593,18 +1651,15 @@ function AddColumnModal({
             </div>
           </div>
 
-          <div className="mb-4">
-            <Label>Default value (optional)</Label>
-            <Input
-              value={defaultValue}
-              onChange={(e) => setDefaultValue(e.target.value)}
-              placeholder={type === 'file' ? 'Files cannot have defaults' : 'Empty by default'}
-              disabled={type === 'file'}
-            />
-            <p className="text-xs text-muted-foreground mt-1">
-              Applied to new rows when the cell is left empty.
-            </p>
-          </div>
+          <TextField
+            label="Default value (optional)"
+            fieldClassName="mb-4"
+            value={defaultValue}
+            onChange={setDefaultValue}
+            placeholder={type === 'file' ? 'Files cannot have defaults' : 'Empty by default'}
+            disabled={type === 'file'}
+            description="Applied to new rows when the cell is left empty."
+          />
 
           <div className="mb-2">
             <Checkbox labelClassName="flex items-center gap-2 text-sm" checked={sensitive} onCheckedChange={(v) => setSensitive(v === true)}>
@@ -1690,13 +1745,13 @@ function ColumnEditorModal({
           <DialogTitle>Edit column "{column.name}"</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <div className="mb-4">
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
-            {name.startsWith('$') && (
-              <p className="text-xs text-destructive mt-1">$-prefixed names are reserved</p>
-            )}
-          </div>
+          <TextField
+            label="Name"
+            fieldClassName="mb-4"
+            value={name}
+            onChange={setName}
+            errorMessage={name.startsWith('$') ? '$-prefixed names are reserved' : undefined}
+          />
           <div className="mb-4">
             <Label>Type</Label>
             <div className="grid grid-cols-5 gap-1.5">
@@ -1722,15 +1777,14 @@ function ColumnEditorModal({
               </p>
             )}
           </div>
-          <div className="mb-4">
-            <Label>Default value</Label>
-            <Input
-              value={defaultValue}
-              onChange={(e) => setDefaultValue(e.target.value)}
-              placeholder={type === 'file' ? 'Files cannot have defaults' : 'Empty by default'}
-              disabled={type === 'file'}
-            />
-          </div>
+          <TextField
+            label="Default value"
+            fieldClassName="mb-4"
+            value={defaultValue}
+            onChange={setDefaultValue}
+            placeholder={type === 'file' ? 'Files cannot have defaults' : 'Empty by default'}
+            disabled={type === 'file'}
+          />
 
           <FreshPerRunControl
             checked={freshPerRun}

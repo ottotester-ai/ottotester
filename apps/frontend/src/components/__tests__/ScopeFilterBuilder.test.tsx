@@ -142,6 +142,8 @@ describe('ScopeFilterBuilder — a GitHub binding', () => {
       keys.includes('101') ? new Promise<string[]>((r) => { releaseOld = r }) : Promise.resolve(['checkout-only']))
     const { rerender, props } = renderBuilder({ value: 'label:x', projectKeys: ['101'] })
     const input = screen.getByLabelText('+ label')
+    // A person types into a focused box; the list opens for one.
+    act(() => input.focus())
     fireEvent.change(input, { target: { value: 'c' } })
     await waitFor(() => expect(api.suggestIssueSourceLabels).toHaveBeenCalledWith('app-1', 'c-gh', 'c', ['101']))
 
@@ -177,6 +179,7 @@ describe('ScopeFilterBuilder — review fixes', () => {
     api.suggestIssueSourceLabels.mockImplementation((_a: string, _c: string, _q: string, keys: string[]) =>
       keys.includes('101') ? Promise.resolve(['storefront-only']) : new Promise<string[]>(() => {}))
     const { rerender, props, onChange } = renderBuilder({ value: 'label:x', projectKeys: ['101'] })
+    act(() => screen.getByLabelText('+ label').focus())
     fireEvent.change(screen.getByLabelText('+ label'), { target: { value: 's' } })
     expect(await screen.findByText('storefront-only')).toBeInTheDocument()
 
@@ -246,5 +249,28 @@ describe('ScopeFilterBuilder — a date condition', () => {
     expect(screen.getByText('Finish each condition (pick a value) to see how many issues match.')).toBeInTheDocument()
     await user.keyboard('2026')
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('created:>2026-09-01'))
+  })
+})
+
+describe('ScopeFilterBuilder — the label picker', () => {
+  it('adds a suggested label with the keyboard, and clears the box', async () => {
+    const user = userEvent.setup()
+    api.suggestIssueSourceLabels.mockResolvedValue(['checkout', 'checkout-v2'])
+    const { onChange } = renderBuilder({ value: 'label:x', projectKeys: ['101'] })
+    const box = screen.getByRole('combobox', { name: '+ label' })
+    await user.type(box, 'check')
+    await screen.findByRole('option', { name: 'checkout-v2' })
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('(label:x OR label:checkout-v2)'))
+    expect(box).toHaveValue('')
+  })
+
+  it('offers the typed text as its own label', async () => {
+    const user = userEvent.setup()
+    api.suggestIssueSourceLabels.mockResolvedValue([])
+    const { onChange } = renderBuilder({ value: 'label:x', projectKeys: ['101'] })
+    await user.type(screen.getByRole('combobox', { name: '+ label' }), 'brand-new')
+    await user.click(await screen.findByRole('option', { name: 'Add “brand-new”' }))
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('(label:x OR label:brand-new)'))
   })
 })

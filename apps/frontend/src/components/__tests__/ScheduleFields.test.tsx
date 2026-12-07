@@ -58,3 +58,33 @@ describe('ScheduleFields', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ endDate: undefined }))
   })
 })
+
+describe('ScheduleFields — frequency and days', () => {
+  it('picks the frequency from a row of radio buttons named Frequency', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<ScheduleFields onChange={onChange} initial={{ frequency: 'daily', startDate: '2026-12-01T00:00:00.000Z' }} />)
+    const row = screen.getByRole('radiogroup', { name: 'Frequency' })
+    expect(within(row).getByRole('radio', { name: 'Daily' })).toBeChecked()
+    await user.click(within(row).getByRole('radio', { name: 'Weekly' }))
+    expect(within(row).getByRole('radio', { name: 'Weekly' })).toBeChecked()
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ frequency: 'weekly' }))
+    // The arrow keys move the choice, as in any radio group.
+    await user.keyboard('{ArrowRight}')
+    expect(within(row).getByRole('radio', { name: 'Custom' })).toBeChecked()
+  })
+
+  it('presses any number of days, each saying whether it is pressed, and reports them in order', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<ScheduleFields onChange={onChange} initial={{ frequency: 'weekly', daysOfWeek: [1, 3], startDate: '2026-12-01T00:00:00.000Z' }} />)
+    // React Aria draws a row of toggle buttons as a toolbar.
+    const days = screen.getByRole('toolbar', { name: 'Days' })
+    expect(within(days).getByRole('button', { name: 'Mon' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(days).getByRole('button', { name: 'Tue' })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(within(days).getByRole('button', { name: 'Sun' }))
+    await user.click(within(days).getByRole('button', { name: 'Wed' }))
+    expect(within(days).getByRole('button', { name: 'Sun' })).toHaveAttribute('aria-pressed', 'true')
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ daysOfWeek: [0, 1] }))
+  })
+})

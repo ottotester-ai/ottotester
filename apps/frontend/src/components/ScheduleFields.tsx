@@ -11,9 +11,9 @@
  * date left empty stays optional. Pass a stable `onChange` (a
  * useState setter, or a useCallback) — it is in the effect's dependency list.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Clock } from 'lucide-react'
-import { DateField, Select, TextField, TimeField } from '@/components/ui'
+import { DateField, Select, TextField, TimeField, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { calendarDateInZone } from '@/lib/utils'
 
@@ -127,9 +127,8 @@ export function ScheduleFields({ initial, onChange }: {
     initial?.frequency === 'cron' ? (initial.cronExpression || '0 9 * * 1-5') : '0 9 * * 1-5',
   )
 
-  function toggleDay(day: number) {
-    setDaysOfWeek(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day].sort((a, b) => a - b))
-  }
+  const frequencyId = useId()
+  const daysId = useId()
 
   // Report the built payload up on mount and on every field change. `onChange`
   // must be stable (a setState setter) so this does not loop.
@@ -167,19 +166,25 @@ export function ScheduleFields({ initial, onChange }: {
     <div className="space-y-4">
       {/* Frequency */}
       <div className="space-y-2">
-        <span className="text-sm font-medium leading-none">Frequency</span>
-        <div className="grid grid-cols-4 gap-1">
+        <span id={frequencyId} className="text-sm font-medium leading-none">Frequency</span>
+        {/* One at a time: it reads as radio buttons, and the arrow keys move. */}
+        <ToggleButtonGroup
+          selectionMode="single"
+          aria-labelledby={frequencyId}
+          value={frequency}
+          onChange={v => setFrequency(v as ScheduleFrequency)}
+          className="grid grid-cols-4 gap-1"
+        >
           {(['once', 'daily', 'weekly', 'cron'] as const).map(f => (
-            <button
+            <ToggleButton
               key={f}
-              type="button"
-              className={`px-3 py-1.5 text-xs rounded-md transition-colors ${frequency === f ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
-              onClick={() => setFrequency(f)}
+              value={f}
+              className="px-3 py-1.5 text-center text-xs rounded-md transition-colors bg-muted text-muted-foreground hover:bg-muted/80 data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:hover:bg-primary"
             >
               {f === 'cron' ? 'Custom' : f.charAt(0).toUpperCase() + f.slice(1)}
-            </button>
+            </ToggleButton>
           ))}
-        </div>
+        </ToggleButtonGroup>
       </div>
 
       {/* Time (for once/daily/weekly) */}
@@ -204,19 +209,25 @@ export function ScheduleFields({ initial, onChange }: {
       {/* Day of week (for weekly) */}
       {frequency === 'weekly' && (
         <div className="space-y-2">
-          <span className="text-sm font-medium leading-none">Days</span>
-          <div className="flex gap-1">
+          <span id={daysId} className="text-sm font-medium leading-none">Days</span>
+          {/* Any number at once; each day says whether it is pressed. */}
+          <ToggleButtonGroup
+            selectionMode="multiple"
+            aria-labelledby={daysId}
+            value={daysOfWeek.map(String)}
+            onChange={v => setDaysOfWeek(v.map(Number).sort((a, b) => a - b))}
+            className="flex gap-1"
+          >
             {DAYS_OF_WEEK.map(d => (
-              <button
+              <ToggleButton
                 key={d.value}
-                type="button"
-                className={`w-9 h-9 text-xs rounded-md transition-colors ${daysOfWeek.includes(d.value) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
-                onClick={() => toggleDay(d.value)}
+                value={String(d.value)}
+                className="flex w-9 h-9 items-center justify-center text-xs rounded-md transition-colors bg-muted text-muted-foreground hover:bg-muted/80 data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:hover:bg-primary"
               >
                 {d.label}
-              </button>
+              </ToggleButton>
             ))}
-          </div>
+          </ToggleButtonGroup>
         </div>
       )}
 

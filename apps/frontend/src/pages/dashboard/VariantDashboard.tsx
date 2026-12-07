@@ -18,7 +18,7 @@ import {
   Activity,
   GitCompare,
 } from 'lucide-react'
-import { Badge, buttonVariants, Input, Select } from '@/components/ui'
+import { Badge, buttonVariants, SearchField, Select } from '@/components/ui'
 import { DownloadPdfButton } from '@/components/DownloadPdfButton'
 import { EmailPdfButton } from '@/components/EmailPdfButton'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -426,14 +426,13 @@ export default function VariantDashboard() {
             <Activity className="h-4 w-4" />
             Triage
           </h2>
-          <Input
-            type="search"
+          <SearchField
             value={testSearch}
-            onChange={(e) => setTestSearch(e.target.value)}
+            onChange={setTestSearch}
             placeholder="Filter tests by name…"
             aria-label="Filter triage tests by name"
-            className="h-8 w-56 text-sm"
-            clearable
+            className="w-56"
+            inputClassName="h-8 text-sm"
           />
         </div>
         {triageQuery.isLoading ? (

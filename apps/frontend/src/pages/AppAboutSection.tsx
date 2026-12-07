@@ -24,7 +24,7 @@
  */
 import { useState } from 'react'
 import { Loader2, Plus, Search } from 'lucide-react'
-import { Button } from '@/components/ui'
+import { Button, TextField } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import type { Application, Variant } from '@/types'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
@@ -162,62 +162,60 @@ function NotFilledIn() {
 function AboutFields({ app, recentKey, onSaved }: { app: Application; recentKey: string; onSaved: () => void }) {
   return (
     <div key={recentKey} className="space-y-2">
-      <div className="space-y-1">
-        <label htmlFor={`app-summary-${app.id}`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">Application Summary</label>
-        <textarea
-          id={`app-summary-${app.id}`}
-          className="w-full text-xs bg-background border border-border rounded p-2 resize-none leading-relaxed focus:outline-hidden focus:border-primary/50"
-          rows={2}
-          maxLength={256}
-          placeholder="What the app does — auto-populated by the first variant scan; edit here to override."
-          defaultValue={app.applicationSummary || ''}
-          onBlur={(e) => {
-            const val = e.target.value.trim()
-            if (val !== (app.applicationSummary || '')) {
-              applicationsAPI.update(app.id, { applicationSummary: val }).then(() => onSaved())
-            }
-          }}
-        />
-      </div>
+      <TextField
+        id={`app-summary-${app.id}`}
+        label="Application Summary"
+        labelClassName="text-[10px] font-medium text-muted-foreground uppercase tracking-wide"
+        multiline
+        className="text-xs bg-background border-border rounded p-2 leading-relaxed shadow-none focus:outline-hidden focus:border-primary/50 resize-none min-h-0"
+        rows={2}
+        maxLength={256}
+        placeholder="What the app does — auto-populated by the first variant scan; edit here to override."
+        defaultValue={app.applicationSummary || ''}
+        onBlur={(e) => {
+          const val = e.target.value.trim()
+          if (val !== (app.applicationSummary || '')) {
+            applicationsAPI.update(app.id, { applicationSummary: val }).then(() => onSaved())
+          }
+        }}
+      />
 
-      <div className="space-y-1">
-        <label htmlFor={`app-domain-${app.id}`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">Application Domain</label>
-        <input
-          id={`app-domain-${app.id}`}
-          type="text"
-          className="w-full text-xs bg-background border border-border rounded p-2 leading-relaxed focus:outline-hidden focus:border-primary/50"
-          placeholder="e.g. trademark clearance search"
-          maxLength={120}
-          defaultValue={sentenceCase(app.applicationDomain || '')}
-          onBlur={(e) => {
-            const val = e.target.value.trim()
-            if (val !== sentenceCase(app.applicationDomain || '')) {
-              // Canonical storage is lowercase — the sentence-cased
-              // displayed value would otherwise round-trip back into
-              // Mongo and drift the canonical copy.
-              applicationsAPI.update(app.id, { applicationDomain: val.toLowerCase() }).then(() => onSaved())
-            }
-          }}
-        />
-      </div>
+      <TextField
+        id={`app-domain-${app.id}`}
+        label="Application Domain"
+        labelClassName="text-[10px] font-medium text-muted-foreground uppercase tracking-wide"
+        className="text-xs bg-background border-border rounded p-2 leading-relaxed shadow-none focus:outline-hidden focus:border-primary/50 h-auto"
+        placeholder="e.g. trademark clearance search"
+        maxLength={120}
+        defaultValue={sentenceCase(app.applicationDomain || '')}
+        onBlur={(e) => {
+          const val = e.target.value.trim()
+          if (val !== sentenceCase(app.applicationDomain || '')) {
+            // Canonical storage is lowercase — the sentence-cased
+            // displayed value would otherwise round-trip back into
+            // Mongo and drift the canonical copy.
+            applicationsAPI.update(app.id, { applicationDomain: val.toLowerCase() }).then(() => onSaved())
+          }
+        }}
+      />
 
-      <div className="space-y-1">
-        <label htmlFor={`app-usage-${app.id}`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">Application Usage Context</label>
-        <textarea
-          id={`app-usage-${app.id}`}
-          className="w-full text-xs bg-background border border-border rounded p-2 resize-none leading-relaxed focus:outline-hidden focus:border-primary/50"
-          rows={4}
-          maxLength={500}
-          placeholder="Primary users, what they value, high-risk defects, default test posture"
-          defaultValue={app.applicationUsageContext || ''}
-          onBlur={(e) => {
-            const val = e.target.value.trim()
-            if (val !== (app.applicationUsageContext || '')) {
-              applicationsAPI.update(app.id, { applicationUsageContext: val }).then(() => onSaved())
-            }
-          }}
-        />
-      </div>
+      <TextField
+        id={`app-usage-${app.id}`}
+        label="Application Usage Context"
+        labelClassName="text-[10px] font-medium text-muted-foreground uppercase tracking-wide"
+        multiline
+        className="text-xs bg-background border-border rounded p-2 leading-relaxed shadow-none focus:outline-hidden focus:border-primary/50 resize-none min-h-0"
+        rows={4}
+        maxLength={500}
+        placeholder="Primary users, what they value, high-risk defects, default test posture"
+        defaultValue={app.applicationUsageContext || ''}
+        onBlur={(e) => {
+          const val = e.target.value.trim()
+          if (val !== (app.applicationUsageContext || '')) {
+            applicationsAPI.update(app.id, { applicationUsageContext: val }).then(() => onSaved())
+          }
+        }}
+      />
     </div>
   )
 }

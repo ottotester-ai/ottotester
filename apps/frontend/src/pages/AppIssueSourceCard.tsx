@@ -22,8 +22,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, Loader2, Check, Plus, RefreshCw, Search, Ticket } from 'lucide-react'
-import { Button, Input, Label, Badge, badgeVariants, SearchableSelect, Select, Switch, Checkbox, ToggleButton, ToggleButtonGroup } from '@/components/ui'
+import { ExternalLink, Loader2, Check, Plus, RefreshCw, Ticket } from 'lucide-react'
+import { Button, Label, SearchField, TextField, Badge, badgeVariants, SearchableSelect, Select, Switch, Checkbox, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import {
   applicationsAPI,
   type AppIssueTrackerConnection,
@@ -671,7 +671,7 @@ export function AppIssueSourceCard({
           {/* Type mapping */}
           {projectKeys.length > 0 && (
             <div className="space-y-1.5">
-              <Label>Which {words.issueTypes} are requirements vs defects?</Label>
+              <span className="text-sm font-medium leading-none">Which {words.issueTypes} are requirements vs defects?</span>
               {types === null ? (
                 <div className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Loading {words.issueTypes}…</div>
               ) : byLabel ? (
@@ -738,17 +738,16 @@ export function AppIssueSourceCard({
               ) : (
                 // No visual builder for this tracker's filter language: the
                 // filter is typed as plain text and checked on save.
-                <div className="space-y-1.5">
-                  <Label htmlFor="issue-source-filter-text">Which issues should be in play?</Label>
-                  <textarea
-                    id="issue-source-filter-text"
-                    value={scopeFilter}
-                    onChange={(e) => setScopeFilter(e.target.value)}
-                    rows={2}
-                    placeholder={`Leave empty to include every mapped type in the ${words.projects} above.`}
-                    className="w-full rounded-md border border-border bg-background px-2.5 py-2 font-mono text-xs"
-                  />
-                </div>
+                <TextField
+                  id="issue-source-filter-text"
+                  label="Which issues should be in play?"
+                  multiline
+                  value={scopeFilter}
+                  onChange={setScopeFilter}
+                  rows={2}
+                  placeholder={`Leave empty to include every mapped type in the ${words.projects} above.`}
+                  className="min-h-0 border-border bg-background px-2.5 py-2 font-mono text-xs shadow-none"
+                />
               )}
               <div className="flex items-center gap-2.5 border-t border-border pt-2.5">
                 <Switch
@@ -1570,26 +1569,15 @@ export function IssueSourceBrowser({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by number or title"
-            aria-label="Search issues by number or title"
-            className="h-8 pl-8 pr-8 text-sm"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => { setQuery(''); setSearch('') }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              ×
-            </button>
-          )}
-        </div>
+        <SearchField
+          value={query}
+          // Cleared: back to the full list at once, without the wait.
+          onChange={(v) => { setQuery(v); if (v === '') setSearch('') }}
+          placeholder="Search by number or title"
+          aria-label="Search issues by number or title"
+          className="min-w-[200px] flex-1"
+          inputClassName="h-8 text-sm"
+        />
         <div className="flex flex-none gap-2">
           <QuickFilterSelect
             label="Sorted as"

@@ -26,7 +26,6 @@ import {
   AlertTriangle,
   Archive,
   Plus,
-  Search,
   Link2,
 } from 'lucide-react'
 import {
@@ -39,7 +38,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
+  SearchField,
 } from '@/components/ui'
 import {
   dataBindingsAPI,
@@ -316,16 +315,15 @@ function BindTestDialog({
             You'll review the field mappings on the next screen before
             saving.
           </p>
-          <div className="relative mb-3">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              placeholder="Search tests by name"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="pl-8"
-              autoFocus
-            />
-          </div>
+          <SearchField
+            placeholder="Search tests by name"
+            aria-label="Search tests by name"
+            value={query}
+            onChange={setQuery}
+            className="mb-3"
+            inputClassName="h-9 text-sm"
+            autoFocus
+          />
           {error && (
             <div className="text-sm text-destructive mb-2">{error}</div>
           )}

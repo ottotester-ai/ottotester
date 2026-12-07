@@ -16,8 +16,19 @@
  *     any case; an empty box shows them all.
  *   - Picking a suggestion fills the box and closes the list.
  *   - A click outside or Escape closes the list and keeps what is typed.
+ *
+ * A picker that adds values, such as chips of people, passes `onPick`.
+ * A pick then goes to `onPick` with the option's value, and the box is
+ * the screen's to clear; typing still goes to `onChange`. Such a picker
+ * can also pass:
+ *   - options as `{ value, label }`, where the value (an id) differs from
+ *     what is shown;
+ *   - `filter={false}` when the server already narrowed the list;
+ *   - `loading` while it waits, which shows "Searching…".
+ * To offer the typed text itself, add it as one more option, such as
+ * `{ value: text, label: 'Add "text"' }`.
  */
-import { forwardRef, useContext, type InputHTMLAttributes } from 'react'
+import { forwardRef, useContext, useEffect, useRef, type InputHTMLAttributes } from 'react'
 import {
   ComboBox as AriaComboBox,
   ComboBoxStateContext,
@@ -28,13 +39,35 @@ import {
 } from 'react-aria-components'
 import { cn } from '@/lib/utils'
 
+/** A suggestion whose value differs from what it shows. */
+export interface ComboboxOption {
+  value: string
+  label: string
+}
+
 export interface ComboboxProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'list'> {
+  /** What is in the box. */
   value: string
+  /** Called with the box's text as it is typed, and, without `onPick`,
+   * with a picked suggestion's value. */
   onChange: (value: string) => void
-  /** Suggestion list. Filter is applied on the frontend per
-   * keystroke; assume bounded sizes (~100s of items max). */
-  options: readonly string[]
+  /** Suggestion list: plain strings, or `{ value, label }`. Filter is
+   * applied on the frontend per keystroke unless `filter` is false;
+   * assume bounded sizes (~100s of items max). */
+  options: readonly (string | ComboboxOption)[]
+  /** Called with a picked suggestion's value instead of `onChange`, for a
+   * picker that adds what is picked (chips) and clears the box itself. */
+  onPick?: (value: string) => void
+  /** Narrow the list to what is typed. Default true; false when the
+   * server already did. */
+  filter?: boolean
+  /** Waiting for suggestions: the list says "Searching…". */
+  loading?: boolean
+  /** Classes for the text box itself; `className` is the outer element. */
+  inputClassName?: string
+  /** Classes for the list, such as a width wider than the box. */
+  listClassName?: string
   /** Maximum number of suggestions to render. Defaults to 50; keep
    * the dropdown short enough to scan visually. */
   maxOptions?: number
@@ -44,33 +77,50 @@ export interface ComboboxProps
  * helpers) can drive the combobox like the other ui primitives
  * (`Input`, `Textarea`, `Select`). */
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
-  { value, onChange, options, maxOptions = 50, className, id, disabled, 'aria-label': ariaLabel, ...inputProps },
+  { value, onChange, options, onPick, filter = true, loading = false, maxOptions = 50, className, inputClassName, listClassName, id, disabled, 'aria-label': ariaLabel, ...inputProps },
   ref,
 ) {
+  const justPicked = useRef(false)
+  const all: ComboboxOption[] = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))
   // The list narrows to the suggestions containing what is in the box.
   const needle = value.trim().toLowerCase()
-  const filtered = needle ? options.filter((o) => o.toLowerCase().includes(needle)) : options
+  const filtered = filter && needle ? all.filter((o) => o.label.toLowerCase().includes(needle)) : all
   const visible = filtered.slice(0, maxOptions)
+  // With `onPick`, nothing stays picked: what is picked goes to the screen.
+  const selectedKey = onPick ? null : all.some((o) => o.value === value) ? value : null
 
   return (
     <AriaComboBox
       className={cn('relative', className)}
       inputValue={value}
-      onInputChange={onChange}
+      onInputChange={(text) => {
+        // After a pick with `onPick`, React Aria writes the picked label
+        // back into the box; the screen clears the box instead.
+        if (onPick && justPicked.current) {
+          justPicked.current = false
+          return
+        }
+        onChange(text)
+      }}
       // The suggestion the box holds, if any, so React Aria doesn't take a
       // picked value showing in the box as new typing and reopen the list.
-      selectedKey={options.includes(value) ? value : null}
+      selectedKey={selectedKey}
       onSelectionChange={(key) => {
-        if (key != null) onChange(String(key))
+        if (key == null) return
+        if (onPick) {
+          justPicked.current = true
+          onPick(String(key))
+        } else onChange(String(key))
       }}
       allowsCustomValue
-      allowsEmptyCollection={false}
+      allowsEmptyCollection={loading}
       menuTrigger="focus"
       isDisabled={disabled}
       aria-label={ariaLabel}
       // Filtering is done above, so the list React Aria gets is final.
       defaultFilter={() => true}
     >
+      <OpenWhenReady ready={visible.length > 0 || loading} />
       <SuggestionsInput
         {...inputProps}
         id={id}
@@ -79,27 +129,29 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
         className={cn(
           'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors placeholder:text-muted-foreground',
           'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+          inputClassName,
         )}
       />
       <Popover
         placement="bottom start"
         offset={4}
         isNonModal
-        className="z-50 w-[var(--trigger-width)] rounded-md border bg-popover py-1 text-sm shadow-md outline-hidden"
+        className={cn('z-50 w-[var(--trigger-width)] rounded-md border bg-popover py-1 text-sm shadow-md outline-hidden', listClassName)}
       >
+        {loading && <p className="px-3 py-1.5 text-[11px] text-muted-foreground">Searching…</p>}
         <ListBox className="max-h-64 overflow-y-auto outline-hidden">
           {visible.map((opt) => (
             <ListBoxItem
-              key={opt}
-              id={opt}
-              textValue={opt}
+              key={opt.value}
+              id={opt.value}
+              textValue={opt.label}
               className={({ isFocused, isSelected }) => cn(
                 'w-full cursor-default px-3 py-1.5 text-left font-mono text-xs outline-hidden',
                 (isFocused || isSelected) && 'bg-muted/60',
-                opt === value && 'font-semibold',
+                !onPick && opt.value === value && 'font-semibold',
               )}
             >
-              {opt}
+              {opt.label}
             </ListBoxItem>
           ))}
         </ListBox>
@@ -112,6 +164,33 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     </AriaComboBox>
   )
 })
+
+/** Opens the list when suggestions arrive while the box has focus. React
+ * Aria decides whether to open as the text changes, so a list that fills
+ * in later, from the server, would otherwise stay shut. */
+function OpenWhenReady({ ready }: { ready: boolean }) {
+  const state = useContext(ComboBoxStateContext)
+  // The state object changes on every render; read it through a ref so
+  // the timer below isn't cancelled by the next render.
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const wasReady = useRef(ready)
+  useEffect(() => {
+    // Only when suggestions turn up, so a list closed by a pick or Escape
+    // stays closed.
+    const appeared = ready && !wasReady.current
+    wasReady.current = ready
+    if (!appeared) return
+    // React Aria builds its list a step after this render, and won't open
+    // an empty one, so open on the next tick.
+    const timer = setTimeout(() => {
+      const s = stateRef.current
+      if (s && s.isFocused && !s.isOpen) s.open(null, 'manual')
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [ready])
+  return null
+}
 
 /** The text box. A click on it opens the list even while it already has
  * focus, such as after Escape closed the list. */

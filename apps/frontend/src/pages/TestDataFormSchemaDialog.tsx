@@ -33,7 +33,7 @@ import {
   Badge,
   Button,
   Checkbox,
-  Input,
+  TextField,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -760,11 +760,12 @@ function FormCard({
         {isUpdate ? (
           <span className="font-semibold">{form.target?.setName ?? form.suggestedSetName}</span>
         ) : (
-          <Input
+          <TextField
             value={name}
-            onChange={(e) => onName(e.target.value)}
+            onChange={onName}
             aria-label={`Name of the new Set from ${form.fileName}`}
-            className="h-8 flex-1 min-w-[200px]"
+            fieldClassName="flex-1 min-w-[200px]"
+            className="h-8"
           />
         )}
         {blocked ? (

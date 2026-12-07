@@ -8,9 +8,7 @@ import {
   CardTitle,
   Button,
   EmptyState,
-  Input,
   Label,
-  Textarea,
   Badge,
   Chip,
   Dialog,
@@ -20,6 +18,7 @@ import {
   DialogBody,
   DialogFooter,
   Select,
+  TextField,
 } from '@/components/ui'
 import { applicationsAPI, variantsAPI, testDataAPI, systemFixturesAPI } from '@/lib/api'
 import type { IssueSourceProject } from '@/lib/api'
@@ -781,23 +780,20 @@ export default function Applications() {
             </DialogTitle>
           </DialogHeader>
           <DialogBody className="space-y-4">
-            <div className="space-y-2">
-              <Label>Name</Label>
-              <Input
-                value={appName}
-                onChange={(e) => setAppName(e.target.value)}
-                placeholder="My App"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Description (optional)</Label>
-              <Textarea
-                value={appDescription}
-                onChange={(e) => setAppDescription(e.target.value)}
-                placeholder="Brief description of the application"
-                rows={2}
-              />
-            </div>
+            <TextField
+              label="Name"
+              value={appName}
+              onChange={setAppName}
+              placeholder="My App"
+            />
+            <TextField
+              label="Description (optional)"
+              multiline
+              value={appDescription}
+              onChange={setAppDescription}
+              placeholder="Brief description of the application"
+              rows={2}
+            />
             {/* Where a failed test opens its issue. Picked once the app exists,
                 from the repositories the workspace's GitHub connection sees. */}
             {editingApp && (

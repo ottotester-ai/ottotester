@@ -868,7 +868,7 @@ function renderBrowser(props: Record<string, unknown> = {}) {
 }
 
 describe('IssueSourceBrowser — searching', () => {
-  const box = () => screen.getByRole('textbox', { name: 'Search issues by number or title' })
+  const box = () => screen.getByRole('searchbox', { name: 'Search issues by number or title' })
   const searchesFor = (text: string) =>
     api.browseIssueSourceIssues.mock.calls.filter((c) => (c[1] as { text?: string }).text === text).length
 
@@ -973,7 +973,7 @@ describe('IssueSourceBrowser — searching', () => {
     renderBrowser()
     fireEvent.change(box(), { target: { value: 'login' } })
     await waitFor(() => expect(searchesFor('login')).toBe(1))
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     await waitFor(() => expect((api.browseIssueSourceIssues.mock.calls.at(-1)![1] as { text?: string }).text).toBeUndefined())
   })
 })
@@ -1096,7 +1096,7 @@ describe('IssueSourceBrowser — the Sorted as and Status filters', () => {
     expect(lastAsk().cursor).toBeUndefined()
     await chooseOption(status(), 'open')
     await waitFor(() => expect(lastAsk()).toMatchObject({ sortedAs: 'requirement', state: 'open' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search issues by number or title' }), { target: { value: 'installer' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search issues by number or title' }), { target: { value: 'installer' } })
     await waitFor(() => expect(lastAsk()).toMatchObject({ sortedAs: 'requirement', state: 'open', text: 'installer' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     await waitFor(() => expect(lastAsk()).toMatchObject({ sortedAs: 'requirement', state: 'open', text: 'installer', cursor: 'p2' }))
@@ -1145,7 +1145,7 @@ describe('IssueSourceBrowser — the Sorted as and Status filters', () => {
   it('name the search and the filters when both together match nothing', async () => {
     renderBrowser()
     await chooseOption(sortedAs(), 'requirement')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search issues by number or title' }), { target: { value: 'coupon' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search issues by number or title' }), { target: { value: 'coupon' } })
     expect(await screen.findByText(
       "No requirements in play match “coupon”. Change the search, the filters, or the app's issue settings above.",
     )).toBeInTheDocument()
@@ -1153,7 +1153,7 @@ describe('IssueSourceBrowser — the Sorted as and Status filters', () => {
 })
 
 describe('IssueSourceBrowser — pages and late replies', () => {
-  const box = () => screen.getByRole('textbox', { name: 'Search issues by number or title' })
+  const box = () => screen.getByRole('searchbox', { name: 'Search issues by number or title' })
 
   it('reads on past an empty page instead of saying nothing matched', async () => {
     api.browseIssueSourceIssues.mockImplementation(async (_app: string, opts: { text?: string; cursor?: string }) => {

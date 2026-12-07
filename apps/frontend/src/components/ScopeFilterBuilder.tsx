@@ -21,7 +21,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
-import { DateField, NumberField, SearchableSelect, Select, TextField } from '@/components/ui'
+import { Combobox, DateField, NumberField, SearchableSelect, Select, TextField } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import {
   isConditionComplete,
@@ -596,7 +596,6 @@ function AsyncMultiValuePicker({
   const [query, setQuery] = useState('')
   const [options, setOptions] = useState<AsyncOption[]>([])
   const [loading, setLoading] = useState(false)
-  const [open, setOpen] = useState(false)
   const reqId = useRef(0)
 
   // What the search reads changed (the selected projects): the options
@@ -638,48 +637,47 @@ function AsyncMultiValuePicker({
     return () => clearTimeout(timer)
   }, [query, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const add = (opt: AsyncOption) => {
-    if (!selected.includes(opt.value)) {
+  const suggestions = options.filter((o) => !selected.includes(o.value))
+  const trimmed = query.trim()
+  const showFreeText = !!allowFreeText && trimmed.length > 0 && !suggestions.some((s) => s.value === trimmed)
+  /** The typed text as its own choice, behind every other value. */
+  const FREE_TEXT = '\u0000free-text'
+
+  const add = (value: string) => {
+    const opt = value === FREE_TEXT
+      ? { value: trimmed, label: trimmed }
+      : suggestions.find((o) => o.value === value)
+    if (opt && !selected.includes(opt.value)) {
       onChange([...selected, opt.value])
       onSelectOption?.(opt)
     }
     setQuery('')
     setOptions([])
-    setOpen(false)
   }
-  const suggestions = options.filter((o) => !selected.includes(o.value))
-  const trimmed = query.trim()
-  const showFreeText = !!allowFreeText && trimmed.length > 0 && !suggestions.some((s) => s.value === trimmed)
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <Chips selected={selected} renderLabel={renderLabel} markOf={markOf} onRemove={(v) => onChange(selected.filter((s) => s !== v))} />
-      <div className="relative">
-        <input
-          value={query}
-          onChange={(e) => { setQuery(e.target.value); setOpen(true) }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
-          placeholder={placeholder ?? '+ value'}
-          aria-label={placeholder ?? 'Search'}
-          className="w-32 rounded-md border border-border bg-background px-2 py-1 text-xs"
-        />
-        {open && (loading || suggestions.length > 0 || showFreeText) && (
-          <div className="absolute z-10 mt-1 max-h-48 w-56 overflow-auto rounded-md border border-border bg-background shadow-md">
-            {loading && <div className="px-2 py-1 text-[11px] text-muted-foreground">Searching…</div>}
-            {suggestions.map((o) => (
-              <button key={o.value} type="button" onMouseDown={(e) => { e.preventDefault(); add(o) }} className="block w-full truncate px-2 py-1 text-left text-xs hover:bg-muted">
-                {o.label}
-              </button>
-            ))}
-            {showFreeText && (
-              <button type="button" onMouseDown={(e) => { e.preventDefault(); add({ value: trimmed, label: trimmed }) }} className="block w-full px-2 py-1 text-left text-xs hover:bg-muted">
-                Add “{trimmed}”
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      {/* The shared combo box: the arrow keys move through the
+          suggestions, Enter adds one, Escape closes the list, and a screen
+          reader hears the list and the highlighted option. */}
+      <Combobox
+        value={query}
+        onChange={setQuery}
+        onPick={add}
+        // The server already narrowed the list to what is typed.
+        filter={false}
+        loading={loading}
+        options={[
+          ...suggestions,
+          ...(showFreeText ? [{ value: FREE_TEXT, label: `Add “${trimmed}”` }] : []),
+        ]}
+        placeholder={placeholder ?? '+ value'}
+        aria-label={placeholder ?? 'Search'}
+        className="w-32"
+        inputClassName="h-auto rounded-md border-border bg-background px-2 py-1 text-xs shadow-none"
+        listClassName="w-56"
+      />
     </div>
   )
 }
