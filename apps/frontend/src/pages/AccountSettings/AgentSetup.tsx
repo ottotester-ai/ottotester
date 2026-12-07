@@ -48,7 +48,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui'
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger, Disclosure, DisclosureTrigger, DisclosurePanel } from '@/components/ui'
 import { CopyIconButton } from '@/components/CopyIconButton'
 import { DOCS_BASE_URL } from '@/help/HelpPanel'
 
@@ -342,19 +342,18 @@ function ConnectorSteps({ address }: { address: string }) {
           Select <strong>Connect</strong>. Your browser opens OttoTester so you can sign in.
         </li>
       </ol>
-      <p className="text-muted-foreground">
-        Not reachable from the internet, for example only inside your company network? Use the mcp-remote steps
-        instead.{' '}
-        <button
-          type="button"
-          className="text-primary hover:underline"
-          aria-expanded={helperShown}
-          onClick={() => setHelperShown((shown) => !shown)}
-        >
-          {helperShown ? 'Hide them' : 'Show them'}
-        </button>
-      </p>
-      {helperShown && <HelperSteps address={address} />}
+      <Disclosure expanded={helperShown} onExpandedChange={setHelperShown} className="contents">
+        <p className="text-muted-foreground">
+          Not reachable from the internet, for example only inside your company network? Use the mcp-remote steps
+          instead.{' '}
+          <DisclosureTrigger className="text-primary hover:underline">
+            {helperShown ? 'Hide them' : 'Show them'}
+          </DisclosureTrigger>
+        </p>
+        <DisclosurePanel className="contents">
+          <HelperSteps address={address} />
+        </DisclosurePanel>
+      </Disclosure>
     </>
   )
 }

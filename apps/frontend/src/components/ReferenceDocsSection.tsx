@@ -55,7 +55,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronRight, FileArchive, FileText, Link2, Loader2, Plus, RotateCw, Upload, X } from 'lucide-react'
-import { Button, Chip, Tooltip, Checkbox } from '@/components/ui'
+import { Button, Chip, Tooltip, Checkbox, Disclosure, DisclosureTrigger, DisclosurePanel } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useWorkspacePath } from '@/hooks/useWorkspacePath'
@@ -337,7 +337,6 @@ function ExtractionStatusPill({
   skippedByKindCount,
   viewHref,
   expanded,
-  onClick,
   readingLabel,
   progressCount,
   outOf,
@@ -359,8 +358,9 @@ function ExtractionStatusPill({
    * count still shows — that information is true and useful — only
    * the link is withheld. */
   viewHref: string | null
+  /** Whether the failed row's detail is open. The Failed pill is the
+   * `DisclosureTrigger` of the row's `Disclosure`, which opens it. */
   expanded: boolean
-  onClick?: () => void
   /** While reading: "Finding requirements…" or "Reading · 40 of 120
    * requirements". Null shows the plain "Extracting…". */
   readingLabel?: string | null
@@ -452,14 +452,9 @@ function ExtractionStatusPill({
   }
   // 'failed' — clickable pill that toggles the inline failure detail.
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={expanded}
-      className="inline-flex items-center gap-1 rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive hover:bg-destructive/15"
-    >
+    <DisclosureTrigger className="inline-flex items-center gap-1 rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive hover:bg-destructive/15">
       {expanded ? '▾' : '▸'} Failed
-    </button>
+    </DisclosureTrigger>
   )
 }
 
@@ -523,15 +518,11 @@ function ExistingTestsRows({ doc }: { doc: ReferenceDoc }) {
   )
   if (!needsCheck(doc)) return proposes
   return (
-    <>
+    <Disclosure expanded={open} onExpandedChange={setOpen} className="contents">
       {/* The words don't change when it opens: `aria-expanded` says that.
           The file's name is said but not shown, so the lines of two zips
           don't sound alike. */}
-      <button
-        type="button"
-        onClick={() => setOpen(v => !v)}
-        aria-expanded={open}
-        aria-controls={open ? bodyId : undefined}
+      <DisclosureTrigger
         className="flex w-full items-center gap-1.5 rounded py-1.5 text-left text-[11px] font-semibold text-amber-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 dark:text-amber-400"
       >
         <ChevronRight
@@ -548,9 +539,8 @@ function ExistingTestsRows({ doc }: { doc: ReferenceDoc }) {
           Check this source
           <span className="sr-only">, in {doc.filename}</span>
         </span>
-      </button>
-      {open && (
-        <div id={bodyId} className="divide-y divide-border/70">
+      </DisclosureTrigger>
+      <DisclosurePanel id={bodyId} className="divide-y divide-border/70">
           {proposes}
           <SourceCheckMessage className="py-1.5 text-[11px] leading-relaxed text-foreground/80" />
           {parts.length > 0 && (
@@ -561,9 +551,8 @@ function ExistingTestsRows({ doc }: { doc: ReferenceDoc }) {
               <span className="text-foreground/80">{notProposedSentence(parts, { soFar })}</span>
             </DocDetailRow>
           )}
-        </div>
-      )}
-    </>
+      </DisclosurePanel>
+    </Disclosure>
   )
 }
 
@@ -1229,7 +1218,7 @@ export function ReferenceDocsSection({
                 doc.extractionStatus === 'retrying'
               const leftOut = doc.extractionStatus === 'done' ? (doc.skippedByKindCount ?? 0) : 0
               return (
-                <div key={doc.id} className="px-3 py-2 text-xs">
+                <Disclosure key={doc.id} expanded={expanded} onExpandedChange={() => toggleExpanded(doc.id)} className="px-3 py-2 text-xs">
                   {/* On a narrow screen the name takes the first line and the
                       rest wraps under it. On one line the name was squeezed
                       to nothing and the row ran out of its box. */}
@@ -1258,7 +1247,6 @@ export function ReferenceDocsSection({
                       skippedByKindCount={doc.skippedByKindCount}
                       viewHref={buildViewHref(doc.id)}
                       expanded={expanded}
-                      onClick={() => toggleExpanded(doc.id)}
                       readingLabel={readingLabel(doc)}
                       progressCount={readProgressCount(doc)}
                       outOf={isExisting ? (doc.parts ?? []).length : undefined}
@@ -1471,8 +1459,8 @@ export function ReferenceDocsSection({
                       {retryingLine(doc)}
                     </div>
                   )}
-                  {doc.extractionStatus === 'failed' && expanded && (
-                    <div className="mt-2 ml-1 rounded border border-destructive/20 bg-destructive/5 px-2 py-1.5">
+                  {doc.extractionStatus === 'failed' && (
+                    <DisclosurePanel className="mt-2 ml-1 rounded border border-destructive/20 bg-destructive/5 px-2 py-1.5">
                       <div className="text-[10px] text-destructive whitespace-pre-line">
                         {failedLine(doc)}
                       </div>
@@ -1493,9 +1481,9 @@ export function ReferenceDocsSection({
                           {isRetrying ? 'Retrying…' : partsAlreadyRead(doc) > 0 ? 'Read the rest' : 'Retry'}
                         </Button>
                       </div>
-                    </div>
+                    </DisclosurePanel>
                   )}
-                </div>
+                </Disclosure>
               )
             })}
           </div>

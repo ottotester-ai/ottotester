@@ -44,6 +44,7 @@ import {
 } from '@/lib/api'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { calendarDateInZone, formatDateTime, formatZonedTime } from '@/lib/utils'
+import { Disclosure, DisclosureTrigger, DisclosurePanel } from '@/components/ui'
 
 /** The auto-generated change list. */
 type ChangeList = {
@@ -403,22 +404,16 @@ function Changes({ changes }: { changes: ChangeList }) {
   const summary = `${total} change${total === 1 ? '' : 's'}${sinceLabel}`
 
   return (
-    <div className="space-y-1">
-      <button
-        type="button"
-        onClick={() => setExpanded((e) => !e)}
-        aria-expanded={expanded}
-        className="flex items-center gap-1 text-xs text-foreground hover:underline"
-      >
+    <Disclosure expanded={expanded} onExpandedChange={setExpanded} className="flex flex-col items-start gap-1">
+      <DisclosureTrigger className="flex items-center gap-1 text-xs text-foreground hover:underline">
         {expanded ? (
           <ChevronDown className="h-3 w-3" aria-hidden="true" />
         ) : (
           <ChevronRight className="h-3 w-3" aria-hidden="true" />
         )}
         {summary}
-      </button>
-      {expanded && (
-        <div className="space-y-2 pl-4">
+      </DisclosureTrigger>
+      <DisclosurePanel className="space-y-2 pl-4">
           <ChangeGroup label="New" entries={changes.groups.new} />
           <ChangeGroup label="Fixed" entries={changes.groups.fixed} />
           <ChangeGroup label="Other" entries={changes.groups.other} />
@@ -427,9 +422,8 @@ function Changes({ changes }: { changes: ChangeList }) {
               and {changes.overflow} more
             </div>
           )}
-        </div>
-      )}
-    </div>
+      </DisclosurePanel>
+    </Disclosure>
   )
 }
 

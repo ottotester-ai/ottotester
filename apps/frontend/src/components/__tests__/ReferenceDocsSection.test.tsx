@@ -1352,14 +1352,17 @@ describe('a document of existing tests', () => {
   /** Every paragraph on screen, its words as read. */
   const paragraphs = () => screen.queryAllByText((_, el) => el?.tagName === 'P').map(p => p.textContent?.replace(/\s+/g, ' ').trim())
 
-  it('closes its details to one line, with no list, message, Counts as picker or Suggesting row', () => {
+  it('closes its details to one line, with no list, message, Counts as picker or Suggesting row', async () => {
     renderSection({ docs: [existing({ extractionStatus: 'done', candidateCount: 1 })], selectedVariantId: 'v-7' })
     expect(screen.getByText('Existing tests')).toBeInTheDocument()
     expect(screen.getByText('1 of 3 proposed')).toBeInTheDocument()
     expect(line()).toHaveAccessibleName('2 not proposed, Check this source, in grants-e2e.zip')
     expect(line()).toHaveTextContent(/^2 not proposed, · Check this source, in grants-e2e\.zip$/)
     expect(line()).toHaveAttribute('aria-expanded', 'false')
-    expect(line()).not.toHaveAttribute('aria-controls')
+    // The closed body stays in the page, empty, so the line
+    // always names it.
+    // React Aria links the line to the body's id after it renders.
+    await waitFor(() => expect(document.getElementById(line().getAttribute('aria-controls')!)).toBeEmptyDOMElement())
     expect(screen.queryByText('One proposed test for each test')).toBeNull()
     expect(list()).toBeNull()
     expect(paragraphs()).not.toContain(MESSAGE)
