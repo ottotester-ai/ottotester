@@ -304,6 +304,17 @@ export function retriesToRun(retryCases: readonly TestCaseRow[], written: readon
   return retryCases.filter(tc => tc.type === 'fixture' || withScript.has(tc._id)).map(tc => tc._id)
 }
 
+/**
+ * What a Resume pass aimed at, for `decideRunStep`: its batch and planned
+ * retries, plus what the generator wrote (`written`). Undefined when the
+ * batch is empty: such a pass tried to write nothing, so it runs its saved
+ * scripts as a Resume that skips writing does.
+ */
+export function resumeTargets(pass: Pick<ResumePass, 'picked' | 'toRetry'>, written: readonly string[] = []): Set<string> | undefined {
+  if (pass.picked.length === 0) return undefined
+  return new Set([...pass.picked.map(tc => tc._id), ...pass.toRetry.map(tc => tc._id), ...written])
+}
+
 /** What the run step does with the scripts it has. */
 export type RunStepDecision =
   | { run: true }
@@ -319,8 +330,9 @@ export type RunStepDecision =
  * - `withScript`: the tests and setup steps among them the run runs for
  *   their own sake.
  * - `targeted`: what a Resume that picked a batch aimed at (the batch, its
- *   planned retries and what the generator wrote). Undefined when no batch
- *   was picked, such as a Resume that skips writing tests, or a replay.
+ *   planned retries and what the generator wrote; `resumeTargets`).
+ *   Undefined when no batch was picked or it was empty, such as a Resume
+ *   that skips writing tests, or a replay.
  * - `askedFor`: the run's scope, the tests a Run and Fix names.
  * - `runsTests`: whether the run runs tests at all. A run that only writes
  *   them ends at its own exit, so this one stays out of its way.
@@ -333,10 +345,12 @@ export function decideRunStep(input: {
   askedFor: ReadonlySet<string>
   runsTests: boolean
 }): RunStepDecision {
-  if (input.scriptCount === 0) return { run: false, reason: 'no-scripts' }
-  if (!input.targeted || !input.runsTests) return { run: true }
-  const ready = resumeTestsReadyToRun(input.targeted, input.withScript, input.rowOf, input.askedFor)
-  return ready.length > 0 ? { run: true } : { run: false, reason: 'no-test-ready' }
+  // Checked first, so a batch whose tests all failed to write says so too.
+  if (input.targeted && input.runsTests) {
+    const ready = resumeTestsReadyToRun(input.targeted, input.withScript, input.rowOf, input.askedFor)
+    if (ready.length === 0) return { run: false, reason: 'no-test-ready' }
+  }
+  return input.scriptCount === 0 ? { run: false, reason: 'no-scripts' } : { run: true }
 }
 
 /**

@@ -16,7 +16,7 @@
  * way, and apply its real cap.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { planResumePass, writeResumeRetries, retriesThatFailed, selectResumeExecuteScripts, decideRunStep, retriesToRun } from '@server/application/pipeline/resumeBatch.js'
+import { planResumePass, writeResumeRetries, retriesThatFailed, selectResumeExecuteScripts, decideRunStep, retriesToRun, resumeTargets } from '@server/application/pipeline/resumeBatch.js'
 import { capTestsKeepingDependencies } from '@server/application/agents/generator.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { ITestScript } from '@server/domain/testScripts/scriptRepository.js'
@@ -233,8 +233,7 @@ describe('the run step after a Resume that picked a batch', () => {
   const rowOf = (id: string) => plan.find(tc => tc._id === id)
   const decide = (input: { scriptCount: number; withScript: string[]; targeted: Set<string> | undefined; askedFor?: Set<string> }) =>
     decideRunStep({ rowOf, askedFor: new Set(), runsTests: true, ...input })
-  const aimedAt = (pass: ReturnType<typeof planResumePass>, written: string[]) =>
-    new Set([...pass.picked, ...pass.toRetry].map(tc => tc._id).concat(written))
+  const aimedAt = resumeTargets
   const saved = (id: string, healthStatus: string) => ({ testCaseId: id, healthStatus } as unknown as ITestScript)
 
   it('exits when the reload brings back only a sign-in step', () => {
@@ -282,6 +281,21 @@ describe('the run step after a Resume that picked a batch', () => {
 
   it('runs the saved scripts of a Resume that skipped writing tests, which picks no batch', () => {
     expect(decide({ scriptCount: 1, withScript: [signIn._id], targeted: undefined })).toEqual({ run: true })
+  })
+
+  it('says no test was ready when every test in the batch failed to write', () => {
+    const pass = planResumePass([member], [], { maxTestCases: 1, scope: allTests, runsTests: true })
+    expect(decide({ scriptCount: 0, withScript: [], targeted: aimedAt(pass, []) }))
+      .toEqual({ run: false, reason: 'no-test-ready' })
+  })
+
+  it('runs the saved scripts of a Resume whose batch is empty, as it tried to write nothing', () => {
+    // Every test is written and none is failing, so nothing is picked. The
+    // reload brings back a scripted test that never ran here.
+    const pass = planResumePass([testCase('never-ran', 'scripted', '2026-11-01')], [], { maxTestCases: 1, scope: allTests, runsTests: true })
+    expect(pass.picked).toEqual([])
+    expect(aimedAt(pass, [])).toBeUndefined()
+    expect(decide({ scriptCount: 1, withScript: ['never-ran'], targeted: aimedAt(pass, []) })).toEqual({ run: true })
   })
 
   it('exits with no scripts when there are none', () => {

@@ -117,7 +117,7 @@ import { runMultiRowExecution } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
 import { reportFailuresToIssueTracker } from './issueReporter.js'
-import { isIncompleteForResume, selectResumeExecuteScripts, passOverTestsThatCannotSignIn, leaveOutCutOffTests, planResumePass, writeResumeRetries, retriesThatFailed, decideRunStep, retriesToRun } from './resumeBatch.js'
+import { isIncompleteForResume, selectResumeExecuteScripts, passOverTestsThatCannotSignIn, leaveOutCutOffTests, planResumePass, writeResumeRetries, retriesThatFailed, decideRunStep, retriesToRun, resumeTargets } from './resumeBatch.js'
 import { materializeRunMetrics } from '@server/application/bi/index.js'
 import { queueCallChargeLookups } from '@server/application/spend/callChargeLookup.js'
 import { collectRunRecords } from '@server/application/telemetry/collect.js'
@@ -1230,8 +1230,8 @@ async function executeTestRun(
     let resumeRetryCases: TestCaseRow[] = []
     // What a Resume that picked a batch aimed at: the batch, its planned
     // retries, and what the generator wrote. The run step runs only when
-    // one of these is ready (`decideRunStep`). Unset when no batch
-    // was picked, such as a Resume that skips writing tests.
+    // one of these is ready (`decideRunStep`). Unset when no batch was
+    // picked, or it was empty, such as a Resume that skips writing tests.
     let resumeTargetedIds: Set<string> | undefined
     // Each retried test's id by the names its result can carry
     // (`writeResumeRetries`).
@@ -1911,7 +1911,7 @@ async function executeTestRun(
         if (resumePass) {
           resumeCandidates = resumePass.candidates
           resumeRetryCases = resumePass.toRetry
-          resumeTargetedIds = new Set([...resumePass.picked, ...resumePass.toRetry].map(tc => tc._id))
+          resumeTargetedIds = resumeTargets(resumePass)
           if (resumePass.leftOut.length > 0) {
             agentCtx.log('info', `Resume: left out ${resumePass.leftOut.length} test(s) whose script passed before; a Resume that runs tests will try them again before rewriting them`)
           }
