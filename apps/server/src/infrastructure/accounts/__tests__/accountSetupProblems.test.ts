@@ -14,7 +14,7 @@ import {
   describeRetiredAddresses,
 } from '../accountServiceConfig.js'
 
-const KEYS = ['PLAN_ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'MODEL_API_KEY_OTTOCLOUD', 'ACCOUNT_SERVICE_URL'] as const
+const KEYS = ['PLAN_ENTITLEMENT_SOURCE', 'ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'MODEL_API_KEY_OTTOCLOUD', 'ACCOUNT_SERVICE_URL'] as const
 let before: Record<string, string | undefined> = {}
 
 beforeEach(() => {

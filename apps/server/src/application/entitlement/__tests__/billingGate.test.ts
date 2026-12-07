@@ -24,7 +24,7 @@ const HANDOFF_KEYS = [
   'ACCOUNT_SERVICE_OAUTH_REDIRECT_URI',
   'ACCOUNT_SERVICE_PUBLIC_URL',
 ]
-const TOUCHED = ['PLAN_ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'CALL_NOTE_SIGNING_KEY', ...HANDOFF_KEYS]
+const TOUCHED = ['PLAN_ENTITLEMENT_SOURCE', 'ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'CALL_NOTE_SIGNING_KEY', ...HANDOFF_KEYS]
 const saved: Record<string, string | undefined> = {}
 
 /** Everything a deployment needs before the gate can fire at all. */

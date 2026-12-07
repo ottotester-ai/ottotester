@@ -227,7 +227,7 @@ describe('GET /api/me — billingHandoffUrl', () => {
 describe('GET /api/me — billingEnabled', () => {
   // `gateApplies()` reads these three straight from the environment: remote
   // entitlement, per-organization accounts, and a signing key present.
-  const GATE_KEYS = ['PLAN_ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'CALL_NOTE_SIGNING_KEY'] as const
+  const GATE_KEYS = ['PLAN_ENTITLEMENT_SOURCE', 'ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'CALL_NOTE_SIGNING_KEY'] as const
   const savedEnv: Record<string, string | undefined> = {}
 
   beforeEach(() => {
