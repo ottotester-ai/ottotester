@@ -30,6 +30,7 @@ import {
   DialogTitle,
   Input,
   Label,
+  Checkbox,
 } from '@/components/ui'
 import { adminOrgsAPI, type AdminOrgCiSettings, type AdminOrgRow } from '@/lib/api'
 
@@ -249,15 +250,14 @@ export function CiSettingsModal({ open, onOpenChange, org, onSaved }: CiSettings
                           {impact.affected === 1 ? '' : 's'} will be deleted on
                           the next sweep ({impact.days}d retention).
                         </p>
-                        <label className="flex items-start gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5"
-                            checked={confirmedDestructive}
-                            onChange={(e) => setConfirmedDestructive(e.target.checked)}
-                          />
+                        <Checkbox
+                          labelClassName="flex items-start cursor-pointer"
+                          className="mt-0.5"
+                          checked={confirmedDestructive}
+                          onCheckedChange={setConfirmedDestructive}
+                        >
                           <span>I understand this will permanently delete forensic data.</span>
-                        </label>
+                        </Checkbox>
                       </>
                     )}
                   </div>

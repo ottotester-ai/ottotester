@@ -23,7 +23,7 @@
  * document again instead of the app-wide "Suggest again".
  */
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui'
+import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle, Checkbox } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import type { DocumentKind, ReferenceDoc } from '@/types'
 import { DOCUMENT_KIND_HINT, DocumentKindControl, countsAsNote } from './DocumentKindControl'
@@ -227,12 +227,12 @@ export function DocumentReviewDialog({
               const checked = selectable && kept.has(p.id)
               return (
                 <li key={p.id} className={`grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 p-2 ${checked ? '' : 'opacity-60'}`}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    labelClassName="self-start"
                     className="mt-0.5"
                     checked={checked}
                     disabled={!selectable || busy !== null}
-                    onChange={() => toggle(p.id)}
+                    onCheckedChange={() => toggle(p.id)}
                     aria-label={`Keep ${p.title}`}
                   />
                   <span className="font-semibold">

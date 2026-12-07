@@ -17,7 +17,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { Button, Label } from '@/components/ui'
+import { Button, Label, Checkbox } from '@/components/ui'
 import { AuthLayout } from '@/auth/AuthLayout'
 import { authClient } from '@/auth/authClient'
 import { useIdentity } from '@/hooks/useIdentity'
@@ -241,15 +241,15 @@ export function ConnectAgent() {
               <p className="text-sm text-muted-foreground">No workspaces available.</p>
             ) : (
               workspaces.map((w) => (
-                <label key={w._id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={picked.has(w._id)}
-                    onChange={() => togglePicked(w._id)}
-                    disabled={submitting !== null}
-                  />
+                <Checkbox
+                  key={w._id}
+                  labelClassName="flex text-sm"
+                  checked={picked.has(w._id)}
+                  onCheckedChange={() => togglePicked(w._id)}
+                  disabled={submitting !== null}
+                >
                   <span>{w.name}</span>
-                </label>
+                </Checkbox>
               ))
             )}
           </div>

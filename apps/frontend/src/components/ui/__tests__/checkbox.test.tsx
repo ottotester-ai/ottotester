@@ -65,3 +65,24 @@ describe('Checkbox', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 })
+
+describe('Checkbox with its text and a part-picked state', () => {
+  it('is named by its children, and a click on that text ticks it', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Checkbox checked={false} onCheckedChange={onChange}>Publish now</Checkbox>)
+    expect(screen.getByRole('checkbox', { name: 'Publish now' })).not.toBeChecked()
+    await user.click(screen.getByText('Publish now'))
+    expect(onChange).toHaveBeenLastCalledWith(true)
+  })
+
+  it('reads as mixed when indeterminate, and a click ticks it', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Checkbox aria-label="Pick all" checked={false} indeterminate onCheckedChange={onChange} />)
+    const box = screen.getByRole('checkbox', { name: 'Pick all' }) as HTMLInputElement
+    expect(box.indeterminate).toBe(true)
+    await user.click(box)
+    expect(onChange).toHaveBeenLastCalledWith(true)
+  })
+})

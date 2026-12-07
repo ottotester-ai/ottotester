@@ -43,7 +43,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { Button, Input, Label, Select } from '@/components/ui'
+import { Button, Input, Label, Select, Checkbox } from '@/components/ui'
 import { TokenReveal } from '@/components/TokenReveal'
 import { authClient } from '@/auth/authClient'
 import { workspacesAPI, type WorkspaceSummary } from '@/lib/api'
@@ -421,15 +421,15 @@ function CreateTokenForm({
               </p>
             ) : (
               workspaces.map((w) => (
-                <label key={w._id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={scopeWorkspaceIds.has(w._id)}
-                    onChange={() => toggleWorkspace(w._id)}
-                    disabled={submitting}
-                  />
+                <Checkbox
+                  key={w._id}
+                  labelClassName="flex text-sm"
+                  checked={scopeWorkspaceIds.has(w._id)}
+                  onCheckedChange={() => toggleWorkspace(w._id)}
+                  disabled={submitting}
+                >
                   <span>{w.name}</span>
-                </label>
+                </Checkbox>
               ))
             )}
           </div>

@@ -35,6 +35,7 @@ import {
   DialogFooter,
   Tooltip,
   Chip,
+  Checkbox,
 } from '@/components/ui'
 import { SearchInput } from '@/components/SearchInput'
 import { ResizablePanels } from '@/components/ResizablePanels'
@@ -1788,13 +1789,12 @@ export function CandidatesSection({
                           {/* Outside the row button, not inside it: a nested
                               interactive element inside a button is invalid and
                               would make ticking a row also open it. */}
-                          <input
-                            type="checkbox"
-                            className="mt-1 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                          <Checkbox
+                            labelClassName="mt-1 shrink-0 self-start cursor-pointer"
                             checked={isPicked}
                             disabled={blockedReason !== null || !c.active}
                             title={blockedReason ?? undefined}
-                            onChange={() => togglePicked(c._id)}
+                            onCheckedChange={() => togglePicked(c._id)}
                             aria-label={blockedReason
                               ? `${c.name} — ${blockedReason}`
                               : `Select ${c.name}`}

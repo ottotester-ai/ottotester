@@ -36,6 +36,7 @@ import {
   Label,
   SearchableSelect,
   type SearchableSelectOption,
+  Checkbox,
 } from '@/components/ui'
 import { TypedConfirmDialog } from '@/components/ConfirmDialog'
 import { SearchInput } from '@/components/SearchInput'
@@ -347,12 +348,13 @@ export function CopyTestsDialog({
                 {mode === 'pick' && (
                   <div className="border rounded-md overflow-hidden">
                     <div className="flex items-center gap-2 px-3 py-1.5 border-b">
-                      <input type="checkbox" className="accent-primary" aria-label="Pick every test shown"
+                      <Checkbox aria-label="Pick every test shown"
                         checked={shownIds.length > 0 && shownIds.every(id => picked.has(id))}
-                        onChange={e => setPicked(prev => {
+                        indeterminate={shownIds.some(id => picked.has(id)) && !shownIds.every(id => picked.has(id))}
+                        onCheckedChange={on => setPicked(prev => {
                           const next = new Set(prev)
                           for (const id of shownIds) {
-                            if (e.target.checked) next.add(id)
+                            if (on) next.add(id)
                             else next.delete(id)
                           }
                           return next
@@ -368,17 +370,16 @@ export function CopyTestsDialog({
                           {g.cases.map(c => {
                             const along = !picked.has(c.id) && comesAlong.has(c.id)
                             return (
-                              <label key={`${g.key}-${c.id}`} className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted/40 cursor-pointer">
-                                <input type="checkbox" className="accent-primary"
+                              <Checkbox key={`${g.key}-${c.id}`} labelClassName="flex px-3 py-1.5 hover:bg-muted/40 cursor-pointer"
                                   checked={picked.has(c.id) || along} disabled={along}
-                                  onChange={() => toggle(c.id)} />
+                                  onCheckedChange={() => toggle(c.id)}>
                                 <span className="text-sm flex-1 truncate" title={c.name}>{c.name}</span>
                                 {along && (
                                   <span className="text-[11px] text-muted-foreground">
                                     Comes along: {count(comesAlong.get(c.id) ?? 0, 'picked test')} need{comesAlong.get(c.id) === 1 ? 's' : ''} it
                                   </span>
                                 )}
-                              </label>
+                              </Checkbox>
                             )
                           })}
                         </div>
@@ -538,16 +539,15 @@ export function CopyTestsDialog({
             )}
 
             {preview && preview.signIn.targetHas.length > 0 && (
-              <label className="flex items-start gap-2 cursor-pointer text-sm">
-                <input type="checkbox" className="mt-1 accent-primary"
-                  checked={replaceHelpers} onChange={e => setReplaceHelpers(e.target.checked)} />
+              <Checkbox labelClassName="flex items-start cursor-pointer text-sm" className="mt-0.5"
+                checked={replaceHelpers} onCheckedChange={setReplaceHelpers}>
                 <span>
                   Also replace {targetName}'s sign-in helper{preview.signIn.targetHas.length === 1 ? '' : 's'} for {inWords(preview.signIn.targetHas)} with {source.name}'s
                   <span className="block text-xs text-muted-foreground">
                     Select this when the new build changed how people sign in. Leave it clear when {targetName} signs in differently, for example with SSO.
                   </span>
                 </span>
-              </label>
+              </Checkbox>
             )}
           </DialogBody>
 

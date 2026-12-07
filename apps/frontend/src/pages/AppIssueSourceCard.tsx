@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Loader2, Check, Plus, RefreshCw, Search, Ticket } from 'lucide-react'
-import { Button, Input, Label, Badge, badgeVariants, SearchableSelect, Select, Switch } from '@/components/ui'
+import { Button, Input, Label, Badge, badgeVariants, SearchableSelect, Select, Switch, Checkbox } from '@/components/ui'
 import {
   applicationsAPI,
   type AppIssueTrackerConnection,
@@ -1622,7 +1622,12 @@ export function IssueSourceBrowser({
             <thead>
               <tr className="text-left text-muted-foreground border-b border-border">
                 <th className="py-1.5 pr-2 w-6">
-                  <input type="checkbox" aria-label="Select all issues" checked={allVisibleSelected} onChange={toggleAll} />
+                  <Checkbox
+                    aria-label="Select all issues"
+                    checked={allVisibleSelected}
+                    indeterminate={!allVisibleSelected && issues.some((i) => selected.has(i.externalId))}
+                    onCheckedChange={() => toggleAll()}
+                  />
                 </th>
                 <th className="py-1.5 pr-3 font-medium">Key</th>
                 <th className="py-1.5 pr-3 font-medium">Summary</th>
@@ -1635,11 +1640,10 @@ export function IssueSourceBrowser({
               {issues.map((i) => (
                 <tr key={i.externalId} className="border-b border-border/60">
                   <td className="py-1.5 pr-2">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={`Select ${i.displayKey}`}
                       checked={selected.has(i.externalId)}
-                      onChange={() => toggle(i)}
+                      onCheckedChange={() => toggle(i)}
                     />
                   </td>
                   <td className={cn('py-1.5 pr-3 font-mono whitespace-nowrap', i.url && isWebAddress(i.url) ? 'text-primary' : 'text-foreground')}>

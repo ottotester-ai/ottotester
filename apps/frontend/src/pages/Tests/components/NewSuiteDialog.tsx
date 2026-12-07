@@ -58,6 +58,7 @@ import {
   Input,
   Label,
   Textarea,
+  Checkbox,
 } from '@/components/ui'
 import { SearchInput } from '@/components/SearchInput'
 import { testSuitesAPI } from '@/lib/api'
@@ -319,20 +320,19 @@ export function NewSuiteDialog({
           {mode === 'workflow' && (
             <div className="space-y-1.5">
               <Label className="text-sm">Failure handling</Label>
-              <label className="flex items-start gap-2 cursor-pointer border rounded-md px-3 py-2 hover:border-primary/40">
-                <input
-                  type="checkbox"
-                  checked={skipRest}
-                  onChange={(e) => setSkipRest(e.target.checked)}
-                  className="mt-0.5 accent-primary"
-                />
+              <Checkbox
+                labelClassName="flex items-start cursor-pointer border rounded-md px-3 py-2 hover:border-primary/40"
+                className="mt-0.5"
+                checked={skipRest}
+                onCheckedChange={setSkipRest}
+              >
                 <div>
                   <div className="text-sm">Skip remaining tests if an earlier one fails</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     When enabled, OttoTester runs the workflow's tests in order and skips later tests once any test fails — useful for long-running workflows. Off by default; tests run independently in parallel.
                   </div>
                 </div>
-              </label>
+              </Checkbox>
             </div>
           )}
 
@@ -452,21 +452,17 @@ function BatchMemberPicker({
         {allCases.map((c) => {
           const checked = selectedIds.has(c.id)
           return (
-            <label
+            <Checkbox
               key={c.id}
-              className="flex items-center gap-2 px-3 py-2 hover:bg-muted/40 cursor-pointer"
+              labelClassName="flex px-3 py-2 hover:bg-muted/40 cursor-pointer"
+              checked={checked}
+              onCheckedChange={() => onToggle(c.id)}
             >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => onToggle(c.id)}
-                className="accent-primary"
-              />
               <span className="text-sm flex-1 truncate" title={c.name}>
                 {c.name}
               </span>
               <span className="text-[10px] text-muted-foreground">{c.priority}</span>
-            </label>
+            </Checkbox>
           )
         })}
       </div>

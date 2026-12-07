@@ -19,7 +19,7 @@
  * didn't save keeps its lines as they were.
  */
 import { useState } from 'react'
-import { Badge, Button, Chip } from '@/components/ui'
+import { Badge, Button, Chip, Checkbox } from '@/components/ui'
 import { CostCategoryPill } from '@/components/CostCategoryPill'
 import { modelCostCategory, AGENT_LABEL } from '@/lib/agentModelSpec'
 import type { AdminAgentName, AgentRecommendation, ModelPricingRow } from '@/lib/api'
@@ -226,17 +226,18 @@ export function RecommendationsList({
               const rowClass =
                 'grid grid-cols-[24px_minmax(0,1fr)] sm:grid-cols-[28px_minmax(84px,120px)_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1 border-t px-3 py-2.5 first:border-t-0 [&>span:last-child]:col-start-2 sm:[&>span:last-child]:col-start-auto'
               return canTick ? (
-                <label key={item.agent} className={`${rowClass} cursor-pointer`} data-testid={`${item.agent}-recommendation`}>
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-primary"
-                    checked={!unticked.has(item.agent) && !result}
-                    disabled={running || Boolean(result)}
-                    onChange={() => toggle(item.agent)}
-                    aria-label={`Apply the recommended model to the ${label.toLowerCase()}`}
-                  />
+                <Checkbox
+                  key={item.agent}
+                  labelClassName={`${rowClass} cursor-pointer`}
+                  data-testid={`${item.agent}-recommendation`}
+                  className="mt-0.5"
+                  checked={!unticked.has(item.agent) && !result}
+                  disabled={running || Boolean(result)}
+                  onCheckedChange={() => toggle(item.agent)}
+                  aria-label={`Apply the recommended model to the ${label.toLowerCase()}`}
+                >
                   {body}
-                </label>
+                </Checkbox>
               ) : (
                 <div key={item.agent} className={rowClass} data-testid={`${item.agent}-recommendation`}>
                   <span />
