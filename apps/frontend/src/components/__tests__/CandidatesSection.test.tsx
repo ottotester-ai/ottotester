@@ -24,6 +24,7 @@ import { ConfirmProvider } from '@/hooks/useConfirm'
 // CandidatesSection now calls useToast() (re-propose success +
 // failure paths), so it must render under a ToastProvider too.
 import { ToastProvider } from '@/hooks/useToast'
+import { chooseOptionAsUser, optionPairs, optionValues, selectButtons, selectedLabel, selectShowing } from '@/__tests__/chooseOption'
 
 /** Wrap every render in a MemoryRouter — the section uses
  * `useNavigate` + `useParams` + `useSearchParams` for the Slice 4
@@ -489,7 +490,7 @@ describe('CandidatesSection — inline priority / test-type editing', () => {
     ])
     render(<CandidatesSection appId="app-1" referenceDocs={[{ id: 'd1', filename: 'auth-spec.docx' }]} />)
     await user.click(await screen.findByText('Login with MFA'))
-    await user.selectOptions(await screen.findByLabelText('Priority'), 'P0')
+    await chooseOptionAsUser(user, await screen.findByLabelText('Priority'), 'P0')
     await waitFor(() =>
       expect(apiState.updateCandidate).toHaveBeenCalledWith('app-1', 'c1', { priority: 'P0' }),
     )
@@ -503,7 +504,7 @@ describe('CandidatesSection — inline priority / test-type editing', () => {
     render(<CandidatesSection appId="app-1" referenceDocs={[{ id: 'd1', filename: 'auth-spec.docx' }]} />)
     await user.click(await screen.findByText('Login with MFA'))
     // The empty-value option is the "— set type —" (not specified) entry.
-    await user.selectOptions(await screen.findByLabelText('Test type'), '')
+    await chooseOptionAsUser(user, await screen.findByLabelText('Test type'), '')
     await waitFor(() =>
       expect(apiState.updateCandidate).toHaveBeenCalledWith('app-1', 'c1', { intent: null }),
     )
@@ -554,11 +555,9 @@ describe('CandidatesSection — two-panel layout', () => {
     ])
     render(<CandidatesSection appId="app-1" referenceDocs={[{ id: 'd1', filename: 'spec.docx' }]} />)
     await screen.findByText('Alpha')
-    // The first <select> in the filter row is the tag filter.
-    const tagSelect = screen.getAllByRole('combobox').find(s =>
-      (s as HTMLSelectElement).querySelector('option[value="authentication"]'),
-    )!
-    await userEvent.selectOptions(tagSelect, 'search')
+    // The tag filter is the drop-down with a tag among its options.
+    const tagSelect = selectButtons().find(s => optionValues(s).includes('authentication'))!
+    await chooseOptionAsUser(userEvent, tagSelect, 'search')
     expect(screen.getByText(/Showing 1 of 3/)).toBeInTheDocument()
     expect(screen.queryByText('Alpha')).toBeNull()
     expect(screen.getByText('Beta')).toBeInTheDocument()
@@ -1318,16 +1317,16 @@ describe('CandidatesSection — Slice 3+4 scripted-status badges + filter + summ
       />,
     )
     await screen.findByText('Alpha')
-    const statusFilter = screen.getByLabelText(/Scripted-status filter/i) as HTMLSelectElement
+    const statusFilter = screen.getByLabelText(/Scripted-status filter/i)
     expect(statusFilter).toBeInTheDocument()
 
-    await userEvent.selectOptions(statusFilter, 'ready')
+    await chooseOptionAsUser(userEvent, statusFilter, 'ready')
     expect(screen.getByText('Alpha')).toBeInTheDocument()
     expect(screen.queryByText('Beta')).toBeNull()
     expect(screen.queryByText('Gamma')).toBeNull()
     expect(screen.getByText(/Showing 1 of 3/i)).toBeInTheDocument()
 
-    await userEvent.selectOptions(statusFilter, 'proposed')
+    await chooseOptionAsUser(userEvent, statusFilter, 'proposed')
     expect(screen.getByText('Gamma')).toBeInTheDocument()
     expect(screen.queryByText('Alpha')).toBeNull()
     expect(screen.queryByText('Beta')).toBeNull()
@@ -1349,8 +1348,8 @@ describe('CandidatesSection — Slice 3+4 scripted-status badges + filter + summ
       />,
     )
     await screen.findByText('Alpha')
-    const statusFilter = screen.getByLabelText(/Scripted-status filter/i) as HTMLSelectElement
-    await userEvent.selectOptions(statusFilter, 'ready')
+    const statusFilter = screen.getByLabelText(/Scripted-status filter/i)
+    await chooseOptionAsUser(userEvent, statusFilter, 'ready')
     expect(screen.queryByText('Alpha')).toBeNull()
     expect(screen.queryByText('Beta')).toBeNull()
   })
@@ -1389,13 +1388,12 @@ describe('CandidatesSection — Slice 3+4 scripted-status badges + filter + summ
   // component renders a native <select> as a 'combobox'. Position-
   // based lookup is fragile but matches the helpers other test
   // files in this suite use; the filter row order is stable.
-  function getStatusFilter(): HTMLSelectElement {
-    const combos = screen.getAllByRole('combobox')
+  function getStatusFilter(): HTMLElement {
     // Filter row order: tag, source, status, tier. Status is the
     // one whose options include 'Active'.
-    return combos.find(c =>
-      Array.from((c as HTMLSelectElement).options).some(o => o.value === 'active' && o.textContent === 'Active'),
-    ) as HTMLSelectElement
+    return selectButtons().find(c =>
+      optionPairs(c).some(([value, label]) => value === 'active' && label === 'Active'),
+    )!
   }
 
   it('archived candidates render NO badge (their tier is unknown — snapshot covers active only)', async () => {
@@ -1420,7 +1418,7 @@ describe('CandidatesSection — Slice 3+4 scripted-status badges + filter + summ
     )
     await screen.findByText('ActiveOne')
     // Show archived rows so the row is visible at all.
-    await userEvent.selectOptions(getStatusFilter(), 'all')
+    await chooseOptionAsUser(userEvent, getStatusFilter(), 'all')
     await screen.findByText('ArchivedOne')
     expect(screen.getByLabelText('Scripted status: Ready')).toBeInTheDocument()
     // Exactly one badge total — the archived row gets none. (Without
@@ -1449,10 +1447,10 @@ describe('CandidatesSection — Slice 3+4 scripted-status badges + filter + summ
       />,
     )
     await screen.findByText('ActiveReady')
-    await userEvent.selectOptions(getStatusFilter(), 'all')
+    await chooseOptionAsUser(userEvent, getStatusFilter(), 'all')
     await screen.findByText('ArchivedRow')
-    const tierFilter = screen.getByLabelText(/Scripted-status filter/i) as HTMLSelectElement
-    await userEvent.selectOptions(tierFilter, 'proposed')
+    const tierFilter = screen.getByLabelText(/Scripted-status filter/i)
+    await chooseOptionAsUser(userEvent, tierFilter, 'proposed')
     // ArchivedRow's tier is unknown → not "Proposed" → hidden.
     expect(screen.queryByText('ArchivedRow')).toBeNull()
   })
@@ -1474,7 +1472,7 @@ describe('CandidatesSection — Slice 3+4 scripted-status badges + filter + summ
       />,
     )
     await screen.findByText('ActiveOne')
-    await userEvent.selectOptions(getStatusFilter(), 'all')
+    await chooseOptionAsUser(userEvent, getStatusFilter(), 'all')
     await screen.findByText('ArchivedOne')
     // Showing 2 of 2 (both active + archived). The summary's per-
     // tier counts cover active only — so the suffix gets suppressed
@@ -1508,8 +1506,8 @@ describe('CandidatesSection — Slice 3+4 scripted-status badges + filter + summ
       />,
     )
     await screen.findByText('PinnedAlpha')
-    const tierFilter = screen.getByLabelText(/Scripted-status filter/i) as HTMLSelectElement
-    await userEvent.selectOptions(tierFilter, 'ready')
+    const tierFilter = screen.getByLabelText(/Scripted-status filter/i)
+    await chooseOptionAsUser(userEvent, tierFilter, 'ready')
     await userEvent.click(screen.getByText('PinnedAlpha'))
     expect(screen.getByRole('heading', { level: 4, name: /PinnedAlpha/i })).toBeInTheDocument()
 
@@ -1686,7 +1684,7 @@ describe('CandidatesSection — Slice 3+4 scripted-status badges + filter + summ
       />,
     )
     await screen.findByText('JustToRender')
-    await userEvent.selectOptions(getStatusFilter(), 'all')
+    await chooseOptionAsUser(userEvent, getStatusFilter(), 'all')
     await screen.findByText('ArchivedPicked')
     await userEvent.click(screen.getByText('ArchivedPicked'))
     expect(screen.queryByText(/Scripted as/i)).toBeNull()
@@ -1876,10 +1874,8 @@ describe('CandidatesSection — suggested-on stamp and list order', () => {
 
   /** The order dropdown in the filter row, found by an option only it has —
    * the same way this file locates the tag filter. */
-  function sortSelect(): HTMLSelectElement {
-    return screen.getAllByRole('combobox').find(s =>
-      (s as HTMLSelectElement).querySelector('option[value="newest"]'),
-    )! as HTMLSelectElement
+  function sortSelect(): HTMLElement {
+    return selectButtons().find(s => optionValues(s).includes('newest'))!
   }
 
   it('says when each candidate was suggested, with the exact moment on hover', async () => {
@@ -1909,7 +1905,7 @@ describe('CandidatesSection — suggested-on stamp and list order', () => {
       screen.getAllByText(/^(Alpha|Beta)$/).map(el => el.textContent)
     expect(namesInOrder()).toEqual(['Beta', 'Alpha'])
 
-    await userEvent.selectOptions(sortSelect(), 'newest')
+    await chooseOptionAsUser(userEvent, sortSelect(), 'newest')
 
     await waitFor(() => expect(namesInOrder()).toEqual(['Alpha', 'Beta']))
   })
@@ -1922,7 +1918,7 @@ describe('CandidatesSection — suggested-on stamp and list order', () => {
     render(<CandidatesSection appId="app-1" referenceDocs={[{ id: 'd1', filename: 'spec.docx' }]} />)
     await screen.findByText('Zulu')
 
-    await userEvent.selectOptions(sortSelect(), 'name')
+    await chooseOptionAsUser(userEvent, sortSelect(), 'name')
 
     await waitFor(() =>
       expect(screen.getAllByText(/^(Alpha|Zulu)$/).map(el => el.textContent)).toEqual(['Alpha', 'Zulu']),
@@ -2474,10 +2470,10 @@ describe('CandidatesSection — a suggestion its source no longer contains', () 
     render(<CandidatesSection appId="app-1" referenceDocs={[{ id: 'd1', filename: 'spec.docx' }]} />)
     // The list opens on active suggestions; switch the status filter to All.
     await screen.findByText('Active one')
-    const statusFilter = screen.getAllByRole('combobox').find(c =>
-      Array.from((c as HTMLSelectElement).options).some(o => o.value === 'active' && o.textContent === 'Active'),
-    ) as HTMLSelectElement
-    await userEvent.selectOptions(statusFilter, 'all')
+    const statusFilter = selectButtons().find(c =>
+      optionPairs(c).some(([value, label]) => value === 'active' && label === 'Active'),
+    )!
+    await chooseOptionAsUser(userEvent, statusFilter, 'all')
     await screen.findByText('Archived one')
     const badge = await screen.findByText('No longer in the document')
     expect(badge.getAttribute('title')).not.toMatch(/still count/)
@@ -2580,17 +2576,17 @@ describe('CandidatesSection — the filters sit two to a row', () => {
     const filters = screen.getByTestId('proposed-filters')
     expect(filters.className).toMatch(/\bgrid\b/)
     expect(filters.className).toMatch(/\bgrid-cols-2\b/)
-    const selects = Array.from(filters.querySelectorAll('select'))
-    expect(selects.map(s => s.selectedOptions[0]?.textContent)).toEqual(['Sort: Priority', 'All tags', 'Active', 'Status'])
-    expect(selects.every(s => !s.className.includes('flex-1'))).toBe(true)
+    const selects = selectButtons().filter(b => filters.contains(b))
+    expect(selects.map(b => selectedLabel(b))).toEqual(['Sort: Priority', 'All tags', 'Active', 'Status'])
+    expect(selects.every(b => !b.className.includes('flex-1'))).toBe(true)
   })
 
   it('leaves the progress filter out when no progress counts are passed, with the other three in the grid', async () => {
     apiState.listCandidates.mockResolvedValueOnce([makeCandidate({ _id: 'c1', name: 'Alpha' })])
     render(<CandidatesSection appId="app-1" referenceDocs={[{ id: 'd1', filename: 'spec.docx' }]} />)
     await screen.findByText('Alpha')
-    const selects = Array.from(screen.getByTestId('proposed-filters').querySelectorAll('select'))
-    expect(selects.map(s => s.selectedOptions[0]?.textContent)).toEqual(['Sort: Priority', 'All tags', 'Active'])
+    const filters = screen.getByTestId('proposed-filters')
+    expect(selectButtons().filter(b => filters.contains(b)).map(b => selectedLabel(b))).toEqual(['Sort: Priority', 'All tags', 'Active'])
   })
 })
 
@@ -2697,7 +2693,7 @@ describe('CandidatesSection — searching by source', () => {
     cleanup()
 
     await open()
-    await userEvent.selectOptions(screen.getByDisplayValue('All tags'), 'search')
+    await chooseOptionAsUser(userEvent, selectShowing('All tags'), 'search')
     await type('e2e')
     expect(listed()).toEqual([])
     await type('apply')

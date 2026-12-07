@@ -16,6 +16,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 const runLimitsMock = vi.hoisted(() => vi.fn())
 
 import { DEFAULT_PLAYWRIGHT_TIMEOUT_MS } from '@ottotester/shared-types'
+import { chooseOptionAsUser, selectedValue, optionLabels } from '@/__tests__/chooseOption'
 // `listCandidates` is called by the dialog's useEffect to fetch
 // the app's candidate tests for the inheritance callout (it replaces
 // the earlier ref-doc-filename callout that
@@ -1323,7 +1324,7 @@ describe('TestAuthoringTemplateDialog — Automatically replace weak checks', ()
 })
 
 describe('TestAuthoringTemplateDialog — Test data', () => {
-  const testData = () => screen.getByLabelText('Test data') as HTMLSelectElement
+  const testData = () => screen.getByLabelText('Test data')
   const saveBox = () => screen.queryByRole('checkbox', { name: 'Save settings' })
   function dialogFor(launch?: () => void) {
     const tpl = existingTemplate({ testDataMode: 'single-row', aiInstructions: 'Plan smoke tests' })
@@ -1342,8 +1343,8 @@ describe('TestAuthoringTemplateDialog — Test data', () => {
 
   it('opens a template saved as single-row on One row, the only other choice being All rows', () => {
     dialogFor()
-    expect([...testData().options].map(o => o.textContent)).toEqual(['One row', 'All rows'])
-    expect(testData().value).toBe('off')
+    expect(optionLabels(testData())).toEqual(['One row', 'All rows'])
+    expect(selectedValue(testData())).toBe('off')
   })
 
   it('offers no Save settings box for a saved single-row until the choice is changed', async () => {
@@ -1353,10 +1354,10 @@ describe('TestAuthoringTemplateDialog — Test data', () => {
     await screen.findByText('Capped at 5.')
     expect(saveBox()).toBeNull()
 
-    await userEvent.selectOptions(testData(), 'all-rows')
+    await chooseOptionAsUser(userEvent, testData(), 'all-rows')
     expect(saveBox()).toBeInTheDocument()
 
-    await userEvent.selectOptions(testData(), 'off')
+    await chooseOptionAsUser(userEvent, testData(), 'off')
     expect(saveBox()).toBeNull()
   })
 
@@ -1764,8 +1765,8 @@ describe('TestAuthoringTemplateDialog — Test Data Sets to use', () => {
 })
 
 describe('TestAuthoringTemplateDialog — Video capture', () => {
-  function videoSelect(): HTMLSelectElement {
-    return screen.getByLabelText('Video capture') as HTMLSelectElement
+  function videoSelect(): HTMLElement {
+    return screen.getByLabelText('Video capture')
   }
   function dialogFor(template: Record<string, unknown> | null, launch?: (settings?: Record<string, unknown>) => void) {
     render(
@@ -1783,8 +1784,8 @@ describe('TestAuthoringTemplateDialog — Video capture', () => {
 
   it('sits beside Trace capture with the same choices, On failure by default', () => {
     freshDialog()
-    expect(Array.from(videoSelect().options).map(o => o.textContent)).toEqual(['Off', 'On failure (default)', 'Always'])
-    expect(videoSelect().value).toBe('on-failure')
+    expect(optionLabels(videoSelect())).toEqual(['Off', 'On failure (default)', 'Always'])
+    expect(selectedValue(videoSelect())).toBe('on-failure')
     // Same row as Trace capture.
     const row = videoSelect().closest('div.grid')!
     expect(row.textContent).toContain('Trace capture')
@@ -1794,8 +1795,8 @@ describe('TestAuthoringTemplateDialog — Video capture', () => {
     const user = userEvent.setup()
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     dialogFor(existingTemplate({ name: 'tpl', aiInstructions: 'Plan smoke tests' }))
-    expect(videoSelect().value).toBe('on-failure')
-    await user.selectOptions(videoSelect(), 'always')
+    expect(selectedValue(videoSelect())).toBe('on-failure')
+    await chooseOptionAsUser(user, videoSelect(), 'always')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(runTemplatesAPI.update).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ captureVideo: 'always' }))
   })
@@ -1805,8 +1806,8 @@ describe('TestAuthoringTemplateDialog — Video capture', () => {
     const launch = vi.fn()
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     dialogFor(existingTemplate({ name: 'tpl', aiInstructions: 'Plan smoke tests', captureVideo: 'always' }), launch)
-    expect(videoSelect().value).toBe('always')
-    await user.selectOptions(videoSelect(), 'off')
+    expect(selectedValue(videoSelect())).toBe('always')
+    await chooseOptionAsUser(user, videoSelect(), 'off')
     await user.click(screen.getByRole('button', { name: 'Run' }))
     expect(launch).toHaveBeenCalledWith(expect.objectContaining({ captureVideo: 'off' }))
     expect(runTemplatesAPI.update).not.toHaveBeenCalled()

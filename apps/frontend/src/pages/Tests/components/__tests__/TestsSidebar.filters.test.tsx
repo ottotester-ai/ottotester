@@ -11,10 +11,11 @@
  * fails). Real pixel behavior still wants a glance in the browser at the
  * panel's 260px minimum.
  */
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { TestsSidebar } from '../TestsSidebar'
+import { optionLabels, selectButtons, selectShowing } from '@/__tests__/chooseOption'
 
 const CASES = [{ id: 'tc-1', name: 'Search patents', status: 'scripted', priority: 'P1', tags: [] }]
 
@@ -42,7 +43,7 @@ describe('TestsSidebar — filter layout', () => {
   it('keeps each filter’s full "show all" label', () => {
     renderSidebar()
     for (const label of ['All Status', 'All Intents', 'All Health', 'All Types']) {
-      expect(screen.getByRole('option', { name: label })).toBeInTheDocument()
+      expect(selectButtons().some((b) => optionLabels(b).includes(label))).toBe(true)
     }
   })
 
@@ -52,9 +53,9 @@ describe('TestsSidebar — filter layout', () => {
     // four-across row (or dropping the grid) fails here rather than silently
     // re-clipping in the resizable sidebar.
     renderSidebar()
-    const grid = screen.getByRole('option', { name: 'All Status' }).closest('div.grid')
+    const grid = selectShowing('All Status').closest('div.grid')
     expect(grid).not.toBeNull()
     expect(grid?.className).toContain('grid-cols-2')
-    expect(grid?.querySelectorAll('select')).toHaveLength(4)
+    expect(selectButtons().filter((b) => grid?.contains(b))).toHaveLength(4)
   })
 })

@@ -823,7 +823,7 @@ export default function Applications() {
                         ...ftRepos.map((r) => ({ value: r.key, label: r.name })),
                       ]}
                       value={ftRepo}
-                      onChange={(e) => setFtRepo(e.target.value)}
+                      onChange={(v) => setFtRepo(v)}
                     />
                     <p className="text-xs text-muted-foreground">The repositories your workspace's GitHub connection can see. No token is needed here.</p>
                   </>

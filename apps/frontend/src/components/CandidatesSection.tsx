@@ -1548,7 +1548,7 @@ export function CandidatesSection({
                     <Select
                       options={variants.map(v => ({ value: v.id, label: v.name }))}
                       value={selectedVariantId ?? variants[0]!.id}
-                      onChange={e => onVariantChange?.(e.target.value)}
+                      onChange={v => onVariantChange?.(v)}
                       className="flex-1 text-xs h-7"
                       aria-label="Variant scope for scripted-status badges"
                     />
@@ -1676,19 +1676,19 @@ export function CandidatesSection({
                     <Select
                       options={[...SORT_OPTIONS]}
                       value={sortBy}
-                      onChange={e => setSortBy(e.target.value)}
+                      onChange={v => setSortBy(v)}
                       className="text-xs h-7"
                     />
                     <Select
                       options={[...TAG_OPTIONS]}
                       value={filterTag}
-                      onChange={e => setFilterTag(e.target.value)}
+                      onChange={v => setFilterTag(v)}
                       className="text-xs h-7"
                     />
                     <Select
                       options={[...STATUS_OPTIONS]}
                       value={filterStatus}
-                      onChange={e => setFilterStatus(e.target.value)}
+                      onChange={v => setFilterStatus(v)}
                       className="text-xs h-7"
                     />
                     {/* Status (scripted-status tier)
@@ -1704,7 +1704,7 @@ export function CandidatesSection({
                       <Select
                         options={[...TIER_FILTER_OPTIONS]}
                         value={filterTier}
-                        onChange={e => setFilterTier(e.target.value)}
+                        onChange={v => setFilterTier(v)}
                         className="text-xs h-7"
                         aria-label="Scripted-status filter"
                       />

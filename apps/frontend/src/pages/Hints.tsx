@@ -332,13 +332,13 @@ export default function HintsPage() {
                   <Select
                     options={[{ value: 'all', label: 'All Categories' }, ...CATEGORY_OPTIONS]}
                     value={filterCategory}
-                    onChange={e => setFilterCategory(e.target.value)}
+                    onChange={v => setFilterCategory(v)}
                     className="flex-1 text-xs h-7"
                   />
                   <Select
                     options={[{ value: 'all', label: 'All Sources' }, ...SOURCE_OPTIONS]}
                     value={filterSource}
-                    onChange={e => setFilterSource(e.target.value)}
+                    onChange={v => setFilterSource(v)}
                     className="flex-1 text-xs h-7"
                   />
                   <Select
@@ -349,7 +349,7 @@ export default function HintsPage() {
                       { value: 'all', label: 'All' },
                     ]}
                     value={filterStatus}
-                    onChange={e => setFilterStatus(e.target.value as any)}
+                    onChange={v => setFilterStatus(v as any)}
                     className="flex-1 text-xs h-7"
                   />
                 </div>
@@ -364,7 +364,7 @@ export default function HintsPage() {
                       { value: 'newest', label: 'Newest' },
                     ]}
                     value={sortBy}
-                    onChange={e => setSortBy(e.target.value)}
+                    onChange={v => setSortBy(v)}
                     className="w-28 text-xs h-7"
                   />
                 </div>
@@ -671,7 +671,7 @@ export default function HintsPage() {
             {!editingHint && (
               <div className="space-y-2">
                 <Label>Category</Label>
-                <Select options={CATEGORY_OPTIONS} value={formCategory} onChange={e => setFormCategory(e.target.value)} />
+                <Select options={CATEGORY_OPTIONS} value={formCategory} onChange={v => setFormCategory(v)} />
               </div>
             )}
             <div className="space-y-2">

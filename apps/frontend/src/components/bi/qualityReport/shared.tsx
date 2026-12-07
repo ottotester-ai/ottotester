@@ -196,7 +196,7 @@ export function ReportFacets({
         <label className="text-xs text-muted-foreground">Score band</label>
         <Select
           value={band}
-          onChange={e => onBandChange(e.target.value)}
+          onChange={v => onBandChange(v)}
           options={[
             { value: '', label: 'All scores' },
             { value: 'excellent', label: 'Excellent (85–100)' },

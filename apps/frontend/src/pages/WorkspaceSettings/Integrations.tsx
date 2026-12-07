@@ -1266,7 +1266,7 @@ function AddProviderDialog({
                 id="ci-provider"
                 options={PROVIDER_OPTIONS}
                 value={provider}
-                onChange={(e) => setProvider(e.target.value as CiIntegrationProvider)}
+                onChange={(v) => setProvider(v as CiIntegrationProvider)}
               />
               <p className="text-xs text-muted-foreground">
                 GitHub is connected in the GitHub card. Native GitLab and Azure DevOps

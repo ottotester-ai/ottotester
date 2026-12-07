@@ -137,8 +137,8 @@ function RunTypePicker({ filter, onChange }: Props) {
       <Select
         value={filter.runType ?? ''}
         options={RUN_TYPE_OPTIONS}
-        onChange={e =>
-          onChange({ ...filter, runType: (e.target.value || undefined) as BiFilter['runType'] })
+        onChange={v =>
+          onChange({ ...filter, runType: (v || undefined) as BiFilter['runType'] })
         }
       />
     </div>
@@ -163,7 +163,7 @@ function AgentPicker({ filter, onChange }: Props) {
       <Select
         value={filter.agent ?? ''}
         options={AGENT_OPTIONS}
-        onChange={e => onChange({ ...filter, agent: e.target.value || undefined })}
+        onChange={v => onChange({ ...filter, agent: v || undefined })}
       />
     </div>
   )
@@ -207,7 +207,7 @@ function ModelPicker({ filter, onChange, scope = 'run' }: Props & { scope?: 'row
       <Select
         value={filter.modelSpec ?? ''}
         options={options}
-        onChange={e => onChange({ ...filter, modelSpec: e.target.value || undefined })}
+        onChange={v => onChange({ ...filter, modelSpec: v || undefined })}
       />
     </div>
   )
@@ -233,12 +233,12 @@ function OrgPicker({ filter, onChange }: Props) {
       <Select
         value={filter.orgId ?? ''}
         options={options}
-        onChange={e => {
+        onChange={v => {
           // Clear every narrower scope when org changes — stale child
           // ids would filter to zero rows.
           onChange({
             ...filter,
-            orgId: e.target.value || undefined,
+            orgId: v || undefined,
             workspaceId: undefined,
             applicationId: undefined,
             variantId: undefined,
@@ -266,10 +266,10 @@ function WorkspacePicker({ filter, onChange }: Props) {
       <Select
         value={filter.workspaceId ?? ''}
         options={options}
-        onChange={e => {
+        onChange={v => {
           onChange({
             ...filter,
-            workspaceId: e.target.value || undefined,
+            workspaceId: v || undefined,
             applicationId: undefined,
             variantId: undefined,
             testCaseId: undefined,
@@ -299,10 +299,10 @@ function ApplicationPicker({ filter, onChange }: Props) {
       <Select
         value={filter.applicationId ?? ''}
         options={options}
-        onChange={e => {
+        onChange={v => {
           onChange({
             ...filter,
-            applicationId: e.target.value || undefined,
+            applicationId: v || undefined,
             variantId: undefined,
             testCaseId: undefined,
           })
@@ -328,10 +328,10 @@ function VariantPicker({ filter, onChange }: Props) {
       <Select
         value={filter.variantId ?? ''}
         options={options}
-        onChange={e => {
+        onChange={v => {
           onChange({
             ...filter,
-            variantId: e.target.value || undefined,
+            variantId: v || undefined,
             testCaseId: undefined,
           })
         }}

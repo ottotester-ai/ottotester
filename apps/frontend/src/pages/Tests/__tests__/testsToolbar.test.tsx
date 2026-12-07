@@ -18,6 +18,7 @@ import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { setActiveWorkspaceId } from '@/lib/workspace'
+import { optionLabels, selectButtons } from '@/__tests__/chooseOption'
 
 const navigate = vi.hoisted(() => vi.fn())
 // The page reads permissions for the Copy Tests dialog's import and for
@@ -550,7 +551,7 @@ describe('Tests page — Run Tests', () => {
     ])
     renderPage()
     await openRunTests()
-    expect(screen.getByRole('option', { name: 'Smoke Tests' })).toBeInTheDocument()
+    expect(selectButtons().some((b) => optionLabels(b).includes('Smoke Tests'))).toBe(true)
     expect(api.getSuites).toHaveBeenCalledWith('app-1', 'v-1')
   })
 

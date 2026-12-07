@@ -28,6 +28,7 @@ import type { ReactNode } from 'react'
 
 import { FilterBar, ALL_DIMS } from '../FilterBar'
 import { AnalyticsScopeProvider } from '../scope'
+import { optionValues, optionLabels } from '@/__tests__/chooseOption'
 
 // Mock the admin picker + admin-orgs APIs at module scope. Each test
 // reseeds the mock returns.
@@ -372,12 +373,12 @@ describe('FilterBar — run/agent/model filters', () => {
 
   it('the Run type choices name the run kinds as the rest of the app does', () => {
     render(wrap(<FilterBar filter={{ sinceDays: 30 }} onChange={() => {}} supportedDims={ALL_DIMS} />))
-    const select = screen.getByText('Run type').parentElement!.querySelector('select')!
-    expect([...select.options].map(o => o.textContent)).toEqual([
+    const select = screen.getByText('Run type').parentElement!.querySelector<HTMLElement>('button[aria-haspopup="listbox"]')!
+    expect(optionLabels(select)).toEqual([
       'All run types', 'Generation', 'Generation (resumed)', 'Replay',
     ])
     // The values the server decodes stay as they were.
-    expect([...select.options].map(o => o.value)).toEqual(['', 'discovery', 'discovery_resume', 'replay'])
+    expect(optionValues(select)).toEqual(['', 'discovery', 'discovery_resume', 'replay'])
   })
 
   it('the model picker is scoped by the active filter (org/app/runType/agent)', async () => {

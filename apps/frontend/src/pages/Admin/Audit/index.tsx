@@ -641,7 +641,7 @@ function FilterBar({
           id="filter-window"
           options={TIME_WINDOW_OPTIONS as unknown as Array<{ value: string; label: string }>}
           value={filter.window}
-          onChange={(e) => onChange({ ...filter, window: e.target.value as TimeWindow })}
+          onChange={(v) => onChange({ ...filter, window: v as TimeWindow })}
         />
       </div>
       {filter.window === 'custom' && (

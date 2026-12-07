@@ -22,6 +22,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import type { ReactNode } from 'react'
 import { ConfirmProvider } from '@/hooks/useConfirm'
 import { ToastProvider } from '@/hooks/useToast'
+import { selectedValue } from '@/__tests__/chooseOption'
 
 const api = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), getTestCases: vi.fn() }))
 
@@ -57,8 +58,8 @@ function renderDialog(props: Record<string, unknown> = {}) {
   )
 }
 
-function whichTests(): HTMLSelectElement {
-  return screen.getByLabelText('Which tests') as HTMLSelectElement
+function whichTests(): HTMLElement {
+  return screen.getByLabelText('Which tests')
 }
 
 beforeEach(() => {
@@ -70,7 +71,7 @@ beforeEach(() => {
 describe('opened for a suite', () => {
   it('opens on that suite', () => {
     renderDialog({ presetSuiteId: 'suite-smoke' })
-    expect(whichTests().value).toBe('suite-smoke')
+    expect(selectedValue(whichTests())).toBe('suite-smoke')
   })
 
   it('wins over the template’s own saved suite', () => {
@@ -80,7 +81,7 @@ describe('opened for a suite', () => {
       template: { name: 'Nightly', suiteId: 'suite-checkout' },
       presetSuiteId: 'suite-smoke',
     })
-    expect(whichTests().value).toBe('suite-smoke')
+    expect(selectedValue(whichTests())).toBe('suite-smoke')
   })
 
   it('wins over a saved list of picked tests', () => {
@@ -91,12 +92,12 @@ describe('opened for a suite', () => {
       template: { name: 'Nightly', testCaseIds: ['tc-1', 'tc-2'] },
       presetSuiteId: 'suite-smoke',
     })
-    expect(whichTests().value).toBe('suite-smoke')
+    expect(selectedValue(whichTests())).toBe('suite-smoke')
   })
 
   it('ignores a suite it does not know, rather than showing an empty choice', () => {
     renderDialog({ presetSuiteId: 'suite-deleted' })
-    expect(whichTests().value).toBe('__all__')
+    expect(selectedValue(whichTests())).toBe('__all__')
   })
 
   it('is initial only, so a caller must remount to change it', () => {
@@ -118,7 +119,7 @@ describe('opened for a suite', () => {
         />
       </Providers>,
     )
-    expect(whichTests().value).toBe('suite-smoke')
+    expect(selectedValue(whichTests())).toBe('suite-smoke')
   })
 })
 
@@ -126,21 +127,21 @@ describe('the callers that do not pass it', () => {
   it('creating a setting still opens on all tests', () => {
     // The settings list mounts this with `template={null}`.
     renderDialog()
-    expect(whichTests().value).toBe('__all__')
+    expect(selectedValue(whichTests())).toBe('__all__')
   })
 
   it('editing a suite-bound template still opens on its suite', () => {
     renderDialog({ template: { name: 'Nightly', suiteId: 'suite-checkout' } })
-    expect(whichTests().value).toBe('suite-checkout')
+    expect(selectedValue(whichTests())).toBe('suite-checkout')
   })
 
   it('editing a template with picked tests still opens on Specific tests', () => {
     renderDialog({ template: { name: 'Nightly', testCaseIds: ['tc-1'] } })
-    expect(whichTests().value).toBe('__pick__')
+    expect(selectedValue(whichTests())).toBe('__pick__')
   })
 
   it('still falls back to all tests for a suite that no longer exists', () => {
     renderDialog({ template: { name: 'Nightly', suiteId: 'suite-deleted' } })
-    expect(whichTests().value).toBe('__all__')
+    expect(selectedValue(whichTests())).toBe('__all__')
   })
 })

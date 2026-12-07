@@ -334,7 +334,7 @@ export function UsersPage() {
               <Select
                 id="users-provider"
                 value={filterState.provider}
-                onChange={(e) => handleProviderChange(e.target.value)}
+                onChange={(v) => handleProviderChange(v)}
                 options={PROVIDER_OPTIONS.map((o) => ({
                   value: o.value,
                   label: o.label,
@@ -346,7 +346,7 @@ export function UsersPage() {
               <Select
                 id="users-recency"
                 value={filterState.recency}
-                onChange={(e) => handleRecencyChange(e.target.value)}
+                onChange={(v) => handleRecencyChange(v)}
                 options={SIGN_IN_RECENCY_OPTIONS.map((o) => ({
                   value: o.value,
                   label: o.label,

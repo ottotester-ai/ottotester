@@ -64,7 +64,7 @@ export function TestDataRow({ value, onChange, align = 'start', className = 'spa
         id={id}
         options={OPTIONS}
         value={value}
-        onChange={e => onChange(toTestDataChoice(e.target.value))}
+        onChange={v => onChange(toTestDataChoice(v))}
       />
     </div>
   )

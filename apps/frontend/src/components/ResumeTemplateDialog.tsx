@@ -384,7 +384,7 @@ export function ResumeTemplateDialog({
                   { value: 'always', label: 'Always' },
                 ]}
                 value={captureTrace}
-                onChange={e => setCaptureTrace(e.target.value as 'off' | 'on-failure' | 'always')}
+                onChange={v => setCaptureTrace(v as 'off' | 'on-failure' | 'always')}
               />
             </div>
             <div className="space-y-2">
@@ -397,7 +397,7 @@ export function ResumeTemplateDialog({
                   { value: 'always', label: 'Always' },
                 ]}
                 value={captureVideo}
-                onChange={e => setCaptureVideo(e.target.value as 'off' | 'on-failure' | 'always')}
+                onChange={v => setCaptureVideo(v as 'off' | 'on-failure' | 'always')}
               />
             </div>
             <TestDataRow value={testDataMode} onChange={setTestDataMode} align="start" className="space-y-2" />
@@ -412,7 +412,7 @@ export function ResumeTemplateDialog({
                 { value: 'trace', label: 'Trace' },
               ]}
               value={logLevel}
-              onChange={e => setLogLevel(e.target.value as LogLevel)}
+              onChange={v => setLogLevel(v as LogLevel)}
             />
           </div>
 

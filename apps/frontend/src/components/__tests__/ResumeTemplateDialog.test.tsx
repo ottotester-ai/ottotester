@@ -18,6 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/hooks/useToast'
 
 import { DEFAULT_PLAYWRIGHT_TIMEOUT_MS } from '@ottotester/shared-types'
+import { chooseOptionAsUser, selectedValue, optionValues, optionLabels } from '@/__tests__/chooseOption'
 // The per-run ceiling the test-count field reads. Each test decides when,
 // or whether, it arrives.
 const runLimitsGet = vi.fn()
@@ -472,13 +473,13 @@ describe('ResumeTemplateDialog — no prerequisite test setting', () => {
 })
 
 describe('ResumeTemplateDialog — Test data', () => {
-  const testData = () => screen.getByLabelText('Test data') as HTMLSelectElement
+  const testData = () => screen.getByLabelText('Test data')
   const saveBox = () => screen.queryByRole('checkbox', { name: 'Save settings' })
 
   it('opens a template saved as single-row on One row, the only other choice being All rows', () => {
     existingDialog({ testDataMode: 'single-row' })
-    expect([...testData().options].map(o => o.textContent)).toEqual(['One row', 'All rows'])
-    expect(testData().value).toBe('off')
+    expect(optionLabels(testData())).toEqual(['One row', 'All rows'])
+    expect(selectedValue(testData())).toBe('off')
   })
 
   it('offers no Save settings box for a saved single-row until the choice is changed', async () => {
@@ -488,10 +489,10 @@ describe('ResumeTemplateDialog — Test data', () => {
     await screen.findByText('Capped at 5.')
     expect(saveBox()).toBeNull()
 
-    await userEvent.selectOptions(testData(), 'all-rows')
+    await chooseOptionAsUser(userEvent, testData(), 'all-rows')
     expect(saveBox()).toBeInTheDocument()
 
-    await userEvent.selectOptions(testData(), 'off')
+    await chooseOptionAsUser(userEvent, testData(), 'off')
     expect(saveBox()).toBeNull()
   })
 
@@ -508,17 +509,17 @@ describe('ResumeTemplateDialog — Test data', () => {
 })
 
 describe('ResumeTemplateDialog — Video capture', () => {
-  function videoSelect(): HTMLSelectElement {
-    return screen.getByLabelText('Video capture') as HTMLSelectElement
+  function videoSelect(): HTMLElement {
+    return screen.getByLabelText('Video capture')
   }
 
   it('opens a template saved before the setting on On failure, and saves a change', async () => {
     const user = userEvent.setup()
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     existingDialog()
-    expect(Array.from(videoSelect().options).map(o => o.value)).toEqual(['off', 'on-failure', 'always'])
-    expect(videoSelect().value).toBe('on-failure')
-    await user.selectOptions(videoSelect(), 'always')
+    expect(optionValues(videoSelect())).toEqual(['off', 'on-failure', 'always'])
+    expect(selectedValue(videoSelect())).toBe('on-failure')
+    await chooseOptionAsUser(user, videoSelect(), 'always')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(runTemplatesAPI.update).toHaveBeenCalledWith('t-1', expect.objectContaining({ captureVideo: 'always' }))
   })
@@ -528,8 +529,8 @@ describe('ResumeTemplateDialog — Video capture', () => {
     const launch = vi.fn()
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     existingDialog({ captureVideo: 'always' }, { launch })
-    expect(videoSelect().value).toBe('always')
-    await user.selectOptions(videoSelect(), 'off')
+    expect(selectedValue(videoSelect())).toBe('always')
+    await chooseOptionAsUser(user, videoSelect(), 'off')
     await user.click(screen.getByRole('button', { name: 'Run' }))
     expect(launch).toHaveBeenCalledWith(expect.objectContaining({ captureVideo: 'off' }))
     expect(runTemplatesAPI.update).not.toHaveBeenCalled()

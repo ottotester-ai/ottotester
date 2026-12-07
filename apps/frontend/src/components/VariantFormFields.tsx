@@ -134,7 +134,7 @@ export function VariantFormFields({
           <Select
             options={ENVIRONMENT_OPTIONS}
             value={value.status}
-            onChange={(e) => set('status', e.target.value as VariantStatus)}
+            onChange={(v) => set('status', v as VariantStatus)}
             disabled={disabled}
           />
         </div>

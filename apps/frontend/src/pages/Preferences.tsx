@@ -223,7 +223,7 @@ export default function Preferences() {
               <Select
                 options={MODEL_OPTIONS}
                 value={settings.openai.model}
-                onChange={(e) => updateOpenAI({ model: e.target.value })}
+                onChange={(v) => updateOpenAI({ model: v })}
               />
             </div>
             <div className="space-y-2">
@@ -259,8 +259,8 @@ export default function Preferences() {
               <Select
                 options={BROWSER_OPTIONS}
                 value={settings.browser.type}
-                onChange={(e) =>
-                  updateBrowser({ type: e.target.value as 'chromium' | 'firefox' | 'webkit' })
+                onChange={(v) =>
+                  updateBrowser({ type: v as 'chromium' | 'firefox' | 'webkit' })
                 }
               />
             </div>
@@ -367,7 +367,7 @@ export default function Preferences() {
             <Select
               options={THEME_OPTIONS}
               value={settings.theme}
-              onChange={(e) => updateSettings({ theme: e.target.value as 'light' | 'dark' | 'system' })}
+              onChange={(v) => updateSettings({ theme: v as 'light' | 'dark' | 'system' })}
               className="w-48"
             />
           </div>

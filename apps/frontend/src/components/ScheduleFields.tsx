@@ -194,7 +194,7 @@ export function ScheduleFields({ initial, onChange }: {
             <Select
               options={COMMON_TIMEZONES.map(tz => ({ value: tz, label: tz.replace(/_/g, ' ') }))}
               value={timezone}
-              onChange={e => setTimezone(e.target.value)}
+              onChange={v => setTimezone(v)}
               className="text-xs"
             />
           </div>
@@ -236,7 +236,7 @@ export function ScheduleFields({ initial, onChange }: {
             <Select
               options={COMMON_TIMEZONES.map(tz => ({ value: tz, label: tz.replace(/_/g, ' ') }))}
               value={timezone}
-              onChange={e => setTimezone(e.target.value)}
+              onChange={v => setTimezone(v)}
               className="text-xs"
             />
           </div>

@@ -215,7 +215,7 @@ export function HintEfficacyReport({ filter }: { filter: BiFilter }) {
             <label className="text-xs text-muted-foreground">Rating</label>
             <Select
               value={bucket}
-              onChange={e => setBucket(e.target.value)}
+              onChange={v => setBucket(v)}
               options={[
                 { value: '', label: 'All hints' },
                 { value: 'effective', label: 'Effective' },

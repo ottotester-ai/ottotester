@@ -142,7 +142,7 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
           <Select
             id="transfer-target"
             value={transferTarget}
-            onChange={(e) => setTransferTarget(e.target.value)}
+            onChange={(v) => setTransferTarget(v)}
             disabled={eligible.length === 0}
             placeholder="— Select a member —"
             options={eligible.map(m => ({
