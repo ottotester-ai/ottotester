@@ -1,3 +1,4 @@
+openCards()
 /**
  * `MailboxCard`: the Test mailbox card on Workspace Settings →
  * Integrations, as the approved mockup shows it.
@@ -56,6 +57,17 @@ async function openKebab() {
   fireEvent.click(await screen.findByRole('button', { name: /more actions/i }))
 }
 
+
+/** Open every closed card, as a person clicks a card's header to see its
+ * body. A closed card's body is hidden, so its buttons can't be reached. */
+function openCards(): void {
+  for (const header of Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="provider-card-"] h3 > button[aria-expanded="false"]'))) {
+    fireEvent.click(header)
+  }
+}
+/** Whether a card is open, from its header button. */
+const isOpen = (card: HTMLElement) => card.querySelector('h3 > button')?.getAttribute('aria-expanded') === 'true'
+
 describe('not connected', () => {
   it('opens on the way to connect a mailbox', async () => {
     api.get.mockResolvedValue(null)
@@ -63,7 +75,7 @@ describe('not connected', () => {
     expect(await screen.findByRole('button', { name: 'Connect a mailbox' })).toBeInTheDocument()
     expect(screen.getByText('Connect a mailbox so tests can read the emails your app sends')).toBeInTheDocument()
     expect(within(card()).getByText('Not connected')).toBeInTheDocument()
-    await waitFor(() => expect(card()).toHaveAttribute('open'))
+    await waitFor(() => expect(isOpen(card())).toBe(true))
   })
 
   it('connects with what was typed, the username following the address and the port following the secure setting', async () => {
@@ -164,13 +176,14 @@ describe('connected', () => {
     expect(screen.getByText('Signed in as casey@acme.com')).toBeInTheDocument()
     expect(screen.getByText(/^Last checked:/)).toBeInTheDocument()
     expect(screen.getByText(/^Connected:/)).toBeInTheDocument()
-    expect(card()).not.toHaveAttribute('open')
+    expect(isOpen(card())).toBe(false)
   })
 
   it('has the issue tracker card\'s three actions', async () => {
     api.get.mockResolvedValue(MAILBOX)
     render(<MailboxCard workspaceId="ws-1" />)
     await screen.findByText('imap.acme.com, port 993')
+    openCards()
     await openKebab()
     expect(await screen.findByRole('menuitem', { name: 'Test connection' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Update credentials' })).toBeInTheDocument()
@@ -184,7 +197,7 @@ describe('connected', () => {
     expect(within(card()).getByText("Can't sign in · casey@acme.com")).toBeInTheDocument()
     expect(screen.getByText(/^Last worked:/)).toBeInTheDocument()
     expect(screen.queryByText('Signed in as casey@acme.com')).toBeNull()
-    await waitFor(() => expect(card()).toHaveAttribute('open'))
+    await waitFor(() => expect(isOpen(card())).toBe(true))
   })
 
   it('Test connection shows the green line when it works', async () => {
@@ -192,6 +205,7 @@ describe('connected', () => {
     api.check.mockResolvedValue({ ok: true, mailbox: MAILBOX })
     render(<MailboxCard workspaceId="ws-1" />)
     await screen.findByText('imap.acme.com, port 993')
+    openCards()
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Test connection' }))
     expect(await screen.findByText('Connected — OttoTester can sign in to the mailbox.')).toBeInTheDocument()
@@ -203,6 +217,7 @@ describe('connected', () => {
     api.check.mockResolvedValue({ ok: false, reason: 'wrong-password', message: FAILING.lastCheckMessage, mailbox: FAILING })
     render(<MailboxCard workspaceId="ws-1" />)
     await screen.findByText('imap.acme.com, port 993')
+    openCards()
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Test connection' }))
     expect(await screen.findByText(FAILING.lastCheckMessage)).toBeInTheDocument()
@@ -248,6 +263,7 @@ describe('connected', () => {
     api.disconnect.mockResolvedValue(undefined)
     render(<MailboxCard workspaceId="ws-1" />)
     await screen.findByText('imap.acme.com, port 993')
+    openCards()
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Disconnect' }))
     expect(await screen.findByText('Disconnect the test mailbox?')).toBeInTheDocument()
@@ -284,6 +300,7 @@ describe('a failed disconnect', () => {
     api.disconnect.mockRejectedValue(new Error("Couldn't disconnect the test mailbox."))
     render(<MailboxCard workspaceId="ws-1" />)
     await screen.findByText('imap.acme.com, port 993')
+    openCards()
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Disconnect' }))
     fireEvent.click(await screen.findByRole('button', { name: /^disconnect$/i }))
@@ -298,6 +315,7 @@ describe('a failed load', () => {
     api.get.mockRejectedValueOnce(new Error("Couldn't load the test mailbox.")).mockResolvedValueOnce(null)
     render(<MailboxCard workspaceId="ws-1" />)
     expect(await screen.findByText("Couldn't load the test mailbox.")).toBeInTheDocument()
+    openCards()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('button', { name: 'Connect a mailbox' })).toBeInTheDocument()
   })

@@ -15,6 +15,11 @@
  *
  * Pass `expanded` and `onExpandedChange` to hold the state outside, or
  * `defaultExpanded` to let it hold its own.
+ *
+ * When nothing can wrap both the button and its panel (a details row in a
+ * table, two sections whose buttons share a toolbar), use
+ * `useSplitDisclosure` instead: it gives the screen's own button and panel
+ * the same behavior, through React Aria's `useDisclosure`.
  */
 import * as React from 'react'
 import {
@@ -23,6 +28,7 @@ import {
   DisclosurePanel as AriaDisclosurePanel,
   DisclosureStateContext,
 } from 'react-aria-components'
+import { mergeProps, useButton, useDisclosure } from 'react-aria'
 import { useTitle } from './useTitle'
 
 export interface DisclosureProps {
@@ -114,4 +120,42 @@ export function DisclosurePanel({ children, id, keepMounted = false, className, 
 /** Whether the `Disclosure` around it is open, for a trigger's arrow or words. */
 export function useDisclosureExpanded(): boolean {
   return React.useContext(DisclosureStateContext)?.isExpanded ?? false
+}
+
+/** Classes for a `useSplitDisclosure` panel: React Aria hides a closed panel
+ * with `hidden="until-found"`, which keeps its box; this hides it fully. */
+export const SPLIT_PANEL_CLASS = '[&[hidden]]:hidden'
+
+/**
+ * A disclosure whose button and panel sit apart, with no element that can
+ * wrap both. Spread `triggerProps` (with `triggerRef`) on the button and
+ * `panelProps` (with `panelRef`) on the panel, which must always be in the
+ * page; render its content only while `expanded`, and give it
+ * `SPLIT_PANEL_CLASS`. The button gets `aria-expanded` and `aria-controls`,
+ * and the panel is named by the button.
+ */
+export function useSplitDisclosure<P extends HTMLElement = HTMLDivElement>({
+  expanded,
+  onExpandedChange,
+}: {
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
+}) {
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const panelRef = React.useRef<P>(null)
+  const state = {
+    isExpanded: expanded,
+    setExpanded: onExpandedChange,
+    expand: () => onExpandedChange(true),
+    collapse: () => onExpandedChange(false),
+    toggle: () => onExpandedChange(!expanded),
+  }
+  const { buttonProps, panelProps } = useDisclosure({}, state, panelRef as React.RefObject<HTMLElement | null>)
+  const { buttonProps: domButtonProps } = useButton(buttonProps, triggerRef)
+  return {
+    triggerRef,
+    triggerProps: mergeProps(domButtonProps, { type: 'button' as const }),
+    panelRef,
+    panelProps,
+  }
 }

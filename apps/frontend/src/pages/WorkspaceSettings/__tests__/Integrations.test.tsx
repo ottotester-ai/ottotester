@@ -194,6 +194,17 @@ beforeEach(() => {
   })
 })
 
+
+/** Open every closed card, as a person clicks a card's header to see its
+ * body. A closed card's body is hidden, so its buttons can't be reached. */
+function openCards(): void {
+  for (const header of Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="provider-card-"] h3 > button[aria-expanded="false"]'))) {
+    fireEvent.click(header)
+  }
+}
+/** Whether a card is open, from its header button. */
+const isOpen = (card: HTMLElement) => card.querySelector('h3 > button')?.getAttribute('aria-expanded') === 'true'
+
 describe('WorkspaceIntegrations — card rendering combinations', () => {
   it('renders one GitHub card, holding the install, and no separate GitHub card', async () => {
     ciIntegrationsAPIMock.list.mockResolvedValue([SAMPLE_GH_INTEGRATION])
@@ -588,13 +599,13 @@ describe('WorkspaceIntegrations — collapsible provider cards', () => {
     const slackCard = await screen.findByTestId('provider-card-slack')
     // The default is set once both lists have loaded, which can take a
     // while on a busy test run.
-    await waitFor(() => expect((slackCard as HTMLDetailsElement).open).toBe(false), { timeout: 10_000 })
+    await waitFor(() => expect(isOpen(slackCard)).toBe(false), { timeout: 10_000 })
   }, 15_000)
 
   it('expands the Slack card when Slack is not connected', async () => {
     renderAt('/')
     const slackCard = await screen.findByTestId('provider-card-slack')
-    expect((slackCard as HTMLDetailsElement).open).toBe(true)
+    expect(isOpen(slackCard)).toBe(true)
   })
 })
 
@@ -606,6 +617,7 @@ describe('WorkspaceIntegrations — a failed Slack disconnect', () => {
     slackAPIMock.disconnectInstall.mockRejectedValue(new Error('Slack did not answer'))
     renderAt('/')
     await screen.findByText('Acme Corp')
+    openCards()
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     const dialog = screen.getByRole('dialog', { name: 'Disconnect Slack?' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }))

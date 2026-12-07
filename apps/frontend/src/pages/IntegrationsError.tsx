@@ -21,9 +21,9 @@
  * — sibling of `/onboarding` and `/account` in the route tree.
  */
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, ChevronRight } from 'lucide-react'
 
-import { Button } from '@/components/ui'
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui'
 import { AuthLayout } from '@/auth/AuthLayout'
 
 /** Banner copy keyed by status code. Mirrors `GITHUB_STATUS_MESSAGES`
@@ -104,15 +104,18 @@ export function IntegrationsError() {
             `<details>` pattern. Only renders when we have
             something concrete to show. */}
         {code && (
-          <details className="w-full mt-2 text-xs">
-            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+          // Kept in the page while closed, as the <details> this was, so
+          // support can still find the code in the page.
+          <Disclosure className="w-full mt-2 text-xs group">
+            <DisclosureTrigger className="inline-flex items-center gap-1 cursor-pointer text-muted-foreground hover:text-foreground">
+              <ChevronRight className="h-3 w-3 transition-transform group-data-[expanded]:rotate-90" aria-hidden="true" />
               Technical details (for support)
-            </summary>
-            <div className="mt-2 rounded-md border border-border bg-muted/30 p-3 break-words">
+            </DisclosureTrigger>
+            <DisclosurePanel keepMounted className="mt-2 rounded-md border border-border bg-muted/30 p-3 break-words">
               <span className="font-semibold text-muted-foreground">Code: </span>
               <code className="text-foreground">{code}</code>
-            </div>
-          </details>
+            </DisclosurePanel>
+          </Disclosure>
         )}
 
         {/* `/account` is the SPA's "land me in my default workspace"

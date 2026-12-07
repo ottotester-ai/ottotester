@@ -1,0 +1,50 @@
+/**
+ * ResizablePanels: the bar is a focusable separator that says the left
+ * panel's width, and the arrow keys, Home and End move it within its limits.
+ */
+import { describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ResizablePanels } from '../ResizablePanels'
+
+const panels = () => render(<ResizablePanels left={<p>list</p>} right={<p>detail</p>} defaultWidth={280} minWidth={200} maxWidth={500} />)
+const bar = () => screen.getByRole('separator', { name: 'Resize the left panel' })
+const leftPanel = () => screen.getByText('list').parentElement!
+
+describe('ResizablePanels', () => {
+  it('is a focusable separator that says the width and its limits', async () => {
+    const user = userEvent.setup()
+    panels()
+    expect(bar()).toHaveAttribute('aria-orientation', 'vertical')
+    expect(bar()).toHaveAttribute('aria-valuenow', '280')
+    expect(bar()).toHaveAttribute('aria-valuemin', '200')
+    expect(bar()).toHaveAttribute('aria-valuemax', '500')
+    await user.tab()
+    expect(bar()).toHaveFocus()
+  })
+
+  it('moves 16 pixels for each arrow key press', async () => {
+    const user = userEvent.setup()
+    panels()
+    bar().focus()
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(bar()).toHaveAttribute('aria-valuenow', '312')
+    expect(leftPanel()).toHaveStyle({ width: '312px' })
+    await user.keyboard('{ArrowLeft}')
+    expect(bar()).toHaveAttribute('aria-valuenow', '296')
+  })
+
+  it('jumps to the narrowest with Home and the widest with End, and goes no further', async () => {
+    const user = userEvent.setup()
+    panels()
+    bar().focus()
+    await user.keyboard('{Home}')
+    expect(bar()).toHaveAttribute('aria-valuenow', '200')
+    await user.keyboard('{ArrowLeft}')
+    expect(bar()).toHaveAttribute('aria-valuenow', '200')
+    await user.keyboard('{End}')
+    expect(bar()).toHaveAttribute('aria-valuenow', '500')
+    await user.keyboard('{ArrowRight}')
+    expect(bar()).toHaveAttribute('aria-valuenow', '500')
+  })
+})

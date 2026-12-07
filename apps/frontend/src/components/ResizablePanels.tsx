@@ -1,28 +1,50 @@
-import { useState, useCallback, useRef } from 'react'
+/**
+ * ResizablePanels — two panels side by side, with a bar between them that
+ * resizes the left one. React Aria has no splitter, so this is ours, built
+ * on React Aria's `useMove`.
+ *
+ * The bar is a focusable `role="separator"` that says the left panel's
+ * width in pixels (`aria-valuenow`, `-min`, `-max`). It moves by mouse, pen
+ * or touch; Left and Right move it 16 pixels (the arrow keys come from
+ * `useMove`); Home and End jump to the narrowest and widest.
+ */
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { mergeProps, useMove } from 'react-aria'
 
-export function ResizablePanels({ left, right, defaultWidth = 280, minWidth = 200, maxWidth = 500 }: {
-  left: React.ReactNode
-  right: React.ReactNode
+/** How far one arrow key press moves the bar, in pixels. */
+const KEY_STEP = 16
+
+export function ResizablePanels({
+  left,
+  right,
+  defaultWidth = 280,
+  minWidth = 200,
+  maxWidth = 500,
+  separatorLabel = 'Resize the left panel',
+}: {
+  left: ReactNode
+  right: ReactNode
   defaultWidth?: number
   minWidth?: number
   maxWidth?: number
+  /** The bar's spoken name. */
+  separatorLabel?: string
 }) {
   const [leftWidth, setLeftWidth] = useState(defaultWidth)
-  const dragging = useRef(false)
+  const clamp = (w: number) => Math.max(minWidth, Math.min(maxWidth, w))
 
-  const onDragStart = useCallback((e: React.MouseEvent) => {
+  const { moveProps } = useMove({
+    onMove(e) {
+      const step = e.pointerType === 'keyboard' ? e.deltaX * KEY_STEP : e.deltaX
+      setLeftWidth((w) => clamp(w + step))
+    },
+  })
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Home') setLeftWidth(minWidth)
+    else if (e.key === 'End') setLeftWidth(maxWidth)
+    else return
     e.preventDefault()
-    dragging.current = true
-    const startX = e.clientX
-    const startW = leftWidth
-    const onMove = (ev: MouseEvent) => {
-      if (!dragging.current) return
-      setLeftWidth(Math.max(minWidth, Math.min(maxWidth, startW + ev.clientX - startX)))
-    }
-    const onUp = () => { dragging.current = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp) }
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
-  }, [leftWidth, minWidth, maxWidth])
+  }
 
   return (
     <div className="flex h-full min-h-0">
@@ -30,8 +52,15 @@ export function ResizablePanels({ left, right, defaultWidth = 280, minWidth = 20
         {left}
       </div>
       <div
-        className="w-1.5 bg-border/50 hover:bg-primary/30 transition-colors cursor-col-resize shrink-0"
-        onMouseDown={onDragStart}
+        {...mergeProps(moveProps, { onKeyDown })}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={separatorLabel}
+        aria-valuenow={leftWidth}
+        aria-valuemin={minWidth}
+        aria-valuemax={maxWidth}
+        tabIndex={0}
+        className="w-1.5 bg-border/50 hover:bg-primary/30 transition-colors cursor-col-resize shrink-0 touch-none outline-hidden focus-visible:bg-primary/50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring"
       />
       <div className="flex-1 overflow-auto">
         {right}

@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui'
+import { Disclosure, DisclosurePanel, DisclosureTrigger, SPLIT_PANEL_CLASS, useSplitDisclosure } from '@/components/ui'
 
 function Own() {
   return (
@@ -73,5 +73,36 @@ describe('Disclosure', () => {
       </Disclosure>,
     )
     expect(screen.getByRole('button', { name: 'Manage' })).toHaveAttribute('title', 'Add, remove or edit sources')
+  })
+
+  it('useSplitDisclosure links a button to a panel it cannot share a box with, such as a table row', async () => {
+    const user = userEvent.setup()
+    function Row() {
+      const [open, setOpen] = useState(false)
+      const details = useSplitDisclosure<HTMLTableRowElement>({ expanded: open, onExpandedChange: setOpen })
+      return (
+        <table>
+          <tbody>
+            <tr><td><button ref={details.triggerRef} {...details.triggerProps}>Show</button></td></tr>
+            <tr ref={details.panelRef} {...details.panelProps} role="row" className={SPLIT_PANEL_CLASS}>
+              {open && <td>Before: 1</td>}
+            </tr>
+          </tbody>
+        </table>
+      )
+    }
+    render(<Row />)
+    const button = screen.getByRole('button', { name: 'Show' })
+    const panel = document.getElementById(button.getAttribute('aria-controls')!)!
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(panel).toBeEmptyDOMElement()
+    expect(panel).toHaveAttribute('hidden')
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(panel).not.toHaveAttribute('hidden')
+    expect(screen.getByText('Before: 1')).toBeVisible()
+    await user.keyboard('{Enter}')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Before: 1')).toBeNull()
   })
 })

@@ -55,7 +55,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronRight, FileArchive, FileText, Link2, Loader2, Plus, RotateCw, Upload, X } from 'lucide-react'
-import { Button, Chip, Tooltip, Checkbox, Disclosure, DisclosureTrigger, DisclosurePanel } from '@/components/ui'
+import { Button, Chip, Tooltip, Checkbox, Disclosure, DisclosureTrigger, DisclosurePanel, useSplitDisclosure, SPLIT_PANEL_CLASS } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useWorkspacePath } from '@/hooks/useWorkspacePath'
@@ -676,6 +676,15 @@ export function ReferenceDocsSection({
   // Add-a-link composer. Toggled open by the "Add link"
   // button; holds the pasted URL and an in-flight guard.
   const [linkComposerOpen, setLinkComposerOpen] = useState(false)
+  // The Add link button shares a toolbar with other sections' buttons, so
+  // it and its composer are linked through useSplitDisclosure.
+  const linkComposer = useSplitDisclosure({
+    expanded: linkComposerOpen,
+    onExpandedChange: (open) => {
+      setError(null)
+      setLinkComposerOpen(open)
+    },
+  })
   const [linkUrl, setLinkUrl] = useState('')
   const [addingLink, setAddingLink] = useState(false)
   // Doc ids whose "Refresh from link" is in flight — disables that
@@ -1019,13 +1028,10 @@ export function ReferenceDocsSection({
               icon beside a document shows what it is (a link, a file). */}
           <Tooltip wrap align="start" content={ADD_LINK_TIP}>
             <Button
+              ref={linkComposer.triggerRef}
+              {...linkComposer.triggerProps}
               variant="outline"
               size="sm"
-              onClick={() => {
-                setError(null)
-                setLinkComposerOpen((v) => !v)
-              }}
-              aria-expanded={linkComposerOpen}
             >
               <Plus className="h-3 w-3 mr-1" />
               Add link
@@ -1054,6 +1060,7 @@ export function ReferenceDocsSection({
       {/* Add-a-link composer. Paste a link to a web page or a
           supported file; the server reads it once and saves its text.
           Enter submits; the Add button mirrors the in-flight state. */}
+      <div ref={linkComposer.panelRef} {...linkComposer.panelProps} className={SPLIT_PANEL_CLASS}>
       {linkComposerOpen && (
         <div className="rounded-lg border border-border bg-card p-3">
           <div className="flex items-center gap-2">
@@ -1093,6 +1100,7 @@ export function ReferenceDocsSection({
           </p>
         </div>
       )}
+      </div>
 
       {/* Hidden file input — the Upload button programmatically
           clicks this. `multiple` allows selecting several files at

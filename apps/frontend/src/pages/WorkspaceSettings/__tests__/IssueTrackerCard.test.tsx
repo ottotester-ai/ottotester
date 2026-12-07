@@ -92,6 +92,15 @@ beforeEach(() => {
   api.listProviders.mockResolvedValue([DESCRIPTOR])
 })
 
+
+/** Open every closed card, as a person clicks a card's header to see its
+ * body. A closed card's body is hidden, so its buttons can't be reached. */
+function openCards(): void {
+  for (const header of Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="provider-card-"] h3 > button[aria-expanded="false"]'))) {
+    fireEvent.click(header)
+  }
+}
+
 describe('IssueTrackerCard — not connected', () => {
   it('renders as a provider card with a centered "Connect Jira" CTA (matching GitHub/Slack)', async () => {
     api.list.mockResolvedValue([])
@@ -186,6 +195,7 @@ describe('IssueTrackerCard — connected', () => {
 
 describe('IssueTrackerCard — connected actions (kebab)', () => {
   async function openKebab() {
+    openCards()
     fireEvent.click(await screen.findByRole('button', { name: /more actions/i }))
   }
 
@@ -195,6 +205,7 @@ describe('IssueTrackerCard — connected actions (kebab)', () => {
     render(<IssueTrackerCard />)
     await screen.findByText('https://acme.atlassian.net')
 
+    openCards()
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: /test connection/i }))
 
@@ -208,6 +219,7 @@ describe('IssueTrackerCard — connected actions (kebab)', () => {
     render(<IssueTrackerCard />)
     await screen.findByText('https://acme.atlassian.net')
 
+    openCards()
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: /disconnect/i }))
     // Confirm dialog → confirm button (the menu item has closed).
@@ -221,6 +233,7 @@ describe('IssueTrackerCard — connected actions (kebab)', () => {
   it('Disconnect says, before it goes, that an app importing from it must pick another source first', async () => {
     api.list.mockResolvedValue([CONNECTION])
     render(<IssueTrackerCard />)
+    openCards()
     await screen.findByText('https://acme.atlassian.net')
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: /disconnect/i }))
@@ -235,6 +248,7 @@ describe('IssueTrackerCard — connected actions (kebab)', () => {
     api.delete.mockRejectedValue(new Error(reason))
     render(<IssueTrackerCard />)
     await screen.findByText('https://acme.atlassian.net')
+    openCards()
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: /disconnect/i }))
     fireEvent.click(await screen.findByRole('button', { name: /^disconnect$/i }))
@@ -249,6 +263,7 @@ describe('IssueTrackerCard — connected actions (kebab)', () => {
     render(<IssueTrackerCard />)
     await screen.findByText('https://acme.atlassian.net')
 
+    openCards()
     await openKebab()
     fireEvent.click(await screen.findByRole('menuitem', { name: /update credentials/i }))
 
@@ -277,6 +292,7 @@ describe('IssueTrackerCard — the tracker descriptions fail to load', () => {
     expect(await screen.findByText(/Couldn.t load the issue-tracker details/)).toBeInTheDocument()
     expect(screen.getByText(/^Connected/)).toBeInTheDocument()
     expect(screen.queryByText(/No issue-tracker providers are available/)).toBeNull()
+    openCards()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.queryByText(/Couldn.t load the issue-tracker details/)).toBeNull())
     expect(api.listProviders).toHaveBeenCalledTimes(2)
@@ -374,6 +390,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
     api.list.mockResolvedValue([GH_CONNECTION])
     render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} />)
     expect(await screen.findByText(/The GitHub App needs permission to write issues, so failed tests can't open issues yet\./)).toBeInTheDocument()
+    openCards()
     expect(screen.getByRole('link', { name: 'Approve the new permission on GitHub' }))
       .toHaveAttribute('href', 'https://github.com/organizations/acme-co/settings/installations/42')
   })
@@ -408,6 +425,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
     expect(await screen.findByText('Connected · acme-co')).toBeInTheDocument()
     expect(screen.getByText('Through the GitHub App on acme-co')).toBeInTheDocument()
     expect(await screen.findByText('Can read issues in 14 repositories')).toBeInTheDocument()
+    openCards()
     fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
     expect(await screen.findByRole('menuitem', { name: /test connection/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /disconnect/i })).toBeInTheDocument()
@@ -486,6 +504,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(api.list).toHaveBeenCalledTimes(1)
     })
 
+    openCards()
     it('a token connection says whose it is, warns, and offers to switch to the App', async () => {
       api.list.mockResolvedValue([TOKEN_CONNECTION])
       api.switchToApp.mockResolvedValue({ ok: true, connection: { ...GH_CONNECTION, signIn: 'app' } })
@@ -494,6 +513,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(screen.getByText('Personal token from mlee')).toBeInTheDocument()
       expect(await screen.findByText('Can read issues in 14 repositories')).toBeInTheDocument()
       expect(screen.getByText(/If mlee leaves or the token expires, OttoTester stops reading issues\./)).toBeInTheDocument()
+      openCards()
       fireEvent.click(screen.getByRole('button', { name: 'Switch to the GitHub App' }))
       await waitFor(() => expect(api.switchToApp).toHaveBeenCalledWith('c-gh'))
       fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
@@ -509,12 +529,14 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(screen.queryByText('GitHub App not installed')).toBeNull()
     })
 
+    openCards()
     it("after disconnecting the App and connecting a token, names the token's owner, not the App's account", async () => {
       api.list.mockResolvedValueOnce([{ ...GH_CONNECTION, signIn: 'app' }]).mockResolvedValueOnce([]).mockResolvedValue([TOKEN_CONNECTION])
       api.delete.mockResolvedValue(undefined)
       api.connect.mockResolvedValue({ ok: true, connection: TOKEN_CONNECTION })
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} />)
       expect(await screen.findByText('Through the GitHub App on acme-co')).toBeInTheDocument()
+      openCards()
       fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
       fireEvent.click(await screen.findByRole('menuitem', { name: /disconnect/i }))
       fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
@@ -526,6 +548,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(screen.queryByText(/acme-co/)).toBeNull()
     })
 
+    openCards()
     it('after switching to the App, counts the App’s repositories, not the token’s', async () => {
       api.list.mockResolvedValueOnce([TOKEN_CONNECTION]).mockResolvedValue([
         { ...GH_CONNECTION, signIn: 'app', updatedAt: '2026-10-25T10:00:00.000Z' },
@@ -537,15 +560,19 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       api.switchToApp.mockResolvedValue({ ok: true, connection: GH_CONNECTION })
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} />)
       expect(await screen.findByText('Can read issues in 14 repositories')).toBeInTheDocument()
+      openCards()
       fireEvent.click(screen.getByRole('button', { name: 'Switch to the GitHub App' }))
       expect(await screen.findByText('Can read issues in 2 repositories')).toBeInTheDocument()
       expect(screen.queryByText('Can read issues in 14 repositories')).toBeNull()
     })
 
+    openCards()
     it('a refused switch says why and changes nothing', async () => {
       api.list.mockResolvedValue([TOKEN_CONNECTION])
       api.switchToApp.mockResolvedValue({ ok: false, validation: { ok: false, reason: 'missing_permission', message: "The GitHub App can't read issues." } })
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} />)
+      await screen.findByText('Personal token from mlee')
+      openCards()
       fireEvent.click(await screen.findByRole('button', { name: 'Switch to the GitHub App' }))
       expect(await screen.findByText("The GitHub App can't read issues.")).toBeInTheDocument()
       expect(api.list).toHaveBeenCalledTimes(1)
@@ -556,7 +583,11 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
     const BOTH = { ...GITHUB, credentialSchema: [{ key: 'token', label: 'Personal token', secret: true }] }
     const TOKEN_CONNECTION = { ...GH_CONNECTION, providerConfig: { account: 'mlee' }, hasSecret: true, signIn: 'token' }
     const APP_CONNECTION = { ...GH_CONNECTION, signIn: 'app' }
-    const abilities = () => screen.getByRole('list', { name: 'What OttoTester can do' })
+    // Opens the card first: a connected card starts closed.
+    const abilities = () => {
+      openCards()
+      return screen.getByRole('list', { name: 'What OttoTester can do' })
+    }
 
     beforeEach(() => {
       api.listProviders.mockResolvedValue([DESCRIPTOR, BOTH])
@@ -580,6 +611,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(install.getDetails).not.toHaveBeenCalled()
     })
 
+    openCards()
     it('connected through the App: the install, all three abilities, and the apps using it', async () => {
       api.list.mockResolvedValue([APP_CONNECTION])
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={makeSlot()} />)
@@ -587,17 +619,20 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(screen.getByText('GitHub App on acme-co · Organization · Installation #7')).toBeInTheDocument()
       expect(screen.getByTestId('slot-repositories')).toBeInTheDocument()
       expect(screen.getByTestId('slot-used-by')).toBeInTheDocument()
+      openCards()
       await waitFor(() => expect(abilities()).toHaveTextContent('Available: Read issues for coverage'))
       expect(abilities()).toHaveTextContent('Available: Post checks on pull requests')
       expect(abilities()).toHaveTextContent('Available: Open issues when a test fails')
       expect(api.validate).toHaveBeenCalledWith('c-gh')
     })
 
+    openCards()
     it("the App's Disconnect removes the install too, through the page", async () => {
       api.list.mockResolvedValueOnce([APP_CONNECTION]).mockResolvedValue([])
       const slot = makeSlot()
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={slot} />)
       await screen.findByText('Connected · GitHub App on acme-co')
+      openCards()
       fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
       expect(await screen.findByRole('menuitem', { name: /re-authorize/i })).toBeInTheDocument()
       fireEvent.click(screen.getByRole('menuitem', { name: /disconnect/i }))
@@ -607,6 +642,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(api.delete).not.toHaveBeenCalled()
     })
 
+    openCards()
     it("the App's Disconnect says an app importing through it must move first, and shows a refusal", async () => {
       const reason = "Can't disconnect GitHub Issues: Demo Shop imports issues from it. Pick another source for that app first."
       api.list.mockResolvedValue([APP_CONNECTION])
@@ -614,6 +650,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       slot.disconnectAll.mockRejectedValue(new Error(reason))
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={slot} />)
       await screen.findByText('Connected · GitHub App on acme-co')
+      openCards()
       fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
       fireEvent.click(await screen.findByRole('menuitem', { name: /disconnect/i }))
       expect(await screen.findByText(/An app that imports issues through it must pick another source first\./)).toBeInTheDocument()
@@ -622,10 +659,12 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull()
     })
 
+    openCards()
     it('writing: not available without the permission, checking while asked, not checked when GitHub can’t be asked', async () => {
       api.list.mockResolvedValue([APP_CONNECTION])
 
       const first = render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={makeSlot({ issuesPermission: 'read' })} />)
+      openCards()
       await waitFor(() => expect(abilities()).toHaveTextContent('Not available: Open issues when a test fails'))
       first.unmount()
 
@@ -641,12 +680,14 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(abilities()).toHaveTextContent('Not checked: Read issues for coverage: not checked')
     })
 
+    openCards()
     it('asks for write access only when some app opens issues for failed tests', async () => {
       api.list.mockResolvedValue([APP_CONNECTION])
       const notice = /needs permission to write issues/
 
       // Read-only, and no app opens issues: reading is all that's needed.
       const none = render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={makeSlot({ issuesPermission: 'read' }, { issueWritesWanted: false })} />)
+      openCards()
       await waitFor(() => expect(abilities()).toHaveTextContent('Not available: Open issues when a test fails'))
       expect(screen.queryByText(notice)).toBeNull()
       none.unmount()
@@ -654,6 +695,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       // An app opens issues: the notice and its approve link.
       const wanted = render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={makeSlot({ issuesPermission: 'read' }, { issueWritesWanted: true })} />)
       expect(await screen.findByText(notice)).toBeInTheDocument()
+      openCards()
       expect(screen.getByRole('link', { name: 'Approve the new permission on GitHub' })).toBeInTheDocument()
       wanted.unmount()
 
@@ -662,12 +704,14 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(await screen.findByText(notice)).toBeInTheDocument()
     })
 
+    openCards()
     it('does not keep re-checking for an approval no app needs', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       try {
         api.list.mockResolvedValue([APP_CONNECTION])
         const slot = makeSlot({ issuesPermission: 'read' }, { issueWritesWanted: false })
         render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={slot} />)
+        openCards()
         await waitFor(() => expect(abilities()).toHaveTextContent('Not available: Open issues when a test fails'))
         await act(async () => { await vi.advanceTimersByTimeAsync(120_000) })
         expect(slot.lookup.refresh).not.toHaveBeenCalled()
@@ -676,10 +720,12 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       }
     })
 
+    openCards()
     it('reading is the connection’s own check: refused is not available, unreachable is not checked', async () => {
       api.list.mockResolvedValue([TOKEN_CONNECTION])
       api.validate.mockResolvedValue({ ok: false, reason: 'invalid_credentials', message: 'GitHub rejected the token.' })
       const first = render(<IssueTrackerCard workspaceId="ws-1" appInstall={null} installSlot={makeSlot({ status: 'none', account: null })} />)
+      openCards()
       await waitFor(() => expect(abilities()).toHaveTextContent('Not available: Read issues for coverage'))
       first.unmount()
 
@@ -688,16 +734,19 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       await waitFor(() => expect(abilities()).toHaveTextContent('Not checked: Read issues for coverage: not checked'))
     })
 
+    openCards()
     it('Test connection updates reading', async () => {
       api.list.mockResolvedValue([APP_CONNECTION])
       api.validate.mockResolvedValueOnce({ ok: true }).mockResolvedValue({ ok: false, reason: 'missing_permission', message: "The GitHub App can't read issues." })
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={makeSlot()} />)
+      openCards()
       await waitFor(() => expect(abilities()).toHaveTextContent('Available: Read issues for coverage'))
       fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
       fireEvent.click(await screen.findByRole('menuitem', { name: /test connection/i }))
       await waitFor(() => expect(abilities()).toHaveTextContent('Not available: Read issues for coverage'))
     })
 
+    openCards()
     it('Test connection says checking while it runs, and not checked if it fails', async () => {
       api.list.mockResolvedValue([APP_CONNECTION])
       let reject: (e: Error) => void = () => {}
@@ -705,6 +754,7 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
         .mockResolvedValueOnce({ ok: true })
         .mockImplementationOnce(() => new Promise((_res, rej) => { reject = rej }))
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={makeSlot()} />)
+      openCards()
       await waitFor(() => expect(abilities()).toHaveTextContent('Available: Read issues for coverage'))
       fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
       fireEvent.click(await screen.findByRole('menuitem', { name: /test connection/i }))
@@ -713,22 +763,26 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       await waitFor(() => expect(abilities()).toHaveTextContent('Not checked: Read issues for coverage: not checked'))
     })
 
+    openCards()
     it('an install record GitHub says is gone: the removed state, and nothing claimed', async () => {
       api.list.mockResolvedValue([APP_CONNECTION])
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={makeSlot({ status: 'gone' })} />)
       expect(await screen.findByText(/so sync is paused/)).toBeInTheDocument()
       // The repositories slot carries the Reconnect / Remove banner.
       expect(screen.getByTestId('slot-repositories')).toBeInTheDocument()
+      openCards()
       expect(abilities()).toHaveTextContent('Not available: Post checks on pull requests')
       expect(abilities()).toHaveTextContent('Not available: Read issues for coverage')
       expect(abilities()).toHaveTextContent('Not available: Open issues when a test fails')
     })
 
+    openCards()
     it('a token with no install: no checks, writing not checked, and Install the App', async () => {
       api.list.mockResolvedValue([TOKEN_CONNECTION])
       const slot = makeSlot({ status: 'none', account: null })
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={null} installSlot={slot} />)
       expect(await screen.findByText('Connected · token from mlee')).toBeInTheDocument()
+      openCards()
       await waitFor(() => expect(abilities()).toHaveTextContent('Available: Read issues for coverage'))
       expect(abilities()).toHaveTextContent('Not available: Post checks on pull requests. Only the GitHub App can do this.')
       expect(abilities()).toHaveTextContent('Not checked: Open issues when a test fails: not checked. GitHub only confirms a token can read issues.')
@@ -736,11 +790,13 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(slot.install).toHaveBeenCalledTimes(1)
     })
 
+    openCards()
     it('a token beside an install: checks through the App on its account, and Switch is offered', async () => {
       api.list.mockResolvedValue([TOKEN_CONNECTION])
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={INSTALL} installSlot={makeSlot()} />)
       expect(await screen.findByText('Connected · token from mlee')).toBeInTheDocument()
       expect(screen.getByText('Personal token from mlee')).toBeInTheDocument()
+      openCards()
       expect(abilities()).toHaveTextContent('Available: Post checks on pull requests through the GitHub App on acme-co')
       expect(screen.getByRole('button', { name: 'Switch to the GitHub App' })).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
@@ -787,18 +843,22 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(await screen.findByText('Connect OttoTester to GitHub')).toBeInTheDocument()
     })
 
+    openCards()
     it('App removed on GitHub: Install it again starts the install', async () => {
       api.list.mockResolvedValue([APP_CONNECTION])
       const slot = makeSlot({ status: 'none', account: null })
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={null} installSlot={slot} />)
       expect(await screen.findByText(/The GitHub App was removed from acme-co, so sync is paused\./)).toBeInTheDocument()
+      openCards()
       fireEvent.click(screen.getByRole('button', { name: 'Install it again' }))
       expect(slot.install).toHaveBeenCalledTimes(1)
     })
 
+    openCards()
     it('while the page is still finding the install, its lines say checking', async () => {
       api.list.mockResolvedValue([APP_CONNECTION])
       render(<IssueTrackerCard workspaceId="ws-1" appInstall={undefined} installSlot={makeSlot({ status: 'loading', account: null, issuesPermission: null })} />)
+      openCards()
       await waitFor(() => expect(abilities()).toHaveTextContent('Checking: Post checks on pull requests: checking…'))
       expect(abilities()).toHaveTextContent('Checking: Read issues for coverage: checking…')
       expect(abilities()).toHaveTextContent('Checking: Open issues when a test fails: checking…')

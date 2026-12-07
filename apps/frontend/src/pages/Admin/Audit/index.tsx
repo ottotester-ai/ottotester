@@ -87,6 +87,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  useSplitDisclosure,
+  SPLIT_PANEL_CLASS,
 } from '@/components/ui'
 import {
   adminAuditAPI,
@@ -546,7 +548,10 @@ export function AuditPage() {
                   <TableHead>Meta</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              {/* The last event's closed details row is hidden but still the
+                  table's last row, so the row above it drops its bottom
+                  border too, as the last visible row did before. */}
+              <TableBody className="[&_tr:has(+tr[hidden]:last-child)]:border-0">
                 {rows.map((ev) => (
                   <AuditEventRowView
                     key={ev._id}
@@ -718,6 +723,9 @@ function AuditEventRowView({
 }) {
   const tz = useUserTimezone()
   const [expanded, setExpanded] = useState(false)
+  // The details are a second table row, which nothing can wrap together
+  // with the Show button, so the two are linked through useSplitDisclosure.
+  const details = useSplitDisclosure<HTMLTableRowElement>({ expanded, onExpandedChange: setExpanded })
   const hasMeta = event.meta && Object.keys(event.meta).length > 0
   const hasBefore = event.before && Object.keys(event.before).length > 0
   const hasAfter = event.after && Object.keys(event.after).length > 0
@@ -775,12 +783,10 @@ function AuditEventRowView({
         <TableCell className="align-top">
           {expandable ? (
             <Button
-              type="button"
+              ref={details.triggerRef}
+              {...details.triggerProps}
               variant="outline"
               size="sm"
-              onClick={() => setExpanded((v) => !v)}
-              aria-expanded={expanded}
-              aria-controls={`audit-meta-${event._id}`}
             >
               {expanded ? 'Hide' : 'Show'}
             </Button>
@@ -789,10 +795,13 @@ function AuditEventRowView({
           )}
         </TableCell>
       </TableRow>
-      {expanded && expandable && (
-        <TableRow>
+      {expandable && (
+        // Always in the table, empty and hidden while closed. A table row
+        // keeps its row role.
+        <TableRow ref={details.panelRef} {...details.panelProps} role="row" className={SPLIT_PANEL_CLASS}>
+          {expanded && (
           <TableCell colSpan={TABLE_COLSPAN} className="bg-muted/40">
-            <div id={`audit-meta-${event._id}`} className="space-y-2">
+            <div className="space-y-2">
               {event.failureReason && (
                 <div>
                   <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
@@ -812,6 +821,7 @@ function AuditEventRowView({
               )}
             </div>
           </TableCell>
+          )}
         </TableRow>
       )}
     </>
