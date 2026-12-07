@@ -144,7 +144,7 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
     return (
       <div className="space-y-2">
         <p className="text-sm text-destructive">{loadError}</p>
-        <Button variant="outline" onClick={reload}>Retry</Button>
+        <Button variant="outline" onPress={reload}>Retry</Button>
       </div>
     )
   }
@@ -164,7 +164,7 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
           {pending.length > 0 && ` · ${pending.length} pending invite${pending.length === 1 ? '' : 's'}`}
         </p>
         {canInvite && !showInvite && (
-          <Button variant="outline" onClick={() => setShowInvite(true)}>
+          <Button variant="outline" onPress={() => setShowInvite(true)}>
             Invite member
           </Button>
         )}
@@ -237,7 +237,7 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setConfirmLeave(true)}
+                      onPress={() => setConfirmLeave(true)}
                       disabled={busyId !== null}
                     >
                       Leave
@@ -247,7 +247,7 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setConfirmRemove(m)}
+                      onPress={() => setConfirmRemove(m)}
                       disabled={busyId !== null}
                     >
                       Remove
@@ -369,7 +369,7 @@ function CopyLinkButton({ link, label = 'Copy link' }: { link: string; label?: s
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => void handleCopy()}
+        onPress={() => void handleCopy()}
         aria-label={copied ? 'Copied' : label}
       >
         <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -439,14 +439,14 @@ function InviteMemberForm({
             <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
             <span className="truncate">Invitation created for {created.email}</span>
           </h3>
-          <button
+          <Button variant="bare"
             type="button"
-            onClick={() => void onSent()}
+            onPress={() => void onSent()}
             className="p-1 text-muted-foreground hover:text-foreground"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
         <p className="text-sm text-muted-foreground">
           No email was sent. Send them this link in chat or any other way. It works only for{' '}
@@ -464,10 +464,10 @@ function InviteMemberForm({
           <CopyLinkButton link={link} />
         </div>
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={inviteAnother}>
+          <Button type="button" variant="outline" onPress={inviteAnother}>
             Invite someone else
           </Button>
-          <Button type="button" onClick={() => void onSent()}>
+          <Button type="button" onPress={() => void onSent()}>
             Done
           </Button>
         </div>
@@ -485,15 +485,15 @@ function InviteMemberForm({
           <Mail className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           {emailOff ? 'Invite a teammate' : 'Invite by email'}
         </h3>
-        <button
+        <Button variant="bare"
           type="button"
-          onClick={onCancel}
+          onPress={onCancel}
           disabled={submitting}
           className="p-1 text-muted-foreground hover:text-foreground"
           aria-label="Cancel"
         >
           <X className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
       {emailOff && (
         <p className="text-sm text-muted-foreground">
@@ -527,7 +527,7 @@ function InviteMemberForm({
       </div>
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={submitting}>
+        <Button type="button" variant="ghost" onPress={onCancel} disabled={submitting}>
           Cancel
         </Button>
         <Button type="submit" disabled={submitting || !email.trim()}>
@@ -586,7 +586,7 @@ function PendingInvitationsList({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => handleCancel(inv.id)}
+                onPress={() => handleCancel(inv.id)}
                 disabled={cancelingId !== null}
               >
                 {cancelingId === inv.id ? 'Canceling…' : 'Cancel'}

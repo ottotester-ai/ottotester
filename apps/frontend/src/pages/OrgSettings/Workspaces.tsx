@@ -97,7 +97,7 @@ export function OrgWorkspaces({ org }: { org: OrgWithRole }) {
         <p className="text-sm text-destructive" role="alert">
           Failed to load workspaces: {loadError}
         </p>
-        <Button variant="outline" size="sm" onClick={() => void refresh()}>
+        <Button variant="outline" size="sm" onPress={() => void refresh()}>
           Retry
         </Button>
       </div>
@@ -115,7 +115,7 @@ export function OrgWorkspaces({ org }: { org: OrgWithRole }) {
           </p>
         </div>
         {canCreate && (
-          <Button variant="outline" size="sm" onClick={() => setShowCreate((s) => !s)}>
+          <Button variant="outline" size="sm" onPress={() => setShowCreate((s) => !s)}>
             {showCreate ? 'Cancel' : '+ New workspace'}
           </Button>
         )}
@@ -212,7 +212,7 @@ function WorkspaceRow({
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={onRequestDelete}
+              onPress={onRequestDelete}
               title={`Delete ${workspace.name}`}
               aria-label={`Delete ${workspace.name}`}
               className="text-destructive hover:text-destructive"
@@ -285,7 +285,7 @@ function CreateWorkspaceForm({
               type="button"
               variant="outline"
               size="sm"
-              onClick={onCancel}
+              onPress={onCancel}
               disabled={submitting}
             >
               Cancel
@@ -362,10 +362,10 @@ function DeleteWorkspaceDialog({
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel} disabled={submitting}>
+          <Button variant="outline" onPress={onCancel} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={handleDelete} disabled={submitting}>
+          <Button variant="destructive" onPress={handleDelete} disabled={submitting}>
             {submitting ? 'Deleting…' : 'Delete workspace'}
           </Button>
         </DialogFooter>

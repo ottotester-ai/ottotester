@@ -28,7 +28,7 @@ export function AppIntegrationsSummary() {
         <h3 id={headingId} className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           Integrations
         </h3>
-        <Button variant="outline" size="sm" className="h-7" onClick={openPanel} disabled={!data}>
+        <Button variant="outline" size="sm" className="h-7" onPress={openPanel} disabled={!data}>
           Manage
         </Button>
       </div>

@@ -324,7 +324,7 @@ function ActiveSessionsSection() {
           <Button
             variant="outline"
             size="sm"
-            onClick={handleRevokeAllOthers}
+            onPress={handleRevokeAllOthers}
             disabled={bulkRevoking || revoking !== null}
           >
             {bulkRevoking ? 'Signing out…' : 'Sign out everywhere else'}
@@ -336,7 +336,7 @@ function ActiveSessionsSection() {
           <p className="text-sm text-destructive" role="alert">
             {loadError}
           </p>
-          <Button variant="outline" onClick={reload}>
+          <Button variant="outline" onPress={reload}>
             Retry
           </Button>
         </div>
@@ -387,7 +387,7 @@ function ActiveSessionsSection() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleRevoke(s)}
+                  onPress={() => handleRevoke(s)}
                   disabled={revoking !== null || bulkRevoking}
                 >
                   {revoking === s.token ? 'Revoking…' : 'Revoke'}

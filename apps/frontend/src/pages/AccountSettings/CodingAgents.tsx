@@ -107,7 +107,7 @@ export function AccountCodingAgents() {
             <p className="text-sm text-destructive" role="alert">
               {loadError}
             </p>
-            <Button variant="outline" onClick={reload}>
+            <Button variant="outline" onPress={reload}>
               Retry
             </Button>
           </div>
@@ -155,7 +155,7 @@ export function AccountCodingAgents() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleDisconnect(t)}
+                  onPress={() => handleDisconnect(t)}
                   disabled={disconnectingId !== null}
                 >
                   {disconnectingId === t.id ? 'Disconnecting…' : 'Disconnect'}

@@ -137,7 +137,7 @@ export function WorkspaceMembers({ workspace }: { workspace: WorkspaceSummary })
     return (
       <div className="space-y-2">
         <p className="text-sm text-destructive">Failed to load members: {loadError}</p>
-        <Button variant="outline" size="sm" onClick={() => void refresh()}>Retry</Button>
+        <Button variant="outline" size="sm" onPress={() => void refresh()}>Retry</Button>
       </div>
     )
   }
@@ -155,7 +155,7 @@ export function WorkspaceMembers({ workspace }: { workspace: WorkspaceSummary })
           </p>
         </div>
         {canManage && (
-          <Button variant="outline" size="sm" onClick={() => setShowAdd((s) => !s)}>
+          <Button variant="outline" size="sm" onPress={() => setShowAdd((s) => !s)}>
             {showAdd ? 'Cancel' : '+ Grant access'}
           </Button>
         )}
@@ -310,7 +310,7 @@ function MembershipRow({
       </td>
       {canManage && (
         <td className="px-4 py-2 text-right">
-          <Button variant="destructive" size="sm" disabled={busy} onClick={onRevoke}>
+          <Button variant="destructive" size="sm" disabled={busy} onPress={onRevoke}>
             Revoke
           </Button>
         </td>
@@ -437,7 +437,7 @@ function GrantAccessForm({
         </div>
         <div className="flex items-end gap-2">
           <Button type="submit" disabled={busy}>Grant</Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>
+          <Button type="button" variant="outline" disabled={busy} onPress={onCancel}>Cancel</Button>
         </div>
       </div>
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}

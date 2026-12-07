@@ -610,13 +610,13 @@ export function WorkspaceIntegrations({ workspace }: { workspace: WorkspaceSumma
               aria-label="Fresh webhook secret"
               fieldClassName="flex-1 min-w-0"
             />
-            <Button onClick={() => void handleCopy()} variant="outline">
+            <Button onPress={() => void handleCopy()} variant="outline">
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               <span className="ml-1.5">{copied ? 'Copied' : 'Copy'}</span>
             </Button>
           </div>
           <div>
-            <Button variant="ghost" size="sm" onClick={() => { setFreshSecret(null); setCopied(false) }}>
+            <Button variant="ghost" size="sm" onPress={() => { setFreshSecret(null); setCopied(false) }}>
               Dismiss
             </Button>
           </div>
@@ -750,7 +750,7 @@ export function WorkspaceIntegrations({ workspace }: { workspace: WorkspaceSumma
 
       {integrations !== null && (
         <div className="flex justify-end">
-          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+          <Button size="sm" variant="outline" onPress={() => setCreating(true)}>
             + Add another CI provider
           </Button>
         </div>
@@ -1069,15 +1069,15 @@ function SlackEmptyCard({
         cost-ceiling alerts in real time — no one has to log into OttoTester to know
         something broke.
       </p>
-      <button
+      <Button variant="bare"
         type="button"
-        onClick={onConnect}
+        onPress={onConnect}
         disabled={oauthInFlight}
         className="mt-3 inline-flex items-center gap-2 rounded-md bg-[#4a154b] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#5a1d5c] disabled:opacity-60"
       >
         <SlackLogoBlock className="h-3.5 w-3.5" />
         {oauthInFlight ? 'Redirecting…' : 'Connect to Slack'}
-      </button>
+      </Button>
     </div>
   )
 }
@@ -1115,7 +1115,7 @@ function SlackConnectedCard({
         <Button
           variant="ghost"
           size="sm"
-          onClick={onDisconnect}
+          onPress={onDisconnect}
           className="text-destructive hover:bg-destructive/10"
         >
           Disconnect
@@ -1189,13 +1189,13 @@ function SlackInlineToast({
           </div>
         )}
       </div>
-      <button
+      <Button variant="bare"
         type="button"
-        onClick={onDismiss}
+        onPress={onDismiss}
         className="text-xs underline hover:no-underline"
       >
         Dismiss
-      </button>
+      </Button>
     </div>
   )
 }
@@ -1307,7 +1307,7 @@ function AddProviderDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => { reset(); onClose() }}
+              onPress={() => { reset(); onClose() }}
               disabled={submitting}
             >
               Cancel

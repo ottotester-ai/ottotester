@@ -179,7 +179,7 @@ export function AccountTokens() {
       )}
 
       {view === 'list' && (
-        <Button variant="outline" onClick={() => setView('form')}>
+        <Button variant="outline" onPress={() => setView('form')}>
           Generate token
         </Button>
       )}
@@ -201,7 +201,7 @@ export function AccountTokens() {
           <p className="text-sm text-destructive" role="alert">
             {loadError}
           </p>
-          <Button variant="outline" onClick={reload}>
+          <Button variant="outline" onPress={reload}>
             Retry
           </Button>
         </div>
@@ -257,7 +257,7 @@ export function AccountTokens() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleRevoke(t)}
+                  onPress={() => handleRevoke(t)}
                   disabled={revokingId !== null}
                 >
                   {revokingId === t.id ? 'Revoking…' : 'Revoke'}
@@ -433,7 +433,7 @@ function CreateTokenForm({
         <Button type="submit" disabled={submitting}>
           {submitting ? 'Creating…' : 'Create token'}
         </Button>
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={submitting}>
+        <Button type="button" variant="ghost" onPress={onCancel} disabled={submitting}>
           Cancel
         </Button>
       </div>

@@ -74,7 +74,7 @@ export function WorkspaceGeneral({ workspace }: { workspace: WorkspaceSummary })
             type="button"
             variant="ghost"
             disabled={submitting || name === workspace.name}
-            onClick={() => setName(workspace.name)}
+            onPress={() => setName(workspace.name)}
           >
             Reset
           </Button>

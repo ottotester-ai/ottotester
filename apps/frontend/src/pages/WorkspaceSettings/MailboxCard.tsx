@@ -138,9 +138,9 @@ export function MailboxCard({ workspaceId }: { workspaceId: string }) {
       {loadError && (
         <p className="text-sm text-destructive" role="alert">
           {loadError}{' '}
-          <button type="button" onClick={() => void load()} className="font-medium underline">
+          <Button variant="bare" type="button" onPress={() => void load()} className="font-medium underline">
             Try again
-          </button>
+          </Button>
         </p>
       )}
       {actionError && <p className="text-sm text-destructive" role="alert">{actionError}</p>}
@@ -189,14 +189,14 @@ function MailboxEmpty({ onConnect }: { onConnect: () => void }) {
         Password resets, sign-up confirmations and receipts. Use a mailbox your team owns. OttoTester signs in to it to
         read mail, and never deletes any.
       </p>
-      <button
+      <Button variant="bare"
         type="button"
-        onClick={onConnect}
+        onPress={onConnect}
         className="mt-3 inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-colors bg-cyan-700 hover:bg-cyan-800 dark:bg-cyan-600 dark:hover:bg-cyan-500"
       >
         <Mail className="h-3.5 w-3.5" aria-hidden="true" />
         Connect a mailbox
-      </button>
+      </Button>
     </div>
   )
 }
@@ -526,7 +526,7 @@ function MailboxDialog({
             {refusal && <ResultBanner ok={false} message={refusal} />}
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
+            <Button type="button" variant="outline" onPress={onClose} disabled={submitting}>
               Cancel
             </Button>
             <Button type="submit" disabled={submitting || !filled}>

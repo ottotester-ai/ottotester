@@ -33,21 +33,21 @@ export function VariantIntegrationLinks({ variantId, variantName }: { variantId:
       {data.github.connected && (
         <span>
           GitHub deployment rules:{' '}
-          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => openDrawer(variantId, 'trigger')} aria-label={`GitHub deployment rules for ${variantName}`}>
+          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onPress={() => openDrawer(variantId, 'trigger')} aria-label={`GitHub deployment rules for ${variantName}`}>
             {countLabel(ruleCount, 'rule', 'rules')}
           </Button>
         </span>
       )}
       <span>
         CI step:{' '}
-        <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => openDrawer(variantId, 'pipeline')} aria-label={`CI step for ${variantName}`}>
+        <Button variant="link" size="sm" className="h-auto p-0 text-xs" onPress={() => openDrawer(variantId, 'pipeline')} aria-label={`CI step for ${variantName}`}>
           Configure
         </Button>
       </span>
       {data.slack.connected && (
         <span>
           Notification overrides:{' '}
-          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => openDrawer(variantId, 'slack')} aria-label={`Notification overrides for ${variantName}`}>
+          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onPress={() => openDrawer(variantId, 'slack')} aria-label={`Notification overrides for ${variantName}`}>
             {countLabel(overrideCount, 'override', 'overrides')}
           </Button>
         </span>

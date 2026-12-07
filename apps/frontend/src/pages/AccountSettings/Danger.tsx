@@ -167,7 +167,7 @@ export function AccountDanger() {
           </p>
           <Button
             variant="destructive"
-            onClick={() => {
+            onPress={() => {
               setBlockedOrgs(null)
               setShowConfirm(true)
             }}
@@ -228,10 +228,10 @@ export function AccountDanger() {
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button variant="ghost" onClick={closeDialog} disabled={busy}>
+            <Button variant="ghost" onPress={closeDialog} disabled={busy}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={!canConfirm}>
+            <Button variant="destructive" onPress={handleDelete} disabled={!canConfirm}>
               {busy ? 'Deleting…' : 'Delete account'}
             </Button>
           </DialogFooter>

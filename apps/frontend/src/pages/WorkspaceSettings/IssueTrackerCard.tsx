@@ -242,7 +242,7 @@ export function IssueTrackerCard({
         // instead of showing the connection as unknown.
         <p className="text-sm text-destructive" role="alert">
           Couldn’t load the issue-tracker details.{' '}
-          <button type="button" onClick={retryProviders} className="font-medium underline">Try again</button>
+          <Button variant="bare" type="button" onPress={retryProviders} className="font-medium underline">Try again</Button>
         </p>
       )}
     </>
@@ -480,10 +480,10 @@ function TrackerCard({
 
 /** The connect button in the tracker's color. */
 function ConnectButton({
-  descriptor, onClick, disabled = false, busy = false, label,
+  descriptor, onPress, disabled = false, busy = false, label,
 }: {
   descriptor: IssueTrackerProviderDescriptor
-  onClick: () => void
+  onPress: () => void
   disabled?: boolean
   busy?: boolean
   /** In place of "Connect <tracker>". */
@@ -491,15 +491,15 @@ function ConnectButton({
 }) {
   const name = connectionNameOf(descriptor)
   return (
-    <button
+    <Button variant="bare"
       type="button"
-      onClick={onClick}
+      onPress={onPress}
       disabled={disabled || busy}
       className={`mt-3 inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${trackerButtonClass(descriptor.logoKey)}`}
     >
       <TrackerLogo logoKey={descriptor.logoKey} name={descriptor.displayName} className="h-3.5 w-3.5" mono />
       {busy ? 'Checking…' : (label ?? `Connect ${name}`)}
-    </button>
+    </Button>
   )
 }
 
@@ -519,7 +519,7 @@ function TrackerEmptyCard({ descriptor, onConnect }: { descriptor: IssueTrackerP
         Store your {label} credentials once here at the workspace. Each app then picks which
         {' '}{words.projects} to pull from — no per-app token.
       </p>
-      <ConnectButton descriptor={descriptor} onClick={onConnect} />
+      <ConnectButton descriptor={descriptor} onPress={onConnect} />
     </div>
   )
 }
@@ -607,7 +607,7 @@ function InstallEmptyCard({
           {name} uses the same {appName} as test runs. Install the {appName} on this workspace first,
           then come back here.
         </p>
-        <ConnectButton descriptor={descriptor} onClick={() => {}} disabled />
+        <ConnectButton descriptor={descriptor} onPress={() => {}} disabled />
       </div>
     )
   }
@@ -630,7 +630,7 @@ function InstallEmptyCard({
             {' '}There’s no token to store.{bare ? '' : ` Each app then picks which ${words.projects} to pull from.`}
           </p>
         )}
-        <ConnectButton descriptor={descriptor} onClick={() => void handleConnect()} busy={connecting} label={connectLabel} />
+        <ConnectButton descriptor={descriptor} onPress={() => void handleConnect()} busy={connecting} label={connectLabel} />
       </div>
       {refusal && (
         <div role="alert" className="mt-3 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
@@ -733,8 +733,8 @@ function SignInChoiceCard({
                   {o.title}
                   {o.recommended && (
                     // A tag on the option, not a status: the shared Chip, as a span.
-                    <Chip asChild className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary hover:bg-transparent">
-                      <span>Recommended</span>
+                    <Chip className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary hover:bg-transparent">
+                      Recommended
                     </Chip>
                   )}
                 </span>
@@ -747,15 +747,15 @@ function SignInChoiceCard({
       {choice === 'app' ? (
         appInstall === null ? (
           <div>
-            <button
+            <Button variant="bare"
               type="button"
               disabled={!workspaceId || !installSlot}
-              onClick={() => installSlot?.install()}
+              onPress={() => installSlot?.install()}
               className={`mt-2 inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${trackerButtonClass(descriptor.logoKey)}`}
             >
               <TrackerLogo logoKey={descriptor.logoKey} name={descriptor.displayName} className="h-3.5 w-3.5" mono />
               Install the {appName}
-            </button>
+            </Button>
           </div>
         ) : (
           <InstallEmptyCard
@@ -838,13 +838,13 @@ function TokenConnectForm({
         }
       />
       {refusal && <ValidationResultBanner result={refusal} />}
-      <button
+      <Button variant="bare"
         type="submit"
         disabled={submitting || value.trim().length === 0}
         className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${trackerButtonClass(descriptor.logoKey)}`}
       >
         {submitting ? 'Checking…' : 'Connect with this token'}
-      </button>
+      </Button>
     </form>
   )
 }
@@ -1127,7 +1127,7 @@ function ConnectedTrackerBlock({
           <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
             The {appName} was removed from {account || 'this workspace'}, so sync is paused.{' '}
             {installSlot ? (
-              <button type="button" onClick={installSlot.install} className="font-medium underline">Install it again</button>
+              <Button variant="bare" type="button" onPress={installSlot.install} className="font-medium underline">Install it again</Button>
             ) : (
               <>Install it again on this workspace</>
             )}
@@ -1149,14 +1149,14 @@ function ConnectedTrackerBlock({
             </div>
             {appInstall === null ? (
               installSlot ? (
-                <Button size="sm" variant="outline" onClick={installSlot.install}>
+                <Button size="sm" variant="outline" onPress={installSlot.install}>
                   Install the {appName}
                 </Button>
               ) : (
                 <p className="text-xs text-muted-foreground">To switch, install the {appName} on this workspace first.</p>
               )
             ) : (
-              <Button size="sm" variant="outline" onClick={() => void handleSwitchToApp()} disabled={switching || appInstall === undefined}>
+              <Button size="sm" variant="outline" onPress={() => void handleSwitchToApp()} disabled={switching || appInstall === undefined}>
                 {switching ? 'Checking…' : `Switch to the ${appName}`}
               </Button>
             )}
@@ -1633,7 +1633,7 @@ function CredentialsDialog({
             <DialogError>{error}</DialogError>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
+            <Button type="button" variant="outline" onPress={onClose} disabled={submitting}>
               Cancel
             </Button>
             <Button type="submit" disabled={submitting || !allFilled}>

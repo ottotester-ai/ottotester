@@ -88,7 +88,7 @@ export function OrgRecovery({ org }: { org: OrgWithRole }) {
         <p className="text-sm text-destructive" role="alert">
           Failed to load recovery list: {loadError}
         </p>
-        <Button variant="outline" size="sm" onClick={() => void refresh()}>
+        <Button variant="outline" size="sm" onPress={() => void refresh()}>
           Retry
         </Button>
       </div>
@@ -137,7 +137,7 @@ export function OrgRecovery({ org }: { org: OrgWithRole }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => void handleRestore(ws)}
+                    onPress={() => void handleRestore(ws)}
                     disabled={restoringId !== null}
                   >
                     {restoringId === ws._id ? 'Restoring…' : 'Restore'}

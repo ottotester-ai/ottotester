@@ -79,7 +79,7 @@ export function WorkspaceDanger({ workspace }: { workspace: WorkspaceSummary }) 
 
         <Button
           variant="destructive"
-          onClick={() => setShowConfirm(true)}
+          onPress={() => setShowConfirm(true)}
           disabled={busy}
         >
           Delete workspace

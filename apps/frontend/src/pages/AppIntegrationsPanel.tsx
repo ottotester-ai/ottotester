@@ -350,7 +350,7 @@ function IntegrationCards({ data }: { data: AppIntegrationsResponse }) {
                     partial subdoc. Disabling the entire form on a
                     picker-side blip trapped the operator. */}
                 <Button
-                  onClick={saveGitHub}
+                  onPress={saveGitHub}
                   disabled={savingGitHub}
                   size="sm"
                 >
@@ -531,7 +531,7 @@ function IntegrationCards({ data }: { data: AppIntegrationsResponse }) {
                   options so the customer can still adjust the event
                   subscriptions on a transient channel-list blip. */}
               <Button
-                onClick={saveSlack}
+                onPress={saveSlack}
                 disabled={savingSlack}
                 size="sm"
               >

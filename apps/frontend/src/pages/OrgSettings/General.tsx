@@ -85,7 +85,7 @@ export function OrgGeneral({ org, onUpdated }: { org: OrgWithRole; onUpdated: ()
             type="button"
             variant="ghost"
             disabled={submitting || name === org.name}
-            onClick={() => setName(org.name)}
+            onPress={() => setName(org.name)}
           >
             Reset
           </Button>
