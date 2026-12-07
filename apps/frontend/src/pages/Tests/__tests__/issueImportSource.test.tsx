@@ -575,7 +575,7 @@ describe("Sources panel — the app's issue settings above the list", () => {
     await openListAndPick()
     await openDrawer()
     fireEvent.click(syncSwitch())
-    expect(syncSwitch()).toHaveAttribute('aria-checked', 'true')
+    expect(syncSwitch()).toBeChecked()
     fireEvent.click(within(drawer()!).getByRole('button', { name: 'Cancel' }))
 
     expect(drawer()).toBeNull()
@@ -592,7 +592,7 @@ describe("Sources panel — the app's issue settings above the list", () => {
     })
 
     await openDrawer()
-    expect(syncSwitch()).toHaveAttribute('aria-checked', 'false')
+    expect(syncSwitch()).not.toBeChecked()
   })
 
   it('closes on Esc with nothing saved', async () => {

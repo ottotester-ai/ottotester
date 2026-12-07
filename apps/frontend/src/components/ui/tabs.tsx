@@ -40,10 +40,22 @@ export function Tabs({ defaultValue, value, onValueChange, children, className }
   )
 }
 
-export function TabsList({ children, className }: { children: ReactNode; className?: string }) {
+export function TabsList({
+  children,
+  className,
+  'aria-label': ariaLabel,
+  'data-testid': testId,
+}: {
+  children: ReactNode
+  className?: string
+  'aria-label'?: string
+  'data-testid'?: string
+}) {
   return (
     <TabRowContext.Provider value>
       <AriaTabList
+        aria-label={ariaLabel}
+        data-testid={testId}
         className={cn(
           'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground',
           className
@@ -60,11 +72,13 @@ export function TabsTrigger({
   children,
   className,
   'aria-describedby': describedBy,
+  'data-testid': testId,
 }: {
   value: string
   children: ReactNode
   className?: string
   'aria-describedby'?: string
+  'data-testid'?: string
 }) {
   // A `Tooltip wrap` around this tab hands its tip here (see tooltip.tsx).
   const tip = useContext(TabTipContext)
@@ -81,6 +95,7 @@ export function TabsTrigger({
       id={value}
       ref={ref}
       aria-describedby={shown ? tipId : describedBy}
+      data-testid={testId}
       onHoverChange={setOpen}
       onFocusChange={setOpen}
       className={({ isSelected }) => cn(
