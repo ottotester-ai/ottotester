@@ -58,6 +58,8 @@ import {
   DialogError,
   DialogBody,
   DialogFooter,
+  RadioGroup,
+  Radio,
 } from '@/components/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ProviderBlock, ConnectedBadge, type ProviderBlockMenuItem } from '@/components/ProviderBlock'
@@ -717,22 +719,15 @@ function SignInChoiceCard({
           </>
         )}
       </div>
-      <div role="radiogroup" aria-label={`How ${name} signs in`} className="space-y-2">
+      <RadioGroup aria-label={`How ${name} signs in`} value={choice} onChange={(v) => setChoice(v as typeof choice)}>
         {options.map((o) => {
-          const on = choice === o.value
           return (
-            <label
+            <Radio
               key={o.value}
-              className={`flex gap-2.5 rounded-lg border px-3 py-2.5 cursor-pointer ${on ? 'border-primary bg-primary/5' : 'border-border'}`}
+              value={o.value}
+              circleClassName="mt-0.5"
+              className="items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 cursor-pointer data-[selected]:border-primary data-[selected]:bg-primary/5"
             >
-              <input
-                type="radio"
-                name={`sign-in-${descriptor.provider}`}
-                value={o.value}
-                checked={on}
-                onChange={() => setChoice(o.value)}
-                className="mt-0.5 accent-primary"
-              />
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                   {o.title}
@@ -745,10 +740,10 @@ function SignInChoiceCard({
                 </span>
                 <span className="block text-xs text-muted-foreground">{o.detail}</span>
               </span>
-            </label>
+            </Radio>
           )
         })}
-      </div>
+      </RadioGroup>
       {choice === 'app' ? (
         appInstall === null ? (
           <div>

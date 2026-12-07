@@ -12,6 +12,8 @@ import {
   Checkbox,
   Select,
   Badge,
+  RadioGroup,
+  Radio,
 } from '@/components/ui'
 import { settingsStorage } from '@/lib/settings'
 import { isEnvConfigured } from '@/lib/env'
@@ -265,27 +267,18 @@ export default function Preferences() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Execution Mode</Label>
-              <div className="flex gap-4 pt-2">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    checked={settings.browser.headless}
-                    onChange={() => updateBrowser({ headless: true })}
-                    className="accent-primary"
-                  />
-                  <span className="text-sm">Headless</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    checked={!settings.browser.headless}
-                    onChange={() => updateBrowser({ headless: false })}
-                    className="accent-primary"
-                  />
-                  <span className="text-sm">Headed</span>
-                </label>
-              </div>
+              <RadioGroup
+                label="Execution Mode"
+                labelClassName="mb-0"
+                className="space-y-2"
+                orientation="horizontal"
+                listClassName="pt-2"
+                value={settings.browser.headless ? 'headless' : 'headed'}
+                onChange={(v) => updateBrowser({ headless: v === 'headless' })}
+              >
+                <Radio value="headless">Headless</Radio>
+                <Radio value="headed">Headed</Radio>
+              </RadioGroup>
             </div>
           </div>
 

@@ -1,5 +1,4 @@
-import { Check } from 'lucide-react'
-import { Badge, Chip } from '@/components/ui'
+import { Badge, Checkbox, Chip } from '@/components/ui'
 import type { CandidateTest, CandidateScriptedTier } from '@/types'
 import { PRIORITY_BADGE } from '@/lib/priorityBadge'
 
@@ -19,10 +18,9 @@ import { PRIORITY_BADGE } from '@/lib/priorityBadge'
  * beyond the picked tests.
  *
  * Controlled: the dialog owns `selectedIds` and passes it down with a single
- * `onChange`. A row is itself the checkbox (`role="checkbox"` button) rather
- * than a nested `<Checkbox>` inside a clickable row — that keeps the whole row
- * clickable with no nested interactive elements and one clean accessible
- * control per candidate.
+ * `onChange`. A row is itself the checkbox: the shared `Checkbox` with the
+ * row's content as its text, so the whole row is clickable with one control
+ * per candidate and nothing interactive nested inside it.
  *
  * Candidates that already have a test in the selected variant
  * (`scriptedTierById[id]` is anything other than `'proposed'`) are shown
@@ -113,17 +111,11 @@ export function CandidatePickerPanel({ candidates, selectedIds, onChange, script
           const coverage = !done ? coverageByCandidate?.[c._id] : undefined
           return (
             <li key={c._id}>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={checked}
+              <Checkbox
+                checked={checked}
                 aria-label={c.name}
-                // `aria-disabled` (not the native `disabled` attr) so a locked
-                // row still surfaces its hover tooltip — the native attr
-                // suppresses pointer events and would hide it. The click is
-                // already a no-op for locked rows in `toggle`. Matches the
-                // phase-pill pattern.
-                aria-disabled={locked}
+                // A locked row is disabled, and still shows its hover text.
+                disabled={locked}
                 // Full name + description on hover — the row truncates both, so
                 // the tooltip is how the operator reads a long test's complete
                 // text. Append the locked reason when the row is un-pickable.
@@ -132,19 +124,13 @@ export function CandidatePickerPanel({ candidates, selectedIds, onChange, script
                 }${
                   coverage ? ` (possible duplicate of "${coverage.name}" — ${coverage.score.toFixed(2)} similar)` : ''
                 }`}
-                onClick={() => toggle(c._id)}
-                className={`w-full min-w-0 flex items-center gap-2 px-2 py-1.5 text-left ${
-                  locked ? 'opacity-60 cursor-default' : 'hover:bg-muted/50'
+                onCheckedChange={() => toggle(c._id)}
+                labelClassName={`flex w-full min-w-0 gap-2 px-2 py-1.5 text-left ${
+                  locked ? 'opacity-60 data-[disabled]:cursor-default' : 'cursor-pointer hover:bg-muted/50'
                 }`}
+                // The row is already dimmed, so the box isn't dimmed again.
+                className="group-data-[disabled]:opacity-100"
               >
-                <span
-                  aria-hidden="true"
-                  className={`h-4 w-4 shrink-0 rounded-sm border flex items-center justify-center ${
-                    checked ? 'bg-primary text-primary-foreground border-primary' : 'border-muted-foreground'
-                  }`}
-                >
-                  {checked && <Check className="h-3 w-3" />}
-                </span>
                 {c.priority && (
                   <Chip asChild className={`text-[10px] px-1.5 py-0 shrink-0 ${PRIORITY_BADGE[c.priority] || ''} hover:bg-transparent`}>
                     <span>{c.priority}</span>
@@ -169,7 +155,7 @@ export function CandidatePickerPanel({ candidates, selectedIds, onChange, script
                     possible duplicate of &ldquo;{coverage.name}&rdquo; ({coverage.score.toFixed(2)})
                   </Badge>
                 )}
-              </button>
+              </Checkbox>
             </li>
           )
         })}

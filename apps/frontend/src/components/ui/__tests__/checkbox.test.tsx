@@ -85,4 +85,9 @@ describe('Checkbox with its text and a part-picked state', () => {
     await user.click(box)
     expect(onChange).toHaveBeenLastCalledWith(true)
   })
+
+  it('shows its title over the box and its text', () => {
+    render(<Checkbox checked={false} title="Kept for later runs">Save settings</Checkbox>)
+    expect(screen.getByText('Save settings').closest('label')).toHaveAttribute('title', 'Kept for later runs')
+  })
 })

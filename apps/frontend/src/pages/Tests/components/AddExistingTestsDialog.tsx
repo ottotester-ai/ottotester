@@ -24,7 +24,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
+  RadioGroup,
+  Radio,
 } from '@/components/ui'
 import { FileDropArea } from '@/components/FileDropArea'
 import { SourceCheckMessage } from '@/components/SourceCheckMessage'
@@ -214,27 +215,24 @@ export function AddExistingTestsDialog({
 
           {preview && (
             <div className="space-y-1.5">
-              <Label className="text-sm" id="existing-tests-per">
-                Propose one test for
-              </Label>
-              <div role="radiogroup" aria-labelledby="existing-tests-per" className="space-y-2">
+              <RadioGroup
+                label="Propose one test for"
+                labelClassName="mb-0"
+                className="space-y-1.5"
+                value={per}
+                onChange={(v) => setPer(v as typeof per)}
+                disabled={adding}
+              >
                 {([
                   ['file', 'Each test file', `${count(preview.perFile, 'proposed test')}. The tests in one file stay together in one proposed test.`, null, ''],
                   ['block', 'Each test', `${count(preview.perBlock, 'proposed test')}. Every `, 'test(...)', ' in your files becomes its own proposed test.'],
                 ] as const).map(([value, label, before, code, after]) => (
-                  <label
+                  <Radio
                     key={value}
-                    className={`flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 ${per === value ? 'border-primary bg-primary/5' : ''}`}
+                    value={value}
+                    circleClassName="mt-0.5"
+                    className="cursor-pointer items-start rounded-md border px-3 py-2 data-[selected]:border-primary data-[selected]:bg-primary/5"
                   >
-                    <input
-                      type="radio"
-                      name="existing-tests-per"
-                      value={value}
-                      checked={per === value}
-                      onChange={() => setPer(value)}
-                      className="mt-1"
-                      disabled={adding}
-                    />
                     <span>
                       <span className="block text-sm font-semibold">{label}</span>
                       <span className="block text-xs text-muted-foreground">
@@ -243,9 +241,9 @@ export function AddExistingTestsDialog({
                         {after}
                       </span>
                     </span>
-                  </label>
+                  </Radio>
                 ))}
-              </div>
+              </RadioGroup>
             </div>
           )}
         </DialogBody>

@@ -86,6 +86,25 @@ describe('TestDataBindingDetail — reuse-choice-only settings', () => {
     await waitFor(() => expect(updateConsumption).toHaveBeenCalledWith('b1', 'single-use'))
   })
 
+  it('keeps keyboard focus on the choice while it saves, and ignores a second pick until then', async () => {
+    getByScript.mockResolvedValue({ _id: 'b1', scriptId: 's1', setId: 'set-1', wasOrphaned: false, consumption: 'reusable' })
+    let finish: (v: unknown) => void = () => {}
+    updateConsumption.mockReturnValue(new Promise((r) => { finish = r }))
+    renderPage()
+
+    const reuse = await screen.findByRole('radio', { name: /Reuse rows freely/ })
+    reuse.focus()
+    fireEvent.keyDown(reuse, { key: 'ArrowLeft' })
+    await waitFor(() => expect(updateConsumption).toHaveBeenCalledWith('b1', 'single-use'))
+    const once = screen.getByRole('radio', { name: /Use each row once/ })
+    // Still saving: the choice keeps focus and isn't disabled.
+    expect(once).toHaveFocus()
+    expect(once).not.toBeDisabled()
+    fireEvent.keyDown(once, { key: 'ArrowRight' })
+    expect(updateConsumption).toHaveBeenCalledTimes(1)
+    finish({ _id: 'b1', scriptId: 's1', setId: 'set-1', wasOrphaned: false, consumption: 'single-use' })
+  })
+
   it('connects each field to the column its plan names, or to one of its own name in a Set without it', async () => {
     const columns = ['Full name', 'applicant_name', 'Email Address', 'id'].map((name) => ({ name, type: 'text', system: name === 'id' }))
     getSet.mockResolvedValue({ set: { ...SET.set, columns } })

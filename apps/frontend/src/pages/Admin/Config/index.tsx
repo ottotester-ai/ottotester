@@ -36,7 +36,7 @@
  * prior persisted value for that group).
  */
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Input, Label, Textarea } from '@/components/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Input, Label, Textarea, RadioGroup, Radio } from '@/components/ui'
 import {
   adminAppSettingsAPI,
   type AppSettingsResponse,
@@ -712,18 +712,17 @@ function ReferenceDocLinksSection({
           </p>
 
           <div className="space-y-2">
-            <Label>Sites links can reach</Label>
-            <div className="space-y-1.5 text-sm">
+            <RadioGroup
+              label="Sites links can reach"
+              labelClassName="mb-0"
+              className="space-y-2"
+              listClassName="gap-1.5"
+              value={shown}
+              onChange={(v) => setChoice(v as 'blocked' | 'allowed')}
+              disabled={submitting}
+            >
               {(['blocked', 'allowed'] as const).map((value) => (
-                <label key={value} className="flex items-start gap-2">
-                  <input
-                    type="radio"
-                    name="internalAddresses"
-                    className="mt-1"
-                    checked={shown === value}
-                    onChange={() => setChoice(value)}
-                    disabled={submitting}
-                  />
+                <Radio key={value} value={value} className="items-start" circleClassName="mt-0.5">
                   <span>
                     {INTERNAL_ADDRESS_LABELS[value]}
                     {value === 'allowed' && (
@@ -732,9 +731,9 @@ function ReferenceDocLinksSection({
                       </span>
                     )}
                   </span>
-                </label>
+                </Radio>
               ))}
-            </div>
+            </RadioGroup>
             <p className="text-xs text-muted-foreground">
               Whichever you pick, OttoTester never reads the addresses cloud servers use to hand out
               their own passwords. It also skips addresses that lead back to the computer it runs on,

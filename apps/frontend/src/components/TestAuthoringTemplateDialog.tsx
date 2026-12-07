@@ -37,6 +37,8 @@ import {
   DialogBody,
   DialogFooter,
   type SearchableSelectOption,
+  RadioGroup,
+  Radio,
 } from '@/components/ui'
 
 import { applicationsAPI, runTemplatesAPI, testDataSetsAPI, type TestDataSetSummary } from '@/lib/api'
@@ -680,31 +682,34 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
                 OttoTester's healer repairs failing tests. Sits
                 directly under the Agent Prompt box. */}
             <div className="space-y-2">
-              <Label>Feature Status</Label>
-              <div role="radiogroup" aria-label="Feature Status" className="space-y-1.5">
+              <RadioGroup
+                label="Feature Status"
+                labelClassName="mb-0"
+                className="space-y-2"
+                listClassName="gap-1.5"
+                value={stabilityExpectation}
+                onChange={(v) => setStabilityExpectation(v as StabilityExpectation)}
+              >
                 {FEATURE_STATUS_OPTIONS.map(opt => {
-                  const selected = stabilityExpectation === opt.value
                   return (
+                    // The ⓘ sits beside the choice, outside its label, so
+                    // opening the tip doesn't pick the choice.
                     <div key={opt.value} className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setStabilityExpectation(opt.value)}
-                        className="flex items-center gap-2 text-sm rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-primary' : 'border-muted-foreground'}`}>
-                          {selected && <span className="w-2 h-2 rounded-full bg-primary" />}
-                        </span>
+                      <Radio value={opt.value} className="rounded">
                         <span>{opt.label}</span>
-                      </button>
-                      <Tooltip content={opt.tip} triggerLabel={`What "${opt.label}" means`}>
-                        <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      </Tooltip>
+                      </Radio>
+                      {/* The group moves the pick on arrow keys, and this tip's
+                          button sits inside the group, so its arrow keys stop
+                          here and don't change the answer. */}
+                      <span className="inline-flex" onKeyDown={(e) => { if (e.key.startsWith('Arrow')) e.stopPropagation() }}>
+                        <Tooltip content={opt.tip} triggerLabel={`What "${opt.label}" means`}>
+                          <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        </Tooltip>
+                      </span>
                     </div>
                   )
                 })}
-              </div>
+              </RadioGroup>
             </div>
 
             <div className="grid grid-cols-2 gap-4">

@@ -312,6 +312,19 @@ describe('TestAuthoringTemplateDialog — Feature Status', () => {
     expect(existingRadio()).not.toBeChecked()
   })
 
+  it("arrow keys on a choice's ⓘ button stay on the button and don't change the answer", async () => {
+    const user = userEvent.setup()
+    freshDialog()
+    const tip = screen.getByRole('button', { name: /What "Existing feature/ })
+    tip.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(tip).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(tip).toHaveFocus()
+    expect(existingRadio()).toBeChecked()
+    expect(volatileRadio()).not.toBeChecked()
+  })
+
   it('reflects a saved volatile template', () => {
     const tpl = existingTemplate({ name: 'vol', stabilityExpectation: 'volatile' })
     render(
