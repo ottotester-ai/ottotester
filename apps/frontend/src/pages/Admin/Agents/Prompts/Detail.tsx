@@ -35,6 +35,7 @@ import {
   CardTitle,
   Input,
   Textarea,
+  ToggleButton,
 } from '@/components/ui'
 import {
   adminPromptsAPI,
@@ -505,14 +506,13 @@ export function PromptDetailPage() {
               const isSelected = v._id === selectedVersionId
               return (
                 <div key={v._id} className="relative group">
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <ToggleButton
+                    pressed={isSelected}
+                    onPressedChange={() => {
                       if (editMode) return
                       setComparingDefault(false)
                       setSelectedVersionId(prev => prev === v._id ? null : v._id)
                     }}
-                    aria-pressed={isSelected}
                     aria-current={isCurrent ? 'true' : undefined}
                     disabled={editMode}
                     className={`w-full text-left px-2 py-2 rounded-md border-2 ${
@@ -539,7 +539,7 @@ export function PromptDetailPage() {
                         <span className="italic">· never active</span>
                       )}
                     </div>
-                  </button>
+                  </ToggleButton>
                   {!isCurrent && !editMode && (
                     <button
                       type="button"

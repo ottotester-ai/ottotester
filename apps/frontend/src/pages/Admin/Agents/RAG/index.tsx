@@ -16,7 +16,7 @@
  * inspector query emits.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Label } from '@/components/ui'
+import { Button, Input, Label, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import {
   adminRagAPI,
   type RagAgentKind,
@@ -230,10 +230,11 @@ export function RagInspectorPage() {
                       const selected = s.id === selectedSampleId
                       return (
                         <li key={s.id}>
-                          <button
-                            type="button"
-                            onClick={() => applySample(s)}
-                            aria-pressed={selected}
+                          <ToggleButton
+                            // A lone toggle, not a one-at-a-time group: a
+                            // click on the picked sample puts its query back.
+                            pressed={selected}
+                            onPressedChange={() => applySample(s)}
                             className={
                               'w-full text-left px-3 py-2 border-l-2 transition-colors ' +
                               (selected
@@ -254,7 +255,7 @@ export function RagInspectorPage() {
                               </span>
                             </div>
                             <div className="text-sm mt-0.5 line-clamp-2">{s.queryText}</div>
-                          </button>
+                          </ToggleButton>
                         </li>
                       )
                     })}
@@ -302,28 +303,26 @@ export function RagInspectorPage() {
 
             <div className="flex flex-wrap gap-x-8 gap-y-4">
               <div className="space-y-1.5">
-                <Label>Agent</Label>
-                <div className="inline-flex rounded-md border p-0.5 bg-background w-fit">
+                <ToggleButtonGroup
+                  selectionMode="single"
+                  aria-label="Agent"
+                  value={agentKind}
+                  onChange={(v) => {
+                    setAgentKind(v as typeof agentKind)
+                    setSelectedSampleId(null)
+                  }}
+                  className="inline-flex rounded-md border p-0.5 bg-background w-fit"
+                >
                   {(['generator', 'healer'] as const).map((kind) => (
-                    <button
+                    <ToggleButton
                       key={kind}
-                      type="button"
-                      className={
-                        'text-sm px-3 py-1 rounded-sm transition-colors capitalize ' +
-                        (agentKind === kind
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:bg-muted')
-                      }
-                      onClick={() => {
-                        setAgentKind(kind)
-                        setSelectedSampleId(null)
-                      }}
-                      aria-pressed={agentKind === kind}
+                      value={kind}
+                      className="text-sm px-3 py-1 rounded-sm transition-colors capitalize text-muted-foreground hover:bg-muted data-[selected]:bg-primary data-[selected]:text-primary-foreground"
                     >
                       {kind}
-                    </button>
+                    </ToggleButton>
                   ))}
-                </div>
+                </ToggleButtonGroup>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="rag-k">Hits / column</Label>

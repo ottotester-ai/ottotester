@@ -38,7 +38,7 @@ function OpenRun2() {
   return <button type="button" onClick={() => navigate('/workspaces/ws-1/runs/run-2/report')}>Open run 2</button>
 }
 const frame = () => screen.getByTitle('Playwright HTML report') as HTMLIFrameElement
-const rowButton = (n: number) => screen.getByRole('button', { name: new RegExp(`^Row ${n}(,|$)`) })
+const rowButton = (n: number) => screen.getByRole('radio', { name: new RegExp(`^Row ${n}(,|$)`) })
 
 beforeEach(() => {
   hooks.run = { data: null, isLoading: false }
@@ -49,11 +49,11 @@ describe('the data row picker', () => {
     hooks.run = { data: run({ rowReports: [{ row: 1, failed: 0 }, { row: 2, failed: 1 }, { row: 3, failed: 1 }] }), isLoading: false }
     renderPage()
 
-    expect(screen.getByRole('group', { name: 'Data row' })).toBeInTheDocument()
-    expect(rowButton(1)).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Row 1' })).toBe(rowButton(1))
-    expect(screen.getByRole('button', { name: 'Row 2, 1 failed' })).toBe(rowButton(2))
-    expect(screen.getByRole('button', { name: 'Row 3, 1 failed' })).toBe(rowButton(3))
+    expect(screen.getByRole('radiogroup', { name: 'Data row' })).toBeInTheDocument()
+    expect(rowButton(1)).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Row 1' })).toBe(rowButton(1))
+    expect(screen.getByRole('radio', { name: 'Row 2, 1 failed' })).toBe(rowButton(2))
+    expect(screen.getByRole('radio', { name: 'Row 3, 1 failed' })).toBe(rowButton(3))
     expect(screen.getAllByText('1 failed')).toHaveLength(2)
     expect(frame().src).toContain('/api/runs/run-1/report/index.html')
   })
@@ -63,8 +63,8 @@ describe('the data row picker', () => {
     renderPage()
 
     fireEvent.click(rowButton(2))
-    expect(rowButton(2)).toHaveAttribute('aria-pressed', 'true')
-    expect(rowButton(1)).toHaveAttribute('aria-pressed', 'false')
+    expect(rowButton(2)).toBeChecked()
+    expect(rowButton(1)).not.toBeChecked()
     expect(frame().src).toContain('/api/runs/run-1/rows/2/report/index.html')
 
     fireEvent.click(rowButton(1))
@@ -87,19 +87,19 @@ describe('the data row picker', () => {
     hooks.run = { data: run({ _id: 'run-2', rowReports: [{ row: 1, failed: 0 }, { row: 2, failed: 0 }] }), isLoading: false }
     fireEvent.click(screen.getByRole('button', { name: 'Open run 2' }))
     expect(frame().src).toContain('/api/runs/run-2/report/index.html')
-    expect(rowButton(1)).toHaveAttribute('aria-pressed', 'true')
+    expect(rowButton(1)).toBeChecked()
   })
 
   it('shows no picker on a run without rows, and the one report as today', () => {
     hooks.run = { data: run(), isLoading: false }
     renderPage()
-    expect(screen.queryByRole('group', { name: 'Data row' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Data row' })).not.toBeInTheDocument()
     expect(frame().src).toContain('/api/runs/run-1/report/index.html')
   })
 
   it('shows no picker for a single row', () => {
     hooks.run = { data: run({ rowReports: [{ row: 1, failed: 1 }] }), isLoading: false }
     renderPage()
-    expect(screen.queryByRole('group', { name: 'Data row' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Data row' })).not.toBeInTheDocument()
   })
 })

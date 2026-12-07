@@ -45,6 +45,8 @@ export interface ToggleButtonProps {
   id?: string
   'aria-label'?: string
   'aria-describedby'?: string
+  /** Marks the current item in a list, such as the live version. */
+  'aria-current'?: 'true' | 'page' | 'step' | 'location' | 'date' | 'time' | boolean
   /** For a lone button that stays focusable, and shows its hover text,
    * but can't be pressed. */
   'aria-disabled'?: boolean
@@ -89,6 +91,7 @@ export const ToggleButton = React.forwardRef<HTMLElement, ToggleButtonProps>(
         aria-label={rest['aria-label']}
         aria-describedby={rest['aria-describedby']}
         aria-disabled={rest['aria-disabled'] || undefined}
+        aria-current={rest['aria-current']}
         data-testid={rest['data-testid']}
         style={style}
         className={cn(FOCUS_RING, className)}

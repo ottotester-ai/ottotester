@@ -92,8 +92,8 @@ describe('RagInspectorPage — two-column layout', () => {
     expect(screen.getByLabelText('Variant ID')).toHaveValue(SAMPLE.variantId)
     // Agent switched to the sample's phase ('healer'); 'generator' is no
     // longer the active segment.
-    expect(screen.getByRole('button', { name: 'healer' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'generator' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('radio', { name: 'healer' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'generator' })).not.toBeChecked()
   })
 
   it('editing the form clears the picked-sample highlight', async () => {

@@ -24,6 +24,7 @@ import {
   COST_CATEGORY_STYLE,
   CostCategoryText,
 } from '@/components/CostCategoryPill'
+import { ToggleButton } from '@/components/ui'
 
 type CostCategory = NonNullable<ModelPricingRow['costCategory']>
 
@@ -72,13 +73,12 @@ export function CostBandToggles({ selected, counts, onChange }: CostBandTogglesP
         // "Free-cost models" reads oddly, so Free is just "free models".
         const models = band === 'free' ? 'free models' : `${COST_CATEGORY_LABEL[band].toLowerCase()}-cost models`
         return (
-          <button
+          <ToggleButton
             key={band}
-            type="button"
             disabled={empty}
-            aria-pressed={on}
+            pressed={on}
             title={empty ? `No ${models} match the other filters` : `Show only ${models}`}
-            onClick={() => toggle(band)}
+            onPressedChange={() => toggle(band)}
             className={[
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
               on
@@ -89,7 +89,7 @@ export function CostBandToggles({ selected, counts, onChange }: CostBandTogglesP
           >
             <CostCategoryText category={band} />
             <span className="font-normal tabular-nums opacity-75">{count}</span>
-          </button>
+          </ToggleButton>
         )
       })}
     </div>

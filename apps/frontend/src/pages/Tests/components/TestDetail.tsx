@@ -78,6 +78,8 @@ import {
   Textarea,
   Chip,
   Select,
+  ToggleButton,
+  buttonVariants,
 } from '@/components/ui'
 import { ResizablePanels } from '@/components/ResizablePanels'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -862,42 +864,39 @@ export function TestDetail({
                 Delete is a direct red icon, not a kebab — the whole
                 point is to surface it. History and Details keep their active
                 state via the button variant. */}
-            <Button
-              variant={historyOpen ? 'default' : 'ghost'}
-              size="icon-sm"
-              onClick={() => {
+            <ToggleButton
+              className={buttonVariants({ variant: historyOpen ? 'default' : 'ghost', size: 'icon-sm' })}
+              pressed={historyOpen}
+              onPressedChange={() => {
                 setHistoryOpen((open) => !open)
                 setFixesOpen(false)
                 if (historyOpen) setSelectedHistorySha(null)
               }}
               title="History"
               aria-label="History"
-              aria-pressed={historyOpen}
             >
               <History className="h-4 w-4" />
-            </Button>
+            </ToggleButton>
             {canShowFixes && (
-              <Button
-                variant={fixesOpen ? 'default' : 'ghost'}
-                size="icon-sm"
-                onClick={() => (fixesOpen ? setFixesOpen(false) : openFixes())}
+              <ToggleButton
+                className={buttonVariants({ variant: fixesOpen ? 'default' : 'ghost', size: 'icon-sm' })}
+                pressed={fixesOpen}
+                onPressedChange={() => (fixesOpen ? setFixesOpen(false) : openFixes())}
                 title="Fix history"
                 aria-label="Fix history"
-                aria-pressed={fixesOpen}
               >
                 <Wrench className="h-4 w-4" />
-              </Button>
+              </ToggleButton>
             )}
-            <Button
-              variant={detailsOpen ? 'default' : 'ghost'}
-              size="icon-sm"
-              onClick={() => setDetailsOpen((open) => !open)}
+            <ToggleButton
+              className={buttonVariants({ variant: detailsOpen ? 'default' : 'ghost', size: 'icon-sm' })}
+              pressed={detailsOpen}
+              onPressedChange={setDetailsOpen}
               title="Details"
               aria-label="Details"
-              aria-pressed={detailsOpen}
             >
               <PanelRight className="h-4 w-4" />
-            </Button>
+            </ToggleButton>
             <Button
               variant="ghost"
               size="icon-sm"

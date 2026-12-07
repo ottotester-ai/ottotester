@@ -38,7 +38,7 @@ import { ReviewBadge, NO_REVIEW } from './ReviewBadge'
 import type { TestReviewBadges } from '@/lib/api'
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
-import { Input, KebabMenu, Select } from '@/components/ui'
+import { Input, KebabMenu, Select, ToggleButton } from '@/components/ui'
 import { SearchInput } from '@/components/SearchInput'
 import { usePersistedState } from '@/hooks/usePersistedState'
 import { useQueryParamState } from '@/hooks/useQueryParamState'
@@ -490,10 +490,10 @@ export function TestsSidebar({
                     // only: nearly every test would count toward its pill.
                     const neededBy = c.stateId ? links.neededBy : []
                     return (
-                      <button
+                      <ToggleButton
                         key={c.id}
-                        onClick={() => onSelect({ kind: 'test', id: c.id })}
-                        aria-pressed={isActive}
+                        pressed={isActive}
+                        onPressedChange={() => onSelect({ kind: 'test', id: c.id })}
                         className={`w-full text-left px-3 py-2 rounded-md transition-colors ${
                           isActive ? selectedSidebarClasses : 'hover:bg-muted/50'
                         }`}
@@ -551,7 +551,7 @@ export function TestsSidebar({
                             </div>
                           </div>
                         </div>
-                      </button>
+                      </ToggleButton>
                     )
                   })}
                   {g.cases.length === 0 && headerIsSuiteSelector && !searchText && (
