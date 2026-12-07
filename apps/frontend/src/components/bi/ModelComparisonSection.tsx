@@ -40,8 +40,9 @@ import {
 } from '@/lib/api'
 import { useAnalyticsScopeKey } from './scope'
 import { ChartShell } from './ChartShell'
+import { SortableHeader } from './SortableHeader'
 import { getDimensionDefinition } from './qualityCharts/dimensionDefinitions'
-import { Button, Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
+import { Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 
 interface Props { filter: BiFilter }
 
@@ -392,14 +393,14 @@ function LeaderboardTable({
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="py-2 pr-4 font-medium">Model</th>
-              <Sortable label="Scores" active={sortKey === 'scoreCount'} direction={direction} onPress={() => toggleSort('scoreCount')} className="text-right" />
+              <SortableHeader label="Scores" active={sortKey === 'scoreCount'} direction={direction} onPress={() => toggleSort('scoreCount')} className="text-right" />
               <th className="py-2 px-2 font-medium text-right">{hasPass ? 'Proposals' : 'Runs'}</th>
-              <Sortable label={`Mean ${compositeLabel}`} active={sortKey === 'meanQuality'} direction={direction} onPress={() => toggleSort('meanQuality')} className="text-right" />
-              <Sortable label={hasPass ? 'Tokens / cand.' : 'Tokens / run'} active={sortKey === 'tokensPerRun'} direction={direction} onPress={() => toggleSort('tokensPerRun')} className="text-right" />
-              <Sortable label="Time / run" active={sortKey === 'durationMsPerRun'} direction={direction} onPress={() => toggleSort('durationMsPerRun')} className="text-right" />
-              <Sortable label="Iters / run" active={sortKey === 'itersPerRun'} direction={direction} onPress={() => toggleSort('itersPerRun')} className="text-right" />
-              <Sortable label={hasPass ? '¢ / cand.' : '¢ / test'} active={sortKey === 'costCentsPerTest'} direction={direction} onPress={() => toggleSort('costCentsPerTest')} className="text-right" />
-              <Sortable label={`${compositeLabel} / $`} active={sortKey === 'qualityPerDollar'} direction={direction} onPress={() => toggleSort('qualityPerDollar')} className="text-right" />
+              <SortableHeader label={`Mean ${compositeLabel}`} active={sortKey === 'meanQuality'} direction={direction} onPress={() => toggleSort('meanQuality')} className="text-right" />
+              <SortableHeader label={hasPass ? 'Tokens / cand.' : 'Tokens / run'} active={sortKey === 'tokensPerRun'} direction={direction} onPress={() => toggleSort('tokensPerRun')} className="text-right" />
+              <SortableHeader label="Time / run" active={sortKey === 'durationMsPerRun'} direction={direction} onPress={() => toggleSort('durationMsPerRun')} className="text-right" />
+              <SortableHeader label="Iters / run" active={sortKey === 'itersPerRun'} direction={direction} onPress={() => toggleSort('itersPerRun')} className="text-right" />
+              <SortableHeader label={hasPass ? '¢ / cand.' : '¢ / test'} active={sortKey === 'costCentsPerTest'} direction={direction} onPress={() => toggleSort('costCentsPerTest')} className="text-right" />
+              <SortableHeader label={`${compositeLabel} / $`} active={sortKey === 'qualityPerDollar'} direction={direction} onPress={() => toggleSort('qualityPerDollar')} className="text-right" />
             </tr>
           </thead>
           <tbody>
@@ -717,29 +718,6 @@ function buildTrendOption(
     },
     series: lines,
   }
-}
-
-function Sortable({ label, active, direction, onPress, className }: { label: string; active: boolean; direction: 'asc' | 'desc'; onPress: () => void; className?: string }) {
-  // `aria-sort` on the <th> follows the WAI-ARIA data-table pattern so
-  // screen readers announce sort state alongside the column label —
-  // the visible ▲/▼ glyphs are decorative for sighted users only.
-  const ariaSort: 'ascending' | 'descending' | 'none' = active
-    ? direction === 'asc'
-      ? 'ascending'
-      : 'descending'
-    : 'none'
-  return (
-    <th aria-sort={ariaSort} className={`py-2 px-2 font-medium ${className ?? ''}`}>
-      <Button
-        variant="bare"
-        type="button"
-        onPress={onPress}
-        className={`hover:text-foreground transition-colors ${active ? 'text-foreground' : ''}`}
-      >
-        {label}{active ? (direction === 'asc' ? ' ▲' : ' ▼') : ''}
-      </Button>
-    </th>
-  )
 }
 
 function SectionGrid({ children }: { children: React.ReactNode }) {

@@ -28,7 +28,7 @@ import {
   type RowData,
   type SortingState,
 } from '@tanstack/react-table'
-import { Button } from '@/components/ui'
+import { Button, SPLIT_PANEL_CLASS, useSplitDisclosure } from '@/components/ui'
 
 /** The table features every report uses: sorting, paging and row
  * expansion. The library only turns on what is listed here. The three sort
@@ -165,16 +165,17 @@ export function QualityReportTable<TRow extends RowData>({
                   <th
                     key={header.id}
                     aria-sort={canSort ? (sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none') : undefined}
-                    className="border-b border-input px-2.5 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+                    className={`border-b border-input text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground ${canSort ? 'p-0' : 'px-2.5 py-2'}`}
                   >
                     {canSort ? (
-                      // A real button, so the keyboard sorts too. Shift
-                      // still adds a column to the sort, as it did.
+                      // A real button filling the cell, padding and all, so
+                      // the whole header sorts and the keyboard does too.
+                      // Shift still adds a column to the sort, as it did.
                       <Button
                         variant="bare"
                         type="button"
                         onPress={(e) => header.column.getToggleSortingHandler()?.(e)}
-                        className="cursor-pointer select-none text-left uppercase hover:text-foreground"
+                        className="block w-full cursor-pointer select-none px-2.5 py-2 text-left uppercase hover:text-foreground"
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}
                         <span className="ml-1 text-primary">
@@ -281,6 +282,12 @@ function FragmentRow({
   cells: ReactNode
   expandedContent: ReactNode
 }) {
+  // The details are a second table row, which nothing can wrap together
+  // with the arrow, so the two are linked through useSplitDisclosure.
+  const details = useSplitDisclosure<HTMLTableRowElement>({
+    expanded,
+    onExpandedChange: (open) => { if (open !== expanded) onToggle() },
+  })
   if (!expandable) {
     return <tr className="border-b border-input hover:bg-muted/40">{cells}</tr>
   }
@@ -292,11 +299,10 @@ function FragmentRow({
       <tr onClick={onToggle} className="cursor-pointer border-b border-input hover:bg-muted/40">
         <td className="px-2 py-2 align-top text-xs text-muted-foreground">
           <Button
+            ref={details.triggerRef}
+            {...details.triggerProps}
             variant="bare"
-            type="button"
-            onPress={onToggle}
-            aria-expanded={expanded}
-            aria-label={expanded ? 'Hide details' : 'Show details'}
+            aria-label="Details"
             className="rounded-sm"
           >
             <span className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true">▶</span>
@@ -304,14 +310,23 @@ function FragmentRow({
         </td>
         {cells}
       </tr>
-      {expanded && (
-        <tr className="border-b border-input bg-muted/20">
-          <td />
-          <td colSpan={colSpan - 1} className="px-3 pb-4 pt-1">
-            {expandedContent}
-          </td>
-        </tr>
-      )}
+      {/* Always in the table, empty and hidden while closed; a table row
+          keeps its row role. */}
+      <tr
+        ref={details.panelRef}
+        {...details.panelProps}
+        role="row"
+        className={`border-b border-input bg-muted/20 ${SPLIT_PANEL_CLASS}`}
+      >
+        {expanded && (
+          <>
+            <td />
+            <td colSpan={colSpan - 1} className="px-3 pb-4 pt-1">
+              {expandedContent}
+            </td>
+          </>
+        )}
+      </tr>
     </>
   )
 }
