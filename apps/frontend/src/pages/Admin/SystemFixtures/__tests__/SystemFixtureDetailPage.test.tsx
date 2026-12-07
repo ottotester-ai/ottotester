@@ -14,6 +14,7 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 vi.mock('@/lib/api', () => ({
@@ -129,6 +130,30 @@ describe('SystemFixtureDetailPage', () => {
     renderAt('/admin/system-fixtures/noopSmoke')
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('noopSmoke'))
     expect(screen.queryByText('Lockout signals')).toBeNull()
+  })
+
+  it('copies the spec template with the shared copy icon, and says so', async () => {
+    getMock.mockResolvedValueOnce(SAMPLE)
+    renderAt('/admin/system-fixtures/loginGov')
+    const user = userEvent.setup()
+    // After userEvent's setup, which puts in its own clipboard.
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await user.click(await screen.findByRole('button', { name: 'Copy spec template' }))
+    expect(writeText).toHaveBeenCalledWith(SAMPLE.specTemplate)
+    expect(await screen.findByRole('status')).toHaveTextContent('Copied')
+  })
+
+  it('says "Copy failed" when the clipboard refuses', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    getMock.mockResolvedValueOnce(SAMPLE)
+    renderAt('/admin/system-fixtures/loginGov')
+    const user = userEvent.setup()
+    // After userEvent's setup, which puts in its own clipboard.
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'))
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await user.click(await screen.findByRole('button', { name: 'Copy spec template' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Copy failed')
   })
 
   it('surfaces a load error through role=alert', async () => {

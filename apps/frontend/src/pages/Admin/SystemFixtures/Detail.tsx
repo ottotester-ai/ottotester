@@ -31,7 +31,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
-  Button,
   Card,
   CardContent,
   CardHeader,
@@ -42,6 +41,7 @@ import {
   type AdminSystemFixtureDetail,
 } from '@/lib/api'
 import { MonacoCodePane } from '@/pages/Tests/components/MonacoCodePane'
+import { CopyIconButton } from '@/components/CopyIconButton'
 
 export function SystemFixtureDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -92,34 +92,15 @@ export function SystemFixtureDetailPage() {
     }
   }, [])
 
-  async function handleCopySpec(): Promise<void> {
-    if (!data) return
-    // Clear any in-flight reset timer FIRST so a rapid second click
-    // doesn't get its newer banner state stomped by the older timer.
-    if (copyTimerRef.current !== null) {
-      window.clearTimeout(copyTimerRef.current)
+  /** Shows "Copied" or "Copy failed" beside the copy button for two
+   * seconds. A newer result clears an older one's timer first. */
+  function flashCopyState(state: 'copied' | 'error'): void {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    setCopyState(state)
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyState('idle')
       copyTimerRef.current = null
-    }
-    try {
-      // Defensive guard: navigator.clipboard is absent in older test
-      // environments (jsdom doesn't define it). Surface the error
-      // through the UI instead of throwing into an unhandled promise.
-      if (typeof navigator === 'undefined' || !navigator.clipboard) {
-        throw new Error('Clipboard API unavailable in this environment.')
-      }
-      await navigator.clipboard.writeText(data.specTemplate)
-      setCopyState('copied')
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopyState('idle')
-        copyTimerRef.current = null
-      }, 2000)
-    } catch {
-      setCopyState('error')
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopyState('idle')
-        copyTimerRef.current = null
-      }, 3000)
-    }
+    }, 2000)
   }
 
   if (loading && !data) {
@@ -255,13 +236,14 @@ export function SystemFixtureDetailPage() {
                   ? 'Copy failed'
                   : ''}
             </span>
-            <Button
-              size="sm"
-              variant="outline"
-              onPress={() => void handleCopySpec()}
-            >
-              Copy
-            </Button>
+            {data && (
+              <CopyIconButton
+                value={data.specTemplate}
+                title="Copy spec template"
+                onCopied={() => flashCopyState('copied')}
+                onCopyFailed={() => flashCopyState('error')}
+              />
+            )}
           </div>
         </CardHeader>
         <CardContent className="space-y-2">

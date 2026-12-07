@@ -6,10 +6,10 @@
  * required fields), the empty state copy, and the load-error path.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 
 vi.mock('@/lib/api', () => ({
   systemFixturesAPI: { list: vi.fn() },
@@ -54,9 +54,14 @@ beforeEach(() => {
   listMock.mockReset()
 })
 
+/** Steps back one entry in the history, as the browser's Back does. */
+let goBack: () => void = () => {}
+
 /** Records each move to a new page, so a test can count them. */
 function LocationLog({ log }: { log: string[] }) {
   const location = useLocation()
+  const navigate = useNavigate()
+  goBack = () => navigate(-1)
   useEffect(() => {
     log.push(location.pathname)
   }, [location.key, location.pathname, log])
@@ -137,6 +142,11 @@ describe('SystemFixturesPage', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('link', { name: 'View Login.gov fixture (id loginGov)' }))
     expect(log).toEqual(['/admin/system-fixtures', '/admin/system-fixtures/loginGov'])
+    // React draws two quick moves as one, so the log can't tell one from
+    // two. One Back must land on the list: a second history entry from
+    // the row's own click would leave it on the fixture.
+    act(() => goBack())
+    expect(log.at(-1)).toBe('/admin/system-fixtures')
   })
 
   it('opens the fixture page from the keyboard: Tab reaches the link, Enter opens it', async () => {
@@ -150,6 +160,8 @@ describe('SystemFixturesPage', () => {
     expect(link).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(log).toEqual(['/admin/system-fixtures', '/admin/system-fixtures/loginGov'])
+    act(() => goBack())
+    expect(log.at(-1)).toBe('/admin/system-fixtures')
   })
 
   it('still opens the fixture page on a click elsewhere in the row', async () => {
