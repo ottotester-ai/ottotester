@@ -16,7 +16,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import type { ReactNode } from 'react'
 import { ConfirmProvider } from '@/hooks/useConfirm'
 import { ToastProvider } from '@/hooks/useToast'
-import { chooseOptionAsUser, selectedValue, selectedLabel, optionLabels } from '@/__tests__/chooseOption'
+import { chooseOptionAsUser, selectedValue, optionLabels } from '@/__tests__/chooseOption'
 
 const api = vi.hoisted(() => ({
   create: vi.fn(),
@@ -83,11 +83,12 @@ describe('ReplayTemplateDialog — Which tests', () => {
   it('says how many are chosen without being reopened', async () => {
     // "Specific tests…" reads the same for one test and for twenty, so the
     // closed control has to carry the count or the operator must reopen the
-    // picker to find out what their own settings do.
+    // picker to find out what their own settings do. Checked on the button,
+    // which is what the operator sees.
     renderDialog({ id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-1', 'tc-2'] })
     const select = screen.getByLabelText('Which tests')
     await waitFor(() =>
-      expect(selectedLabel(select)).toBe('2 tests chosen'),
+      expect(select).toHaveTextContent('2 tests chosen'),
     )
   })
 
@@ -95,7 +96,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
     renderDialog({ id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-1'] })
     const select = screen.getByLabelText('Which tests')
     await waitFor(() =>
-      expect(selectedLabel(select)).toBe('1 test chosen'),
+      expect(select).toHaveTextContent('1 test chosen'),
     )
   })
 
@@ -174,7 +175,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
       renderDialog(WITH_DELETED)
       expect(await screen.findByText('1 of 1 chosen')).toBeInTheDocument()
       const select = screen.getByLabelText('Which tests')
-      expect(selectedLabel(select)).toBe('1 test chosen')
+      expect(select).toHaveTextContent('1 test chosen')
     })
 
     it('is left out when the settings are saved', async () => {
@@ -193,7 +194,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
       await screen.findByText('0 of 2 chosen')
 
       const select = screen.getByLabelText('Which tests')
-      expect(selectedLabel(select)).toBe('Specific tests…')
+      expect(select).toHaveTextContent('Specific tests…')
       expect(screen.getByText(/Select at least one test, or choose All tests/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Update/i })).toBeDisabled()
     })
@@ -242,7 +243,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
       renderDialog(WITH_DELETED)
       await screen.findByText(/Couldn't load this variant's tests/i)
       const select = screen.getByLabelText('Which tests')
-      expect(selectedLabel(select)).toBe('2 tests chosen')
+      expect(select).toHaveTextContent('2 tests chosen')
 
       await userEvent.click(screen.getByRole('button', { name: /Update/i }))
       await waitFor(() => expect(api.update).toHaveBeenCalled())

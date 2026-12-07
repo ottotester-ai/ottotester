@@ -114,6 +114,17 @@ beforeEach(() => {
   ;(replayTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
 })
 
+describe('ReplayTemplateDialog — drop-downs are named by their labels', () => {
+  // A drop-down's button would otherwise be read out by its value alone
+  // ("On failure"), which doesn't say which setting it is.
+  it('names each capture and log drop-down by the label above it', () => {
+    freshDialog()
+    for (const name of ['Trace capture', 'Screenshot capture', 'Log verbosity']) {
+      expect(screen.getByRole("button", { name: new RegExp(name) })).toBeInTheDocument()
+    }
+  })
+})
+
 describe('ReplayTemplateDialog — Screenshot capture row', () => {
   it('renders a Screenshot capture row with the tri-state options', () => {
     freshDialog()

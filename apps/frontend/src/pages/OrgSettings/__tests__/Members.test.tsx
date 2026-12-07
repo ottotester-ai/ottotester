@@ -181,6 +181,11 @@ describe('OrgMembers — a failed remove or leave', () => {
     ] })
   })
 
+  it("names each row's role drop-down for its person", async () => {
+    renderMembers()
+    expect(await screen.findByRole('button', { name: /Role for sam@acme\.test/ })).toBeInTheDocument()
+  })
+
   // The page behind an open dialog is hidden from screen readers, so the
   // error has to show in the dialog, which stays open.
   it('shows why a remove failed in its dialog', async () => {
