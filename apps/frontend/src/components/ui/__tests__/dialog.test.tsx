@@ -146,3 +146,16 @@ describe('Dialog and the page behind it', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Save failed')
   })
 })
+
+describe('Dialog and a click outside it', () => {
+  // A stray click must not throw away what someone typed in a form dialog.
+  it('stays open when the page around it is clicked', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    render(<OpenDialog onOpenChange={onOpenChange} />)
+    const dialog = screen.getByRole('dialog', { name: 'Edit suite' })
+    const overlay = dialog.closest('.fixed.inset-0') as HTMLElement
+    await user.click(overlay)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})

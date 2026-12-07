@@ -5,7 +5,8 @@
  * close only the top one of several open dialogs on Escape.
  *
  * The screen holds `open` and hears `onOpenChange(false)` when the dialog
- * asks to close: Escape, a click outside it, or its close button.
+ * asks to close: Escape or its close button. A click outside does not
+ * close it, so a stray click can't throw away what someone typed.
  */
 import * as React from 'react'
 import {
@@ -62,9 +63,9 @@ function DialogTrigger({ children, asChild }: { children: React.ReactNode; asChi
   )
 }
 
-/** `closeDisabled` turns off the close button and the click-outside close
- * while the dialog is busy, such as during a save that must not be cut
- * short. Pair it with `closeOnEscape={false}` on `Dialog` for the key. */
+/** `closeDisabled` turns off the close button while the dialog is busy,
+ * such as during a save that must not be cut short. Pair it with
+ * `closeOnEscape={false}` on `Dialog` for the key. */
 function DialogContent({ children, className, closeDisabled = false }: { children: React.ReactNode; className?: string; closeDisabled?: boolean }) {
   const context = React.useContext(DialogContext)
   if (!context) throw new Error('DialogContent must be used within Dialog')
@@ -73,7 +74,7 @@ function DialogContent({ children, className, closeDisabled = false }: { childre
     <ModalOverlay
       isOpen={context.open}
       onOpenChange={context.onOpenChange}
-      isDismissable={!closeDisabled}
+      isDismissable={false}
       isKeyboardDismissDisabled={!context.closeOnEscape}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
     >
