@@ -3,7 +3,7 @@
  * panel's width, and the arrow keys, Home and End move it within its limits.
  */
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ResizablePanels } from '../ResizablePanels'
 
@@ -46,5 +46,35 @@ describe('ResizablePanels', () => {
     expect(bar()).toHaveAttribute('aria-valuenow', '500')
     await user.keyboard('{ArrowRight}')
     expect(bar()).toHaveAttribute('aria-valuenow', '500')
+  })
+
+  // React Aria's useMove listens on the bar for the press and on the window
+  // for the moves, as a drag past the bar's edge needs, and reads pageX,
+  // which jsdom doesn't fill from the event's options.
+  const pointer = (target: Element | Window, type: string, pointerType: string, x: number) => {
+    const event = new PointerEvent(type, { bubbles: true, pointerId: pointerType === 'touch' ? 2 : 1, pointerType, button: 0, clientX: x, clientY: 10 })
+    Object.defineProperty(event, 'pageX', { value: x })
+    Object.defineProperty(event, 'pageY', { value: 10 })
+    fireEvent(target, event)
+  }
+  const drag = (pointerType: string, from: number, to: number) => {
+    pointer(bar(), 'pointerdown', pointerType, from)
+    pointer(window, 'pointermove', pointerType, to)
+    pointer(window, 'pointerup', pointerType, to)
+  }
+
+  it('follows a mouse drag, within its limits', () => {
+    panels()
+    drag('mouse', 100, 160)
+    expect(bar()).toHaveAttribute('aria-valuenow', '340')
+    expect(leftPanel()).toHaveStyle({ width: '340px' })
+    drag('mouse', 100, 900)
+    expect(bar()).toHaveAttribute('aria-valuenow', '500')
+  })
+
+  it('follows a touch drag', () => {
+    panels()
+    drag('touch', 100, 60)
+    expect(bar()).toHaveAttribute('aria-valuenow', '240')
   })
 })
