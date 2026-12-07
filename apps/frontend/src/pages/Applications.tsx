@@ -802,7 +802,7 @@ export default function Applications() {
                 from the repositories the workspace's GitHub connection sees. */}
             {editingApp && (
               <div className="border-t pt-4 space-y-2">
-                <Label className="text-sm font-medium" id="failed-test-repo-label">When a test fails, open a GitHub issue in</Label>
+                <Label className="text-sm font-medium" id="failed-test-repo-label" htmlFor="failed-test-repo">When a test fails, open a GitHub issue in</Label>
                 {ftState === 'loading' && (
                   <p className="text-xs text-muted-foreground"><Loader2 className="inline h-3 w-3 animate-spin mr-1" />Loading repositories…</p>
                 )}

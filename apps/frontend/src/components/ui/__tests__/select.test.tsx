@@ -32,6 +32,13 @@ describe('Select', () => {
     expect(button()).toHaveTextContent('Admin')
   })
 
+  it('focuses the drop-down when its label is clicked', async () => {
+    const user = userEvent.setup()
+    render(<Held />)
+    await user.click(screen.getByText('Role'))
+    expect(button()).toHaveFocus()
+  })
+
   it('names each copy apart when a screen shows two', () => {
     render(
       <>
