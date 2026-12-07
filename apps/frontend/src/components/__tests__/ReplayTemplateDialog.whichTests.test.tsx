@@ -16,6 +16,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import type { ReactNode } from 'react'
 import { ConfirmProvider } from '@/hooks/useConfirm'
 import { ToastProvider } from '@/hooks/useToast'
+import { chooseOptionAsUser, selectedValue, optionLabels } from '@/__tests__/chooseOption'
 
 const api = vi.hoisted(() => ({
   create: vi.fn(),
@@ -73,8 +74,8 @@ beforeEach(() => {
 describe('ReplayTemplateDialog — Which tests', () => {
   it('offers all tests, each suite, and specific tests, in one control', async () => {
     renderDialog()
-    const select = screen.getByLabelText('Which tests') as HTMLSelectElement
-    expect([...select.options].map(o => o.textContent)).toEqual([
+    const select = screen.getByLabelText('Which tests')
+    expect(optionLabels(select)).toEqual([
       'All tests', 'Checkout Suite', 'Smoke Suite', 'Specific tests…',
     ])
   })
@@ -82,19 +83,20 @@ describe('ReplayTemplateDialog — Which tests', () => {
   it('says how many are chosen without being reopened', async () => {
     // "Specific tests…" reads the same for one test and for twenty, so the
     // closed control has to carry the count or the operator must reopen the
-    // picker to find out what their own settings do.
+    // picker to find out what their own settings do. Checked on the button,
+    // which is what the operator sees.
     renderDialog({ id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-1', 'tc-2'] })
-    const select = screen.getByLabelText('Which tests') as HTMLSelectElement
+    const select = screen.getByLabelText('Which tests')
     await waitFor(() =>
-      expect(select.options[select.selectedIndex].textContent).toBe('2 tests chosen'),
+      expect(select).toHaveTextContent('2 tests chosen'),
     )
   })
 
   it('counts one test in the singular', async () => {
     renderDialog({ id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-1'] })
-    const select = screen.getByLabelText('Which tests') as HTMLSelectElement
+    const select = screen.getByLabelText('Which tests')
     await waitFor(() =>
-      expect(select.options[select.selectedIndex].textContent).toBe('1 test chosen'),
+      expect(select).toHaveTextContent('1 test chosen'),
     )
   })
 
@@ -104,7 +106,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
     // all tests, so the screen would say Specific tests while the whole
     // suite ran.
     renderDialog({ id: 'tpl-1', name: 'Nightly' })
-    await userEvent.selectOptions(screen.getByLabelText('Which tests'), '__pick__')
+    await chooseOptionAsUser(userEvent, screen.getByLabelText('Which tests'), '__pick__')
     await screen.findByText('Checkout with a saved card')
 
     expect(screen.getByRole('button', { name: /Update/i })).toBeDisabled()
@@ -119,7 +121,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
     // claim about their app and would be a lie when the read just failed.
     api.getTestCases.mockRejectedValue(new Error('offline'))
     renderDialog()
-    await userEvent.selectOptions(screen.getByLabelText('Which tests'), '__pick__')
+    await chooseOptionAsUser(userEvent, screen.getByLabelText('Which tests'), '__pick__')
     expect(await screen.findByText(/Couldn't load this variant's tests/i)).toBeInTheDocument()
     expect(screen.queryByText(/no tests yet/i)).toBeNull()
   })
@@ -129,14 +131,14 @@ describe('ReplayTemplateDialog — Which tests', () => {
     // Most runs are "all tests". They should not pay for a list nobody opens.
     expect(api.getTestCases).not.toHaveBeenCalled()
 
-    await userEvent.selectOptions(screen.getByLabelText('Which tests'), '__pick__')
+    await chooseOptionAsUser(userEvent, screen.getByLabelText('Which tests'), '__pick__')
     await waitFor(() => expect(api.getTestCases).toHaveBeenCalledWith('app-1', 'v-1'))
   })
 
   it('saves a suite with no picks left behind', async () => {
     renderDialog({ id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-1'] })
     // Opens on the picks it had saved, then the operator switches to a suite.
-    await userEvent.selectOptions(screen.getByLabelText('Which tests'), 'suite-checkout')
+    await chooseOptionAsUser(userEvent, screen.getByLabelText('Which tests'), 'suite-checkout')
     await userEvent.click(screen.getByRole('button', { name: /Update/i }))
 
     await waitFor(() => expect(api.update).toHaveBeenCalled())
@@ -147,7 +149,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
 
   it('saves picks with no suite left behind', async () => {
     renderDialog({ id: 'tpl-1', name: 'Nightly', suiteId: 'suite-checkout' })
-    await userEvent.selectOptions(screen.getByLabelText('Which tests'), '__pick__')
+    await chooseOptionAsUser(userEvent, screen.getByLabelText('Which tests'), '__pick__')
     await screen.findByText('Checkout with a saved card')
     await userEvent.click(screen.getByRole('checkbox', { name: /Checkout with a saved card/i }))
     await userEvent.click(screen.getByRole('button', { name: /Update/i }))
@@ -159,7 +161,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
 
   it('opens on the picks a saved template already has', async () => {
     renderDialog({ id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-2'] })
-    expect((screen.getByLabelText('Which tests') as HTMLSelectElement).value).toBe('__pick__')
+    expect(selectedValue((screen.getByLabelText('Which tests')))).toBe('__pick__')
     await waitFor(() => expect(api.getTestCases).toHaveBeenCalled())
     expect(await screen.findByRole('checkbox', { name: /Sign in with SSO/i })).toBeChecked()
   })
@@ -172,8 +174,8 @@ describe('ReplayTemplateDialog — Which tests', () => {
       api.getTestCases.mockResolvedValue([{ id: 'tc-1', name: 'Checkout with a saved card' }])
       renderDialog(WITH_DELETED)
       expect(await screen.findByText('1 of 1 chosen')).toBeInTheDocument()
-      const select = screen.getByLabelText('Which tests') as HTMLSelectElement
-      expect(select.options[select.selectedIndex].textContent).toBe('1 test chosen')
+      const select = screen.getByLabelText('Which tests')
+      expect(select).toHaveTextContent('1 test chosen')
     })
 
     it('is left out when the settings are saved', async () => {
@@ -191,8 +193,8 @@ describe('ReplayTemplateDialog — Which tests', () => {
       renderDialog({ id: 'tpl-1', name: 'Nightly', testCaseIds: ['tc-gone'] })
       await screen.findByText('0 of 2 chosen')
 
-      const select = screen.getByLabelText('Which tests') as HTMLSelectElement
-      expect(select.options[select.selectedIndex].textContent).toBe('Specific tests…')
+      const select = screen.getByLabelText('Which tests')
+      expect(select).toHaveTextContent('Specific tests…')
       expect(screen.getByText(/Select at least one test, or choose All tests/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Update/i })).toBeDisabled()
     })
@@ -216,7 +218,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
       await userEvent.click(screen.getByRole('checkbox', { name: /Checkout with a saved card/i }))
       await userEvent.click(screen.getByRole('checkbox', { name: /Checkout with a saved card/i }))
       expect(screen.queryByRole('checkbox', { name: 'Save settings' })).toBeNull()
-      await userEvent.selectOptions(screen.getByLabelText('Which tests'), 'suite-smoke')
+      await chooseOptionAsUser(userEvent, screen.getByLabelText('Which tests'), 'suite-smoke')
       expect(screen.getByRole('checkbox', { name: 'Save settings' })).toBeInTheDocument()
     })
 
@@ -240,8 +242,8 @@ describe('ReplayTemplateDialog — Which tests', () => {
       api.getTestCases.mockRejectedValue(new Error('offline'))
       renderDialog(WITH_DELETED)
       await screen.findByText(/Couldn't load this variant's tests/i)
-      const select = screen.getByLabelText('Which tests') as HTMLSelectElement
-      expect(select.options[select.selectedIndex].textContent).toBe('2 tests chosen')
+      const select = screen.getByLabelText('Which tests')
+      expect(select).toHaveTextContent('2 tests chosen')
 
       await userEvent.click(screen.getByRole('button', { name: /Update/i }))
       await waitFor(() => expect(api.update).toHaveBeenCalled())
@@ -252,7 +254,7 @@ describe('ReplayTemplateDialog — Which tests', () => {
   it('says so when the variant has no tests to pick', async () => {
     api.getTestCases.mockResolvedValue([])
     renderDialog()
-    await userEvent.selectOptions(screen.getByLabelText('Which tests'), '__pick__')
+    await chooseOptionAsUser(userEvent, screen.getByLabelText('Which tests'), '__pick__')
     // An empty box would read as a broken picker rather than an empty variant.
     expect(await screen.findByText(/no tests yet/i)).toBeInTheDocument()
   })

@@ -249,7 +249,7 @@ export function ScheduledJobConfigureDialog({ jobId, open, onClose, onSaved }: P
                 <Select
                   id="sjcd-status"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value as ScheduledJobStatus)}
+                  onChange={(v) => setStatus(v as ScheduledJobStatus)}
                   options={[
                     { value: 'active', label: 'Active — runs on the configured schedule' },
                     { value: 'paused', label: 'Paused — hold cadence, ready to resume' },
@@ -267,7 +267,7 @@ export function ScheduledJobConfigureDialog({ jobId, open, onClose, onSaved }: P
                 <Select
                   id="sjcd-alert"
                   value={notifyOnFailure ? 'notify' : 'silent'}
-                  onChange={(e) => setNotifyOnFailure(e.target.value === 'notify')}
+                  onChange={(v) => setNotifyOnFailure(v === 'notify')}
                   options={[
                     { value: 'silent', label: describeFailureAlert('silent') },
                     { value: 'notify', label: describeFailureAlert('email') },
@@ -344,8 +344,7 @@ function ScheduleFields({
         <Select
           id="sjcd-cron-preset"
           value={usingCustomCron ? '__custom__' : cron}
-          onChange={(e) => {
-            const v = e.target.value
+          onChange={(v) => {
             if (v === '__custom__') {
               onUsingCustomChange(true)
             } else {

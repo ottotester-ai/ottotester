@@ -16,10 +16,11 @@
  *     inviter field).
  *   - Initial GET failure surfaces an error.
  */
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
+import { chooseOption } from '@/__tests__/chooseOption'
 
 const apiState = vi.hoisted(() => ({
   list: vi.fn(),
@@ -127,7 +128,7 @@ describe('InvitationsPage — filters', () => {
     renderPage()
     await screen.findByText('inv-1@invitee.example')
     apiState.list.mockClear()
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'expired' } })
+    await chooseOption(screen.getByLabelText('Status'), 'expired')
     await waitFor(() =>
       expect(apiState.list).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'expired' }),

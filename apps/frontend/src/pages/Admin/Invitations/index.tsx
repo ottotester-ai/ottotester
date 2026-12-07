@@ -228,8 +228,8 @@ export function InvitationsPage() {
               <Select
                 id="filter-status"
                 value={status ?? ''}
-                onChange={(e) =>
-                  updateParams({ status: e.target.value || undefined })
+                onChange={(v) =>
+                  updateParams({ status: v || undefined })
                 }
                 options={statusOptions}
               />
@@ -239,8 +239,8 @@ export function InvitationsPage() {
               <Select
                 id="filter-org"
                 value={orgId}
-                onChange={(e) =>
-                  updateParams({ orgId: e.target.value || undefined })
+                onChange={(v) =>
+                  updateParams({ orgId: v || undefined })
                 }
                 options={orgOptions}
               />

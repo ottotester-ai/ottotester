@@ -214,8 +214,9 @@ export function HintEfficacyReport({ filter }: { filter: BiFilter }) {
           <div className="flex flex-col gap-1">
             <label className="text-xs text-muted-foreground">Rating</label>
             <Select
+              aria-label="Rating"
               value={bucket}
-              onChange={e => setBucket(e.target.value)}
+              onChange={v => setBucket(v)}
               options={[
                 { value: '', label: 'All hints' },
                 { value: 'effective', label: 'Effective' },

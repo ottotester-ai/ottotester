@@ -8,6 +8,7 @@ import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { chooseOptionAsUser, selectedValue, optionLabels } from '@/__tests__/chooseOption'
 
 const h = vi.hoisted(() => ({
   apps: [] as unknown[],
@@ -95,7 +96,7 @@ describe('Edit Application — when a test fails, open a GitHub issue in', () =>
   it("lists the connection's repositories, with None first, and no token field", async () => {
     await openEdit()
     const picker = await screen.findByLabelText('When a test fails, open a GitHub issue in')
-    expect([...(picker as HTMLSelectElement).options].map((o) => o.text)).toEqual(['None', 'acme/shop-web', 'acme/shop-api'])
+    expect(optionLabels(picker)).toEqual(['None', 'acme/shop-web', 'acme/shop-api'])
     expect(h.getIssueSourceProjects).toHaveBeenCalledWith('app-1', 'gh-1')
     expect(screen.queryByPlaceholderText('ghp_...')).toBeNull()
     expect(screen.queryByText('Personal Access Token')).toBeNull()
@@ -105,20 +106,20 @@ describe('Edit Application — when a test fails, open a GitHub issue in', () =>
     h.apps = [{ ...APP, issueSource: { connectionId: 'gh-1', projectKeys: ['22'] } }]
     await openEdit()
     const picker = await screen.findByLabelText('When a test fails, open a GitHub issue in')
-    expect((picker as HTMLSelectElement).value).toBe('22')
+    expect(selectedValue((picker))).toBe('22')
   })
 
   it('keeps an existing pick over the read repository', async () => {
     h.apps = [{ ...APP, failedTestRepositoryId: '11', issueSource: { connectionId: 'gh-1', projectKeys: ['22'] } }]
     await openEdit()
     const picker = await screen.findByLabelText('When a test fails, open a GitHub issue in')
-    expect((picker as HTMLSelectElement).value).toBe('11')
+    expect(selectedValue((picker))).toBe('11')
   })
 
   it('saves the pick as the repository id, and None as no pick', async () => {
     const user = await openEdit()
     const picker = await screen.findByLabelText('When a test fails, open a GitHub issue in')
-    await user.selectOptions(picker, '22')
+    await chooseOptionAsUser(user, picker, '22')
     await user.click(screen.getByRole('button', { name: /^Save$/ }))
     expect(h.update).toHaveBeenCalledWith('app-1', expect.objectContaining({ failedTestRepositoryId: '22' }))
     expect(h.update.mock.calls[0][1]).not.toHaveProperty('issueTracking')
@@ -135,7 +136,7 @@ describe('Edit Application — when a test fails, open a GitHub issue in', () =>
     h.apps = [{ ...APP, failedTestRepositoryId: null, issueSource: { connectionId: 'gh-1', projectKeys: ['22'] } }]
     await openEdit()
     const picker = await screen.findByLabelText('When a test fails, open a GitHub issue in')
-    expect((picker as HTMLSelectElement).value).toBe('')
+    expect(selectedValue((picker))).toBe('')
   })
 
   it("ignores a late reply for another app's dialog", async () => {
@@ -153,8 +154,8 @@ describe('Edit Application — when a test fails, open a GitHub issue in', () =>
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     await user.click(editB)
     const picker = await screen.findByLabelText('When a test fails, open a GitHub issue in')
-    expect((picker as HTMLSelectElement).value).toBe('22')
+    expect(selectedValue((picker))).toBe('22')
     await act(async () => { finishA(REPOS) })
-    expect((screen.getByLabelText('When a test fails, open a GitHub issue in') as HTMLSelectElement).value).toBe('22')
+    expect(selectedValue((screen.getByLabelText('When a test fails, open a GitHub issue in')))).toBe('22')
   })
 })

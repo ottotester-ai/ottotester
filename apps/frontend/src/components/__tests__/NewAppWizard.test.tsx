@@ -11,6 +11,7 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { selectButtons, selectedValue } from '@/__tests__/chooseOption'
 
 const mockAppCreate = vi.fn()
 const mockVariantCreate = vi.fn()
@@ -81,7 +82,7 @@ describe('NewAppWizard — steps', () => {
     expect(screen.getByRole('list', { name: 'Step 2 of 2' })).toBeTruthy()
     expect(screen.getByPlaceholderText('Production')).toBeTruthy()
     expect(screen.getByPlaceholderText('https://app.example.com')).toBeTruthy()
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('development')
+    expect(selectedValue(selectButtons()[0]!)).toBe('development')
     expect(screen.getByRole('button', { name: /Browser overrides/ })).toBeTruthy()
     expect(mockAppCreate).not.toHaveBeenCalled()
   })

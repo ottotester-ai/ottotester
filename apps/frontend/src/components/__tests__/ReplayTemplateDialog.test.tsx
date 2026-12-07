@@ -23,6 +23,7 @@ import { ConfirmProvider } from '@/hooks/useConfirm'
 import { ToastProvider } from '@/hooks/useToast'
 
 import { DEFAULT_PLAYWRIGHT_TIMEOUT_MS } from '@ottotester/shared-types'
+import { chooseOptionAsUser, selectedValue, optionValues, optionLabels } from '@/__tests__/chooseOption'
 /** Confirm + toast providers, mirroring the app root. */
 function Providers({ children }: { children: ReactNode }) {
   return (
@@ -89,13 +90,14 @@ function existingDialog(overrides: Record<string, unknown> = {}, extra: Record<s
 
 /** Find the Select control bound to a Label whose text matches `labelText`.
  * The dialog renders Labels above their Select controls without explicit
- * htmlFor wiring, so we resolve by traversal: label → parent → input/select. */
-function selectFor(labelText: string): HTMLSelectElement {
+ * htmlFor wiring, so we resolve by traversal: label → parent → drop-down. */
+function selectFor(labelText: string): HTMLElement {
   const label = screen.getByText(labelText)
   const container = label.closest('div')
-  const select = container?.querySelector('select')
-  if (!select) throw new Error(`No <select> found near label "${labelText}"`)
-  return select as HTMLSelectElement
+  // The drop-down's button; the browser's own <select> for any not moved yet.
+  const select = container?.querySelector<HTMLElement>('button[aria-haspopup="listbox"]') ?? container?.querySelector('select')
+  if (!select) throw new Error(`No drop-down found near label "${labelText}"`)
+  return select
 }
 
 /** The number input rendered beneath a label (same traversal as
@@ -112,28 +114,39 @@ beforeEach(() => {
   ;(replayTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
 })
 
+describe('ReplayTemplateDialog — drop-downs are named by their labels', () => {
+  // A drop-down's button would otherwise be read out by its value alone
+  // ("On failure"), which doesn't say which setting it is.
+  it('names each capture and log drop-down by the label above it', () => {
+    freshDialog()
+    for (const name of ['Trace capture', 'Screenshot capture', 'Log verbosity']) {
+      expect(screen.getByRole("button", { name: new RegExp(name) })).toBeInTheDocument()
+    }
+  })
+})
+
 describe('ReplayTemplateDialog — Screenshot capture row', () => {
   it('renders a Screenshot capture row with the tri-state options', () => {
     freshDialog()
     expect(screen.getByText('Screenshot capture')).toBeInTheDocument()
     const select = selectFor('Screenshot capture')
-    const values = Array.from(select.options).map(o => o.value)
+    const values = optionValues(select)
     expect(values).toEqual(['off', 'on-failure', 'always'])
   })
 
   it("defaults to 'on-failure' on a fresh template (mirrors the schema default)", () => {
     freshDialog()
-    expect(selectFor('Screenshot capture').value).toBe('on-failure')
+    expect(selectedValue(selectFor('Screenshot capture'))).toBe('on-failure')
   })
 
   it("reflects the saved captureScreenshot value when editing 'always'", () => {
     existingDialog({ captureScreenshot: 'always' })
-    expect(selectFor('Screenshot capture').value).toBe('always')
+    expect(selectedValue(selectFor('Screenshot capture'))).toBe('always')
   })
 
   it("reflects the saved captureScreenshot value when editing 'off'", () => {
     existingDialog({ captureScreenshot: 'off' })
-    expect(selectFor('Screenshot capture').value).toBe('off')
+    expect(selectedValue(selectFor('Screenshot capture'))).toBe('off')
   })
 
   it("falls back to 'on-failure' when the existing template doc has the field undefined (legacy doc)", () => {
@@ -143,7 +156,7 @@ describe('ReplayTemplateDialog — Screenshot capture row', () => {
     // coalesce). Without this, opening a legacy template would surface
     // the Select with a blank value.
     existingDialog({ captureScreenshot: undefined })
-    expect(selectFor('Screenshot capture').value).toBe('on-failure')
+    expect(selectedValue(selectFor('Screenshot capture'))).toBe('on-failure')
   })
 
   it("coerces an unrecognized persisted value to 'on-failure' (defensive — route doesn't run schema validators on update)", () => {
@@ -152,14 +165,14 @@ describe('ReplayTemplateDialog — Screenshot capture row', () => {
     // outside the tri-state enum. The dialog must coerce rather than
     // render a Select with a value that matches no <option>.
     existingDialog({ captureScreenshot: 'garbage-value' as any })
-    expect(selectFor('Screenshot capture').value).toBe('on-failure')
+    expect(selectedValue(selectFor('Screenshot capture'))).toBe('on-failure')
   })
 
   it("coerces an unrecognized captureTrace value the same way", () => {
     // Same coercion applies to captureTrace — both knobs are
     // tri-state and route through the same `captureTriState` guard.
     existingDialog({ captureTrace: 'garbage-value' as any })
-    expect(selectFor('Trace capture').value).toBe('on-failure')
+    expect(selectedValue(selectFor('Trace capture'))).toBe('on-failure')
   })
 })
 
@@ -167,7 +180,7 @@ describe('ReplayTemplateDialog — captureScreenshot save round-trip', () => {
   it('persists the chosen captureScreenshot via update() with the right body', async () => {
     const user = userEvent.setup()
     existingDialog({ captureScreenshot: 'on-failure' })
-    await user.selectOptions(selectFor('Screenshot capture'), 'always')
+    await chooseOptionAsUser(user, selectFor('Screenshot capture'), 'always')
     await user.click(screen.getByRole('button', { name: 'Update' }))
     expect(replayTemplatesAPI.update).toHaveBeenCalledWith(
       't-1',
@@ -179,7 +192,7 @@ describe('ReplayTemplateDialog — captureScreenshot save round-trip', () => {
     const user = userEvent.setup()
     freshDialog()
     await user.type(screen.getByPlaceholderText('Nightly Smoke'), 'My Template')
-    await user.selectOptions(selectFor('Screenshot capture'), 'off')
+    await chooseOptionAsUser(user, selectFor('Screenshot capture'), 'off')
     await user.click(screen.getByRole('button', { name: 'Create' }))
     expect(replayTemplatesAPI.create).toHaveBeenCalledWith(
       expect.objectContaining({ captureScreenshot: 'off' }),
@@ -224,13 +237,13 @@ describe('ReplayTemplateDialog — captureTrace row remains unchanged (regressio
     freshDialog()
     expect(screen.getByText('Trace capture')).toBeInTheDocument()
     const select = selectFor('Trace capture')
-    const values = Array.from(select.options).map(o => o.value)
+    const values = optionValues(select)
     expect(values).toEqual(['off', 'on-failure', 'always'])
   })
 
   it("defaults Trace capture to 'on-failure' on a fresh template", () => {
     freshDialog()
-    expect(selectFor('Trace capture').value).toBe('on-failure')
+    expect(selectedValue(selectFor('Trace capture'))).toBe('on-failure')
   })
 })
 
@@ -507,13 +520,13 @@ describe('ReplayTemplateDialog — polish (headed-mode removal + browser caption
 })
 
 describe('ReplayTemplateDialog — Test data', () => {
-  const testData = () => screen.getByLabelText('Test data') as HTMLSelectElement
+  const testData = () => screen.getByLabelText('Test data')
   const saveBox = () => screen.queryByRole('checkbox', { name: 'Save settings' })
 
   it('opens a template saved as single-row on One row, the only other choice being All rows', () => {
     existingDialog({ testDataMode: 'single-row' })
-    expect([...testData().options].map(o => o.textContent)).toEqual(['One row', 'All rows'])
-    expect(testData().value).toBe('off')
+    expect(optionLabels(testData())).toEqual(['One row', 'All rows'])
+    expect(selectedValue(testData())).toBe('off')
   })
 
   it('offers no Save settings box for a saved single-row until the choice is changed', async () => {
@@ -522,10 +535,10 @@ describe('ReplayTemplateDialog — Test data', () => {
     existingDialog({ testDataMode: 'single-row' }, { launch: vi.fn() })
     expect(saveBox()).toBeNull()
 
-    await userEvent.selectOptions(testData(), 'all-rows')
+    await chooseOptionAsUser(userEvent, testData(), 'all-rows')
     expect(saveBox()).toBeInTheDocument()
 
-    await userEvent.selectOptions(testData(), 'off')
+    await chooseOptionAsUser(userEvent, testData(), 'off')
     expect(saveBox()).toBeNull()
   })
 
@@ -543,25 +556,25 @@ describe('ReplayTemplateDialog — Test data', () => {
 describe('ReplayTemplateDialog — Video capture', () => {
   it('offers the three choices beside the other capture settings, On failure by default', () => {
     freshDialog()
-    const select = (screen.getByLabelText('Video capture') as HTMLSelectElement)
-    expect(Array.from(select.options).map(o => o.textContent)).toEqual(['Off', 'On failure', 'Always'])
-    expect(select.value).toBe('on-failure')
+    const select = (screen.getByLabelText('Video capture'))
+    expect(optionLabels(select)).toEqual(['Off', 'On failure', 'Always'])
+    expect(selectedValue(select)).toBe('on-failure')
   })
 
   it('opens a template saved before the setting on On failure', () => {
     existingDialog({ captureVideo: undefined })
-    expect((screen.getByLabelText('Video capture') as HTMLSelectElement).value).toBe('on-failure')
+    expect(selectedValue((screen.getByLabelText('Video capture')))).toBe('on-failure')
   })
 
   it('shows the saved choice', () => {
     existingDialog({ captureVideo: 'always' })
-    expect((screen.getByLabelText('Video capture') as HTMLSelectElement).value).toBe('always')
+    expect(selectedValue((screen.getByLabelText('Video capture')))).toBe('always')
   })
 
   it('saves the choice', async () => {
     const user = userEvent.setup()
     existingDialog()
-    await user.selectOptions((screen.getByLabelText('Video capture') as HTMLSelectElement), 'always')
+    await chooseOptionAsUser(user, (screen.getByLabelText('Video capture')), 'always')
     await user.click(screen.getByRole('button', { name: 'Update' }))
     expect(replayTemplatesAPI.update).toHaveBeenCalledWith('t-1', expect.objectContaining({ captureVideo: 'always' }))
   })
@@ -570,7 +583,7 @@ describe('ReplayTemplateDialog — Video capture', () => {
     const user = userEvent.setup()
     const launch = vi.fn()
     existingDialog({}, { launch })
-    await user.selectOptions((screen.getByLabelText('Video capture') as HTMLSelectElement), 'off')
+    await chooseOptionAsUser(user, (screen.getByLabelText('Video capture')), 'off')
     await user.click(screen.getByRole('button', { name: 'Run' }))
     expect(launch).toHaveBeenCalledWith(expect.objectContaining({ captureVideo: 'off' }))
     expect(replayTemplatesAPI.update).not.toHaveBeenCalled()

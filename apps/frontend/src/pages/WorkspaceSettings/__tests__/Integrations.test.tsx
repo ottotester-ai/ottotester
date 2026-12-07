@@ -24,6 +24,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { optionValues } from '@/__tests__/chooseOption'
 
 const ciIntegrationsAPIMock = {
   list: vi.fn(),
@@ -240,7 +241,7 @@ describe('WorkspaceIntegrations — card rendering combinations', () => {
     renderAt('/')
     ;(await screen.findByRole('button', { name: /add another ci provider/i })).click()
     const select = await screen.findByLabelText('Provider')
-    const values = [...(select as HTMLSelectElement).options].map((o) => o.value)
+    const values = optionValues(select)
     expect(values).not.toContain('github')
     expect(values).toContain('webhook')
   })

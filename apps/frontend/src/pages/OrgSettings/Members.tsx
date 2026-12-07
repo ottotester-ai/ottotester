@@ -215,13 +215,14 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
                 <TableCell>
                   {canChangeRole && !isMe ? (
                     <Select
+                      aria-label={`Role for ${m.user.name || m.user.email}`}
                       value={m.role}
                       // Open the confirm dialog instead of saving
                       // immediately. Bail when the new value matches
                       // the current role (no-op selection) so the
                       // dialog doesn't fire on a stray click.
-                      onChange={e => {
-                        const newRole = e.target.value as OrgRole
+                      onChange={v => {
+                        const newRole = v as OrgRole
                         if (newRole === m.role) return
                         setConfirmRoleChange({ member: m, newRole })
                       }}
@@ -517,7 +518,7 @@ function InviteMemberForm({
           <Select
             id="invite-role"
             value={role}
-            onChange={(e) => setRole(e.target.value as OrgRole)}
+            onChange={(v) => setRole(v as OrgRole)}
             disabled={submitting}
             options={INVITABLE_ROLES.map(r => ({ value: r, label: r }))}
           />

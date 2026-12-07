@@ -10,6 +10,7 @@
 import type { ReactNode } from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { chooseOption, optionValues } from '@/__tests__/chooseOption'
 
 const mockUseIdentity = vi.fn()
 vi.mock('@/hooks/useIdentity', () => ({
@@ -164,8 +165,8 @@ describe('OrgDanger — a failed transfer', () => {
     orgsAPIMock.changeMemberRole.mockRejectedValue(new Error('Sam must accept first'))
     render(<OrgDanger org={ORG} onDeleted={vi.fn()} />)
     const select = await screen.findByLabelText('New owner')
-    await waitFor(() => expect(select).toHaveTextContent('sam@acme.test'))
-    fireEvent.change(select, { target: { value: 'm-sam' } })
+    await waitFor(() => expect(optionValues(select)).toContain('m-sam'))
+    await chooseOption(select, 'm-sam')
     fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership' }))
     const dialog = screen.getByRole('dialog', { name: 'Transfer organization ownership' })
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Acme QA' } })

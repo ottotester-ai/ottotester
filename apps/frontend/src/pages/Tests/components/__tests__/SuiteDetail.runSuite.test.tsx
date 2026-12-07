@@ -22,6 +22,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import type { ComponentProps } from 'react'
+import { selectedValue } from '@/__tests__/chooseOption'
 
 const navigate = vi.hoisted(() => vi.fn())
 vi.mock('react-router-dom', async () => ({
@@ -145,7 +146,7 @@ describe('what pressing it does', () => {
     await userEvent.click(await runSuiteButton())
 
     const which = await screen.findByLabelText('Which tests')
-    expect((which as HTMLSelectElement).value).toBe('suite-1')
+    expect(selectedValue((which))).toBe('suite-1')
     // The whole point of the dialog: nothing has started yet.
     expect(api.triggerRun).not.toHaveBeenCalled()
   })
@@ -188,7 +189,7 @@ describe('what pressing it does', () => {
     // key and proves nothing.
     const { rerender } = renderSuite()
     await userEvent.click(await runSuiteButton())
-    expect((await screen.findByLabelText('Which tests') as HTMLSelectElement).value).toBe('suite-1')
+    expect(selectedValue((await screen.findByLabelText('Which tests')))).toBe('suite-1')
 
     rerender(
       <MemoryRouter>
@@ -205,7 +206,7 @@ describe('what pressing it does', () => {
       </MemoryRouter>,
     )
     // Still open, now showing the suite the operator switched to.
-    expect((await screen.findByLabelText('Which tests') as HTMLSelectElement).value).toBe('suite-2')
+    expect(selectedValue((await screen.findByLabelText('Which tests')))).toBe('suite-2')
   })
 })
 

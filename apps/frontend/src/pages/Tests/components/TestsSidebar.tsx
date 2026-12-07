@@ -288,6 +288,7 @@ export function TestsSidebar({
         )}
         <div className="flex gap-1.5">
           <Select
+            aria-label="Group by"
             options={[
               { value: 'suite', label: 'Group: Suite' },
               { value: 'none', label: 'Group: None' },
@@ -295,10 +296,11 @@ export function TestsSidebar({
               { value: 'intent', label: 'Group: Intent' },
             ]}
             value={groupBy}
-            onChange={(e) => onGroupByChange(e.target.value as GroupBy)}
+            onChange={(v) => onGroupByChange(v as GroupBy)}
             className="flex-1 text-xs h-7"
           />
           <Select
+            aria-label="Sort by"
             options={[
               { value: 'priority', label: 'Sort: Priority' },
               { value: 'status', label: 'Sort: Status' },
@@ -306,7 +308,7 @@ export function TestsSidebar({
               { value: 'newest', label: 'Sort: Newest' },
             ]}
             value={sortBy}
-            onChange={(e) => onSortChange(e.target.value as SortBy)}
+            onChange={(v) => onSortChange(v as SortBy)}
             className="flex-1 text-xs h-7"
           />
         </div>
@@ -320,6 +322,7 @@ export function TestsSidebar({
         */}
         <div className="grid grid-cols-2 gap-1.5">
           <Select
+            aria-label="Status"
             options={[
               { value: 'all', label: 'All Status' },
               { value: 'planned', label: 'Planned' },
@@ -327,19 +330,21 @@ export function TestsSidebar({
               { value: 'blocked', label: 'Blocked' },
             ]}
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
+            onChange={(v) => setFilterStatus(v)}
             className="text-xs h-7"
           />
           <Select
+            aria-label="Intent"
             options={[
               { value: 'all', label: 'All Intents' },
               ...uniqueIntents.map((i) => ({ value: i, label: i })),
             ]}
             value={filterIntent}
-            onChange={(e) => setFilterIntent(e.target.value)}
+            onChange={(v) => setFilterIntent(v)}
             className="text-xs h-7"
           />
           <Select
+            aria-label="Health"
             options={[
               { value: 'all', label: 'All Health' },
               { value: 'passing', label: 'Passing' },
@@ -347,17 +352,18 @@ export function TestsSidebar({
               { value: 'unverified', label: 'Unverified' },
             ]}
             value={filterHealth}
-            onChange={(e) => setFilterHealth(e.target.value as typeof filterHealth)}
+            onChange={(v) => setFilterHealth(v as typeof filterHealth)}
             className="text-xs h-7"
           />
           <Select
+            aria-label="Type"
             options={[
               { value: 'all', label: 'All Types' },
               { value: 'test', label: 'Tests' },
               { value: 'fixture', label: 'Fixtures' },
             ]}
             value={filterType}
-            onChange={(e) => setFilterType(e.target.value as typeof filterType)}
+            onChange={(v) => setFilterType(v as typeof filterType)}
             className="text-xs h-7"
           />
         </div>

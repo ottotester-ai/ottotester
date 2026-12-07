@@ -378,13 +378,14 @@ export function ResumeTemplateDialog({
             <div className="space-y-2">
               <Label className="text-xs">Trace capture</Label>
               <Select
+                aria-label="Trace capture"
                 options={[
                   { value: 'off', label: 'Off' },
                   { value: 'on-failure', label: 'On failure (default)' },
                   { value: 'always', label: 'Always' },
                 ]}
                 value={captureTrace}
-                onChange={e => setCaptureTrace(e.target.value as 'off' | 'on-failure' | 'always')}
+                onChange={v => setCaptureTrace(v as 'off' | 'on-failure' | 'always')}
               />
             </div>
             <div className="space-y-2">
@@ -397,7 +398,7 @@ export function ResumeTemplateDialog({
                   { value: 'always', label: 'Always' },
                 ]}
                 value={captureVideo}
-                onChange={e => setCaptureVideo(e.target.value as 'off' | 'on-failure' | 'always')}
+                onChange={v => setCaptureVideo(v as 'off' | 'on-failure' | 'always')}
               />
             </div>
             <TestDataRow value={testDataMode} onChange={setTestDataMode} align="start" className="space-y-2" />
@@ -406,13 +407,14 @@ export function ResumeTemplateDialog({
           <div className="space-y-1">
             <Label className="text-xs">Activity log verbosity</Label>
             <Select
+              aria-label="Activity log verbosity"
               options={[
                 { value: 'info', label: 'Info (default)' },
                 { value: 'debug', label: 'Debug' },
                 { value: 'trace', label: 'Trace' },
               ]}
               value={logLevel}
-              onChange={e => setLogLevel(e.target.value as LogLevel)}
+              onChange={v => setLogLevel(v as LogLevel)}
             />
           </div>
 

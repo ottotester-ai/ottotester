@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { CandidatePassBlock, CandidateQualityReportRow, QualityReport } from '@/lib/api'
+import { chooseOption, selectButtons } from '@/__tests__/chooseOption'
 
 const candidateQualityReportMock = vi.fn()
 
@@ -148,7 +149,7 @@ describe('CandidateQualityReport — a pass whose scores could not be read', () 
     )
     renderReport()
     await screen.findByText('Search Titles for Radar')
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'good' } })
+    await chooseOption(selectButtons()[0]!, 'good')
     expect(screen.queryByText('Search Titles for Radar')).not.toBeInTheDocument()
     expect(screen.getByText('Graded test')).toBeInTheDocument()
   })

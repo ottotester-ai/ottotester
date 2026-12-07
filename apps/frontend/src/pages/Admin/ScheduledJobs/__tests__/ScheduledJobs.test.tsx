@@ -15,6 +15,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { chooseOption, optionLabels, selectedValue } from '@/__tests__/chooseOption'
 
 const apiState = vi.hoisted(() => ({
   list: vi.fn(),
@@ -296,12 +297,12 @@ describe('the failure alert setting', () => {
   it('offers two choices and keeps a stored slack value when saved', async () => {
     renderDialog('slack')
     const select = await screen.findByLabelText('On failure')
-    await waitFor(() => expect(select).toHaveValue('notify'))
-    expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual([
+    await waitFor(() => expect(selectedValue(select)).toBe('notify'))
+    expect(optionLabels(select)).toEqual([
       'Silent (only the run record carries the failure)',
       'Notify Global Admins',
     ])
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'paused' } })
+    await chooseOption(screen.getByLabelText('Status'), 'paused')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(apiState.patch).toHaveBeenCalled())
     expect(apiState.patch.mock.calls[0][1]).not.toHaveProperty('onFailure')
@@ -310,8 +311,8 @@ describe('the failure alert setting', () => {
   it('saves email when a silent job starts notifying', async () => {
     renderDialog('silent')
     const select = await screen.findByLabelText('On failure')
-    await waitFor(() => expect(select).toHaveValue('silent'))
-    fireEvent.change(select, { target: { value: 'notify' } })
+    await waitFor(() => expect(selectedValue(select)).toBe('silent'))
+    await chooseOption(select, 'notify')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(apiState.patch).toHaveBeenCalledWith('a', { onFailure: 'email' }))
   })

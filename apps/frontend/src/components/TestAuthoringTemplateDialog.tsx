@@ -773,13 +773,13 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label className="text-xs">Trace capture</Label>
-                <Select options={[{ value: 'off', label: 'Off' }, { value: 'on-failure', label: 'On failure (default)' }, { value: 'always', label: 'Always' }]}
-                  value={captureTrace} onChange={e => setCaptureTrace(e.target.value as any)} />
+                <Select aria-label="Trace capture" options={[{ value: 'off', label: 'Off' }, { value: 'on-failure', label: 'On failure (default)' }, { value: 'always', label: 'Always' }]}
+                  value={captureTrace} onChange={v => setCaptureTrace(v as any)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="authoring-capture-video" className="text-xs">Video capture</Label>
                 <Select id="authoring-capture-video" options={[{ value: 'off', label: 'Off' }, { value: 'on-failure', label: 'On failure (default)' }, { value: 'always', label: 'Always' }]}
-                  value={captureVideo} onChange={e => setCaptureVideo(e.target.value as any)} />
+                  value={captureVideo} onChange={v => setCaptureVideo(v as any)} />
               </div>
             </div>
 
@@ -787,8 +787,8 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
             <TestDataRow value={testDataMode} onChange={setTestDataMode} align="start" />
             <div className="space-y-1">
               <Label className="text-xs">Activity log verbosity</Label>
-              <Select options={[{ value: 'info', label: 'Info (default)' }, { value: 'debug', label: 'Debug' }, { value: 'trace', label: 'Trace' }]}
-                value={logLevel} onChange={e => setLogLevel(e.target.value as LogLevel)} />
+              <Select aria-label="Activity log verbosity" options={[{ value: 'info', label: 'Info (default)' }, { value: 'debug', label: 'Debug' }, { value: 'trace', label: 'Trace' }]}
+                value={logLevel} onChange={v => setLogLevel(v as LogLevel)} />
             </div>
           </div>
 

@@ -9,14 +9,15 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { TestDataRow, toTestDataChoice } from '../TestDataRow'
+import { chooseOptionAsUser, optionPairs } from '@/__tests__/chooseOption'
 
 const HINT = 'One row: each test runs once, with one row from its Set. All rows: each test runs once for every row.'
 
 describe('TestDataRow', () => {
   it('offers One row and All rows, and nothing else', () => {
     render(<TestDataRow value="off" onChange={vi.fn()} />)
-    const select = screen.getByLabelText('Test data') as HTMLSelectElement
-    expect([...select.options].map(o => [o.value, o.textContent])).toEqual([
+    const select = screen.getByLabelText('Test data')
+    expect(optionPairs(select)).toEqual([
       ['off', 'One row'],
       ['all-rows', 'All rows'],
     ])
@@ -33,7 +34,7 @@ describe('TestDataRow', () => {
   it('reports the choice picked', async () => {
     const onChange = vi.fn()
     render(<TestDataRow value="off" onChange={onChange} />)
-    await userEvent.selectOptions(screen.getByLabelText('Test data'), 'all-rows')
+    await chooseOptionAsUser(userEvent, screen.getByLabelText('Test data'), 'all-rows')
     expect(onChange).toHaveBeenCalledWith('all-rows')
   })
 })
