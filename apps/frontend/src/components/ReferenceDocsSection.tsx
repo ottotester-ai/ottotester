@@ -518,7 +518,7 @@ function ExistingTestsRows({ doc }: { doc: ReferenceDoc }) {
   )
   if (!needsCheck(doc)) return proposes
   return (
-    <Disclosure expanded={open} onExpandedChange={setOpen} className="contents">
+    <Disclosure expanded={open} onExpandedChange={setOpen}>
       {/* The words don't change when it opens: `aria-expanded` says that.
           The file's name is said but not shown, so the lines of two zips
           don't sound alike. */}
@@ -540,7 +540,9 @@ function ExistingTestsRows({ doc }: { doc: ReferenceDoc }) {
           <span className="sr-only">, in {doc.filename}</span>
         </span>
       </DisclosureTrigger>
-      <DisclosurePanel id={bodyId} className="divide-y divide-border/70">
+      {/* The line above the body is the row list's own divider, which
+          can't reach inside this section's box. */}
+      <DisclosurePanel id={bodyId} className="divide-y divide-border/70 border-t border-border/70">
           {proposes}
           <SourceCheckMessage className="py-1.5 text-[11px] leading-relaxed text-foreground/80" />
           {parts.length > 0 && (

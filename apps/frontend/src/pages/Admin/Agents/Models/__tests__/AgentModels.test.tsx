@@ -1179,7 +1179,7 @@ describe('AgentModelsPage — what an open agent shows', () => {
     await screen.findByText('Agent models')
     expandAgent('planner')
     const more = screen.getByTestId('planner-more-details')
-    expect(more).not.toHaveAttribute('open')
+    expect(within(more).getByRole('button', { name: 'More details' })).toHaveAttribute('aria-expanded', 'false')
     expect(within(more).getByLabelText('Temperature')).toBeInTheDocument()
     expect(within(more).getByTestId('planner-set-where')).toBeInTheDocument()
     expect(await within(more).findByText('sk-a…Z9k2')).toBeInTheDocument()

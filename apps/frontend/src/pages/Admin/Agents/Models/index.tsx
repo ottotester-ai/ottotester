@@ -2022,13 +2022,16 @@ function AgentModelsSection({
                   </p>
                 )}
                 {/* Closed when the row opens. A rejected temperature still
-                    shows its error above, so a closed section never hides it. */}
-                <details className="group border-t border-dashed pt-2" data-testid={`${agent}-more-details`}>
-                  <summary className="cursor-pointer select-none list-none inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
+                    shows its error above, so a closed section never hides it.
+                    Its fields stay in the page while closed (keepMounted), as
+                    they did in the <details> this was: they belong to the
+                    row's form. */}
+                <Disclosure className="group border-t border-dashed pt-2" data-testid={`${agent}-more-details`}>
+                  <DisclosureTrigger className="cursor-pointer select-none inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-data-[expanded]:rotate-90" />
                     More details
-                  </summary>
-                  <div className="mt-3 space-y-2">
+                  </DisclosureTrigger>
+                  <DisclosurePanel keepMounted className="mt-3 space-y-2">
                     <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline">
                       <dt>
                         <Label htmlFor={`${agent}-temperature`} className="text-sm font-normal text-muted-foreground">
@@ -2090,8 +2093,8 @@ function AgentModelsSection({
                     {/* Masked preview of the key this agent's supplier uses —
                         confirms which key is configured after a rotation. */}
                     <ApiKeyPreview target={statusByTarget.get(targetId)} />
-                  </div>
-                </details>
+                  </DisclosurePanel>
+                </Disclosure>
               </DisclosurePanel>
               </Disclosure>
             )

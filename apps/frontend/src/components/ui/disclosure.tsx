@@ -86,12 +86,15 @@ export interface DisclosurePanelProps {
   children: React.ReactNode
   /** The panel's id; React Aria makes one when it's left out. */
   id?: string
+  /** Keep the content in the page, hidden, while closed, as a `<details>`
+   * does: for a closed section whose fields still belong to a form. */
+  keepMounted?: boolean
   className?: string
   style?: React.CSSProperties
   'data-testid'?: string
 }
 
-export function DisclosurePanel({ children, id, className, style, ...rest }: DisclosurePanelProps) {
+export function DisclosurePanel({ children, id, keepMounted = false, className, style, ...rest }: DisclosurePanelProps) {
   const state = React.useContext(DisclosureStateContext)
   // React Aria hides a closed panel with `hidden="until-found"`, which keeps
   // its box: its padding and border would still show, and a gap or margin
@@ -99,8 +102,8 @@ export function DisclosurePanel({ children, id, className, style, ...rest }: Dis
   // screen's classes go on a box inside that exists only while open.
   return (
     <AriaDisclosurePanel id={id} className="contents">
-      {state?.isExpanded ? (
-        <div className={className} style={style} data-testid={rest['data-testid']}>
+      {state?.isExpanded || keepMounted ? (
+        <div className={className} style={style} data-testid={rest['data-testid']} hidden={!state?.isExpanded}>
           {children}
         </div>
       ) : null}

@@ -342,7 +342,9 @@ function ConnectorSteps({ address }: { address: string }) {
           Select <strong>Connect</strong>. Your browser opens OttoTester so you can sign in.
         </li>
       </ol>
-      <Disclosure expanded={helperShown} onExpandedChange={setHelperShown} className="contents">
+      {/* Gapped as the box around these steps spaces its rows (space-y-2.5),
+          which can't reach inside a display: contents wrapper. */}
+      <Disclosure expanded={helperShown} onExpandedChange={setHelperShown} className="flex flex-col gap-2.5">
         <p className="text-muted-foreground">
           Not reachable from the internet, for example only inside your company network? Use the mcp-remote steps
           instead.{' '}
@@ -350,7 +352,7 @@ function ConnectorSteps({ address }: { address: string }) {
             {helperShown ? 'Hide them' : 'Show them'}
           </DisclosureTrigger>
         </p>
-        <DisclosurePanel className="contents">
+        <DisclosurePanel>
           <HelperSteps address={address} />
         </DisclosurePanel>
       </Disclosure>

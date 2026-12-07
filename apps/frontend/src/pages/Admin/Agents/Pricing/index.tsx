@@ -948,7 +948,9 @@ export function PricingPage() {
             onChange={setCostBands}
           />
 
-          <Disclosure expanded={builderOpen} onExpandedChange={setBuilderOpen} className="contents">
+          {/* A real box, gapped as the card spaces its rows: the card's
+              space-y can't reach inside a display: contents wrapper. */}
+          <Disclosure expanded={builderOpen} onExpandedChange={setBuilderOpen} className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1 flex-1 min-w-[240px]">
               <Label htmlFor="pricing-filter">Filter by name pattern</Label>
@@ -964,7 +966,7 @@ export function PricingPage() {
               {builderOpen ? '▾' : '▸'} More filters
             </DisclosureTrigger>
           </div>
-          <DisclosurePanel className="contents">
+          <DisclosurePanel>
             <FilterBuilder providers={providerChoices} onAdd={addFilter} />
           </DisclosurePanel>
           </Disclosure>
