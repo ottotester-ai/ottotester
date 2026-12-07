@@ -310,7 +310,9 @@ function CopyDetailsDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogContent>
+      {/* Above the toasts (z-[100]), since a toast opened it and stays
+          on screen. */}
+      <DialogContent overlayClassName="z-[110]">
         <DialogHeader>
           <DialogTitle>Error details</DialogTitle>
           <DialogDescription>Copy and paste this into a support ticket if you need help.</DialogDescription>

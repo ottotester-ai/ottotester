@@ -53,7 +53,9 @@ function Dialog({ open = false, onOpenChange, closeOnEscape = true, children }: 
 /** The panel's own overflow, out of reach of a screen's classes. */
 export const PANEL_NO_SCROLL: React.CSSProperties = { overflow: 'hidden' }
 
-function DialogContent({ children, className, closeDisabled = false }: { children: React.ReactNode; className?: string; closeDisabled?: boolean }) {
+/** `overlayClassName` adds to the backdrop, such as a higher layer for a
+ * dialog opened from something that sits above dialogs (a toast). */
+function DialogContent({ children, className, overlayClassName, closeDisabled = false }: { children: React.ReactNode; className?: string; overlayClassName?: string; closeDisabled?: boolean }) {
   const context = React.useContext(DialogContext)
   if (!context) throw new Error('DialogContent must be used within Dialog')
 
@@ -63,7 +65,7 @@ function DialogContent({ children, className, closeDisabled = false }: { childre
       onOpenChange={context.onOpenChange}
       isDismissable={false}
       isKeyboardDismissDisabled={!context.closeOnEscape}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className={cn("fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs", overlayClassName)}
     >
       <Modal
         className={cn(
