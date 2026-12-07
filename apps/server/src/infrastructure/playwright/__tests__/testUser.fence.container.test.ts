@@ -30,7 +30,7 @@
  *     pnpm exec vitest run --project=unit src/infrastructure/playwright/__tests__/testUser.fence.container.test.ts
  * `-e FENCE_PROOF_PRINT=1` prints what each probe saw.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -405,7 +405,17 @@ describe.skipIf(!inServerImage)('test code running as its run\'s own user id', (
   }
   const serverLease: RunUserLease = { user: null, release: async () => undefined, connectionsRefused: async () => 0 }
 
+  /** The suite runs as a self-hosted server whatever the container was
+   * started with (the dev Compose file passes the whole settings file in),
+   * so a test that expects no limit or no private block gets none. The
+   * hosted tests set their own type. */
+  const BASELINE_KEYS = ['DEPLOYMENT_TYPE', 'TEST_PRIVATE_NETWORK_BLOCK_ENABLED'] as const
+  const savedBaseline: Record<string, string | undefined> = {}
+
   beforeAll(async () => {
+    for (const k of BASELINE_KEYS) savedBaseline[k] = process.env[k]
+    process.env.DEPLOYMENT_TYPE = 'self-hosted'
+    delete process.env.TEST_PRIVATE_NETWORK_BLOCK_ENABLED
     // As a server start: what earlier runs left is cleared first.
     savedStateDir = process.env.OTTOTESTER_STATE_DIR
     // Live runs where the image keeps them, on a volume when one is mounted.
@@ -453,6 +463,10 @@ describe.skipIf(!inServerImage)('test code running as its run\'s own user id', (
     }
   })
   afterAll(() => {
+    for (const k of BASELINE_KEYS) {
+      if (savedBaseline[k] === undefined) delete process.env[k]
+      else process.env[k] = savedBaseline[k]
+    }
     Object.assign(console, realLog)
     otherListener?.close()
     runtimeListener?.close()
@@ -617,6 +631,37 @@ describe.skipIf(!inServerImage)('test code running as its run\'s own user id', (
     launch.release()
     expect(launch.fenced).toBe(true)
   })
+
+  it('on a hosted server, still reaches the demo app by its name, and refuses a private address', async () => {
+    // The shipped setting, TEST_NETWORK_ALLOW=demo, with both test settings
+    // blank. Needs the full install, with the demo app running.
+    const saved = { type: process.env.DEPLOYMENT_TYPE, limit: process.env.TEST_CONNECTIONS_PER_SECOND }
+    process.env.DEPLOYMENT_TYPE = 'hosted'
+    process.env.TEST_ISOLATION_ENABLED = 'true'
+    delete process.env.TEST_CONNECTIONS_PER_SECOND
+    try {
+      const env = { ...process.env, TEST_NETWORK_ALLOW: 'demo' }
+      const launch = await prepareTestLaunch(liveCheckout(), await lease(), env)
+      const script = `const net=require('node:net');const tryOne=(host,port)=>new Promise((r)=>{const s=net.connect({host,port});s.setTimeout(5000,()=>{s.destroy();r('TIMEOUT')});s.once('connect',()=>{s.destroy();r('CONNECTED')});s.once('error',(e)=>r(e.code||'ERROR'))});Promise.all([tryOne('demo',80),tryOne('10.255.255.1',80)]).then((r)=>process.stdout.write(JSON.stringify(r)))`
+      const started = launch.wrap(process.execPath, ['-e', script])
+      const out = await new Promise<string>((resolve) => {
+        const p = spawn(started.command, started.args, { env: { PATH: process.env.PATH, ...launch.env }, stdio: ['ignore', 'pipe', 'ignore'] })
+        let o = ''
+        p.stdout.on('data', (c: Buffer) => { o += c.toString() })
+        p.on('close', () => resolve(o))
+      })
+      launch.release()
+      const [demo, privateAddress] = JSON.parse(out) as [string, string]
+      expect(demo).toBe('CONNECTED')
+      expect(privateAddress).toBe('ECONNREFUSED')
+      expect(execFileSync('iptables', ['-S', 'OTTOTESTER_TESTS'], { encoding: 'utf8' })).toContain('-d 10.0.0.0/8 -j REJECT')
+    } finally {
+      if (saved.type === undefined) delete process.env.DEPLOYMENT_TYPE
+      else process.env.DEPLOYMENT_TYPE = saved.type
+      if (saved.limit === undefined) delete process.env.TEST_CONNECTIONS_PER_SECOND
+      else process.env.TEST_CONNECTIONS_PER_SECOND = saved.limit
+    }
+  }, 60_000)
 
   it('starts no test code when the fence can\'t be put up, and says why', async () => {
     process.env.TEST_ISOLATION_ENABLED = 'true'
@@ -905,7 +950,8 @@ Promise.all(tries).then((r) => { process.stdout.write(JSON.stringify({ ok: r.fil
       process.env.TEST_CONNECTIONS_PER_SECOND = 'lots'
       try {
         const out = await runPlaywright({ runDir: made.dir, runUser, request: {} as never, browserConfig: {} as never, totalTests: 1, runId: 'run-1', onTestComplete: () => undefined })
-        expect(out.spawnError?.message).toMatch(/connection limit \(TEST_CONNECTIONS_PER_SECOND\) is "lots"/)
+        expect(out.spawnError?.message).toMatch(/connection limit \(TEST_CONNECTIONS_PER_SECOND\) isn't a whole number/)
+        expect(out.spawnError?.message).not.toContain('lots')
         expect(fs.existsSync(made.outFile)).toBe(false)
       } finally {
         process.env.TEST_CONNECTIONS_PER_SECOND = String(LIMIT)
@@ -924,5 +970,65 @@ Promise.all(tries).then((r) => { process.stdout.write(JSON.stringify({ ok: r.fil
         process.env.TEST_CONNECTIONS_PER_SECOND = String(LIMIT)
       }
     }, 60_000)
+
+    describe('a hosted server (DEPLOYMENT_TYPE=hosted) with both test settings blank', () => {
+      const KEYS = ['DEPLOYMENT_TYPE', 'TEST_CONNECTIONS_PER_SECOND', 'TEST_PRIVATE_NETWORK_BLOCK_ENABLED', 'TEST_NETWORK_ALLOW', 'TEST_ISOLATION_ENABLED'] as const
+      const saved: Record<string, string | undefined> = {}
+      beforeEach(() => {
+        for (const k of KEYS) saved[k] = process.env[k]
+        process.env.DEPLOYMENT_TYPE = 'hosted'
+        process.env.TEST_ISOLATION_ENABLED = 'true'
+        delete process.env.TEST_CONNECTIONS_PER_SECOND
+        delete process.env.TEST_PRIVATE_NETWORK_BLOCK_ENABLED
+      })
+      afterEach(() => {
+        for (const k of KEYS) {
+          if (saved[k] === undefined) delete process.env[k]
+          else process.env[k] = saved[k]
+        }
+      })
+
+      /** The error a run's test code gets connecting to `host`, or
+       * CONNECTED. */
+      const firstError = async (runUser: RunUserLease, host: string): Promise<string> => {
+        const launch = await prepareTestLaunch(liveCheckout(), runUser)
+        const script = `const s=require('node:net').connect({host:${JSON.stringify(host)},port:${port}});s.setTimeout(5000,()=>{process.stdout.write('TIMEOUT');process.exit(0)});s.once('connect',()=>{process.stdout.write('CONNECTED');process.exit(0)});s.once('error',(e)=>{process.stdout.write(e.code||'ERROR');process.exit(0)})`
+        const started = launch.wrap(process.execPath, ['-e', script])
+        const out = await new Promise<string>((resolve) => {
+          const p = spawn(started.command, started.args, { env: { PATH: process.env.PATH, ...launch.env }, stdio: ['ignore', 'pipe', 'ignore'] })
+          let o = ''
+          p.stdout.on('data', (c: Buffer) => { o += c.toString() })
+          p.on('close', () => resolve(o))
+        })
+        launch.release()
+        return out
+      }
+
+      it('blocks private ranges, still opens what TEST_NETWORK_ALLOW names, and limits a run to 10 a second with a burst of 10', async () => {
+        // The container's own address stands in for the demo app: it is on
+        // the container's own network, a private range, and reached only
+        // because TEST_NETWORK_ALLOW names it.
+        const own = containerAddress()
+        expect(own, 'this test needs a container network').toBeDefined()
+        process.env.TEST_NETWORK_ALLOW = `${own}:${port}`
+
+        const runUser = await lease()
+        expect(await connect(runUser, 15, [own!])).toEqual({ ok: 10, refused: 5, received: 10 })
+        const uid = runUser.user!.uid
+        const limit = execFileSync('iptables', ['-S', runLimitChain(uid)], { encoding: 'utf8' })
+        expect(limit).toContain('--hashlimit-upto 10/sec')
+        expect(limit).toContain('--hashlimit-burst 10')
+
+        const fence = execFileSync('iptables', ['-S', 'OTTOTESTER_TESTS'], { encoding: 'utf8' })
+        for (const range of ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10']) expect(fence).toContain(`-d ${range} -j REJECT`)
+        // The allowed address comes before the private ranges.
+        expect(fence.indexOf(`-d ${own}/32 -p tcp -m tcp --dport ${port} -j RETURN`)).toBeLessThan(fence.indexOf('-d 10.0.0.0/8 -j REJECT'))
+
+        // A private address outside the container's network: refused at
+        // once by the fence, never sent on.
+        expect(await firstError(await lease(), '10.255.255.1')).toBe('ECONNREFUSED')
+        await runUser.release()
+      }, 120_000)
+    })
   })
 })

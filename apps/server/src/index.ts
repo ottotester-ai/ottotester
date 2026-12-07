@@ -280,6 +280,7 @@ import {
 } from '@server/infrastructure/auth/superadminBootstrap.js'
 import { ensureUniqueEmailIndex } from '@server/infrastructure/auth/userRepository.js'
 import { toNodeHandler } from 'better-auth/node'
+import { describeDeploymentType } from '@server/infrastructure/deploymentType.js'
 import { passClientAddress, trustProxySetting } from '@server/infrastructure/web/clientAddress.js'
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider'
 import { entitlement, billingHandoffGapWarning } from '@server/application/entitlement/index.js'
@@ -354,6 +355,17 @@ warnRetiredAddressSetting()
 try {
   const planSourceWarning = checkPlanSourceSetting()
   if (planSourceWarning) console.warn(planSourceWarning)
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err))
+  process.exit(1)
+}
+
+// Whether this server is self-hosted or hosted (`DEPLOYMENT_TYPE`), which
+// sets the defaults for how test code may reach the network
+// (`infrastructure/deploymentType.ts`). A value that is neither stops the
+// server here, before the database.
+try {
+  console.log(describeDeploymentType())
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err))
   process.exit(1)
