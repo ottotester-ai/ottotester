@@ -13,7 +13,9 @@
  * (which covers the superadmin toggle). Each file mocks the same
  * hooks differently; isolating keeps the test surfaces clean.
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { closeLayerWithEscape } from '@/__tests__/popupLayer'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -147,5 +149,52 @@ describe('Header — shrink affordance', () => {
     // Truncated on screen, but never lost: the full value stays in the title.
     expect(selector.getAttribute('title')).toContain('OrangeHRM (local sandbox)')
     expect(selector.getAttribute('title')).toContain('Local')
+  })
+})
+
+describe('Header — the app and variant menu', () => {
+  it('opens a menu with the app in use checked, and picking another switches to it', async () => {
+    const setSelectedAppId = vi.fn()
+    const setSelectedVariantId = vi.fn()
+    mockUseAppContextOptional.mockReturnValue({
+      workspaceId: 'ws-1',
+      selectedAppId: 'app-1',
+      selectedVariantId: 'var-1',
+      setSelectedAppId,
+      setSelectedVariantId,
+      apps: [{ id: 'app-1', name: 'OrangeHRM' }, { id: 'app-2', name: 'Storefront' }],
+      allVariants: [
+        { id: 'var-1', applicationId: 'app-1', name: 'Local', status: 'production' },
+        { id: 'var-2', applicationId: 'app-2', name: 'Staging', status: 'staging' },
+      ],
+    })
+    const user = userEvent.setup()
+    renderHeader()
+    await user.click(screen.getByTestId('app-variant-selector'))
+    const menu = await screen.findByRole('menu')
+    // The name keeps its spaces, the status included.
+    expect(within(menu).getAllByRole('menuitemradio')[0]).toHaveAccessibleName('OrangeHRM · Local production')
+    expect(within(menu).getByRole('menuitemradio', { name: /OrangeHRM · Local/ })).toHaveAttribute('aria-checked', 'true')
+    expect(within(menu).getByRole('menuitemradio', { name: /Storefront · Staging/ })).toHaveAttribute('aria-checked', 'false')
+    await user.click(within(menu).getByRole('menuitemradio', { name: /Storefront · Staging/ }))
+    expect(setSelectedAppId).toHaveBeenCalledWith('app-2')
+    expect(setSelectedVariantId).toHaveBeenCalledWith('var-2')
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('closes on Escape and gives focus back to the button', async () => {
+    mockUseAppContextOptional.mockReturnValue({
+      workspaceId: 'ws-1',
+      selectedAppId: 'app-1',
+      selectedVariantId: 'var-1',
+      apps: [{ id: 'app-1', name: 'OrangeHRM' }],
+      allVariants: [{ id: 'var-1', applicationId: 'app-1', name: 'Local', status: 'production' }],
+    })
+    const user = userEvent.setup()
+    renderHeader()
+    const button = screen.getByTestId('app-variant-selector')
+    await user.click(button)
+    await closeLayerWithEscape(() => screen.queryByRole('menu'))
+    await waitFor(() => expect(button).toHaveFocus())
   })
 })
