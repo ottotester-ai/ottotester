@@ -6,7 +6,7 @@
  * which name, in the server's own words. Steps without that problem open
  * the dialog as before.
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -91,5 +91,19 @@ describe('TestDetail — saving number checks', () => {
     await editAndSave()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByText('Save changes')).toBeInTheDocument()
+  })
+})
+
+describe('TestDetail — a failed save', () => {
+  // The page behind an open dialog is hidden from screen readers, so the
+  // error has to show in the save dialog, which stays open.
+  it('shows why the save failed in the save dialog', async () => {
+    update.mockRejectedValueOnce(new Error('Someone else saved this test first'))
+    renderDetail([{ perform: 'open the page', expect: [] }])
+    await editAndSave()
+    const dialog = screen.getByRole('dialog', { name: 'Save changes' })
+    await userEvent.type(within(dialog).getByLabelText(/Commit message/), 'rename')
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Save/ }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Someone else saved this test first')
   })
 })

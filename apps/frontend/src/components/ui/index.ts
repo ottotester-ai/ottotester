@@ -26,6 +26,7 @@ export {
   DialogFooter,
   DialogTitle,
   DialogDescription,
+  DialogError,
 } from './dialog'
 export {
   Drawer,

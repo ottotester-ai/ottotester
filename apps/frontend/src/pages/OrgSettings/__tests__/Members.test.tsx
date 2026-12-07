@@ -6,7 +6,7 @@
  * link again. With email on, the form is the one that shipped before.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 const h = vi.hoisted(() => ({
@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   listMembers: vi.fn(),
   listInvitations: vi.fn(),
   createInvitation: vi.fn(),
+  removeMember: vi.fn(),
+  leave: vi.fn(),
 }))
 
 vi.mock('@/hooks/usePublicSettings', () => ({ useEmailStatus: () => h.emailStatus }))
@@ -33,6 +35,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
       listMembers: h.listMembers,
       listInvitations: h.listInvitations,
       createInvitation: h.createInvitation,
+      removeMember: h.removeMember,
+      leave: h.leave,
     },
   }
 })
@@ -161,5 +165,39 @@ describe('Members with email on', () => {
     await waitFor(() => expect(screen.queryByLabelText('Email')).toBeNull())
     expect(screen.queryByLabelText('Invitation link')).toBeNull()
     expect(screen.queryByRole('button', { name: /Copy link/ })).toBeNull()
+  })
+})
+
+describe('OrgMembers — a failed remove or leave', () => {
+  const member = (id: string, role: string, email: string) => ({
+    id: `m-${id}`, organizationId: 'org-1', userId: id, role, createdAt: '2026-10-01T00:00:00.000Z',
+    user: { id, email },
+  })
+  beforeEach(() => {
+    h.listMembers.mockResolvedValue({ members: [
+      member('u-owner', 'admin', 'me@acme.test'),
+      member('u-boss', 'owner', 'boss@acme.test'),
+      member('u-sam', 'member', 'sam@acme.test'),
+    ] })
+  })
+
+  // The page behind an open dialog is hidden from screen readers, so the
+  // error has to show in the dialog, which stays open.
+  it('shows why a remove failed in its dialog', async () => {
+    h.removeMember.mockRejectedValue(new Error('Only an owner can remove members'))
+    renderMembers()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    const dialog = screen.getByRole('dialog', { name: 'Remove member' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Only an owner can remove members')
+  })
+
+  it('shows why leaving failed in its dialog', async () => {
+    h.leave.mockRejectedValue(new Error('Server unavailable'))
+    renderMembers()
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
+    const dialog = screen.getByRole('dialog', { name: 'Leave organization' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Server unavailable')
   })
 })

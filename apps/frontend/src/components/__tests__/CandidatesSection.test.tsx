@@ -1101,11 +1101,10 @@ describe('CandidatesSection — single-candidate Delete with confirmation', () =
 
     await userEvent.click(within(dialog).getByRole('button', { name: /^Delete$/i }))
 
-    // Error renders as a `role="alert"` paragraph in the section
-    // chrome (CandidatesSection.tsx:303). Targeting the role is
-    // sturdier than text-only matching — it pins the contract
-    // that errors get the alert affordance.
-    const alert = await screen.findByRole('alert')
+    // The error shows as a `role="alert"` line in the dialog, which stays
+    // open so the delete can be tried again. Shown on the page behind it,
+    // a screen reader would not read it out: an open dialog hides the page.
+    const alert = await within(dialog).findByRole('alert')
     expect(alert).toHaveTextContent(/Forbidden: write permission required/)
     // List should NOT have been re-fetched after the failure — the
     // pre-delete state is still authoritative.

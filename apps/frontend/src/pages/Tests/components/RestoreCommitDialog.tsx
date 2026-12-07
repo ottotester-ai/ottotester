@@ -26,6 +26,7 @@ import {
   Button,
   Dialog,
   DialogBody,
+  DialogError,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -106,6 +107,9 @@ export function RestoreCommitDialog({
   const tz = useUserTimezone()
   const [message, setMessage] = useState('')
   const [details, setDetails] = useState('')
+  // Why the save failed, shown in the dialog, which stays open: the page
+  // behind an open dialog is hidden from screen readers.
+  const [error, setError] = useState<string | null>(null)
   // null = unknown / fetch in flight, false = plans match, true = differ.
   const [planDiverged, setPlanDiverged] = useState<boolean | null>(null)
 
@@ -115,6 +119,7 @@ export function RestoreCommitDialog({
     // revision so the operator gets a fresh, contextual default.
     setMessage(`restore: ${revision.phase} @ ${revision.sha}`)
     setDetails('')
+    setError(null)
     setPlanDiverged(null)
 
     let cancelled = false
@@ -146,10 +151,15 @@ export function RestoreCommitDialog({
 
   async function handleSubmit() {
     if (!canSubmit) return
-    await onSubmit({
-      message: subject,
-      details: details.trim() || undefined,
-    })
+    setError(null)
+    try {
+      await onSubmit({
+        message: subject,
+        details: details.trim() || undefined,
+      })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Restore failed')
+    }
   }
 
   return (
@@ -231,6 +241,7 @@ export function RestoreCommitDialog({
               rows={3}
             />
           </div>
+          <DialogError>{error}</DialogError>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={restoring}>

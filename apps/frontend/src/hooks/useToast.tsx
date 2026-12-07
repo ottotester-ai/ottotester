@@ -167,11 +167,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {/* Bottom-right stack. pointer-events-none on the container so it
           never blocks clicks on the page behind it; each card re-enables
-          pointer events for its own dismiss button. */}
+          pointer events for its own dismiss button. An open dialog or
+          drawer hides the page behind it from screen readers; the marker
+          keeps toasts out of that, so an error is still read out. */}
       <div
         className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-full max-w-sm flex-col gap-2"
         role="region"
         aria-label="Notifications"
+        data-react-aria-top-layer="true"
       >
         {toasts.map((t) => (
           <ToastCard key={t.id} toast={t} onDismiss={() => dismiss(t.id)} />

@@ -11,7 +11,8 @@
  * closability sufficiently, and a hint adds noise without information.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import {
   Dialog,
@@ -21,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../dialog'
+import { ToastProvider, useToast } from '@/hooks/useToast'
 
 afterEach(() => {
   cleanup()
@@ -50,18 +52,24 @@ function OpenDialog({
 }
 
 describe('Dialog ESC behavior', () => {
-  it('closes on Escape — same effect as clicking Cancel', () => {
+  // Escape is pressed where focus is, as a person would press it. The
+  // dialog takes focus when it opens.
+  it('closes on Escape — same effect as clicking Cancel', async () => {
+    const user = userEvent.setup()
     const onOpenChange = vi.fn()
     render(<OpenDialog onOpenChange={onOpenChange} />)
     expect(screen.getByText('Edit suite')).toBeInTheDocument()
-    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: 'Edit suite' })).toHaveFocus()
+    await user.keyboard('{Escape}')
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('opts out of ESC when `closeOnEscape={false}` (for forms with unsaved-changes guards)', () => {
+  it('opts out of ESC when `closeOnEscape={false}` (for forms with unsaved-changes guards)', async () => {
+    const user = userEvent.setup()
     const onOpenChange = vi.fn()
     render(<OpenDialog onOpenChange={onOpenChange} closeOnEscape={false} />)
-    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByRole('dialog', { name: 'Edit suite' })).toHaveFocus()
+    await user.keyboard('{Escape}')
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
@@ -74,14 +82,14 @@ describe('Dialog ESC behavior', () => {
     expect(text).not.toMatch(/escape/)
   })
 
-  it('closes only the TOP-MOST dialog when multiple are open (LIFO ESC stack)', () => {
+  it('closes only the TOP-MOST dialog when multiple are open', async () => {
+    const user = userEvent.setup()
     // Scenario: pages like `Hints` stack an Add/Edit dialog and a
     // Confirm dialog. ESC should dismiss only the inner one; without
-    // a stack, every dialog's window-level handler would fire and
-    // close them all at once.
+    // care, every open dialog would close at once.
     const onOuterChange = vi.fn()
     const onInnerChange = vi.fn()
-    function Stacked() {
+    function Stacked({ innerOpen }: { innerOpen: boolean }) {
       return (
         <>
           <Dialog open onOpenChange={onOuterChange}>
@@ -92,7 +100,7 @@ describe('Dialog ESC behavior', () => {
               <DialogBody>Outer body</DialogBody>
             </DialogContent>
           </Dialog>
-          <Dialog open onOpenChange={onInnerChange}>
+          <Dialog open={innerOpen} onOpenChange={onInnerChange}>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Inner</DialogTitle>
@@ -103,9 +111,38 @@ describe('Dialog ESC behavior', () => {
         </>
       )
     }
-    render(<Stacked />)
-    fireEvent.keyDown(window, { key: 'Escape' })
+    // The inner one opens over the outer one, as on the Hints page.
+    const { rerender } = render(<Stacked innerOpen={false} />)
+    rerender(<Stacked innerOpen />)
+    expect(screen.getByRole('dialog', { name: 'Inner' })).toHaveFocus()
+    await user.keyboard('{Escape}')
     expect(onInnerChange).toHaveBeenCalledWith(false)
     expect(onOuterChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('Dialog and the page behind it', () => {
+  it('hides the page from screen readers, but an error toast is still read out', async () => {
+    const user = userEvent.setup()
+    function Page() {
+      const toast = useToast()
+      return (
+        <>
+          <h1>Suites</h1>
+          <Dialog open onOpenChange={() => {}}>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Edit suite</DialogTitle></DialogHeader>
+              <DialogFooter>
+                <button type="button" onClick={() => toast({ title: 'Save failed', variant: 'error' })}>Save</button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      )
+    }
+    render(<ToastProvider><Page /></ToastProvider>)
+    expect(screen.queryByRole('heading', { name: 'Suites' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Save failed')
   })
 })

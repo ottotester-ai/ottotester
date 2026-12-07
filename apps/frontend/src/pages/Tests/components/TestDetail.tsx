@@ -509,9 +509,11 @@ export function TestDetail({
     if (!restoreTarget) return
     setRestoring(true)
     setSaveError(null)
+    let closed = false
     try {
       await testCasesAPI.restore(testCase.id, restoreTarget.revision.fullSha, commit)
       setRestoreTarget(null)
+      closed = true
       // After restore, drop the diff view back to live Monaco — the
       // newest commit is now the restore commit itself, and the user
       // wants to see what landed, not compare to what they just
@@ -524,6 +526,10 @@ export function TestDetail({
       setHistoryRefreshKey(k => k + 1)
       await onReload()
     } catch (e) {
+      // While the dialog is still open, the error goes back to it, which
+      // shows it: the page behind an open dialog is hidden from screen
+      // readers. Once it has closed, the page shows it.
+      if (!closed) throw e instanceof Error ? e : new Error('Restore failed')
       setSaveError(e instanceof Error ? e.message : 'Restore failed')
     } finally {
       setRestoring(false)
@@ -683,6 +689,7 @@ export function TestDetail({
   async function saveBodyEdits(commit: { message: string; details?: string }) {
     setSaving(true)
     setSaveError(null)
+    let closed = false
     try {
       // Body edits target two endpoints:
       //   - testCasesAPI.update: name, description, mcpSteps,
@@ -705,8 +712,13 @@ export function TestDetail({
       )
       setEditMode('read')
       setCommitDialogOpen(false)
+      closed = true
       await onReload()
     } catch (e) {
+      // While the dialog is still open, the error goes back to it, which
+      // shows it: the page behind an open dialog is hidden from screen
+      // readers. Once it has closed, the page shows it.
+      if (!closed) throw e instanceof Error ? e : new Error('Save failed')
       setSaveError(e instanceof Error ? e.message : 'Save failed')
     } finally {
       setSaving(false)

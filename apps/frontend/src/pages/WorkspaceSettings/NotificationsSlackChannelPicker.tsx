@@ -193,11 +193,9 @@ export function NotificationsSlackChannelPicker({ workspace }: SlackChannelPicke
       await slackAPI.disconnectInstall(workspace._id, installId)
       navigate(`/workspaces/${workspace._id}/settings/workspace/integrations`)
     } catch (e) {
-      setToast({
-        kind: 'error',
-        message: 'Failed to disconnect',
-        detail: e instanceof Error ? e.message : String(e),
-      })
+      // Back to the dialog, which shows it: the page behind an open
+      // dialog is hidden from screen readers.
+      throw new Error(`Failed to disconnect: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setDisconnectBusy(false)
     }

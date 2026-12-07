@@ -461,8 +461,10 @@ export function WorkspaceIntegrations({ workspace }: { workspace: WorkspaceSumma
   const handleDisconnectSlack = useCallback(async () => {
     if (!disconnectSlackTarget) return
     setDisconnectingSlack(true)
+    let disconnected = false
     try {
       await slackAPI.disconnectInstall(workspace._id, disconnectSlackTarget._id)
+      disconnected = true
       setSlackToast({
         kind: 'success',
         message: `Disconnected ${disconnectSlackTarget.slackTeamName}.`,
@@ -470,11 +472,12 @@ export function WorkspaceIntegrations({ workspace }: { workspace: WorkspaceSumma
       setDisconnectSlackTarget(null)
       await reloadSlack()
     } catch (e) {
-      setSlackToast({
-        kind: 'error',
-        message: 'Failed to disconnect',
-        detail: e instanceof Error ? e.message : String(e),
-      })
+      const detail = e instanceof Error ? e.message : String(e)
+      // While the dialog is still open, the error goes back to it, which
+      // shows it: the page behind an open dialog is hidden from screen
+      // readers. Once it has closed, the page shows it.
+      if (!disconnected) throw new Error(`Failed to disconnect: ${detail}`)
+      setSlackToast({ kind: 'error', message: 'Failed to disconnect', detail })
     } finally {
       setDisconnectingSlack(false)
     }

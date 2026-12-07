@@ -10,7 +10,7 @@
  *   - Cancel closes without firing onSubmit
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/api', () => ({
@@ -251,5 +251,26 @@ describe('RestoreCommitDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onSubmit).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  // The page behind an open dialog is hidden from screen readers, so the
+  // error shows in the dialog, which stays open.
+  it('shows why the restore failed, and stays open', async () => {
+    mockGetRevision.mockResolvedValue({ sha: 'x', scriptCode: 'same', yamlContent: 'same yaml' })
+    const user = userEvent.setup()
+    render(
+      <RestoreCommitDialog
+        open
+        onOpenChange={() => {}}
+        testCaseId="tc-1"
+        revision={REVISION}
+        currentSha={CURRENT_SHA}
+        author={AUTHOR}
+        onSubmit={async () => { throw new Error('That version is no longer stored') }}
+      />,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Restore this version?' })
+    await user.click(within(dialog).getByRole('button', { name: /^Restore/ }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('That version is no longer stored')
   })
 })

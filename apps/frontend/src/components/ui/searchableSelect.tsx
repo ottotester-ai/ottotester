@@ -468,6 +468,9 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
         if (picked) commit(picked.value)
       } else if (e.key === 'Escape') {
         e.preventDefault()
+        // One press closes the innermost thing: the list, not the dialog
+        // or drawer it sits in.
+        e.stopPropagation()
         // Dismisses without picking, and drops what was typed.
         openRef.current = false
         if (pickSoleMatch) onSearchLeft?.('', 0)

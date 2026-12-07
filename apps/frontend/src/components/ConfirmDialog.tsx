@@ -23,6 +23,7 @@ import {
   DialogFooter,
   DialogTitle,
   DialogDescription,
+  DialogError,
   Input,
   Label,
 } from '@/components/ui'
@@ -72,7 +73,7 @@ export function ConfirmDialog({
         </DialogHeader>
         {error && (
           <DialogBody>
-            <p className="text-sm text-destructive" role="alert">{error}</p>
+            <DialogError>{error}</DialogError>
           </DialogBody>
         )}
         <DialogFooter>
@@ -160,7 +161,7 @@ export function TypedConfirmDialog({
                 autoComplete="off"
               />
             </div>
-            {error && <p className="text-sm text-destructive mt-2" role="alert">{error}</p>}
+            <DialogError className="mt-2">{error}</DialogError>
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>

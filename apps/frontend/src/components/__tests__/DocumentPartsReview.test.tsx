@@ -209,7 +209,9 @@ describe('DocumentReviewQueue (opens by itself)', () => {
   it('is a named dialog that takes focus when it opens by itself', () => {
     render(<DocumentReviewQueue appId="app-1" docs={[makeDoc()]} onChange={vi.fn()} />)
     const dialog = screen.getByRole('dialog', { name: 'Review what OttoTester found' })
-    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    // Modal: the rest of the page is hidden from screen readers while it is open.
+    const outside = [...document.body.children].filter((el) => !el.contains(dialog))
+    expect(outside.every((el) => el.getAttribute('aria-hidden') === 'true')).toBe(true)
     expect(dialog.contains(document.activeElement)).toBe(true)
   })
 
