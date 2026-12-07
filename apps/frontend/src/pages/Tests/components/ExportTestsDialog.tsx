@@ -93,10 +93,10 @@ export function ExportTestsDialog({ open, onOpenChange, variantName, exporting, 
           />
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={exporting}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={exporting}>
             Cancel
           </Button>
-          <Button onClick={() => void handleExport()} disabled={!ready || exporting}>
+          <Button onPress={() => void handleExport()} disabled={!ready || exporting}>
             {exporting ? 'Exporting…' : 'Export'}
           </Button>
         </DialogFooter>

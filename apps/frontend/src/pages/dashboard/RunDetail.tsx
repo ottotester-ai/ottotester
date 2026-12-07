@@ -15,8 +15,8 @@
  * Loading + error states are rendered for every panel; queries never
  * silently disappear on failure.
  */
-import { useMemo, useState, type KeyboardEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -216,12 +216,12 @@ export default function RunDetail() {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">Failures by category</h2>
             {selectedCategory && (
-              <button
-                onClick={() => setSelectedCategory(null)}
+              <Button variant="bare"
+                onPress={() => setSelectedCategory(null)}
                 className="text-xs text-muted-foreground hover:text-foreground"
               >
                 Clear filter
-              </button>
+              </Button>
             )}
           </div>
           <DefectTypeSplit summary={failureSummaryQuery.data} />
@@ -292,7 +292,6 @@ export function RunHeader({
   ranPhases,
 }: RunHeaderProps) {
   const tz = useUserTimezone()
-  const navigate = useNavigate()
   // The title, by the rule the Runs list uses (`runTitle`): a suite
   // run's suite name, or "Test Suite Run" when the suite is gone; else
   // the kind the run recorded, "Generation" or "Replay"; else "Test
@@ -317,9 +316,7 @@ export function RunHeader({
               document, like the title, so it shows for runs the trends
               list doesn't cover. */}
           {testSuiteId && runType && (
-            <Chip asChild className="hover:bg-transparent">
-              <span>{runTypeDisplayLabel(runType)}</span>
-            </Chip>
+            <Chip className="hover:bg-transparent">{runTypeDisplayLabel(runType)}</Chip>
           )}
           {/* Phases chip: only shown when execution was skipped, so a
               full run's header is visually unchanged. Skipped phases are
@@ -332,10 +329,9 @@ export function RunHeader({
                 return (
                   <Chip
                     key={ph}
-                    asChild
                     className={cn('hover:bg-transparent', 'text-[10px] px-1.5 py-0', !did && 'opacity-40 line-through')}
                   >
-                    <span>{label}</span>
+                    {label}
                   </Chip>
                 )
               })}
@@ -387,7 +383,7 @@ export function RunHeader({
             <Button
               variant="default"
               size="sm"
-              onClick={() => runId && navigate(wp(`/runs/${runId}/report`))}
+              href={runId ? wp(`/runs/${runId}/report`) : undefined}
               title="Open detailed test results"
             >
               <FileText className="h-3.5 w-3.5 mr-1" />
@@ -539,10 +535,11 @@ function aggregateIssues(
  */
 export function ProducedSummary({
   runMeta,
-  onViewTests,
+  viewTestsHref,
 }: {
   runMeta: TestRun
-  onViewTests: () => void
+  /** Where "View tests" goes: the Tests page. */
+  viewTestsHref: string
 }) {
   const planned = runMeta.plannedCount ?? 0
   const generated = runMeta.generatedCount ?? 0
@@ -574,7 +571,7 @@ export function ProducedSummary({
           Turn on Run next time to execute them, or open them now.
         </span>
       </div>
-      <Button variant="default" size="sm" onClick={onViewTests}>
+      <Button variant="default" size="sm" href={viewTestsHref}>
         <FlaskConical className="h-3.5 w-3.5 mr-1" />
         View tests
       </Button>
@@ -582,7 +579,7 @@ export function ProducedSummary({
   )
 }
 
-function SummaryRow({
+export function SummaryRow({
   current,
   prior,
   runMeta,
@@ -607,7 +604,6 @@ function SummaryRow({
    * Issues card. Only the Issues tile is interactive. */
   onIssuesClick?: () => void
 }) {
-  const navigate = useNavigate()
 
   // A run that didn't execute (Run/Heal off) never writes an execution
   // summary, so `current` (the trends/RunExecutionSummary-backed entry) is
@@ -617,7 +613,7 @@ function SummaryRow({
   // execution view below.
   const ranExecute = runDidExecute(runMeta?.ranPhases)
   if (runMeta && !ranExecute) {
-    return <ProducedSummary runMeta={runMeta} onViewTests={() => navigate(wp('/tests'))} />
+    return <ProducedSummary runMeta={runMeta} viewTestsHref={wp('/tests')} />
   }
 
   if (!current) {
@@ -685,55 +681,57 @@ function SummaryRow({
       {cards.map((c) => {
         const numericDelta = c.numericDelta
         const clickable = !!c.onClick
+        // A button holds only inline content, so inside the Issues tile's
+        // button the lines are spans drawn as blocks; elsewhere they're divs.
+        const Line = clickable ? 'span' : 'div'
+        const body = (
+          <Line className="block p-4">
+            <Line className="block text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              {c.label}
+            </Line>
+            <Line className="block mt-1 text-2xl font-bold leading-tight tabular-nums">
+              {c.display}
+            </Line>
+            {numericDelta ? (
+              <Line
+                className={cn(
+                  'block mt-1 text-xs',
+                  numericDelta.direction === 'good' && 'text-success',
+                  numericDelta.direction === 'bad' && 'text-destructive',
+                  numericDelta.direction === 'flat' && 'text-muted-foreground',
+                )}
+              >
+                vs prior: {numericDelta.text}
+              </Line>
+            ) : c.subText ? (
+              <Line className="block mt-1 text-xs text-muted-foreground">
+                {c.subText}
+              </Line>
+            ) : (
+              <Line className="block mt-1 text-xs text-muted-foreground">
+                {prior ? '' : 'no prior run'}
+              </Line>
+            )}
+          </Line>
+        )
         return (
-          <Card
-            key={c.label}
-            {...(clickable
-              ? {
-                  onClick: c.onClick,
-                  role: 'button' as const,
-                  tabIndex: 0,
-                  onKeyDown: (e: KeyboardEvent) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      c.onClick?.()
-                    }
-                  },
-                  title: 'View issues',
-                  className:
-                    'cursor-pointer transition-colors hover:border-primary',
-                }
-              : {})}
-          >
-            <CardContent className="p-4">
-              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {c.label}
-              </div>
-              <div className="mt-1 text-2xl font-bold leading-tight tabular-nums">
-                {c.display}
-              </div>
-              {numericDelta ? (
-                <div
-                  className={cn(
-                    'mt-1 text-xs',
-                    numericDelta.direction === 'good' && 'text-success',
-                    numericDelta.direction === 'bad' && 'text-destructive',
-                    numericDelta.direction === 'flat' && 'text-muted-foreground',
-                  )}
-                >
-                  vs prior: {numericDelta.text}
-                </div>
-              ) : c.subText ? (
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {c.subText}
-                </div>
-              ) : (
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {prior ? '' : 'no prior run'}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          clickable ? (
+            // The Issues tile jumps to the Issues card: a real button with
+            // the card's look, so Enter and Space work and a screen reader
+            // hears a button.
+            <Button
+              key={c.label}
+              variant="bare"
+              type="button"
+              title="View issues"
+              onPress={c.onClick}
+              className="block w-full text-left rounded-lg border bg-card text-card-foreground shadow-xs cursor-pointer transition-colors hover:border-primary"
+            >
+              {body}
+            </Button>
+          ) : (
+            <Card key={c.label}>{body}</Card>
+          )
         )
       })}
     </div>

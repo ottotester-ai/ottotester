@@ -241,10 +241,10 @@ export function RestoreCommitDialog({
           <DialogError>{error}</DialogError>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={restoring}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={restoring}>
             Cancel
           </Button>
-          <Button onClick={() => void handleSubmit()} disabled={!canSubmit}>
+          <Button onPress={() => void handleSubmit()} disabled={!canSubmit}>
             {restoring ? 'Restoring…' : 'Restore'}
           </Button>
         </DialogFooter>

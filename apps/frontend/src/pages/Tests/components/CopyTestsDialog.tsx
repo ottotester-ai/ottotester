@@ -40,6 +40,8 @@ import {
   RadioGroup,
   Radio,
   SearchField,
+  SPLIT_PANEL_CLASS,
+  useSplitDisclosure,
 } from '@/components/ui'
 import { TypedConfirmDialog } from '@/components/ConfirmDialog'
 import { testCasesAPI, testDataAPI, CopyTestsError, type CopyBlock, type CopyPreview } from '@/lib/api'
@@ -108,6 +110,12 @@ export function CopyTestsDialog({
   const [preview, setPreview] = useState<CopyPreview | null>(null)
   const [checking, setChecking] = useState(false)
   const [showOnlyOnTarget, setShowOnlyOnTarget] = useState(false)
+  // The Show / Hide button and its list sit apart inside a sentence, so
+  // they're linked through useSplitDisclosure.
+  const onlyOnTargetList = useSplitDisclosure<HTMLUListElement>({
+    expanded: showOnlyOnTarget,
+    onExpandedChange: setShowOnlyOnTarget,
+  })
   const [confirming, setConfirming] = useState(false)
   const [copying, setCopying] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -438,7 +446,7 @@ export function CopyTestsDialog({
                     variant="outline"
                     size="sm"
                     disabled={importing || checking}
-                    onClick={() => (sourceIsProduction ? setConfirmingImport(true) : void runImport())}
+                    onPress={() => (sourceIsProduction ? setConfirmingImport(true) : void runImport())}
                   >
                     {importing ? 'Importing…' : `Import Test Data from ${source.name}`}
                   </Button>
@@ -506,14 +514,21 @@ export function CopyTestsDialog({
                     <li className="flex gap-2"><ShieldCheck className="h-3.5 w-3.5 mt-1 flex-none text-muted-foreground" />
                       <span>
                         <b>{tests(preview.onlyOnTarget.length)} only {targetName} has</b> {preview.onlyOnTarget.length === 1 ? 'is' : 'are'} left as {preview.onlyOnTarget.length === 1 ? 'it is' : 'they are'}.{' '}
-                        <button type="button" className="text-primary underline underline-offset-2" onClick={() => setShowOnlyOnTarget(v => !v)}>
+                        <Button
+                          ref={onlyOnTargetList.triggerRef}
+                          {...onlyOnTargetList.triggerProps}
+                          variant="bare"
+                          className="text-primary underline underline-offset-2"
+                        >
                           {showOnlyOnTarget ? 'Hide' : 'Show'}
-                        </button>
-                        {showOnlyOnTarget && (
-                          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-                            {preview.onlyOnTarget.map(n => <li key={n}>{n}</li>)}
-                          </ul>
-                        )}
+                        </Button>
+                        <ul
+                          ref={onlyOnTargetList.panelRef}
+                          {...onlyOnTargetList.panelProps}
+                          className={`mt-1 list-disc pl-5 text-muted-foreground ${SPLIT_PANEL_CLASS}`}
+                        >
+                          {showOnlyOnTarget && preview.onlyOnTarget.map(n => <li key={n}>{n}</li>)}
+                        </ul>
                       </span>
                     </li>
                   )}
@@ -556,10 +571,10 @@ export function CopyTestsDialog({
           </DialogBody>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={copying}>Cancel</Button>
+            <Button variant="outline" onPress={() => handleOpenChange(false)} disabled={copying}>Cancel</Button>
             <Button
               disabled={!canCopy}
-              onClick={() => (target?.status === 'production' ? setConfirming(true) : void runCopy())}
+              onPress={() => (target?.status === 'production' ? setConfirming(true) : void runCopy())}
             >
               {copying ? 'Copying…' : `Copy ${tests(copyCount)}`}
             </Button>

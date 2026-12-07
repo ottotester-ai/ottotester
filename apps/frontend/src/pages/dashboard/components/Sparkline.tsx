@@ -8,12 +8,13 @@
  * attribute — no JS tooltip layer.
  *
  * When `runIds` and `onCellSelect` are both provided, each cell
- * backed by a real run becomes a focusable button (Pattern A in
- * the clickable-sparkline design — preserves the outer
- * TriageRow's link via stopPropagation/preventDefault on the
- * select handler in the caller). Padding cells (no run) stay
- * non-interactive.
+ * backed by a real run becomes a button, through React Aria's
+ * `useButton`: Enter and Space press it, and a press stays with it.
+ * Padding cells (no run) stay non-interactive. A caller that puts the
+ * strip in a clickable row keeps the strip outside the row's link.
  */
+import { useRef, type ReactNode } from 'react'
+import { useButton } from 'react-aria'
 import { cn } from '@/lib/utils'
 
 type Outcome = 'pass' | 'fail' | 'skip'
@@ -24,13 +25,9 @@ interface SparklineProps {
   /** Aligned 1:1 with `outcomes` (TriageEntry.last12RunIds). When
    * present alongside `onCellSelect`, cells become interactive. */
   runIds?: string[]
-  /** Invoked when an interactive cell is clicked or activated via
-   * keyboard. Caller is responsible for stopPropagation +
-   * preventDefault if the sparkline sits inside another anchor. */
-  onCellSelect?: (
-    runId: string,
-    event: React.MouseEvent | React.KeyboardEvent,
-  ) => void
+  /** Invoked when an interactive cell is pressed, by mouse, touch or
+   * keyboard. */
+  onCellSelect?: (runId: string) => void
   /** Pixel width; default tuned for triage-list-row density. */
   width?: number
   /** Pixel height. */
@@ -126,25 +123,13 @@ export function Sparkline({
         }
 
         return (
-          <g
+          <SparkCell
             key={i}
-            role="button"
-            tabIndex={0}
-            aria-label={`View run ${runId.slice(0, 8)} (${outcome})`}
-            style={{ cursor: 'pointer' }}
-            onClick={(e) => onCellSelect?.(runId, e)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                onCellSelect?.(runId, e)
-              }
-            }}
+            label={`View run ${runId.slice(0, 8)} (${outcome})`}
+            title={titleText}
+            onPress={() => onCellSelect?.(runId)}
           >
-            {/* Title on the wrapping <g> so hovering anywhere in the
-                cell — including the transparent space above a short
-                pass bar — surfaces the tooltip. */}
-            <title>{titleText}</title>
-            {/* Full-cell hit target overlay so the click works on the
+            {/* Full-cell hit target overlay so the press works on the
                 empty space above a short pass-bar, not just the bar. */}
             <rect
               x={x}
@@ -154,9 +139,41 @@ export function Sparkline({
               className="fill-transparent"
             />
             {bar}
-          </g>
+          </SparkCell>
         )
       })}
     </svg>
+  )
+}
+
+/** One pressable cell: an SVG group that React Aria makes a button. The
+ * title sits on the group, so hovering anywhere in the cell, including
+ * the empty space above a short bar, shows it. */
+function SparkCell({
+  label,
+  title,
+  onPress,
+  children,
+}: {
+  label: string
+  title: string
+  onPress: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<SVGGElement>(null)
+  const { buttonProps } = useButton(
+    { elementType: 'g', onPress, 'aria-label': label },
+    ref as unknown as React.RefObject<HTMLElement | null>,
+  )
+  return (
+    <g
+      {...(buttonProps as React.SVGProps<SVGGElement>)}
+      ref={ref}
+      style={{ cursor: 'pointer', pointerEvents: 'auto' }}
+      className="outline-none focus-visible:[&>rect:first-of-type]:stroke-ring focus-visible:[&>rect:first-of-type]:[stroke-width:1.5]"
+    >
+      <title>{title}</title>
+      {children}
+    </g>
   )
 }

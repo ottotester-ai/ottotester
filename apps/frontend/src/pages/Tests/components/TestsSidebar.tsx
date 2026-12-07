@@ -38,7 +38,7 @@ import { ReviewBadge, NO_REVIEW } from './ReviewBadge'
 import type { TestReviewBadges } from '@/lib/api'
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
-import { KebabMenu, SearchField, Select, ToggleButton } from '@/components/ui'
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, KebabMenu, SearchField, Select, ToggleButton } from '@/components/ui'
 import { usePersistedState } from '@/hooks/usePersistedState'
 import { useQueryParamState } from '@/hooks/useQueryParamState'
 import { healthIcon } from '@/components/TestCaseListItem'
@@ -273,14 +273,14 @@ export function TestsSidebar({
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-2.5 py-0.5 text-[11.5px] font-medium text-primary">
               Not counted toward coverage · {onlyIds.size}
               {onClearOnlyIds && (
-                <button
+                <Button variant="bare"
                   type="button"
-                  onClick={onClearOnlyIds}
+                  onPress={onClearOnlyIds}
                   aria-label="Clear this filter"
                   className="opacity-70 hover:opacity-100"
                 >
                   <X className="h-3 w-3" />
-                </button>
+                </Button>
               )}
             </span>
           </div>
@@ -374,9 +374,10 @@ export function TestsSidebar({
               {uniqueTags.map((tag) => {
                 const active = filterTags.includes(tag)
                 return (
-                  <button
+                  <ToggleButton
                     key={tag}
-                    onClick={() =>
+                    pressed={active}
+                    onPressedChange={() =>
                       setFilterTags(active ? filterTags.filter((t) => t !== tag) : [...filterTags, tag])
                     }
                     className={`px-2 py-0.5 text-xs rounded-full transition-colors ${
@@ -386,17 +387,17 @@ export function TestsSidebar({
                     }`}
                   >
                     {tag}
-                    {active && <span className="ml-1">×</span>}
-                  </button>
+                    {active && <span className="ml-1" aria-hidden="true">×</span>}
+                  </ToggleButton>
                 )
               })}
               {filterTags.length > 0 && (
-                <button
-                  onClick={() => setFilterTags([])}
+                <Button variant="bare"
+                  onPress={() => setFilterTags([])}
                   className="px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground"
                 >
                   Clear
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -420,7 +421,7 @@ export function TestsSidebar({
           const headerIsSuiteSelector = Boolean(g.suite)
           const suiteSelected = headerIsSuiteSelector && selection?.kind === 'suite' && selection.id === g.suite!.id
           return (
-            <div key={g.key}>
+            <Disclosure key={g.key} expanded={!collapsed} onExpandedChange={() => toggleGroup(g.key)}>
               {/* Group header. Suite headers do double duty — chevron
                   collapses, the label area selects the suite. */}
               {(groupBy !== 'none' || groups.length > 1) && (
@@ -429,21 +430,20 @@ export function TestsSidebar({
                     suiteSelected ? selectedSidebarClasses : 'text-muted-foreground hover:bg-muted/40'
                   }`}
                 >
-                  <button
-                    onClick={() => toggleGroup(g.key)}
-                    className="p-0.5 -ml-0.5 rounded hover:bg-muted/60"
+                  <DisclosureTrigger
+                    className="p-0.5 -ml-0.5 rounded outline-none hover:bg-muted/60 data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring"
                     aria-label={collapsed ? `Expand ${g.label}` : `Collapse ${g.label}`}
                   >
                     <ChevIcon className="h-3 w-3" />
-                  </button>
+                  </DisclosureTrigger>
                   {headerIsSuiteSelector ? (
-                    <button
-                      onClick={() => onSelect({ kind: 'suite', id: g.suite!.id })}
+                    <Button variant="bare"
+                      onPress={() => onSelect({ kind: 'suite', id: g.suite!.id })}
                       className="flex-1 text-left truncate normal-case tracking-normal text-xs"
                       title={g.suite!.name}
                     >
                       {g.label}
-                    </button>
+                    </Button>
                   ) : (
                     <span className="flex-1 truncate">{g.label}</span>
                   )}
@@ -475,8 +475,7 @@ export function TestsSidebar({
                   )}
                 </div>
               )}
-              {!collapsed && (
-                <div className="space-y-0.5 mt-0.5">
+              <DisclosurePanel className="space-y-0.5 mt-0.5">
                   {g.cases.map((c, idx) => {
                     const merged = scriptByCaseId[c.id]
                     const { Icon: HealthIcon, cls: healthCls } = healthIcon({
@@ -489,16 +488,31 @@ export function TestsSidebar({
                     // only: nearly every test would count toward its pill.
                     const neededBy = c.stateId ? links.neededBy : []
                     return (
-                      <ToggleButton
+                      // One row, picked as one. The Plan and Script badges
+                      // open a review, so they are buttons of their own and
+                      // can't sit inside the row's button. The row's button
+                      // lies under the row's content, filling it, and is
+                      // what Tab reaches; a click on the content picks the
+                      // test through the row, and a badge's press stays with
+                      // the badge.
+                      <div
                         key={c.id}
-                        pressed={isActive}
-                        insetFocus
-                        onPressedChange={() => onSelect({ kind: 'test', id: c.id })}
-                        className={`w-full text-left px-3 py-2 rounded-md transition-colors ${
+                        onClick={() => onSelect({ kind: 'test', id: c.id })}
+                        className={`relative w-full cursor-default text-left rounded-md transition-colors ${
                           isActive ? selectedSidebarClasses : 'hover:bg-muted/50'
                         }`}
                       >
-                        <div className="flex items-start gap-2">
+                        <ToggleButton
+                          pressed={isActive}
+                          insetFocus
+                          onPressedChange={() => onSelect({ kind: 'test', id: c.id })}
+                          aria-label={c.name}
+                          aria-describedby={`test-row-${g.key}-${c.id}`}
+                          className="absolute inset-0 w-full rounded-md"
+                        >
+                          {null}
+                        </ToggleButton>
+                        <div id={`test-row-${g.key}-${c.id}`} className="relative flex items-start gap-2 px-3 py-2">
                           <span className="text-[10px] text-muted-foreground w-4 shrink-0 mt-0.5">{idx + 1}.</span>
                           <HealthIcon className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${healthCls}`} />
                           <div className="min-w-0 flex-1">
@@ -551,7 +565,7 @@ export function TestsSidebar({
                             </div>
                           </div>
                         </div>
-                      </ToggleButton>
+                      </div>
                     )
                   })}
                   {g.cases.length === 0 && headerIsSuiteSelector && !searchText && (
@@ -559,9 +573,8 @@ export function TestsSidebar({
                       Empty suite — open to add tests
                     </p>
                   )}
-                </div>
-              )}
-            </div>
+              </DisclosurePanel>
+            </Disclosure>
           )
         })}
       </div>

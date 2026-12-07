@@ -126,9 +126,7 @@ export function WorkflowCard({ suite, tests }: WorkflowCardProps) {
       <CardContent className="p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Chip asChild className="text-[10px] px-1.5 py-0 uppercase tracking-wider hover:bg-transparent">
-              <span>Workflow</span>
-            </Chip>
+            <Chip className="text-[10px] px-1.5 py-0 uppercase tracking-wider hover:bg-transparent">Workflow</Chip>
             <h3 className="text-base font-semibold">{suite.name}</h3>
           </div>
           <StatusPill passed={passed} total={total} anyFailure={anyFailure} allPass={allPass} />

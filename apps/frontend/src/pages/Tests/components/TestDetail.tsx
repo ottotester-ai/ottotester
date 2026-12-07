@@ -74,9 +74,13 @@ import {
   DialogHeader,
   DialogTitle,
   Chip,
+  Disclosure,
+  DisclosurePanel,
+  DisclosureTrigger,
   Select,
   TextField,
   ToggleButton,
+  ToggleButtonGroup,
   buttonVariants,
 } from '@/components/ui'
 import { ResizablePanels } from '@/components/ResizablePanels'
@@ -630,7 +634,7 @@ export function TestDetail({
     return (
       <Chip
         type="button"
-        onClick={() => (many ? setDetailsOpen(true) : onSelectTest(first.id))}
+        onPress={() => (many ? setDetailsOpen(true) : onSelectTest(first.id))}
         title={many
           ? `${label} ${listInWords(tests.map((t) => t.name))}. Details lists them all.`
           : `Open "${first.name}"`}
@@ -808,7 +812,7 @@ export function TestDetail({
                 nothing, so the script pane says so instead. */}
             {canRunThisTest && (
               <span title="Run just this test, not the whole suite." className="shrink-0 text-center">
-                <Button size="sm" disabled={startingRun} onClick={handleRunThisTest}>
+                <Button size="sm" disabled={startingRun} onPress={handleRunThisTest}>
                   <Play className="h-3.5 w-3.5 mr-1.5" />
                   {startingRun ? 'Starting…' : 'Run this Test'}
                 </Button>
@@ -819,7 +823,7 @@ export function TestDetail({
                 title={cleanupNotConfirmed ? 'Run this test and fix its cleanup.' : 'Run this test and try to fix it if it fails.'}
                 className="shrink-0 text-center"
               >
-                <Button size="sm" disabled={startingRun} onClick={handleRunAndFix}>
+                <Button size="sm" disabled={startingRun} onPress={handleRunAndFix}>
                   <Wrench className="h-3.5 w-3.5 mr-1.5" />
                   {startingRun ? 'Starting…' : 'Run and Fix'}
                 </Button>
@@ -830,9 +834,9 @@ export function TestDetail({
                     {canShowFixes && (
                       <>
                         {' · '}
-                        <button type="button" className="underline" onClick={openFixes}>
+                        <Button variant="bare" type="button" className="underline" onPress={openFixes}>
                           See why
-                        </button>
+                        </Button>
                       </>
                     )}
                   </p>
@@ -841,7 +845,7 @@ export function TestDetail({
             )}
             {canWriteThisTest && (
               <span title="Write this test so it can be run." className="shrink-0 text-center">
-                <Button size="sm" disabled={startingRun} onClick={handleWriteThisTest}>
+                <Button size="sm" disabled={startingRun} onPress={handleWriteThisTest}>
                   <Pencil className="h-3.5 w-3.5 mr-1.5" />
                   {startingRun ? 'Starting…' : 'Write this Test'}
                 </Button>
@@ -854,7 +858,7 @@ export function TestDetail({
               // Wrapper span owns the tooltip: a disabled button gets
               // pointer-events-none and never receives hover.
               <span title={!saving && !dirty ? 'No changes to save' : undefined}>
-                <Button size="sm" onClick={openSaveDialog} disabled={saving || !dirty}>
+                <Button size="sm" onPress={openSaveDialog} disabled={saving || !dirty}>
                   {saving ? 'Saving…' : 'Save'}
                 </Button>
               </span>
@@ -900,7 +904,7 @@ export function TestDetail({
               variant="ghost"
               size="icon-sm"
               className="text-destructive hover:text-destructive"
-              onClick={() => setConfirmingDelete(true)}
+              onPress={() => setConfirmingDelete(true)}
               title="Delete this Test"
               aria-label="Delete this Test"
             >
@@ -974,7 +978,7 @@ export function TestDetail({
       {saveError && (
         <div className="flex-none border-b bg-destructive/10 text-destructive text-xs px-5 py-2 flex items-start gap-3" role="alert">
           <span className="flex-1"><strong>Error:</strong> {saveError}</span>
-          <button type="button" className="underline" onClick={() => setSaveError(null)}>Dismiss</button>
+          <Button variant="bare" type="button" className="underline" onPress={() => setSaveError(null)}>Dismiss</Button>
         </div>
       )}
 
@@ -987,12 +991,12 @@ export function TestDetail({
           </span>
           {suggestionNotice.kind === 'archived' && (
             <Button size="sm" variant="outline" className="h-7 text-xs"
-              onClick={() => void restoreSuggestion(suggestionNotice.id)}>
+              onPress={() => void restoreSuggestion(suggestionNotice.id)}>
               <RotateCcw className="h-3.5 w-3.5 mr-1" />
               Restore
             </Button>
           )}
-          <button type="button" className="underline" onClick={() => setSuggestionNotice(null)}>Dismiss</button>
+          <Button variant="bare" type="button" className="underline" onPress={() => setSuggestionNotice(null)}>Dismiss</Button>
         </div>
       )}
 
@@ -1007,29 +1011,35 @@ export function TestDetail({
           scroll container can't clip it. */}
       <div className="flex-none px-5 py-2 border-b flex items-center gap-2.5 flex-nowrap overflow-x-auto text-xs [&>*]:shrink-0">
         <span className="text-muted-foreground">View</span>
-        <div className="inline-flex bg-muted rounded-md overflow-hidden">
+        <ToggleButtonGroup
+          selectionMode="single"
+          aria-label="View"
+          value={viewMode}
+          onChange={(v) => setViewMode(v as ViewMode)}
+          insetFocus
+          className="inline-flex bg-muted rounded-md overflow-hidden"
+        >
           {(['english', 'script', 'side-by-side'] as ViewMode[]).map((m) => (
-            <button
-              key={m}
-              onClick={() => setViewMode(m)}
-              className={`px-2.5 py-1 ${viewMode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-            >
+            <ToggleButton key={m} value={m} className="px-2.5 py-1 text-muted-foreground hover:text-foreground data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:hover:text-primary-foreground">
               {m === 'script' ? 'Test Script' : m === 'english' ? 'Test Case' : 'Side-by-side'}
-            </button>
+            </ToggleButton>
           ))}
-        </div>
+        </ToggleButtonGroup>
         <span className="text-muted-foreground">Mode</span>
-        <div className="inline-flex bg-muted rounded-md overflow-hidden">
+        <ToggleButtonGroup
+          selectionMode="single"
+          aria-label="Mode"
+          value={editMode}
+          onChange={(v) => setEditMode(v as EditMode)}
+          insetFocus
+          className="inline-flex bg-muted rounded-md overflow-hidden"
+        >
           {(['read', 'edit'] as EditMode[]).map((m) => (
-            <button
-              key={m}
-              onClick={() => setEditMode(m)}
-              className={`px-2.5 py-1 ${editMode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-            >
+            <ToggleButton key={m} value={m} className="px-2.5 py-1 text-muted-foreground hover:text-foreground data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:hover:text-primary-foreground">
               {m === 'read' ? 'Read' : 'Edit'}
-            </button>
+            </ToggleButton>
           ))}
-        </div>
+        </ToggleButtonGroup>
         {/* Divider: body-view controls on the left, the test's
             associations on the right. */}
         <span className="self-stretch w-px bg-border mx-1" />
@@ -1058,7 +1068,7 @@ export function TestDetail({
             return (
               <Chip
                 type="button"
-                onClick={() => onOpenSuggestion?.(id)}
+                onPress={() => onOpenSuggestion?.(id)}
                 title={linked.active
                   ? `Open "${linked.name}" on the Proposed tab`
                   : `"${linked.name}" is archived, so this test doesn't count toward coverage. Open it to restore it.`}
@@ -1080,7 +1090,7 @@ export function TestDetail({
               <span className="text-muted-foreground">·</span>
               <span>None</span>
               <Button size="sm" className="h-6 px-2 text-xs" disabled={addingSuggestion}
-                onClick={() => void addAsSuggestion()}>
+                onPress={() => void addAsSuggestion()}>
                 {addingSuggestion ? 'Adding…' : 'Add as a proposed test'}
               </Button>
             </span>
@@ -1165,9 +1175,9 @@ export function TestDetail({
                 <DetailRow label="Fixes">
                   <span className="text-muted-foreground">{fixSummary(healAttempts, healSuccesses)}</span>
                   {' · '}
-                  <button type="button" className="text-primary font-medium hover:underline" onClick={openFixes}>
+                  <Button variant="bare" type="button" className="text-primary font-medium hover:underline" onPress={openFixes}>
                     See why
-                  </button>
+                  </Button>
                 </DetailRow>
               )}
               <DetailRow label="Intent">
@@ -1196,22 +1206,20 @@ export function TestDetail({
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Categories</span>
                   {!editingTags ? (
-                    <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => setEditingTags(true)}>Edit</Button>
+                    <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onPress={() => setEditingTags(true)}>Edit</Button>
                   ) : (
-                    <button onClick={() => { setEditingTags(false); setNewTag('') }} className="text-xs text-muted-foreground hover:underline">Done</button>
+                    <Button variant="bare" onPress={() => { setEditingTags(false); setNewTag('') }} className="text-xs text-muted-foreground hover:underline">Done</Button>
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {(testCase.categories ?? []).map((cat) => (
-                    <Chip key={cat} asChild className="hover:bg-transparent">
-                      <span>
-                        {cat}
-                        {editingTags && (
-                          <button onClick={() => removeTag(cat)} className="ml-1 hover:text-destructive" aria-label={`Remove category ${cat}`}>
-                            <X className="h-3 w-3" />
-                          </button>
-                        )}
-                      </span>
+                    <Chip key={cat} className="hover:bg-transparent">
+                      {cat}
+                      {editingTags && (
+                        <Button variant="bare" onPress={() => removeTag(cat)} className="ml-1 hover:text-destructive" aria-label={`Remove category ${cat}`}>
+                          <X className="h-3 w-3" />
+                        </Button>
+                      )}
                     </Chip>
                   ))}
                   {editingTags && (
@@ -1225,7 +1233,7 @@ export function TestDetail({
                         className="h-6 text-xs"
                         fieldClassName="w-24"
                       />
-                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => addTag(newTag)}>
+                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onPress={() => addTag(newTag)}>
                         <Plus className="h-3 w-3" />
                       </Button>
                     </div>
@@ -1240,17 +1248,14 @@ export function TestDetail({
               {(isFixture || testCase.sourceLibraryId || testCase.signInHelperUpgradeAvailable !== undefined) && (
                 <div className="py-2 border-b border-dashed border-border/60 flex flex-wrap gap-1.5">
                   {isFixture && (
-                    <Chip asChild className="hover:bg-transparent">
-                      <span>{isSignInStep(testCase) ? 'Sign-in helper' : 'Setup step'}</span>
-                    </Chip>
+                    <Chip className="hover:bg-transparent">{isSignInStep(testCase) ? 'Sign-in helper' : 'Setup step'}</Chip>
                   )}
                   {testCase.sourceLibraryId && (
                     <Chip
-                      asChild
                       className="hover:bg-transparent"
                       title={`This test started from ${builtInHelperName ? `the built-in ${builtInHelperName} sign-in helper` : 'a built-in sign-in helper'}${testCase.sourceLibraryVersion !== undefined ? ` (version ${testCase.sourceLibraryVersion})` : ''}. It may have changed since, through edits or healing.`}
                     >
-                      <span>{builtInHelperName ? `From ${builtInHelperName}` : 'From a built-in sign-in helper'}</span>
+                      {builtInHelperName ? `From ${builtInHelperName}` : 'From a built-in sign-in helper'}
                     </Chip>
                   )}
                   {testCase.signInHelperUpgradeAvailable !== undefined && (
@@ -1275,7 +1280,7 @@ export function TestDetail({
                   <span className="text-muted-foreground">Needs: </span>
                   {[
                     ...links.needs.map((n) => (
-                      <button key={n.id} onClick={() => onSelectTest(n.id)} className="text-primary hover:underline">{n.name}</button>
+                      <Button variant="bare" key={n.id} onPress={() => onSelectTest(n.id)} className="text-primary hover:underline">{n.name}</Button>
                     )),
                     ...(links.missing.length > 0 ? [
                       <span
@@ -1303,7 +1308,7 @@ export function TestDetail({
                       {links.neededBy.map((d, i) => (
                         <span key={d.id}>
                           {i > 0 && ', '}
-                          <button onClick={() => onSelectTest(d.id)} className="text-primary hover:underline">{d.name}</button>
+                          <Button variant="bare" onPress={() => onSelectTest(d.id)} className="text-primary hover:underline">{d.name}</Button>
                         </span>
                       ))}
                     </>
@@ -1370,8 +1375,8 @@ export function TestDetail({
             )}
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmingDelete(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={doDelete} disabled={checkingNeeds}>
+            <Button variant="outline" onPress={() => setConfirmingDelete(false)}>Cancel</Button>
+            <Button variant="destructive" onPress={doDelete} disabled={checkingNeeds}>
               {needing.length > 0 ? 'Delete anyway' : 'Delete'}
             </Button>
           </DialogFooter>
@@ -1457,14 +1462,14 @@ export function TestDetail({
             <p className="text-sm text-red-700 dark:text-red-300">{testCase.blockedReason}</p>
             {testCase.canRetrySignInBlock && (
               <div className="mt-3 flex items-center gap-3">
-                <button
+                <Button variant="bare"
                   type="button"
-                  onClick={() => void doRetry()}
+                  onPress={() => void doRetry()}
                   disabled={retrying}
                   className="text-sm font-medium rounded-md border border-red-300 dark:border-red-700 bg-white dark:bg-transparent text-red-800 dark:text-red-200 px-3 py-1.5 hover:bg-red-100 dark:hover:bg-red-900 disabled:opacity-60"
                 >
                   {retrying ? 'Checking…' : 'Try again'}
-                </button>
+                </Button>
                 <span className="text-xs text-red-700/80 dark:text-red-300/80">
                   Checks the sign-in again. If it works now, this clears.
                 </span>
@@ -1475,39 +1480,36 @@ export function TestDetail({
 
         {/* Snapshots */}
         {testCase.snapshots && testCase.snapshots.length > 0 && (
-          <div>
-            <button
-              onClick={() => setSnapshotsExpanded((v) => !v)}
-              className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
+          <Disclosure expanded={snapshotsExpanded} onExpandedChange={setSnapshotsExpanded}>
+            <DisclosureTrigger className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground outline-hidden data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring">
               {snapshotsExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
               <Camera className="h-4 w-4" />
               Page Snapshots ({testCase.snapshots.length})
-            </button>
-            {snapshotsExpanded && (
-              <div className="mt-2 space-y-2">
-                {testCase.snapshots.map((snap, idx) => (
-                  <div key={idx} className="border rounded-md">
-                    <button
-                      onClick={() => setExpandedSnapshotIndex(expandedSnapshotIndex === idx ? null : idx)}
-                      className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-muted/50"
-                    >
-                      <span className="text-xs">
-                        <span className="font-medium">Step {snap.stepIndex}:</span>{' '}
-                        <span className="text-muted-foreground">{snap.url}</span>
-                      </span>
-                      {expandedSnapshotIndex === idx ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-                    </button>
-                    {expandedSnapshotIndex === idx && (
-                      <pre className="p-3 text-xs font-mono bg-muted/30 overflow-x-auto max-h-64 overflow-y-auto border-t">
-                        {snap.snapshot}
-                      </pre>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+            </DisclosureTrigger>
+            <DisclosurePanel className="mt-2 space-y-2">
+              {testCase.snapshots.map((snap, idx) => (
+                <Disclosure
+                  key={idx}
+                  className="border rounded-md"
+                  expanded={expandedSnapshotIndex === idx}
+                  onExpandedChange={(open) => setExpandedSnapshotIndex(open ? idx : null)}
+                >
+                  <DisclosureTrigger className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-muted/50 outline-hidden data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring">
+                    <span className="text-xs">
+                      <span className="font-medium">Step {snap.stepIndex}:</span>{' '}
+                      <span className="text-muted-foreground">{snap.url}</span>
+                    </span>
+                    {expandedSnapshotIndex === idx ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                  </DisclosureTrigger>
+                  <DisclosurePanel>
+                    <pre className="p-3 text-xs font-mono bg-muted/30 overflow-x-auto max-h-64 overflow-y-auto border-t">
+                      {snap.snapshot}
+                    </pre>
+                  </DisclosurePanel>
+                </Disclosure>
+              ))}
+            </DisclosurePanel>
+          </Disclosure>
         )}
         </div>
       </div>

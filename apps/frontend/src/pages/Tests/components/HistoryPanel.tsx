@@ -20,7 +20,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { testCasesAPI, type CommitPhase, type TestCaseHistoryEntry } from '@/lib/api'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { calendarDateInZone } from '@/lib/utils'
-import { ToggleButton, ToggleButtonGroup } from '@/components/ui'
+import { Button, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 
 const PHASE_LABEL: Record<CommitPhase, string> = {
   planner: 'Planner',
@@ -125,14 +125,14 @@ export function HistoryPanel({ testCaseId, selectedSha, onSelect, onClose, onRes
             {entries ? `${entries.length} commit${entries.length === 1 ? '' : 's'}` : ' '}
           </div>
         </div>
-        <button
+        <Button variant="bare"
           type="button"
-          onClick={onClose}
+          onPress={onClose}
           className="text-xs text-muted-foreground hover:text-foreground"
           aria-label="Close history"
         >
           ✕
-        </button>
+        </Button>
       </div>
 
       <ToggleButtonGroup
@@ -218,31 +218,25 @@ export function HistoryPanel({ testCaseId, selectedSha, onSelect, onClose, onRes
                 {entry.copyId && entry.copyUndoable && onUndoCopy && (
                   // Always shown rather than on hover: it undoes the whole
                   // copy, every test it changed, not this one version.
-                  <button
+                  <Button variant="bare"
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      void onUndoCopy(entry.copyId!, entry.copyKind ?? 'copy')
-                    }}
+                    onPress={() => void onUndoCopy(entry.copyId!, entry.copyKind ?? 'copy')}
                     className="mx-2 mb-1 text-[10px] px-2 py-0.5 rounded border border-border bg-background hover:bg-muted"
                   >
                     {entry.copyKind === 'import' ? 'Undo this import' : 'Undo this copy'}
-                  </button>
+                  </Button>
                 )}
                 {canRestore && (
-                  <button
+                  <Button variant="bare"
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onRestore!(entry, currentSha!)
-                    }}
+                    onPress={() => onRestore!(entry, currentSha!)}
                     className={`absolute right-2 bottom-2 text-[10px] px-2 py-0.5 rounded border border-border bg-background hover:bg-muted focus:opacity-100 ${
                       isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                     }`}
                     aria-label={`Restore ${entry.sha}`}
                   >
                     Restore
-                  </button>
+                  </Button>
                 )}
               </li>
             )

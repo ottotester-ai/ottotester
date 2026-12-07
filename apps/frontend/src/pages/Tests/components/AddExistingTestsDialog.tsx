@@ -177,14 +177,14 @@ export function AddExistingTestsDialog({
                   {reading && <> · Reading the zip…</>}
                 </div>
               </div>
-              <button
+              <Button variant="bare"
                 type="button"
                 className="text-sm text-primary underline-offset-2 hover:underline"
-                onClick={reset}
+                onPress={reset}
                 disabled={adding}
               >
                 Change
-              </button>
+              </Button>
             </div>
           )}
 
@@ -249,10 +249,10 @@ export function AddExistingTestsDialog({
         </DialogBody>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={adding}>
+          <Button variant="outline" onPress={() => handleOpenChange(false)} disabled={adding}>
             Cancel
           </Button>
-          <Button onClick={() => void add()} disabled={!preview || preview.perFile === 0 || adding}>
+          <Button onPress={() => void add()} disabled={!preview || preview.perFile === 0 || adding}>
             {adding ? 'Adding…' : 'Add'}
           </Button>
         </DialogFooter>

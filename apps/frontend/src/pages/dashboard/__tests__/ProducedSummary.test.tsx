@@ -3,8 +3,8 @@
  * shows instead of all-zero execution tiles: the Planned/Generated counts, a
  * plain "created N tests, not run yet" line, and a path to the tests.
  */
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
 import { ProducedSummary } from '../RunDetail'
 import type { TestRun } from '@/types'
 
@@ -19,7 +19,7 @@ const strongText = (re: RegExp) => (_: string, node: Element | null) =>
 
 describe('ProducedSummary', () => {
   it('shows the planned and generated counts', () => {
-    render(<ProducedSummary runMeta={meta({ plannedCount: 12, generatedCount: 9 })} onViewTests={() => {}} />)
+    render(<ProducedSummary runMeta={meta({ plannedCount: 12, generatedCount: 9 })} viewTestsHref="/tests" />)
     expect(screen.getByText('Planned')).toBeInTheDocument()
     expect(screen.getByText('12')).toBeInTheDocument()
     expect(screen.getByText('Generated')).toBeInTheDocument()
@@ -27,20 +27,18 @@ describe('ProducedSummary', () => {
   })
 
   it('summarizes how many tests were created (generated preferred), not run', () => {
-    render(<ProducedSummary runMeta={meta({ plannedCount: 12, generatedCount: 9 })} onViewTests={() => {}} />)
+    render(<ProducedSummary runMeta={meta({ plannedCount: 12, generatedCount: 9 })} viewTestsHref="/tests" />)
     expect(screen.getByText(strongText(/9 tests were created/i))).toBeInTheDocument()
     expect(screen.getByText(strongText(/not run yet/i))).toBeInTheDocument()
   })
 
   it('uses singular wording for a single test', () => {
-    render(<ProducedSummary runMeta={meta({ plannedCount: 1, generatedCount: 1 })} onViewTests={() => {}} />)
+    render(<ProducedSummary runMeta={meta({ plannedCount: 1, generatedCount: 1 })} viewTestsHref="/tests" />)
     expect(screen.getByText(strongText(/1 test was created/i))).toBeInTheDocument()
   })
 
-  it('the View tests button calls onViewTests', () => {
-    const onViewTests = vi.fn()
-    render(<ProducedSummary runMeta={meta({ plannedCount: 3, generatedCount: 3 })} onViewTests={onViewTests} />)
-    fireEvent.click(screen.getByRole('button', { name: /view tests/i }))
-    expect(onViewTests).toHaveBeenCalledTimes(1)
+  it('View tests is a link to the Tests page', () => {
+    render(<ProducedSummary runMeta={meta({ plannedCount: 3, generatedCount: 3 })} viewTestsHref="/w/ws-1/tests" />)
+    expect(screen.getByRole('link', { name: /view tests/i })).toHaveAttribute('href', '/w/ws-1/tests')
   })
 })

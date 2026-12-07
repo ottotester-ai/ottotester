@@ -6,7 +6,8 @@
  */
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { TriageTestList } from '../components/TriageTestList'
 import type { TriageEntry, TriageBucketKey, TriageBucketMeta } from '@/types'
 
@@ -97,5 +98,74 @@ describe('TriageTestList — name filter', () => {
     expect(
       screen.getByRole('button', { name: /Load more/i }),
     ).toBeInTheDocument()
+  })
+})
+
+/**
+ * A row opens its test; a sparkline cell in it opens that run. The row's
+ * link is the test's name, stretched over the row, and the cells sit
+ * above it, so a link never holds a button.
+ */
+describe('TriageTestList — the row and its sparkline cells', () => {
+  function renderRoutes() {
+    const row: TriageEntry = {
+      ...entry('checkout works'),
+      last12Outcomes: ['pass', 'fail'],
+      last12RunIds: ['run-1', 'run-2'],
+    }
+    return render(
+      <MemoryRouter initialEntries={['/triage']}>
+        <Routes>
+          <Route
+            path="/triage"
+            element={
+              <TriageTestList
+                entries={[row]}
+                meta={{ total: 1, returned: 1 }}
+                bucket={'all' as TriageBucketKey}
+                isLoading={false}
+                error={null}
+                onLoadMore={() => {}}
+                buildTestHref={(e) => `/tests/${e.testCaseId}`}
+                buildRunHref={(id) => `/runs/${id}`}
+              />
+            }
+          />
+          <Route path="/tests/:id" element={<p>test page</p>} />
+          <Route path="/runs/:id" element={<p>run page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it("the test's name is the row's link", () => {
+    renderRoutes()
+    const link = screen.getByRole('link', { name: 'checkout works' })
+    expect(link).toHaveAttribute('href', '/tests/case-checkout works')
+    // The cells are buttons, and none sits inside the link.
+    for (const cell of screen.getAllByRole('button')) expect(link.contains(cell)).toBe(false)
+  })
+
+  it('pressing a cell opens its run, not the test', async () => {
+    const user = userEvent.setup()
+    renderRoutes()
+    await user.click(screen.getByRole('button', { name: /View run run-2/ }))
+    expect(screen.getByText('run page')).toBeInTheDocument()
+    expect(screen.queryByText('test page')).not.toBeInTheDocument()
+  })
+
+  it('Enter on a cell opens its run', async () => {
+    const user = userEvent.setup()
+    renderRoutes()
+    screen.getByRole('button', { name: /View run run-1/ }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('run page')).toBeInTheDocument()
+  })
+
+  it('a click on the row away from the strip opens the test', async () => {
+    const user = userEvent.setup()
+    renderRoutes()
+    await user.click(screen.getByRole('link', { name: 'checkout works' }))
+    expect(screen.getByText('test page')).toBeInTheDocument()
   })
 })

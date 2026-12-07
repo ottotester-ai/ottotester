@@ -63,7 +63,7 @@ function renderDetail(mcpSteps: unknown[]) {
 
 /** Switch to Edit, change the name so there is something to save, press Save. */
 async function editAndSave() {
-  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  await userEvent.click(screen.getByRole('radio', { name: 'Edit' }))
   const name = screen.getByDisplayValue('Default operator')
   await userEvent.type(name, ' changed')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -117,7 +117,7 @@ describe('TestDetail — a number-only edit', () => {
     renderDetail([
       { perform: 'Search', expect: [{ kind: 'number_compare', ...total, op: 'less_than', value: 5 }] },
     ])
-    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Edit' }))
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     const fixed = screen.getByRole('textbox', { name: 'Fixed number' })
     await userEvent.clear(fixed)
@@ -137,7 +137,7 @@ describe('TestDetail — section headings', () => {
     renderDetail([])
     expect(screen.getByRole('heading', { name: 'Description' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Steps' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Edit' }))
     expect(screen.getByRole('textbox', { name: 'Description' })).toBeInTheDocument()
   })
 })

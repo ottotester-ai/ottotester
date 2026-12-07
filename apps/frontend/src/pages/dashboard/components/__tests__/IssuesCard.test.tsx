@@ -94,4 +94,28 @@ describe('IssuesCard', () => {
     expect(text).toContain('https://api.example.com/api/cart?id=42')
     expect(text).toContain('https://cdn.example.com/img/flag.png')
   })
+
+  it("toggles one test's group from its header, and its copy button only copies", async () => {
+    render(<IssuesCard tests={TESTS} />)
+    const header = screen.getByRole('button', { name: /checkout flow.*passed, but/, expanded: true })
+    expect(header).toHaveAttribute('aria-expanded', 'true')
+
+    // The copy button beside the header copies and leaves the group open.
+    fireEvent.click(screen.getByRole('button', { name: 'Copy issues for checkout flow' }))
+    await act(async () => {})
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText.mock.calls[0]![0]).toContain('checkout flow')
+    expect(header).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('boom')).toBeInTheDocument()
+
+    // The header itself collapses the group, and only this one.
+    fireEvent.click(header)
+    expect(header).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('boom')).not.toBeInTheDocument()
+    expect(screen.getByText('deprecated')).toBeInTheDocument()
+
+    fireEvent.click(header)
+    expect(header).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('boom')).toBeInTheDocument()
+  })
 })

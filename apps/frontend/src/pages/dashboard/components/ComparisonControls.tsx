@@ -170,7 +170,7 @@ export function ComparisonControls({
                 {blocker.message}
               </span>
             )}
-            <Button onClick={handleApply} disabled={!canApply}>
+            <Button onPress={handleApply} disabled={!canApply}>
               Compare
             </Button>
           </div>

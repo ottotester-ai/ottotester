@@ -87,7 +87,7 @@ export function RunTagsEditor({ runId, tags }: RunTagsEditorProps) {
             Tags
           </h2>
           {!editing && (
-            <Button variant="outline" size="sm" onClick={startEdit}>
+            <Button variant="outline" size="sm" onPress={startEdit}>
               <Pencil className="h-3.5 w-3.5 mr-1" />
               Edit
             </Button>
@@ -98,12 +98,10 @@ export function RunTagsEditor({ runId, tags }: RunTagsEditorProps) {
           entries.length > 0 ? (
             <div className="flex flex-wrap gap-1.5 mt-3">
               {entries.map(([k, v]) => (
-                <Chip key={k} asChild className="font-mono hover:bg-transparent">
-                  <span>
-                    <span className="text-muted-foreground">{k}</span>
-                    <span className="mx-1 opacity-50">:</span>
-                    <span>{v}</span>
-                  </span>
+                <Chip key={k} className="font-mono hover:bg-transparent">
+                  <span className="text-muted-foreground">{k}</span>
+                  <span className="mx-1 opacity-50">:</span>
+                  <span>{v}</span>
                 </Chip>
               ))}
             </div>
@@ -142,7 +140,7 @@ export function RunTagsEditor({ runId, tags }: RunTagsEditorProps) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  onClick={() => setRows(prev => prev.filter((_, i) => i !== idx))}
+                  onPress={() => setRows(prev => prev.filter((_, i) => i !== idx))}
                   title="Remove tag"
                 >
                   <X className="h-4 w-4" />
@@ -152,20 +150,20 @@ export function RunTagsEditor({ runId, tags }: RunTagsEditorProps) {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setRows(prev => [...prev, { key: '', value: '' }])}
+              onPress={() => setRows(prev => [...prev, { key: '', value: '' }])}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
               Add tag
             </Button>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex items-center gap-2 pt-1">
-              <Button size="sm" onClick={save} disabled={saving}>
+              <Button size="sm" onPress={save} disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => { setEditing(false); setError(null) }}
+                onPress={() => { setEditing(false); setError(null) }}
                 disabled={saving}
               >
                 Cancel

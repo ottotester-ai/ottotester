@@ -290,9 +290,9 @@ export function ImportTestsDialog({
                       : `${humanizeBytes(file.size)} · ${playwrightTests ? 'Playwright tests' : 'locked'}`}
                   </div>
                 </div>
-                <button type="button" className="text-sm text-primary underline-offset-2 hover:underline" onClick={clearFile} disabled={importing}>
+                <Button variant="bare" type="button" className="text-sm text-primary underline-offset-2 hover:underline" onPress={clearFile} disabled={importing}>
                   Change
-                </button>
+                </Button>
               </div>
             )}
 
@@ -317,7 +317,7 @@ export function ImportTestsDialog({
                   autoFocus
                 />
                 {/* Lines up with the box: the label line above it is 24px. */}
-                <Button variant="outline" className="mt-6" onClick={() => void unlock()} disabled={passphrase === '' || unlocking}>
+                <Button variant="outline" className="mt-6" onPress={() => void unlock()} disabled={passphrase === '' || unlocking}>
                   {unlocking ? 'Unlocking…' : 'Unlock'}
                 </Button>
               </div>
@@ -408,10 +408,10 @@ export function ImportTestsDialog({
           </DialogBody>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={importing}>Cancel</Button>
+            <Button variant="outline" onPress={() => handleOpenChange(false)} disabled={importing}>Cancel</Button>
             <Button
               disabled={!canImport}
-              onClick={() => (target?.status === 'production' ? setConfirming(true) : void runImport())}
+              onPress={() => (target?.status === 'production' ? setConfirming(true) : void runImport())}
             >
               {importing ? 'Importing…' : preview ? `Import ${count(importCount)}` : 'Import'}
             </Button>

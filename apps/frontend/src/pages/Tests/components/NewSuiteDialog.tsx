@@ -246,9 +246,7 @@ export function NewSuiteDialog({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <DialogTitle>New Test Suite</DialogTitle>
-            <Chip asChild className="text-[10px] px-1.5 py-0 uppercase tracking-wider hover:bg-transparent">
-              <span>{mode === 'workflow' ? 'Workflow' : 'Batch'}</span>
-            </Chip>
+            <Chip className="text-[10px] px-1.5 py-0 uppercase tracking-wider hover:bg-transparent">{mode === 'workflow' ? 'Workflow' : 'Batch'}</Chip>
           </div>
         </DialogHeader>
 
@@ -359,10 +357,10 @@ export function NewSuiteDialog({
         </DialogBody>
 
         <DialogFooter>
-          <Button variant="outline" onClick={handleCancel} disabled={saving}>
+          <Button variant="outline" onPress={handleCancel} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={saving || !name.trim()}>
+          <Button onPress={handleSave} disabled={saving || !name.trim()}>
             {saving ? 'Saving…' : 'Save Suite'}
           </Button>
         </DialogFooter>
@@ -506,13 +504,13 @@ function WorkflowStepEditor({
       )}
 
       {/* + Add Tests inline picker (mockup's dashed-border button) */}
-      <button
+      <Button variant="bare"
         type="button"
-        onClick={onTogglePicker}
+        onPress={onTogglePicker}
         className="text-xs text-primary border border-dashed border-primary rounded-md px-3 py-1.5 hover:bg-primary/5"
       >
         {pickerOpen ? '× Close picker' : '+ Add Tests'}
-      </button>
+      </Button>
 
       {pickerOpen && (
         <div className="border rounded-md p-2 space-y-2 bg-muted/20">
@@ -530,10 +528,10 @@ function WorkflowStepEditor({
               </p>
             ) : (
               candidates.slice(0, 50).map((c) => (
-                <button
+                <Button variant="bare"
                   key={c.id}
                   type="button"
-                  onClick={() => onAdd(c.id)}
+                  onPress={() => onAdd(c.id)}
                   className="w-full text-left px-3 py-2 hover:bg-muted/50 flex items-center gap-2"
                 >
                   <Plus className="h-3 w-3 shrink-0 text-muted-foreground" />
@@ -541,7 +539,7 @@ function WorkflowStepEditor({
                     {c.name}
                   </span>
                   <span className="text-[10px] text-muted-foreground">{c.priority}</span>
-                </button>
+                </Button>
               ))
             )}
             {candidates.length > 50 && (
@@ -614,14 +612,14 @@ function WorkflowStepRow({
         aria-label={`Step label for ${testName}`}
         className="h-7 w-32 text-xs"
       />
-      <button
+      <Button variant="bare"
         type="button"
-        onClick={onRemove}
+        onPress={onRemove}
         className="text-muted-foreground hover:text-destructive"
         aria-label={`Remove ${testName} from workflow`}
       >
         <X className="h-3.5 w-3.5" />
-      </button>
+      </Button>
     </div>
   )
 }

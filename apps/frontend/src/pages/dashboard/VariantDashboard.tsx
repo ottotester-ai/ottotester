@@ -18,7 +18,7 @@ import {
   Activity,
   GitCompare,
 } from 'lucide-react'
-import { Badge, buttonVariants, SearchField, Select } from '@/components/ui'
+import { Badge, Button, buttonVariants, SearchField, Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import { DownloadPdfButton } from '@/components/DownloadPdfButton'
 import { EmailPdfButton } from '@/components/EmailPdfButton'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -261,9 +261,9 @@ export default function VariantDashboard() {
             // typescript needs the inline assertion to narrow, but the
             // runtime guard is just badgeIsActionable.
             badgeIsActionable ? (
-              <button
+              <Button variant="bare"
                 type="button"
-                onClick={onHealthBadgeClick}
+                onPress={onHealthBadgeClick}
                 aria-label={`${healthBadge.label}: ${attentionFocus!.label}. Jump to triage.`}
                 title={healthBadgeTitle}
                 className="cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
@@ -271,7 +271,7 @@ export default function VariantDashboard() {
                 <Badge variant={healthBadge.variant}>
                   {healthBadge.label} · {attentionFocus!.label}
                 </Badge>
-              </button>
+              </Button>
             ) : (
               <Badge variant={healthBadge.variant} title={healthBadgeTitle}>
                 {healthBadge.label}
@@ -536,20 +536,23 @@ function FilterPills({ label, options, value, onChange }: FilterPillsProps) {
   return (
     <div className="flex items-center gap-1 text-xs">
       <span className="text-muted-foreground mr-1">{label}:</span>
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          onClick={() => onChange(opt.value)}
-          className={
-            'px-2 py-1 rounded-md transition-colors ' +
-            (value === opt.value
-              ? 'bg-primary text-primary-foreground'
-              : 'text-muted-foreground hover:bg-muted')
-          }
-        >
-          {opt.label}
-        </button>
-      ))}
+      <ToggleButtonGroup
+        selectionMode="single"
+        aria-label={label}
+        value={value}
+        onChange={onChange}
+        className="flex items-center gap-1"
+      >
+        {options.map((opt) => (
+          <ToggleButton
+            key={opt.value}
+            value={opt.value}
+            className="px-2 py-1 rounded-md transition-colors text-muted-foreground hover:bg-muted data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:hover:bg-primary"
+          >
+            {opt.label}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
     </div>
   )
 }

@@ -214,7 +214,7 @@ export function McpStepsEditor({ value, onChange, disabled }: McpStepsEditorProp
     return (
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground italic">No steps yet.</p>
-        <Button variant="outline" size="sm" onClick={addStep} disabled={disabled}>
+        <Button variant="outline" size="sm" onPress={addStep} disabled={disabled}>
           <Plus className="h-3 w-3 mr-1" /> Add step
         </Button>
       </div>
@@ -232,7 +232,7 @@ export function McpStepsEditor({ value, onChange, disabled }: McpStepsEditorProp
               variant="ghost"
               size="icon-sm"
               title="Remove step"
-              onClick={() => removeStep(i)}
+              onPress={() => removeStep(i)}
               disabled={disabled}
             >
               <Trash2 className="h-3 w-3" />
@@ -256,7 +256,7 @@ export function McpStepsEditor({ value, onChange, disabled }: McpStepsEditorProp
                 variant="ghost"
                 size="sm"
                 className="h-6 text-xs"
-                onClick={() => addExpect(i)}
+                onPress={() => addExpect(i)}
                 disabled={disabled}
               >
                 <Plus className="h-3 w-3 mr-0.5" /> Add expect
@@ -283,7 +283,7 @@ export function McpStepsEditor({ value, onChange, disabled }: McpStepsEditorProp
           </div>
         </div>
       ))}
-      <Button variant="outline" size="sm" onClick={addStep} disabled={disabled}>
+      <Button variant="outline" size="sm" onPress={addStep} disabled={disabled}>
         <Plus className="h-3 w-3 mr-1" /> Add step
       </Button>
     </div>
@@ -524,7 +524,7 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
         variant="ghost"
         size="icon-sm"
         title="Remove expect"
-        onClick={onRemove}
+        onPress={onRemove}
         disabled={disabled}
       >
         <X className="h-3 w-3" />

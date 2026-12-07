@@ -50,7 +50,7 @@ describe('Sparkline', () => {
     const buttons = screen.getAllByRole('button')
     await userEvent.click(buttons[buttons.length - 1]!)
     expect(select).toHaveBeenCalledTimes(1)
-    expect(select).toHaveBeenCalledWith('run-skip', expect.anything())
+    expect(select).toHaveBeenCalledWith('run-skip')
   })
 
   it('skipped cells are clickable (real run, just no result for this test)', async () => {
@@ -65,7 +65,7 @@ describe('Sparkline', () => {
     const buttons = screen.getAllByRole('button')
     expect(buttons).toHaveLength(1)
     await userEvent.click(buttons[0]!)
-    expect(select).toHaveBeenCalledWith('run-skip-only', expect.anything())
+    expect(select).toHaveBeenCalledWith('run-skip-only')
   })
 
   it('activates on Enter and Space keypress', async () => {
