@@ -224,8 +224,8 @@ export interface ReviewBlock {
   testName: string
   /** The block's color score. */
   score: number
-  /** Saved words that set the scene, scored by nothing: the plan step that
-   * matters, or the failure a repair answered and why it still fails. */
+  /** Saved words that set the scene, scored by nothing: the failure a
+   * repair answered and why it still fails. */
   context: Record<string, string>
   scores: ReviewScoreDetail[]
   /** What OttoTester's fixed rules found in this block, in plain words. */
@@ -251,7 +251,7 @@ export interface ReviewDetail {
 const FIELDS_OF: Record<string, readonly string[]> = {
   objectiveCompletion: ['objectiveEvidence'],
   oracleQuality: ['strongestExpect', 'faultCheck'],
-  stepExecutability: [],
+  stepExecutability: ['representativeStep'],
   behaviorCorrectness: ['actionPerformed', 'behaviorEvidence'],
   assertionQuality: ['strongestAssertion'],
   locatorStrategy: ['locatorEvidence'],
@@ -361,7 +361,7 @@ export async function reviewOf(workspaceId: string, testCaseId: string, which: '
       blocks: [{
         testName: name(plan.row.testName),
         score: planColourScore(plan),
-        context: masked({ representativeStep: plan.row.evidence.representativeStep }),
+        context: {},
         scores: scoreDetails('plan', planScores(plan), evidence, masked, caps),
         rules: [],
       }],
