@@ -359,3 +359,16 @@ function runCli({ cwd, args }) {
     },
   })
 }
+
+// The plan source setting was renamed. An old settings file that sets the
+// old name to remote must stay on remote after a sync: the new name is
+// added blank, and a blank new name lets the old one count.
+test('the real .env.example adds PLAN_ENTITLEMENT_SOURCE blank to an old file, keeping ENTITLEMENT_SOURCE', () => {
+  const example = readFileSync(path.resolve(__dirname, '..', '..', '.env.example'), 'utf8')
+  const old = 'ENTITLEMENT_SOURCE=remote\nACCOUNT_SCOPE=install\n'
+  const { additions, existingSectionTitles } = computeAdditions(example, old)
+  const synced = joinAppend(old, renderAppendBlock(additions, existingSectionTitles))
+  assert.match(synced, /^ENTITLEMENT_SOURCE=remote$/m)
+  assert.match(synced, /^PLAN_ENTITLEMENT_SOURCE=$/m)
+  assert.equal(synced.match(/^ENTITLEMENT_SOURCE=/gm).length, 1)
+})

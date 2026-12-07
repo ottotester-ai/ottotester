@@ -9,7 +9,7 @@
  * resolution here; that would have inverted the layering, and the split is
  * the correction.
  *
- * **Why the names look like this.** `ENTITLEMENT_SOURCE` and `ACCOUNT_SCOPE`
+ * **Why the names look like this.** `PLAN_ENTITLEMENT_SOURCE` and `ACCOUNT_SCOPE`
  * are generic, and the supplier or the shape is the VALUE. That is rule 3 in
  * CLAUDE.md, and it is why there is no `OTTOCLOUD_ENABLED` here: switching
  * to a different account service should cost a setting, not a rename.
@@ -37,8 +37,29 @@ function read(name: string): string {
   return (process.env[name] ?? '').trim()
 }
 
+/** Where each organization's plan and limits come from: `local` or
+ * `remote`. */
+export const PLAN_SOURCE_SETTING = 'PLAN_ENTITLEMENT_SOURCE'
+
+/** The setting's old name. Still read, with a warning, until the servers
+ * that set it have moved: an update can skip releases, so a server must
+ * never quietly lose its limits because the old name stopped working. */
+export const OLD_PLAN_SOURCE_SETTING = 'ENTITLEMENT_SOURCE'
+
+/** Both names' values, read once: spaces dropped, case ignored, '' when
+ * not set. The one place either name is read; `entitlementSource()` and
+ * the startup check both start here. */
+function planSourceValues(): { current: string; old: string } {
+  return {
+    current: read(PLAN_SOURCE_SETTING).toLowerCase(),
+    old: read(OLD_PLAN_SOURCE_SETTING).toLowerCase(),
+  }
+}
+
 /**
- * Whether the remote path is on.
+ * Whether the remote path is on, from `PLAN_ENTITLEMENT_SOURCE`, or from
+ * the old `ENTITLEMENT_SOURCE` when the new one is not set. The only
+ * reader of either name.
  *
  * Anything other than `remote` is `local`, including a typo. An unreadable
  * value falling back to the local path means a mistake here costs nothing;
@@ -46,7 +67,38 @@ function read(name: string): string {
  * never meant to enable.
  */
 export function entitlementSource(): EntitlementSource {
-  return read('ENTITLEMENT_SOURCE').toLowerCase() === 'remote' ? 'remote' : 'local'
+  const { current, old } = planSourceValues()
+  const value = current || old
+  return value === 'remote' ? 'remote' : 'local'
+}
+
+/** Thrown at startup when both names are set to different values. The
+ * message names both settings and neither value. */
+export class PlanSourceSettingsDisagree extends Error {
+  constructor() {
+    super(
+      `[accounts] ${PLAN_SOURCE_SETTING} and its old name ${OLD_PLAN_SOURCE_SETTING} are both set, to different values, ` +
+        `so this server can't tell where plans and limits come from. Keep ${PLAN_SOURCE_SETTING}, remove ` +
+        `${OLD_PLAN_SOURCE_SETTING}, then start the server again.`,
+    )
+    this.name = 'PlanSourceSettingsDisagree'
+  }
+}
+
+/**
+ * The startup check for the setting's two names. Returns the one warning
+ * to log, or null when only the new name (or neither) is set. Throws
+ * `PlanSourceSettingsDisagree` when both are set and differ, compared
+ * after spaces are dropped and case is ignored, so a typo can't pass for
+ * agreement.
+ */
+export function checkPlanSourceSetting(): string | null {
+  const { current, old } = planSourceValues()
+  if (!old) return null
+  if (current && current !== old) throw new PlanSourceSettingsDisagree()
+  return current
+    ? `[accounts] ${OLD_PLAN_SOURCE_SETTING} is the old name of ${PLAN_SOURCE_SETTING}. Both are set and agree; remove ${OLD_PLAN_SOURCE_SETTING}.`
+    : `[accounts] ${OLD_PLAN_SOURCE_SETTING} is the old name of ${PLAN_SOURCE_SETTING}. It still works for now. Copy its value into ${PLAN_SOURCE_SETTING}, which a settings sync may have added blank further down, then delete the ${OLD_PLAN_SOURCE_SETTING} line.`
 }
 
 /**
@@ -242,7 +294,7 @@ export function accountSetupProblems(): AccountSetupProblem[] {
 
 /** The boot line for one problem. */
 export function describeAccountSetupProblem(p: AccountSetupProblem): string {
-  return `[accounts] Account setup is incomplete: ${p.setting} ${p.problem}.`
+  return `[accounts] Account setup for ${PLAN_SOURCE_SETTING}=remote is incomplete: ${p.setting} ${p.problem}.`
 }
 
 /**
@@ -253,7 +305,7 @@ export function describeAccountSetupProblem(p: AccountSetupProblem): string {
 export function accountHealth(): { status: 'degraded'; problems: string[] } | null {
   const problems = accountSetupProblems()
   if (problems.length === 0) return null
-  return { status: 'degraded', problems: problems.map(p => `${p.setting} ${p.problem}`) }
+  return { status: 'degraded', problems: problems.map(p => `${p.setting} ${p.problem} (needed with ${PLAN_SOURCE_SETTING}=remote)`) }
 }
 
 /**
@@ -375,7 +427,7 @@ export function installAccount(): AccountKey | null {
  */
 export function describeAccountSetup(): string {
   if (entitlementSource() === 'local') {
-    return '[accounts] entitlement answers come from local billing (ENTITLEMENT_SOURCE=local).'
+    return `[accounts] entitlement answers come from local billing (${PLAN_SOURCE_SETTING}=local).`
   }
   const scope = accountScope()
   // `accountServiceUrl()` still refuses a query string or # part, as before.
@@ -384,9 +436,9 @@ export function describeAccountSetup(): string {
   const url = accountServiceUrl()
   const where = addressProblem(url) ? 'the address in ACCOUNT_SERVICE_URL' : url
   if (scope === 'organization') {
-    return `[accounts] entitlement answers come from ${where}, one account per organization.`
+    return `[accounts] entitlement answers come from ${where} (${PLAN_SOURCE_SETTING}=remote), one account per organization.`
   }
   return installAccount()
-    ? `[accounts] entitlement answers come from ${where}, and every organization on this install bills to the one account that ${ACCOUNT_KEY_SETTING} belongs to.`
-    : `[accounts] ENTITLEMENT_SOURCE=remote but no account is configured. Nothing will be asked, and runs proceed under local rules. Set ${ACCOUNT_KEY_SETTING}, or run the installer.`
+    ? `[accounts] entitlement answers come from ${where} (${PLAN_SOURCE_SETTING}=remote), and every organization on this install bills to the one account that ${ACCOUNT_KEY_SETTING} belongs to.`
+    : `[accounts] ${PLAN_SOURCE_SETTING}=remote but no account is configured. Nothing will be asked, and runs proceed under local rules. Set ${ACCOUNT_KEY_SETTING}, or run the installer.`
 }

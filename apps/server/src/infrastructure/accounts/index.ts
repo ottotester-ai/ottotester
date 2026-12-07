@@ -10,6 +10,9 @@
  */
 export {
   entitlementSource,
+  checkPlanSourceSetting,
+  PlanSourceSettingsDisagree,
+  PLAN_SOURCE_SETTING,
   accountScope,
   accountServiceUrl,
   ACCOUNT_SERVICE_DEFAULT_URL,
