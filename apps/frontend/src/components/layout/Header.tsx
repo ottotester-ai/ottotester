@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Moon, Sun, HelpCircle, Menu, ChevronDown, LogOut, Shield, ShieldOff } from 'lucide-react'
+import { Moon, Sun, HelpCircle, Menu as MenuIcon, ChevronDown, LogOut, Shield, ShieldOff } from 'lucide-react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import {
   Button,
@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   ToggleButton,
-  KebabMenu,
+  Menu,
   buttonVariants,
 } from '@/components/ui'
 import { useTheme } from '@/hooks/useTheme'
@@ -215,7 +215,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             cluster is fixed-size icon buttons with nothing to give. */}
         <div data-testid="header-left-cluster" className="flex items-center gap-3 min-w-0 flex-1">
           <Button variant="ghost" size="icon-sm" onClick={onMenuClick} className="lg:hidden">
-            <Menu className="h-5 w-5" />
+            <MenuIcon className="h-5 w-5" />
           </Button>
 
           {/* Logo — separate light/dark variants so the wordmark
@@ -267,10 +267,10 @@ export function Header({ onMenuClick }: HeaderProps) {
               CTA either (which would link into the workspace). The
               outer `appCtx &&` guard handles both branches together. */}
           {appCtx && apps.length > 0 && (
-            // React Aria's menu, through the shared KebabMenu: the arrow keys,
+            // React Aria's menu, through the shared Menu: the arrow keys,
             // typing to jump, Escape and a press outside work, and the app in
             // use is checked.
-            <KebabMenu
+            <Menu
               ariaLabel="App and variant"
               triggerTestId="app-variant-selector"
               // `min-w-0` lets the button shrink; the label spans truncate

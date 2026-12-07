@@ -1,7 +1,7 @@
 /**
  * CSV export control for the quality detail reports.
  *
- * A download-icon button that opens a two-item menu (the shared KebabMenu):
+ * A download-icon button that opens a two-item menu (the shared Menu):
  * "Scores only" (numeric, pivot-friendly) and "Full" (adds evidence
  * prose + token breakdown). Self-contained — given a `fetchCsv`
  * function it handles the blob → object-URL → anchor-click download
@@ -9,7 +9,7 @@
  */
 import { useState } from 'react'
 import { Download } from 'lucide-react'
-import { KebabMenu } from '@/components/ui'
+import { Menu } from '@/components/ui'
 import type { CsvMode } from '@/lib/api'
 
 /** Menu copy for the two export modes. Defaults describe the Test / Plan /
@@ -82,8 +82,8 @@ export function CsvExportButton({
         </button>
       ) : (
         // A menu of the two downloads: React Aria's, through the shared
-        // KebabMenu, so the arrow keys, Escape and a click outside work.
-        <KebabMenu
+        // Menu, so the arrow keys, Escape and a click outside work.
+        <Menu
           ariaLabel="Export / save as CSV"
           trigger={face}
           triggerClassName={buttonClass}

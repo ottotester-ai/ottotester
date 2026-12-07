@@ -3,7 +3,7 @@
  * "+ add to suite" picker.
  *
  * Each chip is removable (click the ×); the "+" opens a menu (the
- * shared KebabMenu) listing every suite this test is NOT already in.
+ * shared Menu) listing every suite this test is NOT already in.
  * Picking a suite from it adds the test to it. The compact form opens
  * a React Aria popover holding the chips and the same list.
  *
@@ -23,7 +23,7 @@
 import { useMemo, useState } from 'react'
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from 'react-aria-components'
 import { ChevronDown, Plus, X } from 'lucide-react'
-import { Chip, KebabMenu } from '@/components/ui'
+import { Chip, Menu } from '@/components/ui'
 import { useTitle } from '@/components/ui/useTitle'
 import { testSuitesAPI } from '@/lib/api'
 import type { TestSuite } from '@/types'
@@ -208,7 +208,7 @@ export function MultiSuiteChips({
           </span>
         </Chip>
       ))}
-      <KebabMenu
+      <Menu
         ariaLabel="Add to a suite"
         triggerTitle={notMemberOf.length === 0 ? 'Already in every suite' : 'Add to a suite'}
         triggerDisabled={busy || notMemberOf.length === 0}
