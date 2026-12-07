@@ -86,11 +86,18 @@ describe('Tooltip — holdOnPress, a tip with a link in it', () => {
     return screen.getByRole('button', { name: 'Import' })
   }
 
-  it('shows as a plain tip on hover, which takes no clicks', async () => {
+  it('shows as a plain tip on hover, whose link cannot be reached', async () => {
     const control = renderHeld()
     await userEvent.hover(control)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Set it up first. Open setup')
-    expect(screen.getByRole('tooltip')).toHaveClass('pointer-events-none')
+    const tip = screen.getByRole('tooltip')
+    expect(tip).toHaveTextContent('Set it up first. Open setup')
+    expect(tip).toHaveClass('pointer-events-none')
+    // The link is shown as text only: inert, so Tab and a screen reader
+    // skip it. Its working copy is in the popover a press opens. (jsdom
+    // doesn't apply inert itself, so the attribute is what is checked.)
+    expect(tip.querySelector('a')!.closest('[inert]')).not.toBeNull()
+    // A screen reader still hears the tip's text with the control.
+    expect(control).toHaveAccessibleDescription('Set it up first. Open setup')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -99,6 +106,7 @@ describe('Tooltip — holdOnPress, a tip with a link in it', () => {
     await userEvent.click(control)
     const popover = screen.getByRole('dialog')
     expect(popover).toHaveTextContent('Set it up first. Open setup')
+    expect(popover.querySelector('a')!.closest('[inert]')).toBeNull()
     // The plain tip gives way to the popover.
     expect(screen.queryByRole('tooltip')).toBeNull()
     await userEvent.click(screen.getByRole('link', { name: 'Open setup' }))

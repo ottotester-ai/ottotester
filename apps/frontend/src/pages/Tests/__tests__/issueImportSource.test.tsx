@@ -285,10 +285,11 @@ describe('Sources panel — Import issues before a tracker is linked', () => {
     await openSources()
     greyed(importButton())
     expect((await hoverImport())?.textContent).toBe(`${REMOVED_LINE} Open Integrations`)
-    expect(screen.getByRole('link', { name: 'Open Integrations' })).toHaveAttribute('href', INTEGRATIONS_HREF)
-    // Nothing to import from: a press opens no issue list.
+    // Nothing to import from: a press opens no issue list, only the tip's
+    // text in a popover, where its link works.
     fireEvent.click(importButton())
     expect(issueList()).toBeNull()
+    expect(within(popover()!).getByRole('link', { name: 'Open Integrations' })).toHaveAttribute('href', INTEGRATIONS_HREF)
   })
 
   it('says the connection was removed even when other connections survive', async () => {

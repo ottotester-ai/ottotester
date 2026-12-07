@@ -19,9 +19,10 @@
  *   - `wrap`: `children` is the trigger itself, a real control such as a
  *     Button, instead of what goes inside a button this component renders.
  *   - `holdOnPress` (with `wrap`): for a tip with a link in it. A tip
- *     can't take clicks, so pressing the control opens the same text in a
- *     small popover instead, where its link can be clicked or reached with
- *     Tab. Esc or a click outside closes it. The Sources panel's grayed
+ *     can't take clicks, so its hover tip shows the text only, and
+ *     pressing the control opens the same text in a small popover, where
+ *     its link can be clicked or reached with Tab. Esc or a click outside
+ *     closes it. The Sources panel's grayed
  *     Import issues button uses it to say what to set up, with a link.
  */
 import {
@@ -31,6 +32,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -121,6 +123,7 @@ export function TipPopup({
   side,
   align,
   className,
+  inert = false,
 }: {
   triggerRef: RefObject<Element | null>
   open: boolean
@@ -130,7 +133,24 @@ export function TipPopup({
   side: 'top' | 'bottom'
   align: 'center' | 'start' | 'end'
   className?: string
+  /** Shown as text only: any link in it can't be reached or clicked here.
+   * For a tip whose link lives in the popover a press opens. */
+  inert?: boolean
 }) {
+  // An inert tip is left out of what a screen reader reads, description and
+  // all, so the trigger is described by a plain-text copy of it instead.
+  const shownRef = useRef<HTMLSpanElement>(null)
+  const [text, setText] = useState('')
+  useLayoutEffect(() => {
+    const el = shownRef.current
+    if (!inert || !open || !el) return
+    // The tip can fill in after it opens (names that load), so follow it.
+    const copy = () => setText(el.textContent ?? '')
+    copy()
+    const watch = new MutationObserver(copy)
+    watch.observe(el, { childList: true, subtree: true, characterData: true })
+    return () => watch.disconnect()
+  }, [inert, open, content])
   return (
     // React Aria's tooltip reads its open state from this context even when
     // told `isOpen` directly, so it is given here too.
@@ -145,8 +165,10 @@ export function TipPopup({
         containerPadding={8}
         className={cn(tipLook, className)}
       >
-        <span id={id}>{content}</span>
+        {inert ? <span ref={shownRef} inert>{content}</span> : <span id={id}>{content}</span>}
       </AriaTooltip>
+      {/* Beside the trigger, not in the tip, so the tip shows its text once. */}
+      {inert && <span id={id} className="sr-only">{text}</span>}
     </TooltipTriggerStateContext.Provider>
   )
 }
@@ -262,6 +284,8 @@ function WrapTooltip({
           side={side}
           align={align}
           className={className}
+          // Its link lives in the popover a press opens, not in this tip.
+          inert={pressable}
         />
       )}
       {pressable && (
