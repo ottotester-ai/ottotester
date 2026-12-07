@@ -196,10 +196,10 @@ function WebhookRotateDialog({
           </p>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={submitting}>
+          <Button variant="outline" onPress={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button onClick={() => void handleRotate()} disabled={submitting}>
+          <Button onPress={() => void handleRotate()} disabled={submitting}>
             {submitting ? 'Rotating…' : 'Rotate secret'}
           </Button>
         </DialogFooter>
@@ -251,10 +251,10 @@ function WebhookDeleteDialog({
           </p>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={submitting}>
+          <Button variant="outline" onPress={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={() => void handleDelete()} disabled={submitting}>
+          <Button variant="destructive" onPress={() => void handleDelete()} disabled={submitting}>
             {submitting ? 'Deleting…' : 'Delete'}
           </Button>
         </DialogFooter>

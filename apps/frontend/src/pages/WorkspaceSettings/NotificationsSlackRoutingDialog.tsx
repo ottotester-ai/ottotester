@@ -483,7 +483,7 @@ export function NotificationsSlackRoutingDialog({
                 <Button
                   type="button"
                   variant="default"
-                  onClick={() => setPickerOpen(true)}
+                  onPress={() => setPickerOpen(true)}
                   disabled={busy || allPairs.length === 0}
                 >
                   + Add rows
@@ -521,7 +521,7 @@ export function NotificationsSlackRoutingDialog({
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" onPress={onClose} disabled={busy}>
             {closeLabel}
           </Button>
         </DialogFooter>
@@ -631,16 +631,16 @@ function RoutingMatrix({
                     )
                   })}
                   <td className="px-2 py-2 text-center align-middle">
-                    <button
+                    <Button variant="bare"
                       type="button"
-                      onClick={() => onRemove(rule)}
+                      onPress={() => onRemove(rule)}
                       disabled={busy || anySaving}
                       title="Remove this row"
                       aria-label={`Remove row ${appName} / ${variantName}`}
                       className="text-destructive opacity-70 hover:opacity-100 disabled:opacity-40"
                     >
                       ✕
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               )
@@ -653,7 +653,7 @@ function RoutingMatrix({
           type="button"
           variant="outline"
           size="sm"
-          onClick={onAddMore}
+          onPress={onAddMore}
           disabled={busy || anySaving}
         >
           + Add a row
@@ -805,24 +805,24 @@ function BulkPickerInline({
         </div>
         <div className="flex gap-2">
           {selectedPayload.length > 0 && (
-            <button
+            <Button variant="bare"
               type="button"
-              onClick={clear}
+              onPress={clear}
               disabled={busy}
               className="text-muted-foreground underline hover:no-underline"
             >
               Clear selection
-            </button>
+            </Button>
           )}
         </div>
       </div>
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel} disabled={busy} size="sm">
+        <Button variant="ghost" onPress={onCancel} disabled={busy} size="sm">
           Cancel
         </Button>
         <Button
           variant="default"
-          onClick={handleAdd}
+          onPress={handleAdd}
           disabled={busy || selectedPayload.length === 0}
           size="sm"
         >

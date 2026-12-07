@@ -185,7 +185,7 @@ export function TriggerRulesForRepo({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  onClick={() => openEditModal(rule)}
+                  onPress={() => openEditModal(rule)}
                   title="Edit"
                 >
                   <Pencil className="h-3 w-3" />
@@ -193,7 +193,7 @@ export function TriggerRulesForRepo({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  onClick={() => void handleDelete(rule)}
+                  onPress={() => void handleDelete(rule)}
                   disabled={deletingId === rule.id}
                   title="Delete"
                   className="text-destructive hover:bg-destructive/10"
@@ -207,13 +207,13 @@ export function TriggerRulesForRepo({
       )}
 
       {/* Add trigger rule link */}
-      <button
+      <Button variant="bare"
         type="button"
-        onClick={openAddModal}
+        onPress={openAddModal}
         className="mt-1 inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-primary hover:bg-primary/5 transition-colors"
       >
         + Add trigger rule
-      </button>
+      </Button>
 
       {/* Editor modal */}
       {isModalOpen && (

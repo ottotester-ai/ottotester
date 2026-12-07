@@ -11,7 +11,7 @@
  * Slice 4; this slice ships the table + pagination + states.
  */
 import { useEffect, useState } from 'react'
-import { Badge, Button, SearchField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select } from '@/components/ui'
+import { Badge, Button, SearchField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import { AuditCategoryBadge } from '@/components/AuditCategoryBadge'
 import { categoryMetaByKey } from '@/lib/auditCategories'
 import { orgsAPI, type OrgAuditRow, type OrgWithRole } from '@/lib/api'
@@ -30,11 +30,12 @@ const RANGES = [
 ] as const
 type RangeKey = (typeof RANGES)[number]['key']
 
-function chipClass(active: boolean): string {
-  return `rounded-md px-2.5 py-1 text-xs ${
-    active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'
-  }`
-}
+/** The category chips' look; the picked one is filled. */
+const CHIP_CLASS =
+  'rounded-md px-2.5 py-1 text-xs bg-muted text-muted-foreground hover:text-foreground data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:hover:text-primary-foreground'
+
+/** The "All" chip's value; the category filter itself is '' for all. */
+const ALL_CATEGORIES = 'all'
 
 export function OrgAudit({ org }: { org: OrgWithRole }) {
   const canRead = useCanI('audit.read', org._id)
@@ -118,16 +119,22 @@ export function OrgAudit({ org }: { org: OrgWithRole }) {
       {/* Filters — all server-side, so they work across
           pages; changing one resets to the first page via applyFilter. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1.5">
-          <button onClick={() => applyFilter(() => setCategory(''))} className={chipClass(category === '')}>
+        <ToggleButtonGroup
+          selectionMode="single"
+          aria-label="Category"
+          value={category === '' ? ALL_CATEGORIES : category}
+          onChange={(v) => applyFilter(() => setCategory(v === ALL_CATEGORIES ? '' : v))}
+          className="flex flex-wrap gap-1.5"
+        >
+          <ToggleButton value={ALL_CATEGORIES} className={CHIP_CLASS}>
             All
-          </button>
+          </ToggleButton>
           {CATEGORY_FACETS.map((k) => (
-            <button key={k} onClick={() => applyFilter(() => setCategory(k))} className={chipClass(category === k)}>
+            <ToggleButton key={k} value={k} className={CHIP_CLASS}>
               {categoryMetaByKey(k).label}
-            </button>
+            </ToggleButton>
           ))}
-        </div>
+        </ToggleButtonGroup>
         <Select
           value={range}
           onChange={(v) => applyFilter(() => setRange(v as RangeKey))}
@@ -145,8 +152,10 @@ export function OrgAudit({ org }: { org: OrgWithRole }) {
           aria-label="Filter by actor email"
         />
         {filtersActive && (
-          <button
-            onClick={() =>
+          <Button
+            variant="bare"
+            type="button"
+            onPress={() =>
               applyFilter(() => {
                 setCategory('')
                 setRange('all')
@@ -157,7 +166,7 @@ export function OrgAudit({ org }: { org: OrgWithRole }) {
             className="text-xs text-primary hover:underline"
           >
             Clear
-          </button>
+          </Button>
         )}
       </div>
 
@@ -221,7 +230,7 @@ export function OrgAudit({ org }: { org: OrgWithRole }) {
                 variant="outline"
                 size="sm"
                 disabled={offset === 0}
-                onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
+                onPress={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
               >
                 ← Newer
               </Button>
@@ -230,7 +239,7 @@ export function OrgAudit({ org }: { org: OrgWithRole }) {
                 size="sm"
                 // A short page means there's nothing older to fetch.
                 disabled={rows.length < PAGE_SIZE}
-                onClick={() => setOffset((o) => o + PAGE_SIZE)}
+                onPress={() => setOffset((o) => o + PAGE_SIZE)}
               >
                 Older →
               </Button>

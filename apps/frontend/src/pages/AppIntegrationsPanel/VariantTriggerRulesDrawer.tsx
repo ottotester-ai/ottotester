@@ -355,9 +355,9 @@ export function VariantTriggerRulesDrawer({
                   />
                 </div>
               ) : (
-                <button
+                <Button variant="bare"
                   type="button"
-                  onClick={() => canAdd && setEditorState({ mode: 'add' })}
+                  onPress={() => canAdd && setEditorState({ mode: 'add' })}
                   disabled={!canAdd}
                   data-testid="drawer-add-rule"
                   className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-background px-3 py-3 text-sm text-primary hover:bg-primary/5 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-background"
@@ -369,7 +369,7 @@ export function VariantTriggerRulesDrawer({
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add trigger rule
-                </button>
+                </Button>
               )}
 
               {!canAdd && !editorState && rules.length === 0 && (
@@ -411,7 +411,7 @@ function RuleRow({ rule, templateLookup, isDeleting, onEdit, onDelete }: RuleRow
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={onEdit}
+            onPress={onEdit}
             title="Edit"
             aria-label="Edit trigger rule"
           >
@@ -420,7 +420,7 @@ function RuleRow({ rule, templateLookup, isDeleting, onEdit, onDelete }: RuleRow
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={onDelete}
+            onPress={onDelete}
             disabled={isDeleting}
             title="Delete"
             aria-label="Delete trigger rule"

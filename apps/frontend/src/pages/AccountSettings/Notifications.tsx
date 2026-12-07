@@ -318,10 +318,10 @@ export function AccountNotifications() {
       )}
 
       <div className="flex gap-2">
-        <Button onClick={() => void handleSave()} disabled={!dirty || submitting}>
+        <Button onPress={() => void handleSave()} disabled={!dirty || submitting}>
           {submitting ? 'Saving…' : 'Save changes'}
         </Button>
-        <Button type="button" variant="ghost" onClick={handleReset} disabled={!dirty || submitting}>
+        <Button type="button" variant="ghost" onPress={handleReset} disabled={!dirty || submitting}>
           Reset
         </Button>
       </div>
@@ -398,9 +398,7 @@ function Pill({
 }) {
   // A tag, so the shared Chip, as a plain span: nothing to press.
   return (
-    <Chip asChild className={cn('py-0.5', PILL_CLASS[tier])}>
-      <span>{children}</span>
-    </Chip>
+    <Chip className={cn('py-0.5', PILL_CLASS[tier])}>{children}</Chip>
   )
 }
 

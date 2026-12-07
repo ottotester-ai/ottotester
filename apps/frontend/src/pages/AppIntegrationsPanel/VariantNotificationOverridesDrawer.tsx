@@ -352,7 +352,7 @@ export function VariantNotificationOverridesDrawer({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            onClick={() =>
+                            onPress={() =>
                               setEditorState({ mode: 'edit', existing: o })
                             }
                             title="Edit"
@@ -363,7 +363,7 @@ export function VariantNotificationOverridesDrawer({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            onClick={() => void handleDelete(o.event)}
+                            onPress={() => void handleDelete(o.event)}
                             title="Delete"
                             aria-label="Remove notification override"
                             className="text-destructive hover:bg-destructive/10"
@@ -399,15 +399,15 @@ export function VariantNotificationOverridesDrawer({
                   onSaved={handleEditorSaved}
                 />
               ) : (
-                <button
+                <Button variant="bare"
                   type="button"
-                  onClick={() => setEditorState({ mode: 'add' })}
+                  onPress={() => setEditorState({ mode: 'add' })}
                   className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-background px-3 py-3 text-sm text-primary hover:bg-primary/5"
                   data-testid="drawer-add-notification"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add notification override
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -512,10 +512,10 @@ function OverrideEditor({
         />
       </div>
       <div className="flex items-center justify-end gap-2 pt-1">
-        <Button variant="outline" size="sm" onClick={onCancel}>
+        <Button variant="outline" size="sm" onPress={onCancel}>
           Cancel
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={!canSave}>
+        <Button size="sm" onPress={handleSave} disabled={!canSave}>
           {mode === 'add' ? 'Add override' : 'Save changes'}
         </Button>
       </div>

@@ -201,27 +201,18 @@ export function NotificationsSlackChannelPicker({ workspace }: SlackChannelPicke
     }
   }, [workspace._id, installId, navigate])
 
-  const backToSteady = useCallback(
-    () => {
-      // Now the standalone Notifications page is gone — Slack
-      // lives as a card on the consolidated Integrations tab. The
-      // `wizardChannel` query param it used to consume (auto-open the
-      // channel-routing dialog in wizard mode) doesn't apply on the
-      // new tab; channel routing moved to each variant's Automation
-      // page. The param is still appended for any future consumer
-      // (and to keep the URL shape stable for analytics), but the new
-      // Integrations tab ignores it.
-      const base = `/workspaces/${workspace._id}/settings/workspace/integrations`
-      if (lastAddedIntegrationId) {
-        navigate(
-          `${base}?wizardChannel=${encodeURIComponent(lastAddedIntegrationId)}`,
-        )
-      } else {
-        navigate(base)
-      }
-    },
-    [workspace._id, navigate, lastAddedIntegrationId],
-  )
+  // Where "Back to Integrations" and the finish button go. Now the
+  // standalone Notifications page is gone — Slack lives as a card on the
+  // consolidated Integrations tab. The `wizardChannel` query param it used
+  // to consume (auto-open the channel-routing dialog in wizard mode)
+  // doesn't apply on the new tab; channel routing moved to each variant's
+  // Automation page. The param is still appended for any future consumer
+  // (and to keep the URL shape stable for analytics), but the new
+  // Integrations tab ignores it.
+  const steadyBase = `/workspaces/${workspace._id}/settings/workspace/integrations`
+  const steadyHref = lastAddedIntegrationId
+    ? `${steadyBase}?wizardChannel=${encodeURIComponent(lastAddedIntegrationId)}`
+    : steadyBase
 
   if (loading) {
     return <p className="text-sm text-muted-foreground">Loading channels…</p>
@@ -235,7 +226,7 @@ export function NotificationsSlackChannelPicker({ workspace }: SlackChannelPicke
         {slackError && (
           <p className="font-mono text-xs text-muted-foreground">{slackError}</p>
         )}
-        <Button size="sm" variant="outline" onClick={backToSteady}>
+        <Button size="sm" variant="outline" href={steadyHref}>
           Back to Integrations
         </Button>
       </div>
@@ -280,13 +271,14 @@ export function NotificationsSlackChannelPicker({ workspace }: SlackChannelPicke
               </div>
             )}
           </div>
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={() => setToast(null)}
+            onPress={() => setToast(null)}
             className="text-xs underline hover:no-underline"
           >
             Dismiss
-          </button>
+          </Button>
         </div>
       )}
 
@@ -312,7 +304,7 @@ export function NotificationsSlackChannelPicker({ workspace }: SlackChannelPicke
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setDisconnectOpen(true)}
+            onPress={() => setDisconnectOpen(true)}
             className="text-destructive hover:bg-destructive/10"
           >
             Disconnect
@@ -379,7 +371,7 @@ export function NotificationsSlackChannelPicker({ workspace }: SlackChannelPicke
           <Button
             variant={lastAddedIntegrationId ? 'default' : 'outline'}
             size="sm"
-            onClick={backToSteady}
+            href={steadyHref}
           >
             {lastAddedIntegrationId
               ? 'Next: configure routing →'
@@ -474,7 +466,7 @@ function ChannelList({
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => onRemove(existing._id, c.name)}
+                    onPress={() => onRemove(existing._id, c.name)}
                     disabled={busyId === existing._id}
                     className="text-destructive hover:bg-destructive/10"
                   >
@@ -484,7 +476,7 @@ function ChannelList({
               ) : (
                 <Button
                   size="sm"
-                  onClick={() => onAdd(c)}
+                  onPress={() => onAdd(c)}
                   disabled={isPrivateNotMember || busyId === c.id}
                 >
                   {busyId === c.id ? 'Adding…' : 'Add'}

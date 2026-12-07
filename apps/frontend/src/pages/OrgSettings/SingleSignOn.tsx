@@ -339,7 +339,7 @@ export function OrgSingleSignOn({ org }: { org: OrgWithRole }) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => void loadRecordValue(connection.providerId)}
+                      onPress={() => void loadRecordValue(connection.providerId)}
                     >
                       Try again
                     </Button>
@@ -352,10 +352,10 @@ export function OrgSingleSignOn({ org }: { org: OrgWithRole }) {
               <code className="font-mono break-all">{ssoDomainRecordLabel(connection.providerId)}</code> as the name.
             </p>
             <div className="flex gap-2">
-              <Button onClick={handleCheckDomain} disabled={!canEdit || busy || recordValue.state !== 'ready'}>
+              <Button onPress={handleCheckDomain} disabled={!canEdit || busy || recordValue.state !== 'ready'}>
                 {busy ? 'Checking…' : 'Check now'}
               </Button>
-              <Button variant="outline" onClick={handleRemove} disabled={!canEdit || busy}>
+              <Button variant="outline" onPress={handleRemove} disabled={!canEdit || busy}>
                 Remove
               </Button>
             </div>
@@ -377,7 +377,7 @@ export function OrgSingleSignOn({ org }: { org: OrgWithRole }) {
             </div>
           </CardHeader>
           <CardContent>
-            <Button variant="outline" onClick={handleRemove} disabled={!canEdit || busy}>
+            <Button variant="outline" onPress={handleRemove} disabled={!canEdit || busy}>
               Remove
             </Button>
           </CardContent>

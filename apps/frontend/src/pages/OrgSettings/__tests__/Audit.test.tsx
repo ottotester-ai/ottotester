@@ -126,3 +126,29 @@ it('applies the actor filter on Enter, with the typed email trimmed', async () =
     ),
   )
 })
+
+it('shows the categories as a radio group, and picking one filters by it', async () => {
+  apiState.getAuditLog.mockResolvedValue(page([]))
+  render(<OrgAudit org={ACME} />)
+  const group = await screen.findByRole('radiogroup', { name: 'Category' })
+  expect(group).toBeInTheDocument()
+  expect(screen.getByRole('radio', { name: 'All' })).toBeChecked()
+
+  await userEvent.click(screen.getByRole('radio', { name: 'Teams' }))
+  expect(screen.getByRole('radio', { name: 'Teams' })).toBeChecked()
+  expect(screen.getByRole('radio', { name: 'All' })).not.toBeChecked()
+  await waitFor(() =>
+    expect(apiState.getAuditLog).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ category: 'teams' }),
+    ),
+  )
+
+  await userEvent.click(screen.getByRole('radio', { name: 'All' }))
+  await waitFor(() =>
+    expect(apiState.getAuditLog).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ category: undefined }),
+    ),
+  )
+})

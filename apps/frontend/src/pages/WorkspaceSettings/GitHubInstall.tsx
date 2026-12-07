@@ -220,7 +220,7 @@ export function InstallRepositories({
     return (
       <div role="status" className="rounded p-3 border border-border text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-3">
         <span>Couldn’t reach GitHub to list the repositories. This doesn’t mean anything changed.</span>
-        <Button size="sm" variant="outline" onClick={install.refresh}>Try again</Button>
+        <Button size="sm" variant="outline" onPress={install.refresh}>Try again</Button>
       </div>
     )
   }
@@ -301,10 +301,10 @@ function BrokenState({
         . Reconnect to resume checks and issues, or remove it.
       </span>
       <span className="flex gap-2 flex-shrink-0">
-        <Button size="sm" onClick={onReconnect}>
+        <Button size="sm" onPress={onReconnect}>
           Reconnect
         </Button>
-        <Button size="sm" variant="destructive" onClick={onRemove}>
+        <Button size="sm" variant="destructive" onPress={onRemove}>
           Remove
         </Button>
       </span>

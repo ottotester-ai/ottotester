@@ -160,7 +160,7 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
         <Button
           variant="outline"
           disabled={!transferTarget || busy}
-          onClick={() => setShowTransferConfirm(true)}
+          onPress={() => setShowTransferConfirm(true)}
         >
           Transfer ownership
         </Button>
@@ -195,7 +195,7 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
         <Button
           variant="destructive"
           disabled={busy}
-          onClick={() => setShowDeleteConfirm(true)}
+          onPress={() => setShowDeleteConfirm(true)}
         >
           Delete this organization
         </Button>

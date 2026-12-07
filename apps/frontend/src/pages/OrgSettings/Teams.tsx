@@ -18,7 +18,7 @@
  * can't use. Mutation buttons only render when `canManage` is true.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Label, Card, CardContent, TextField } from '@/components/ui'
+import { Button, Label, Card, CardContent, Disclosure, DisclosurePanel, DisclosureTrigger, TextField } from '@/components/ui'
 import type { OrgWithRole, Team, TeamMember, UserDisplayMap } from '@/lib/api'
 import { teamsAPI } from '@/lib/api'
 import { isUserResolved, userDisplayName, userDisplaySecondary } from '@/lib/userDisplay'
@@ -77,7 +77,7 @@ export function OrgTeams({ org }: { org: OrgWithRole }) {
     return (
       <div className="space-y-2">
         <p className="text-sm text-destructive">Failed to load teams: {loadError}</p>
-        <Button variant="outline" size="sm" onClick={() => void refresh()}>Retry</Button>
+        <Button variant="outline" size="sm" onPress={() => void refresh()}>Retry</Button>
       </div>
     )
   }
@@ -92,7 +92,7 @@ export function OrgTeams({ org }: { org: OrgWithRole }) {
           </p>
         </div>
         {canManage && (
-          <Button variant="outline" size="sm" onClick={() => setShowCreate((s) => !s)}>
+          <Button variant="outline" size="sm" onPress={() => setShowCreate((s) => !s)}>
             {showCreate ? 'Cancel' : '+ New team'}
           </Button>
         )}
@@ -183,8 +183,7 @@ function TeamCard({
     }
   }
 
-  function toggleExpanded() {
-    const next = !expanded
+  function toggleExpanded(next: boolean) {
     setExpanded(next)
     if (next && !membersLoaded) void loadMembers()
   }
@@ -210,45 +209,53 @@ function TeamCard({
     }
   }
 
+  // Shows and hides the member list. It stays while the team is being
+  // edited, so the open list keeps the button that names it.
+  const membersToggle = (
+    <DisclosureTrigger className="text-xs text-muted-foreground hover:text-foreground mt-1 rounded-sm outline-none data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring">
+      {expanded ? '▾' : '▸'} {membersLoaded ? `${members.length} member(s)` : 'members'}
+    </DisclosureTrigger>
+  )
+
   return (
     <Card>
-      <CardContent className="p-4 space-y-3">
-        {isEditing ? (
-          <EditTeamForm
-            orgId={org._id}
-            team={team}
-            onCancel={onStopEdit}
-            onSaved={async () => {
-              onStopEdit()
-              await onChanged()
-            }}
-          />
-        ) : (
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="font-medium">{team.name}</div>
-              {team.description && (
-                <div className="text-sm text-muted-foreground">{team.description}</div>
-              )}
-              <button
-                type="button"
-                className="text-xs text-muted-foreground hover:text-foreground mt-1"
-                onClick={toggleExpanded}
-              >
-                {expanded ? '▾' : '▸'} {membersLoaded ? `${members.length} member(s)` : 'members'}
-              </button>
-            </div>
-            {canManage && (
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={busy} onClick={onStartEdit}>Edit</Button>
-                <Button variant="destructive" size="sm" disabled={busy} onClick={onDelete}>Delete</Button>
+      <CardContent className="p-4">
+        <Disclosure expanded={expanded} onExpandedChange={toggleExpanded}>
+          {isEditing ? (
+            <>
+              <EditTeamForm
+                orgId={org._id}
+                team={team}
+                onCancel={onStopEdit}
+                onSaved={async () => {
+                  onStopEdit()
+                  await onChanged()
+                }}
+              />
+              {membersToggle}
+            </>
+          ) : (
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="font-medium">{team.name}</div>
+                {team.description && (
+                  <div className="text-sm text-muted-foreground">{team.description}</div>
+                )}
+                {membersToggle}
               </div>
-            )}
-          </div>
-        )}
+              {canManage && (
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" disabled={busy} onPress={onStartEdit}>Edit</Button>
+                  <Button variant="destructive" size="sm" disabled={busy} onPress={onDelete}>Delete</Button>
+                </div>
+              )}
+            </div>
+          )}
 
-        {expanded && (
-          <div className="border-t pt-3 space-y-2">
+          {/* mt-3 is the gap the card's space-y-3 gave: the panel's own
+              element stays in the card while closed, so space-y would leave
+              a gap under a closed card. */}
+          <DisclosurePanel className="mt-3 border-t pt-3 space-y-2">
             {memberError && <p className="text-sm text-destructive" role="alert">{memberError}</p>}
             {membersLoaded && members.length === 0 && (
               <p className="text-sm text-muted-foreground">No members in this team yet.</p>
@@ -274,7 +281,7 @@ function TeamCard({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => void handleRemoveMember(m.userId)}
+                        onPress={() => void handleRemoveMember(m.userId)}
                       >
                         Remove
                       </Button>
@@ -290,8 +297,8 @@ function TeamCard({
                 onAdd={handleAddMember}
               />
             )}
-          </div>
-        )}
+          </DisclosurePanel>
+        </Disclosure>
       </CardContent>
     </Card>
   )
@@ -353,7 +360,7 @@ function CreateTeamForm({
       />
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>Create</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="outline" disabled={busy} onPress={onCancel}>Cancel</Button>
       </div>
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
     </form>
@@ -419,7 +426,7 @@ function EditTeamForm({
       />
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>Save</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="outline" disabled={busy} onPress={onCancel}>Cancel</Button>
       </div>
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
     </form>
