@@ -86,7 +86,7 @@ export interface UseAsyncActionResult {
    * value of `run` is delivered via `onSuccess`, not the returned
    * promise — the promise here resolves `void` and only signals
    * completion of the whole gated sequence (confirm → run → success /
-   * error callback). `void`-typed return keeps JSX onClick bindings
+   * error callback). `void`-typed return keeps JSX onPress bindings
    * `() => action.trigger` clean without the lint nag about implicit-
    * `Promise<T>`-to-`void` conversion. */
   trigger: () => Promise<void>

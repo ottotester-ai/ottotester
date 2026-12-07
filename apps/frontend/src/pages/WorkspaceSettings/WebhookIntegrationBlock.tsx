@@ -85,7 +85,7 @@ export function WebhookIntegrationBlock({
       key: 'rotate',
       label: 'Rotate secret',
       icon: <RotateCw className="h-3.5 w-3.5" />,
-      onClick: () => setRotateOpen(true),
+      onAction: () => setRotateOpen(true),
     },
     {
       key: 'delete',
@@ -93,7 +93,7 @@ export function WebhookIntegrationBlock({
       icon: <Trash2 className="h-3.5 w-3.5" />,
       danger: true,
       separator: true,
-      onClick: () => setDeleteOpen(true),
+      onAction: () => setDeleteOpen(true),
     },
   ]
 

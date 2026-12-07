@@ -153,14 +153,14 @@ export function useGitHubInstall(workspaceId: string, installationId: number | n
       label: reauthorizing ? 'Redirecting to GitHub…' : 'Re-authorize / refresh access',
       icon: <RefreshCw className={`h-3.5 w-3.5 ${reauthorizing ? 'animate-spin' : ''}`} />,
       disabled: !installationId || reauthorizing,
-      onClick: reauthorize,
+      onAction: reauthorize,
     },
     {
       key: 'view-on-github',
       label: 'View on GitHub',
       icon: <ExternalLink className="h-3.5 w-3.5" />,
       disabled: !installationId,
-      onClick: () => {
+      onAction: () => {
         if (!installationId) return
         window.open(buildManageOnGitHubUrl(installationId, details?.account ?? null), '_blank', 'noopener,noreferrer')
       },
@@ -170,7 +170,7 @@ export function useGitHubInstall(workspaceId: string, installationId: number | n
       label: idCopied ? 'Copied!' : 'Copy installation ID',
       icon: idCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />,
       disabled: !installationId,
-      onClick: () => { void copyId() },
+      onAction: () => { void copyId() },
     },
   ]
 

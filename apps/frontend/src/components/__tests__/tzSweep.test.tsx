@@ -63,7 +63,7 @@ describe('tz sweep — user-tz target surfaces honor the preference', () => {
         index={1}
         name="login flow"
         isActive={false}
-        onClick={() => {}}
+        onPress={() => {}}
         date={ROLLOVER_INSTANT}
       />,
     )
@@ -80,7 +80,7 @@ describe('tz sweep — user-tz target surfaces honor the preference', () => {
         index={1}
         name="login flow"
         isActive={false}
-        onClick={() => {}}
+        onPress={() => {}}
         date={ROLLOVER_INSTANT}
       />,
     )

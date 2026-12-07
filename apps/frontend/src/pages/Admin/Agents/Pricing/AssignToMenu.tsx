@@ -103,7 +103,7 @@ export function AssignToMenu({ row, settings, suppliers }: AssignToMenuProps) {
                 label: AGENT_LABEL[a],
                 detail: now === spec ? `now: ${now} · already using it` : `now: ${now}`,
                 trailing: fits ? <span className="text-success">✓ fits</span> : undefined,
-                onClick: () => navigate(assignmentHandoffPath(a, spec)),
+                onAction: () => navigate(assignmentHandoffPath(a, spec)),
               }
             })}
           />
@@ -113,7 +113,7 @@ export function AssignToMenu({ row, settings, suppliers }: AssignToMenuProps) {
               triggerLabel="Assign to"
               triggerDisabled
               ariaLabel={`${spec} is not available on this install`}
-              items={[{ key: 'none', label: 'Not available', onClick: () => {} }]}
+              items={[{ key: 'none', label: 'Not available', onAction: () => {} }]}
             />
             {/* An older server sends no reason; it keeps the plain words. */}
             {row.unavailableReason

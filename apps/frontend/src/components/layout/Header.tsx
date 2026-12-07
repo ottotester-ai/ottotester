@@ -327,7 +327,7 @@ export function Header({ onMenuClick }: HeaderProps) {
                 trailing: opt.status ? (
                   <Badge variant={opt.status as any} className="text-[10px] px-1.5 py-0">{opt.status}</Badge>
                 ) : undefined,
-                onClick: () => handleAppVariantChange(opt.value),
+                onAction: () => handleAppVariantChange(opt.value),
               }))}
             />
           )}

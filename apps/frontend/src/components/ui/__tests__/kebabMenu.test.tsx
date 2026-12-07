@@ -16,8 +16,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { KebabMenu } from '../kebabMenu'
 
 const ITEMS = [
-  { key: 'safe', label: 'Export tests', onClick: vi.fn() },
-  { key: 'danger', label: 'Delete all tests', danger: true, separator: true, onClick: vi.fn() },
+  { key: 'safe', label: 'Export tests', onAction: vi.fn() },
+  { key: 'danger', label: 'Delete all tests', danger: true, separator: true, onAction: vi.fn() },
 ]
 
 function open(label = 'More actions') {
@@ -59,7 +59,7 @@ describe('KebabMenu', () => {
 
   it('runs the item and closes', () => {
     const onClick = vi.fn()
-    render(<KebabMenu items={[{ key: 'a', label: 'Export tests', onClick }]} ariaLabel="More actions" />)
+    render(<KebabMenu items={[{ key: 'a', label: 'Export tests', onAction: onClick }]} ariaLabel="More actions" />)
     open()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export tests' }))
     expect(onClick).toHaveBeenCalledTimes(1)
@@ -76,7 +76,7 @@ describe('KebabMenu', () => {
 
   it('does not run a disabled item', () => {
     const onClick = vi.fn()
-    render(<KebabMenu items={[{ key: 'a', label: 'Export tests', onClick, disabled: true }]} ariaLabel="More actions" />)
+    render(<KebabMenu items={[{ key: 'a', label: 'Export tests', onAction: onClick, disabled: true }]} ariaLabel="More actions" />)
     open()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export tests' }))
     expect(onClick).not.toHaveBeenCalled()
@@ -98,7 +98,7 @@ describe('KebabMenu — in a scrolling container', () => {
           ariaLabel="Assign"
           heading="Use it for…"
           footer="Nothing saves yet."
-          items={[{ key: 'gen', label: 'Generator', detail: 'now: a:b', trailing: '✓ fits', onClick: onPick }]}
+          items={[{ key: 'gen', label: 'Generator', detail: 'now: a:b', trailing: '✓ fits', onAction: onPick }]}
         />
       </div>,
     )

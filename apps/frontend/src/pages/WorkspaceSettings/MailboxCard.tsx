@@ -255,13 +255,13 @@ function MailboxConnected({
       label: testing ? 'Checking…' : 'Test connection',
       icon: <RefreshCw className="h-3.5 w-3.5" />,
       disabled: testing,
-      onClick: () => void handleTest(),
+      onAction: () => void handleTest(),
     },
     {
       key: 'update',
       label: 'Update credentials',
       icon: <KeyRound className="h-3.5 w-3.5" />,
-      onClick: () => {
+      onAction: () => {
         setJustWorked(false)
         onUpdate()
       },
@@ -272,7 +272,7 @@ function MailboxConnected({
       icon: <Trash2 className="h-3.5 w-3.5" />,
       danger: true,
       separator: true,
-      onClick: () => setDisconnectOpen(true),
+      onAction: () => setDisconnectOpen(true),
     },
   ]
 

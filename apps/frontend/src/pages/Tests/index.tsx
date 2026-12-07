@@ -976,7 +976,7 @@ function WorkspaceTestsPage() {
               kind: 'sticky',
               actions: [{
                 label: 'Undo',
-                onClick: () => {
+                onAction: () => {
                   void undoCopy(copyId, target.name, 'import').then(ok => {
                     if (ok && shown) void reload()
                   })
@@ -1005,7 +1005,7 @@ function WorkspaceTestsPage() {
               description: `${added} new, ${replaced} replaced. They start unverified there. Run them on ${target.name} to check them.`,
               variant: 'success',
               kind: 'sticky',
-              actions: [{ label: 'Undo', onClick: () => { void undoCopy(copyId, target.name) } }],
+              actions: [{ label: 'Undo', onAction: () => { void undoCopy(copyId, target.name) } }],
             })
           }}
         />

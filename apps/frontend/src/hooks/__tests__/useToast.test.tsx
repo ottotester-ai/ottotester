@@ -149,7 +149,7 @@ describe('useToast', () => {
     renderHarness({
       title: 'Failed to save',
       variant: 'error',
-      actions: [{ label: 'Retry', onClick: onRetry }],
+      actions: [{ label: 'Retry', onAction: onRetry }],
     })
     await user.click(screen.getByText('fire'))
     const retryBtn = await screen.findByRole('button', { name: 'Retry' })

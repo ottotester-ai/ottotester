@@ -31,8 +31,8 @@
  * Actions. Error toasts often need a follow-up — "Retry" or
  * "Copy details" so the operator can paste the raw underlying message
  * into a support ticket without it being the toast's headline. Pass
- * `actions: [{ label, onClick }]`; they render as small links inside
- * the toast body. The toast auto-dismisses after `onClick` runs unless
+ * `actions: [{ label, onAction }]`; they render as small links inside
+ * the toast body. The toast auto-dismisses after `onAction` runs unless
  * the kind is explicitly `sticky` (in which case the operator probably
  * wants to see the result of their click before the toast disappears).
  *
@@ -60,7 +60,7 @@ export interface ToastAction {
   label: string
   /** Called when the action is clicked. Returning a Promise is fine —
    * the toast dismisses (unless sticky) without awaiting. */
-  onClick: () => void | Promise<void>
+  onAction: () => void | Promise<void>
 }
 
 export interface ToastOptions {
@@ -216,7 +216,7 @@ function ToastCard({
   const actions: ToastAction[] = [
     ...(toast.actions ?? []),
     ...(toast.rawDetails
-      ? [{ label: 'Copy details', onClick: () => setCopyOpen(true) }]
+      ? [{ label: 'Copy details', onAction: () => setCopyOpen(true) }]
       : []),
   ]
 
@@ -226,7 +226,7 @@ function ToastCard({
   // see the result of their click before the toast disappears).
   function runAction(action: ToastAction) {
     const isCopyDetails = action.label === 'Copy details' && !!toast.rawDetails
-    void action.onClick()
+    void action.onAction()
     if (!isCopyDetails && toast.kind === 'transient') onDismiss()
   }
 

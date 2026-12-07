@@ -10,8 +10,8 @@ import { Menu } from '@/components/ui'
 import { closeLayerWithEscape } from '@/__tests__/popupLayer'
 
 const items = (onPick: (k: string) => void) => [
-  { key: 'scores', label: 'Scores only', detail: 'Identity and scores', onClick: () => onPick('scores') },
-  { key: 'full', label: 'Full', detail: 'Adds evidence', trailing: 'large', onClick: () => onPick('full') },
+  { key: 'scores', label: 'Scores only', detail: 'Identity and scores', onAction: () => onPick('scores') },
+  { key: 'full', label: 'Full', detail: 'Adds evidence', trailing: 'large', onAction: () => onPick('full') },
 ]
 
 describe('Menu', () => {

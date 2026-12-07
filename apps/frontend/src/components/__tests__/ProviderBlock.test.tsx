@@ -23,8 +23,8 @@ const BASIC_PROPS = {
   subtitle: <span>Installed on acme</span>,
   statusBadge: <ConnectedBadge />,
   menuItems: [
-    { key: 'view', label: 'View on GitHub', onClick: vi.fn() },
-    { key: 'disconnect', label: 'Disconnect', danger: true, separator: true, onClick: vi.fn() },
+    { key: 'view', label: 'View on GitHub', onAction: vi.fn() },
+    { key: 'disconnect', label: 'Disconnect', danger: true, separator: true, onAction: vi.fn() },
   ],
 }
 
@@ -78,7 +78,7 @@ describe('ProviderBlock', () => {
     render(
       <ProviderBlock
         {...BASIC_PROPS}
-        menuItems={[{ key: 'view', label: 'View on GitHub', onClick: handler }]}
+        menuItems={[{ key: 'view', label: 'View on GitHub', onAction: handler }]}
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: /^More actions for /}))
@@ -92,7 +92,7 @@ describe('ProviderBlock', () => {
     render(
       <ProviderBlock
         {...BASIC_PROPS}
-        menuItems={[{ key: 'act', label: 'Action', disabled: true, onClick: handler }]}
+        menuItems={[{ key: 'act', label: 'Action', disabled: true, onAction: handler }]}
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: /^More actions for /}))
