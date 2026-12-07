@@ -58,7 +58,7 @@ export async function enqueueIssueIngest(
     }
   } catch (e) {
     console.warn(
-      `[externalIssueProposer] hasPendingForIssue check failed for app=${input.applicationId} issue=${input.displayKey}; pushing through:`,
+      '[externalIssueProposer] hasPendingForIssue check failed for app=%s issue=%s; pushing through:', input.applicationId, input.displayKey,
       e,
     )
   }
@@ -86,7 +86,7 @@ export async function enqueueIssueIngest(
     if (isDuplicateKeyError(e)) return { kind: 'already-queued' }
     const reason = e instanceof Error ? e.message : String(e)
     console.warn(
-      `[externalIssueProposer] failed to enqueue ingest for app=${input.applicationId} issue=${input.displayKey}:`,
+      '[externalIssueProposer] failed to enqueue ingest for app=%s issue=%s:', input.applicationId, input.displayKey,
       e,
     )
     return { kind: 'enqueue-failed', reason }

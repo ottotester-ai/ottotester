@@ -82,7 +82,7 @@ export async function listWorkspaceSlackChannels(
   } catch (err) {
     const slackError = (err as { data?: { error?: string } } | undefined)?.data?.error
     console.warn(
-      `[workspaceSlackChannels] list failed for workspace ${workspaceId} install ${install._id}:`,
+      '[workspaceSlackChannels] list failed for workspace %s install %s:', workspaceId, install._id,
       err,
     )
     return {

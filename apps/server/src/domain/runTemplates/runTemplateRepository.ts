@@ -403,7 +403,7 @@ export async function deleteOneByIdInWorkspace(
       // orphaned trigger rules are a data-quality concern, not a
       // runtime blocker. A periodic cleanup job can sweep these if
       // the hook keeps failing (transient DB partition, etc.).
-      console.warn(`[runTemplateRepo] cascadeTemplateDelete(${id}) failed:`, err)
+      console.warn('[runTemplateRepo] cascadeTemplateDelete(%s) failed:', id, err)
     })
   }
   return deleted

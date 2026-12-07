@@ -1137,7 +1137,7 @@ export async function undoCopy(
       person.author,
     )
   } catch (err) {
-    console.error(`[testCopy] saving history after undoing copy ${copyId} failed:`, err)
+    console.error('[testCopy] saving history after undoing copy %s failed:', copyId, err)
   }
 
   return {

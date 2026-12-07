@@ -176,7 +176,7 @@ async function dispatchReporters(input: OnRunTerminalInput): Promise<void> {
     template = await runTemplateRepo.findById(input.templateId)
   } catch (err) {
     console.warn(
-      `[ci reporters] failed to load template ${input.templateId} for reporter dispatch:`,
+      '[ci reporters] failed to load template %s for reporter dispatch:', input.templateId,
       err,
     )
     return
@@ -272,7 +272,7 @@ async function dispatchReportersOnStart(input: OnRunStartInput): Promise<void> {
     template = await runTemplateRepo.findById(input.templateId)
   } catch (err) {
     console.warn(
-      `[ci reporters] failed to load template ${input.templateId} for run-start dispatch:`,
+      '[ci reporters] failed to load template %s for run-start dispatch:', input.templateId,
       err,
     )
     return

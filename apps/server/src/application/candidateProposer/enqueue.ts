@@ -83,8 +83,7 @@ export async function enqueueProposerForReferenceDoc(
     // through. The outbox dedup index will catch the duplicate if
     // we end up racing.
     console.warn(
-      `[candidateProposer] hasPendingForReferenceDoc check failed for ` +
-        `app=${input.applicationId} doc=${input.referenceDocId}; pushing through:`,
+      '[candidateProposer] hasPendingForReferenceDoc check failed for app=%s doc=%s; pushing through:', input.applicationId, input.referenceDocId,
       e,
     )
   }
@@ -100,8 +99,7 @@ export async function enqueueProposerForReferenceDoc(
     // state). Log + push through; the transport will eventually
     // flip status to 'extracting' anyway.
     console.warn(
-      `[candidateProposer] failed to set extractionStatus='pending' for ` +
-        `app=${input.applicationId} doc=${input.referenceDocId}:`,
+      "[candidateProposer] failed to set extractionStatus='pending' for app=%s doc=%s:", input.applicationId, input.referenceDocId,
       e,
     )
   }
@@ -130,8 +128,7 @@ export async function enqueueProposerForReferenceDoc(
     // backfill pass picks it up. Log so a persistent enqueue failure
     // (e.g. Mongo down) is visible in operator logs.
     console.warn(
-      `[candidateProposer] failed to enqueue proposer for ` +
-        `app=${input.applicationId} doc=${input.referenceDocId}:`,
+      '[candidateProposer] failed to enqueue proposer for app=%s doc=%s:', input.applicationId, input.referenceDocId,
       e,
     )
     return { kind: 'enqueue-failed', reason }

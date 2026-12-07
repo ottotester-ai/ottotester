@@ -131,7 +131,7 @@ export async function deleteOneByIdInWorkspace(
     // Cascade trigger rules — lazy import to avoid circular dependency.
     const { cascadeIntegrationDelete } = await import('@server/domain/triggerRules/triggerRuleRepository.js')
     await cascadeIntegrationDelete(id).catch((err) => {
-      console.warn(`[ciIntegrationsRepo] cascadeIntegrationDelete(${id}) failed:`, err)
+      console.warn('[ciIntegrationsRepo] cascadeIntegrationDelete(%s) failed:', id, err)
     })
   }
   return deleted

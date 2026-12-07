@@ -80,7 +80,7 @@ function answerFailure(res: Response, runId: string, err: unknown): void {
     res.status(STATUS_BY_KIND[err.kind]).json({ error: err.kind, message: err.message })
     return
   }
-  console.error(`[runtime/results] run ${runId}: a save failed:`, err)
+  console.error('[runtime/results] run %s: a save failed:', runId, err)
   res.status(500).json({ error: 'internal', message: "The result couldn't be saved." })
 }
 

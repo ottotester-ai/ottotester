@@ -680,7 +680,7 @@ router.put('/:id', requireWorkspacePermission('applications.write'), async (req,
     // Surface the actual error so callers can diagnose schema/validation
     // failures instead of getting an opaque "Failed to update".
     const msg = error instanceof Error ? error.message : String(error)
-    console.error(`PUT /applications/${req.params.id} failed:`, error)
+    console.error('PUT /applications/%s failed:', req.params.id, error)
     const status = (error as { name?: string })?.name === 'ValidationError' ? 400 : 500
     res.status(status).json({ error: `Failed to update application: ${msg}` })
   }
@@ -711,7 +711,7 @@ router.delete('/:id', requireWorkspacePermission('applications.write'), async (r
       await cascadeApplicationDelete(appId)
     } catch (cascadeErr) {
       console.warn(
-        `[applications] candidate cascade failed after deleting application ${appId}:`,
+        '[applications] candidate cascade failed after deleting application %s:', appId,
         cascadeErr,
       )
     }
@@ -724,7 +724,7 @@ router.delete('/:id', requireWorkspacePermission('applications.write'), async (r
       await slackChannelRoutingRules.cascadeApplicationDelete(appId)
     } catch (cascadeErr) {
       console.warn(
-        `[applications] slack routing rule cascade failed after deleting application ${appId}:`,
+        '[applications] slack routing rule cascade failed after deleting application %s:', appId,
         cascadeErr,
       )
     }
@@ -733,7 +733,7 @@ router.delete('/:id', requireWorkspacePermission('applications.write'), async (r
     try {
       await deleteReferenceDocFilesForApplication(appId)
     } catch (cascadeErr) {
-      console.error(`[applications] saved-file cascade failed after deleting application ${appId}:`, cascadeErr)
+      console.error('[applications] saved-file cascade failed after deleting application %s:', appId, cascadeErr)
     }
     // RunTemplate cascade: hard-delete generation + resume
     // templates bound to this application. Replay templates are variant-
@@ -743,7 +743,7 @@ router.delete('/:id', requireWorkspacePermission('applications.write'), async (r
       await runTemplateRepo.cascadeApplicationDelete(appId)
     } catch (cascadeErr) {
       console.warn(
-        `[applications] RunTemplate cascade failed after deleting application ${appId}:`,
+        '[applications] RunTemplate cascade failed after deleting application %s:', appId,
         cascadeErr,
       )
     }
@@ -857,7 +857,7 @@ router.post(
         // .docx, pdfjs crash on a malformed .pdf, etc.). Surface as
         // 500 with the underlying message.
         const msg = err instanceof Error ? err.message : String(err)
-        console.error(`[applications] reference-doc extraction failed for ${filename}:`, err)
+        console.error('[applications] reference-doc extraction failed for %s:', filename, err)
         return res.status(500).json({ error: 'Extraction failed', message: msg })
       }
 
@@ -966,7 +966,7 @@ router.post(
         ...referenceDocKindFields(doc),
       })
     } catch (error) {
-      console.error(`POST /applications/${req.params.id}/reference-docs failed:`, error)
+      console.error('POST /applications/%s/reference-docs failed:', req.params.id, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: 'Failed to upload reference document', message: msg })
     }
@@ -1016,7 +1016,7 @@ router.post(
       res.json(await previewExistingTests(new Uint8Array(req.file.buffer)))
     } catch (error) {
       if (error instanceof ExistingTestsRefused) return answerExistingTestsRefused(res, error)
-      console.error(`POST /applications/${req.params.id}/reference-docs/existing-tests/preview failed:`, error)
+      console.error('POST /applications/%s/reference-docs/existing-tests/preview failed:', req.params.id, error)
       res.status(500).json({ error: 'failed', message: "Couldn't read the zip. Try again." })
     }
   }, answerSuiteBusy),
@@ -1047,7 +1047,7 @@ router.post(
       res.status(201).json({ ...meta, extractionStatus: 'pending' as const, ...referenceDocKindFields(doc as unknown as Record<string, unknown>) })
     } catch (error) {
       if (error instanceof ExistingTestsRefused) return answerExistingTestsRefused(res, error)
-      console.error(`POST /applications/${req.params.id}/reference-docs/existing-tests failed:`, error)
+      console.error('POST /applications/%s/reference-docs/existing-tests failed:', req.params.id, error)
       res.status(500).json({ error: 'failed', message: "Couldn't add the tests. Try again." })
     }
   }, answerSuiteBusy),
@@ -1082,7 +1082,7 @@ router.delete(
         await cascadeReferenceDocDelete(appId, docId, workspaceId)
       } catch (cascadeErr) {
         console.error(
-          `[applications] proposed-test cleanup failed for app=${appId} doc=${docId}; document kept:`,
+          '[applications] proposed-test cleanup failed for app=%s doc=%s; document kept:', appId, docId,
           cascadeErr,
         )
         return res.status(500).json({ error: "Couldn't delete the document. Try again." })
@@ -1102,11 +1102,11 @@ router.delete(
       try {
         await deleteReferenceDocFiles(docId)
       } catch (filesErr) {
-        console.error(`[applications] saved-file cleanup failed for app=${appId} doc=${docId}:`, filesErr)
+        console.error('[applications] saved-file cleanup failed for app=%s doc=%s:', appId, docId, filesErr)
       }
       res.status(204).end()
     } catch (error) {
-      console.error(`DELETE /applications/${req.params.id}/reference-docs/${req.params.docId} failed:`, error)
+      console.error('DELETE /applications/%s/reference-docs/%s failed:', req.params.id, req.params.docId, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: 'Failed to delete reference document', message: msg })
     }
@@ -1276,7 +1276,7 @@ router.post(
         ...referenceDocKindFields(doc),
       })
     } catch (error) {
-      console.error(`POST /applications/${req.params.id}/reference-docs/link failed:`, error)
+      console.error('POST /applications/%s/reference-docs/link failed:', req.params.id, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: 'Failed to add link', message: msg })
     }
@@ -1357,7 +1357,7 @@ router.post(
       // action so a Refresh never surprises the operator with AI spend.
       res.status(200).json({ suggestionsStale: result.suggestionsStale })
     } catch (error) {
-      console.error(`POST /applications/${req.params.id}/reference-docs/${req.params.docId}/refresh failed:`, error)
+      console.error('POST /applications/%s/reference-docs/%s/refresh failed:', req.params.id, req.params.docId, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: 'Failed to refresh link', message: msg })
     }
@@ -1543,7 +1543,7 @@ router.get('/:id/candidates', async (req, res) => {
     const candidates = await listCandidatesForApplication(appId, { includeInactive })
     res.json(candidates)
   } catch (error) {
-    console.error(`GET /applications/${req.params.id}/candidates failed:`, error)
+    console.error('GET /applications/%s/candidates failed:', req.params.id, error)
     res.status(500).json({ error: 'Failed to load tests' })
   }
 })
@@ -1634,7 +1634,7 @@ router.get('/:id/candidates/scripted-status', async (req, res) => {
       uncountedTestIds: coverage.uncountedTestIds,
     })
   } catch (error) {
-    console.error(`GET /applications/${req.params.id}/candidates/scripted-status failed:`, error)
+    console.error('GET /applications/%s/candidates/scripted-status failed:', req.params.id, error)
     res.status(500).json({ error: 'Failed to compute scripted status' })
   }
 })
@@ -1665,7 +1665,7 @@ router.get('/:id/coverage', requireWorkspacePermission('testCases.read'), async 
 
     return res.json(await getVariantCoverage({ workspaceId, applicationId: appId, variantId }))
   } catch (error) {
-    console.error(`GET /applications/${req.params.id}/coverage failed:`, error)
+    console.error('GET /applications/%s/coverage failed:', req.params.id, error)
     const msg = error instanceof Error ? error.message : String(error)
     return res.status(500).json({ error: 'Failed to work out test coverage', message: msg })
   }
@@ -1752,7 +1752,7 @@ router.post(
       )
     } catch (err) {
       if (sending) {
-        console.error(`${label} zip stream error:`, err)
+        console.error('%s zip stream error:', label, err)
         return
       }
       if (err instanceof RepoNotReadyError) {
@@ -1762,7 +1762,7 @@ router.post(
             'This application has no test repository to download yet. Add or generate a test first.',
         })
       }
-      console.error(`${label} failed to build archive:`, err)
+      console.error('%s failed to build archive:', label, err)
       return res.status(500).json({ error: 'Failed to build repository archive' })
     }
   },
@@ -1832,7 +1832,7 @@ router.post(
       )
     } catch (err) {
       if (sending) {
-        console.error(`${label} zip stream error:`, err)
+        console.error('%s zip stream error:', label, err)
         return
       }
       if (err instanceof RepoNotReadyError || err instanceof NothingToExportError) {
@@ -1844,7 +1844,7 @@ router.post(
       if (err instanceof ExportReadError) {
         return res.status(409).json({ error: 'Export not made', message: err.message })
       }
-      console.error(`${label} failed to build archive:`, err)
+      console.error('%s failed to build archive:', label, err)
       return res.status(500).json({ error: 'Failed to build tests archive' })
     }
   },
@@ -1891,7 +1891,7 @@ router.post(
       }
       // The dialog shows this answer, so it never carries the error's own
       // text: that is for the server log.
-      console.error(`POST /applications/${req.params.id}/candidates failed:`, error)
+      console.error('POST /applications/%s/candidates failed:', req.params.id, error)
       res.status(500).json({ error: 'Failed to add the test' })
     }
   },
@@ -2020,7 +2020,7 @@ router.post(
         },
       })
     } catch (error) {
-      console.error(`POST /applications/${req.params.id}/candidates/from-test/${req.params.testCaseId} failed:`, error)
+      console.error('POST /applications/%s/candidates/from-test/%s failed:', req.params.id, req.params.testCaseId, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: "Couldn't add the proposed test", message: msg })
     }
@@ -2073,7 +2073,7 @@ router.patch(
         return res.status(409).json({ code: 'duplicate', error: DUPLICATE_CANDIDATE_MESSAGE })
       }
       // As the create route: the error's own text is for the server log.
-      console.error(`PATCH /applications/${req.params.id}/candidates/${req.params.candidateId} failed:`, error)
+      console.error('PATCH /applications/%s/candidates/%s failed:', req.params.id, req.params.candidateId, error)
       res.status(500).json({ error: 'Failed to save the test' })
     }
   },
@@ -2113,7 +2113,7 @@ router.delete(
           error: 'Tests were built from this proposed test. Archive it instead, so its tests stay linked to it.',
         })
       }
-      console.error(`DELETE /applications/${req.params.id}/candidates/${req.params.candidateId} failed:`, error)
+      console.error('DELETE /applications/%s/candidates/%s failed:', req.params.id, req.params.candidateId, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: 'Failed to delete the test', message: msg })
     }
@@ -2136,7 +2136,7 @@ router.delete(
       const result = await hardDeleteAllCandidatesForApp(appId)
       res.json(result)
     } catch (error) {
-      console.error(`DELETE /applications/${req.params.id}/candidates failed:`, error)
+      console.error('DELETE /applications/%s/candidates failed:', req.params.id, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: 'Failed to delete the proposed tests', message: msg })
     }
@@ -2193,7 +2193,7 @@ router.post(
       })
       res.status(202).json({ deletedExisting: cleared.deleted, keptInUse: cleared.kept, enqueue })
     } catch (error) {
-      console.error(`POST /applications/${req.params.id}/reference-docs/${req.params.docId}/re-propose failed:`, error)
+      console.error('POST /applications/%s/reference-docs/%s/re-propose failed:', req.params.id, req.params.docId, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: "Couldn't suggest tests from that document", message: msg })
     }
@@ -2249,7 +2249,7 @@ router.post(
       const archived = await archiveProposedForParts(appId, docId, result.excludedPartIds)
       res.json({ kept: keptPartIds.length, excluded: result.excludedPartIds.length, archived })
     } catch (error) {
-      console.error(`POST /applications/${req.params.id}/reference-docs/${req.params.docId}/confirm-parts failed:`, error)
+      console.error('POST /applications/%s/reference-docs/%s/confirm-parts failed:', req.params.id, req.params.docId, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: "Couldn't confirm this list", message: msg })
     }
@@ -2328,7 +2328,7 @@ router.patch(
       const app = await applicationRepo.findOneByIdInWorkspace(appId, workspaceId)
       return res.json(app)
     } catch (error) {
-      console.error(`PATCH /applications/${req.params.id}/reference-docs/${req.params.docId} failed:`, error)
+      console.error('PATCH /applications/%s/reference-docs/%s failed:', req.params.id, req.params.docId, error)
       const msg = error instanceof Error ? error.message : String(error)
       return res.status(500).json({ error: 'Failed to update reference document', message: msg })
     }
@@ -2380,7 +2380,7 @@ router.post(
         results: enqueueResults,
       })
     } catch (error) {
-      console.error(`POST /applications/${req.params.id}/candidates/re-propose-all failed:`, error)
+      console.error('POST /applications/%s/candidates/re-propose-all failed:', req.params.id, error)
       const msg = error instanceof Error ? error.message : String(error)
       res.status(500).json({ error: "Couldn't suggest tests", message: msg })
     }
@@ -2497,7 +2497,7 @@ async function listWorkspaceGitHubRepos(
     // returned stale data. Customer-friendly message; the underlying
     // error stays in the server log.
     console.warn(
-      `[applications] listWorkspaceGitHubRepos failed for workspace ${workspaceId} installation ${installationId}:`,
+      '[applications] listWorkspaceGitHubRepos failed for workspace %s installation %s:', workspaceId, installationId,
       err,
     )
     return {
@@ -2659,7 +2659,7 @@ router.get(
         oversight,
       })
     } catch (err) {
-      console.error(`GET /applications/${req.params.id}/integrations failed:`, err)
+      console.error('GET /applications/%s/integrations failed:', req.params.id, err)
       const msg = err instanceof Error ? err.message : String(err)
       return res
         .status(500)
@@ -3188,7 +3188,7 @@ router.patch(
       const status = (err as { name?: string })?.name === 'ValidationError' ? 400 : 500
       const msg = err instanceof Error ? err.message : String(err)
       console.error(
-        `PATCH /applications/${req.params.id}/integrations failed:`,
+        'PATCH /applications/%s/integrations failed:', req.params.id,
         err,
       )
       return res.status(status).json({ error: msg })
@@ -3216,7 +3216,7 @@ router.get('/:id/issue-source/projects', requireWorkspacePermission('application
     if (projects === null) return res.status(404).json({ error: 'issue-tracker connection not found' })
     return res.json(projects)
   } catch (err) {
-    console.error(`GET /applications/${req.params.id}/issue-source/projects failed:`, err)
+    console.error('GET /applications/%s/issue-source/projects failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3237,7 +3237,7 @@ router.get('/:id/issue-source/issue-types', requireWorkspacePermission('applicat
     if (types === null) return res.status(404).json({ error: 'issue-tracker connection not found' })
     return res.json(types)
   } catch (err) {
-    console.error(`GET /applications/${req.params.id}/issue-source/issue-types failed:`, err)
+    console.error('GET /applications/%s/issue-source/issue-types failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3257,7 +3257,7 @@ router.get('/:id/issue-source/fields', requireWorkspacePermission('applications.
     if (fields === null) return res.status(404).json({ error: 'issue-tracker connection not found' })
     return res.json(fields)
   } catch (err) {
-    console.error(`GET /applications/${req.params.id}/issue-source/fields failed:`, err)
+    console.error('GET /applications/%s/issue-source/fields failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3279,7 +3279,7 @@ router.get('/:id/issue-source/versions', requireWorkspacePermission('application
     if (versions === null) return res.status(404).json({ error: 'issue-tracker connection not found' })
     return res.json(versions)
   } catch (err) {
-    console.error(`GET /applications/${req.params.id}/issue-source/versions failed:`, err)
+    console.error('GET /applications/%s/issue-source/versions failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3295,7 +3295,7 @@ router.get('/:id/issue-source/priorities', requireWorkspacePermission('applicati
     if (priorities === null) return res.status(404).json({ error: 'issue-tracker connection not found' })
     return res.json(priorities)
   } catch (err) {
-    console.error(`GET /applications/${req.params.id}/issue-source/priorities failed:`, err)
+    console.error('GET /applications/%s/issue-source/priorities failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3340,7 +3340,7 @@ router.get('/:id/issue-source/labels', requireWorkspacePermission('applications.
     if (labels === null) return res.status(404).json({ error: 'issue-tracker connection not found' })
     return res.json(labels)
   } catch (err) {
-    console.error(`GET /applications/${req.params.id}/issue-source/labels failed:`, err)
+    console.error('GET /applications/%s/issue-source/labels failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3359,7 +3359,7 @@ router.get('/:id/issue-source/users', requireWorkspacePermission('applications.w
     if (users === null) return res.status(404).json({ error: 'issue-tracker connection not found' })
     return res.json(users)
   } catch (err) {
-    console.error(`GET /applications/${req.params.id}/issue-source/users failed:`, err)
+    console.error('GET /applications/%s/issue-source/users failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3389,7 +3389,7 @@ router.post('/:id/issue-source/filter-values', requireWorkspacePermission('appli
     if (result === null) return res.status(404).json({ error: 'issue-tracker connection not found' })
     return res.json(result)
   } catch (err) {
-    console.error(`POST /applications/${req.params.id}/issue-source/filter-values failed:`, err)
+    console.error('POST /applications/%s/issue-source/filter-values failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3422,7 +3422,7 @@ router.post('/:id/issue-source/filter-preview', requireWorkspacePermission('appl
     if (check.reason === 'unsupported' || check.reason === 'busy') return res.json({ count: null })
     return res.status(400).json({ error: check.message, reason: check.reason })
   } catch (err) {
-    console.error(`POST /applications/${req.params.id}/issue-source/filter-preview failed:`, err)
+    console.error('POST /applications/%s/issue-source/filter-preview failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3479,7 +3479,7 @@ router.patch('/:id/issue-source/scope-filter', requireWorkspacePermission('appli
       ...(check.filterWarning ? { filterWarning: check.filterWarning } : {}),
     })
   } catch (err) {
-    console.error(`PATCH /applications/${req.params.id}/issue-source/scope-filter failed:`, err)
+    console.error('PATCH /applications/%s/issue-source/scope-filter failed:', req.params.id, err)
     return res.status(500).json({ error: 'failed to save the filter' })
   }
 })
@@ -3647,7 +3647,7 @@ router.get('/:id/issue-source/issues', requireWorkspacePermission('applications.
   } catch (err) {
     // A page value for other repositories, or a garbled one: refused, not followed.
     if (err instanceof InvalidCursorError) return res.status(400).json({ error: err.message })
-    console.error(`GET /applications/${req.params.id}/issue-source/issues failed:`, err)
+    console.error('GET /applications/%s/issue-source/issues failed:', req.params.id, err)
     return res.status(502).json({ error: 'the issue tracker request failed' })
   }
 })
@@ -3734,7 +3734,7 @@ router.post('/:id/issue-source/import', requireWorkspacePermission('applications
     )
     return res.status(202).json({ results })
   } catch (err) {
-    console.error(`POST /applications/${req.params.id}/issue-source/import failed:`, err)
+    console.error('POST /applications/%s/issue-source/import failed:', req.params.id, err)
     return res.status(500).json({ error: 'failed to start the import' })
   }
 })
@@ -3760,7 +3760,7 @@ router.get('/:id/issue-source/import-status', requireWorkspacePermission('applic
     )
     return res.json(statuses)
   } catch (err) {
-    console.error(`GET /applications/${req.params.id}/issue-source/import-status failed:`, err)
+    console.error('GET /applications/%s/issue-source/import-status failed:', req.params.id, err)
     return res.status(500).json({ error: 'failed to read import status' })
   }
 })
