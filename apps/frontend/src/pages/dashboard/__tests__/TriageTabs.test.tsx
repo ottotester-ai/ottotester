@@ -54,19 +54,22 @@ describe('TriageTabs', () => {
     expect(screen.queryByTestId('triage-tab-skipped')).not.toBeInTheDocument()
   })
 
-  it('shows the active button with aria-pressed=true', () => {
+  it('keeps Skipped while it is picked, even at 0, so the row keeps a Tab stop', async () => {
+    const user = userEvent.setup()
+    const meta = mkMeta({ newFailures: 3, skipped: 0 })
+    render(<TriageTabs active="skipped" bucketMeta={meta} onChange={vi.fn()} />)
+    expect(screen.getByTestId('triage-tab-skipped').querySelector('input')).toBeChecked()
+    await user.tab()
+    expect(screen.getByTestId('triage-tab-skipped').querySelector('input')).toHaveFocus()
+  })
+
+  it('shows the active bucket as picked', () => {
     const meta = mkMeta({ newFailures: 3, persistentFailures: 5 })
     render(
       <TriageTabs active="persistentFailures" bucketMeta={meta} onChange={vi.fn()} />,
     )
-    expect(screen.getByTestId('triage-tab-persistentFailures')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(screen.getByTestId('triage-tab-newFailures')).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    expect(screen.getByTestId('triage-tab-persistentFailures').querySelector('input')).toBeChecked()
+    expect(screen.getByTestId('triage-tab-newFailures').querySelector('input')).not.toBeChecked()
   })
 
   it('calls onChange when a different tab is clicked', async () => {

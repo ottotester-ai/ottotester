@@ -9,6 +9,7 @@
  */
 import { useId } from 'react'
 import type { DocumentKind, ReferenceDoc } from '@/types'
+import { ToggleButton } from '@/components/ui'
 
 /** In the order the control shows them. */
 export const DOCUMENT_KIND_ORDER: readonly DocumentKind[] = ['requirements', 'defects', 'reference']
@@ -67,26 +68,23 @@ export function DocumentKindControl({
   return (
     <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground ${className}`}>
       {label && <span>{label}</span>}
+      {/* Lone toggles in a group, not a one-at-a-time group: a click on
+          the kind already picked confirms OttoTester's suggestion, and a
+          radio button does nothing on a second click. */}
       <span role="group" aria-label={groupName} className="inline-flex overflow-hidden rounded-md border border-border">
         {DOCUMENT_KIND_ORDER.map(kind => {
-          const on = kind === selected
           return (
-            <button
+            <ToggleButton
               key={kind}
-              type="button"
+              pressed={kind === selected}
+              onPressedChange={() => onPick(kind)}
+              disabled={busy}
               title={DOCUMENT_KIND_HINT[kind]}
               aria-describedby={`${hintIdBase}-${kind}`}
-              aria-pressed={on}
-              disabled={busy}
-              onClick={() => onPick(kind)}
-              className={
-                on
-                  ? 'bg-primary/10 px-2 py-0.5 font-semibold text-primary disabled:opacity-60'
-                  : 'bg-background px-2 py-0.5 text-muted-foreground hover:text-foreground disabled:opacity-60'
-              }
+              className="bg-background px-2 py-0.5 text-muted-foreground hover:text-foreground data-[disabled]:opacity-60 data-[selected]:bg-primary/10 data-[selected]:font-semibold data-[selected]:text-primary"
             >
               {DOCUMENT_KIND_LABEL[kind]}
-            </button>
+            </ToggleButton>
           )
         })}
       </span>

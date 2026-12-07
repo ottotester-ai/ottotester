@@ -36,6 +36,8 @@ import {
   Tooltip,
   Chip,
   Checkbox,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@/components/ui'
 import { SearchInput } from '@/components/SearchInput'
 import { ResizablePanels } from '@/components/ResizablePanels'
@@ -310,6 +312,10 @@ function sourceMeta(key: string, trackers?: IssueTrackerProviderDescriptor[]): S
  * it is derived from the rows on screen, never a hardcoded list,
  * so a new source shows up as a filter chip the moment
  * its first candidate lands. Exported for unit tests. */
+/** A source filter chip; the picked one is tinted. */
+const SOURCE_CHIP =
+  'border-border bg-background text-muted-foreground hover:bg-muted/50 data-[selected]:border-primary data-[selected]:bg-primary/10 data-[selected]:text-primary'
+
 export function distinctCandidateSources(
   candidates: ReadonlyArray<{ source: string; linkedProvider?: string }>,
 ): string[] {
@@ -1620,33 +1626,26 @@ export function CandidatesSection({
                       option is just noise); it appears the moment a
                       second source's first candidate lands. */}
                   {presentSources.length > 1 && (
-                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by source">
-                      <button
-                        type="button"
-                        onClick={() => setFilterSource('all')}
-                        aria-pressed={filterSource === 'all'}
-                        className={`text-[11px] font-semibold rounded-md border px-2 py-1 transition-colors ${
-                          filterSource === 'all'
-                            ? 'border-primary bg-primary/10 text-primary'
-                            : 'border-border bg-background text-muted-foreground hover:bg-muted/50'
-                        }`}
+                    <ToggleButtonGroup
+                      selectionMode="single"
+                      aria-label="Filter by source"
+                      value={filterSource}
+                      onChange={(v) => setFilterSource(v as typeof filterSource)}
+                      className="flex flex-wrap gap-1.5"
+                    >
+                      <ToggleButton
+                        value="all"
+                        className={`text-[11px] font-semibold rounded-md border px-2 py-1 transition-colors ${SOURCE_CHIP}`}
                       >
                         All sources
-                      </button>
+                      </ToggleButton>
                       {presentSources.map(key => {
                         const meta = sourceMeta(key, trackers)
-                        const on = filterSource === key
                         return (
-                          <button
+                          <ToggleButton
                             key={key}
-                            type="button"
-                            onClick={() => setFilterSource(key)}
-                            aria-pressed={on}
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-md border px-2 py-1 transition-colors ${
-                              on
-                                ? 'border-primary bg-primary/10 text-primary'
-                                : 'border-border bg-background text-muted-foreground hover:bg-muted/50'
-                            }`}
+                            value={key}
+                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-md border px-2 py-1 transition-colors ${SOURCE_CHIP}`}
                           >
                             <span
                               className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] text-[7px] font-bold text-white ${meta.markClass}`}
@@ -1655,10 +1654,10 @@ export function CandidatesSection({
                               {meta.mark}
                             </span>
                             {meta.label}
-                          </button>
+                          </ToggleButton>
                         )
                       })}
-                    </div>
+                    </ToggleButtonGroup>
                   )}
                   <SearchInput
                     value={searchText}

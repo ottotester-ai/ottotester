@@ -7,6 +7,7 @@
  */
 import { cn } from '@/lib/utils'
 import type { ComparisonClass } from '@/types'
+import { ToggleButton, ToggleButtonGroup } from '@/components/ui'
 
 interface ComparisonClassTilesProps {
   counts: Record<ComparisonClass, number>
@@ -31,22 +32,27 @@ export function ComparisonClassTiles({
   onSelect,
 }: ComparisonClassTilesProps) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+    <ToggleButtonGroup
+      selectionMode="single"
+      aria-label="Change classes"
+      value={active}
+      onChange={(v) => onSelect(v as typeof active)}
+      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
+    >
       {TILES.map((tile) => {
         const count = counts[tile.key] ?? 0
-        const isActive = active === tile.key
         return (
-          <button
+          <ToggleButton
             key={tile.key}
-            type="button"
-            aria-pressed={isActive}
+            value={tile.key}
             data-testid={`comparison-tile-${tile.key}`}
-            onClick={() => onSelect(tile.key)}
             className={cn(
-              'rounded-lg border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              isActive
-                ? 'border-primary ring-1 ring-primary bg-primary/5'
-                : 'border-border hover:bg-muted/50',
+              'block rounded-lg border p-3 text-left transition-colors',
+              'border-border hover:bg-muted/50',
+              'data-[selected]:border-primary data-[selected]:ring-1 data-[selected]:ring-primary data-[selected]:bg-primary/5 data-[selected]:hover:bg-primary/5',
+              // Focus is an outline, so a picked tile shows both its ring
+              // and the focus around it.
+              'data-[focus-visible]:outline-solid data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-ring',
             )}
           >
             <div
@@ -61,9 +67,9 @@ export function ComparisonClassTiles({
             <div className="mt-0.5 text-xs font-medium text-muted-foreground">
               {tile.label}
             </div>
-          </button>
+          </ToggleButton>
         )
       })}
-    </div>
+    </ToggleButtonGroup>
   )
 }

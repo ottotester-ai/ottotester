@@ -2,21 +2,17 @@
  * Sentry-style triage filter buttons. Each bucket is one button with a
  * count badge; the active button is underlined.
  *
- * Implemented as a button group (not WAI-ARIA tabs) on purpose. The
- * full tabs pattern requires roving `tabIndex`, arrow-key navigation,
- * and tabpanel relationships via `aria-controls` — none of which fit
- * what this control actually is (a filter selector that re-queries the
- * server, not a tabbed view of pre-loaded panels). Buttons with
- * `aria-pressed` are the standard pattern for a "currently selected
- * filter" toggle group and convey the same state to assistive tech
- * without the unmet keyboard contract.
+ * A one-at-a-time `ToggleButtonGroup`, not tabs, on purpose: this is a
+ * filter that asks the server again, not a set of panels already loaded.
+ * React Aria reads the row out as radio buttons, so it is one Tab stop and
+ * the arrow keys move along it and pick.
  *
  * The component is presentational — the parent owns the active key
  * and the per-bucket meta passed in. The Skipped tab is hidden when
- * its count is 0 (per spec).
+ * its count is 0 (per spec), unless it is the one picked.
  */
 import { cn } from '@/lib/utils'
-import { Chip } from '@/components/ui'
+import { Chip, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import type { TriageBucketKey, TriageBucketMeta } from '@/types'
 
 interface TriageTabsProps {
@@ -43,27 +39,27 @@ const TABS: TabSpec[] = [
 
 export function TriageTabs({ active, bucketMeta, onChange }: TriageTabsProps) {
   return (
-    <div
-      role="group"
+    <ToggleButtonGroup
+      selectionMode="single"
       aria-label="Triage buckets"
+      value={active}
+      onChange={(v) => onChange(v as TriageBucketKey)}
       className="flex items-center gap-1 border-b"
     >
       {TABS.map((tab) => {
         const count = bucketMeta[tab.key]?.total ?? 0
-        if (!tab.alwaysShow && count === 0) return null
+        // A bucket shown only when it has rows stays while it's picked:
+        // with the picked choice gone, the group would have no Tab stop.
+        if (!tab.alwaysShow && count === 0 && tab.key !== active) return null
         const isActive = active === tab.key
         return (
-          <button
+          <ToggleButton
             key={tab.key}
-            type="button"
-            aria-pressed={isActive}
+            value={tab.key}
             data-testid={`triage-tab-${tab.key}`}
-            onClick={() => onChange(tab.key)}
             className={cn(
               'relative px-3 py-2 text-sm font-medium transition-colors flex items-center gap-1.5',
-              isActive
-                ? 'text-foreground'
-                : 'text-muted-foreground hover:text-foreground',
+              'text-muted-foreground hover:text-foreground data-[selected]:text-foreground',
             )}
           >
             <span>{tab.label}</span>
@@ -78,9 +74,9 @@ export function TriageTabs({ active, bucketMeta, onChange }: TriageTabsProps) {
                 className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-primary"
               />
             )}
-          </button>
+          </ToggleButton>
         )
       })}
-    </div>
+    </ToggleButtonGroup>
   )
 }

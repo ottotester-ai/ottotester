@@ -25,6 +25,7 @@ import {
   type Key,
 } from 'react-aria-components'
 import { cn } from '@/lib/utils'
+import { useTitle } from './useTitle'
 
 export interface ToggleButtonProps {
   /** Pressed or not, for a lone button. Leave out inside a group. */
@@ -35,8 +36,18 @@ export interface ToggleButtonProps {
   children: React.ReactNode
   disabled?: boolean
   className?: string
+  style?: React.CSSProperties
+  /** Hover text. React Aria drops a `title` prop, so it is set on the
+   * element itself. */
+  title?: string
+  /** Keep focus where it is when pressed, such as in a search box. */
+  preventFocusOnPress?: boolean
   id?: string
   'aria-label'?: string
+  'aria-describedby'?: string
+  /** For a lone button that stays focusable, and shows its hover text,
+   * but can't be pressed. */
+  'aria-disabled'?: boolean
   'data-testid'?: string
 }
 
@@ -45,16 +56,22 @@ const SingleRowContext = React.createContext(false)
 
 const FOCUS_RING = 'outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring'
 
-export const ToggleButton = React.forwardRef<HTMLButtonElement, ToggleButtonProps>(
-  ({ pressed, onPressedChange, value, children, disabled, className, ...rest }, ref) => {
+// The ref is the button, or in a one-at-a-time group the choice's label.
+export const ToggleButton = React.forwardRef<HTMLElement, ToggleButtonProps>(
+  ({ pressed, onPressedChange, value, children, disabled, className, style, title, preventFocusOnPress, ...rest }, ref) => {
     const inSingleRow = React.useContext(SingleRowContext)
+    const titled = useTitle<HTMLElement>(title)
+    React.useImperativeHandle(ref, () => titled.current as HTMLElement)
     if (inSingleRow && value !== undefined) {
       return (
         <AriaRadio
+          ref={titled as React.RefObject<HTMLLabelElement>}
           value={value}
           isDisabled={disabled}
           aria-label={rest['aria-label']}
+          aria-describedby={rest['aria-describedby']}
           data-testid={rest['data-testid']}
+          style={style}
           className={cn('cursor-default', FOCUS_RING, className)}
         >
           {children}
@@ -63,13 +80,17 @@ export const ToggleButton = React.forwardRef<HTMLButtonElement, ToggleButtonProp
     }
     return (
       <AriaToggleButton
-        ref={ref}
+        ref={titled as React.RefObject<HTMLButtonElement>}
         id={value ?? rest.id}
         isSelected={value === undefined ? pressed : undefined}
         onChange={value === undefined ? onPressedChange : undefined}
         isDisabled={disabled}
+        preventFocusOnPress={preventFocusOnPress}
         aria-label={rest['aria-label']}
+        aria-describedby={rest['aria-describedby']}
+        aria-disabled={rest['aria-disabled'] || undefined}
         data-testid={rest['data-testid']}
+        style={style}
         className={cn(FOCUS_RING, className)}
       >
         {children}
