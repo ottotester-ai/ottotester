@@ -144,7 +144,7 @@ export function ComparisonControls({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <Field label="Suite filter (optional)">
             <Select
-              aria-label="Suite filter"
+              aria-label="Suite filter (optional)"
               value={suiteId}
               onChange={(v) => setSuiteId(v)}
               options={[{ value: '', label: 'All suites' }, ...suites.map((s) => ({ value: s.id, label: s.name }))]}

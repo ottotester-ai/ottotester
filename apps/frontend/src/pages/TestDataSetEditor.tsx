@@ -1127,6 +1127,7 @@ function MatrixRow({
             ) : (
               <CellEditor
                 type={col.type}
+                label={`${col.name}, row ${rowIndex}`}
                 value={row.values?.[col.name] ?? col.default ?? ''}
                 onSave={(v) => onEditCell(row.id, col.name, v)}
                 // A broken cell can hold "not a date" in a date column; a
@@ -1247,10 +1248,13 @@ function CellEditor({
   type,
   onSave,
   asText = false,
+  label = 'Value',
 }: {
   value: string
   type: TestDataSetColumnType
   onSave: (v: string) => void
+  /** The cell's spoken name, such as "active, row 3". */
+  label?: string
   /** A plain text box whatever the column's type, so a value that doesn't
    * fit the type still shows. */
   asText?: boolean
@@ -1261,7 +1265,7 @@ function CellEditor({
   if (type === 'boolean' && !asText) {
     return (
       <Select
-        aria-label="Value"
+        aria-label={label}
         value={local === 'true' ? 'true' : 'false'}
         onChange={(v) => {
           setLocal(v)

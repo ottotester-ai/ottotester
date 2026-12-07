@@ -1211,8 +1211,8 @@ function QuickFilterSelect<V extends string>({
   options: Array<[V, string]>
 }) {
   return (
-    <label className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs focus-within:ring-1 focus-within:ring-ring">
-      <span className="text-muted-foreground">{label}:</span>
+    <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs focus-within:ring-1 focus-within:ring-ring">
+      <span className="text-muted-foreground" aria-hidden>{label}:</span>
       <Select
         value={value}
         onChange={(v) => onChange(v as V)}
@@ -1220,7 +1220,7 @@ function QuickFilterSelect<V extends string>({
         options={options.map(([v, text]) => ({ value: v, label: text }))}
         className="h-auto w-auto gap-1 border-0 bg-transparent p-0 text-xs text-foreground shadow-none"
       />
-    </label>
+    </div>
   )
 }
 

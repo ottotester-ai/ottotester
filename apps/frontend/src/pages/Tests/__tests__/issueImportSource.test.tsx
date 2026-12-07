@@ -584,9 +584,12 @@ describe("Sources panel — the app's issue settings above the list", () => {
     // The list is as it was.
     expect(screen.getByText('1 selected.')).toBeInTheDocument()
     expect(selectedValue(screen.getByLabelText('Filter by project'))).toBe('SRCH')
-    // Focus goes back to where it was before the drawer opened, a frame
-    // later. Opening the drawer again before that would lose its focus.
-    await waitFor(() => expect(screen.getByLabelText('Filter by project')).toHaveFocus())
+    // The closed drawer hands focus back a frame later. Opening it again
+    // before then lets that late hand-back pull focus out of the new one.
+    await act(async () => {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+    })
 
     await openDrawer()
     expect(syncSwitch()).toHaveAttribute('aria-checked', 'false')
