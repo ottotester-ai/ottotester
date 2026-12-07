@@ -10,8 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ToggleButton,
+  buttonVariants,
 } from '@/components/ui'
 import { useTheme } from '@/hooks/useTheme'
+import { cn } from '@/lib/utils'
 import { useAppContextOptional } from '@/hooks/useAppContext'
 import { useCanAccessAdmin } from '@/hooks/useCanAccessAdmin'
 import { useSuperadminMode } from '@/hooks/useSuperadminMode'
@@ -365,20 +368,18 @@ export function Header({ onMenuClick }: HeaderProps) {
               + a deliberate red ring when ON make the active state
               obvious in case the icon swap is missed at a glance. */}
           {canAccessAdmin && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-pressed={superadminMode}
-              onClick={() => setSuperadminMode(!superadminMode)}
+            <ToggleButton
+              pressed={superadminMode}
+              onPressedChange={setSuperadminMode}
               title={superadminMode ? 'Turn off Global Admin mode' : 'Turn on Global Admin mode'}
-              className={superadminMode ? 'ring-2 ring-destructive text-destructive' : ''}
+              className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), superadminMode && 'ring-2 ring-destructive text-destructive')}
             >
               {superadminMode ? (
                 <ShieldOff className="h-5 w-5" />
               ) : (
                 <Shield className="h-5 w-5" />
               )}
-            </Button>
+            </ToggleButton>
           )}
           <NotificationsBell />
           <Button variant="ghost" size="icon" onClick={toggleTheme} title="Toggle theme">

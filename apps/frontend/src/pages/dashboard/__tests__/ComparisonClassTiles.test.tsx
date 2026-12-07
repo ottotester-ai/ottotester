@@ -46,7 +46,7 @@ describe('ComparisonClassTiles', () => {
     expect(screen.getByTestId('comparison-tile-removed')).toHaveTextContent('1')
   })
 
-  it('marks the active tile with aria-pressed=true', () => {
+  it('marks the active tile as picked', () => {
     render(
       <ComparisonClassTiles
         counts={counts({})}
@@ -54,14 +54,8 @@ describe('ComparisonClassTiles', () => {
         onSelect={vi.fn()}
       />,
     )
-    expect(screen.getByTestId('comparison-tile-fixes')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(screen.getByTestId('comparison-tile-regressions')).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    expect(screen.getByRole('radio', { name: /fixes/i })).toBeChecked()
+    expect(screen.getByTestId('comparison-tile-regressions').querySelector('input')).not.toBeChecked()
   })
 
   it('calls onSelect with the clicked class', async () => {

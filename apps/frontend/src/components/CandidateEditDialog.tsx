@@ -41,6 +41,7 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
+  ToggleButton,
 } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import {
@@ -264,21 +265,16 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
             <div className="space-y-2">
               <Label>Tags (multi-select)</Label>
               <div className="flex flex-wrap gap-2">
-                {/* Chip-styled toggle buttons — NOT wrapped in
-                    <label> (the shared <Checkbox /> internally
-                    renders its own <label>; nesting them produces
-                    invalid HTML + confuses assistive tech). The selected state is
-                    surfaced by border + bg color rather than a
-                    nested checkbox affordance. */}
+                {/* Chip-styled toggle buttons. The selected state is
+                    shown by border and background color. */}
                 {CANDIDATE_TEST_TAGS.map(t => {
                   const selected = tags.includes(t)
                   return (
-                    <button
+                    <ToggleButton
                       key={t}
-                      type="button"
-                      onClick={() => toggleTag(t)}
+                      pressed={selected}
+                      onPressedChange={() => toggleTag(t)}
                       disabled={submitting}
-                      aria-pressed={selected}
                       className={`text-xs px-2.5 py-1 rounded border transition-colors ${
                         selected
                           ? 'border-primary bg-primary/10 text-foreground'
@@ -286,7 +282,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
                       }`}
                     >
                       {t}
-                    </button>
+                    </ToggleButton>
                   )
                 })}
               </div>

@@ -887,10 +887,10 @@ describe('CandidatesSection — dynamic source filter + provenance', () => {
     )
     await screen.findByText('FromDoc')
     // Two sources present → the filter group + one chip per source.
-    const group = screen.getByRole('group', { name: /Filter by source/i })
-    expect(within(group).getByRole('button', { name: /All sources/i })).toBeInTheDocument()
-    expect(within(group).getByRole('button', { name: /Reference docs/i })).toBeInTheDocument()
-    expect(within(group).getByRole('button', { name: /Added manually/i })).toBeInTheDocument()
+    const group = screen.getByRole('radiogroup', { name: /Filter by source/i })
+    expect(within(group).getByRole('radio', { name: /All sources/i })).toBeInTheDocument()
+    expect(within(group).getByRole('radio', { name: /Reference docs/i })).toBeInTheDocument()
+    expect(within(group).getByRole('radio', { name: /Added manually/i })).toBeInTheDocument()
   })
 
   it('hides the source filter when only one source is present (single option is noise)', async () => {
@@ -904,7 +904,7 @@ describe('CandidatesSection — dynamic source filter + provenance', () => {
       />,
     )
     await screen.findByText('OnlyDoc')
-    expect(screen.queryByRole('group', { name: /Filter by source/i })).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: /Filter by source/i })).toBeNull()
   })
 
   it('narrows the list to the picked source chip', async () => {
@@ -919,8 +919,8 @@ describe('CandidatesSection — dynamic source filter + provenance', () => {
       />,
     )
     await screen.findByText('FromDoc')
-    const group = screen.getByRole('group', { name: /Filter by source/i })
-    await userEvent.click(within(group).getByRole('button', { name: /Added manually/i }))
+    const group = screen.getByRole('radiogroup', { name: /Filter by source/i })
+    await userEvent.click(within(group).getByRole('radio', { name: /Added manually/i }))
     expect(screen.getByText('ByHand')).toBeInTheDocument()
     expect(screen.queryByText('FromDoc')).toBeNull()
     expect(screen.getByText(/Showing 1 of 2/)).toBeInTheDocument()

@@ -36,7 +36,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
 import {
@@ -52,6 +51,7 @@ import {
 } from 'react-aria-components'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ToggleButton } from './toggleButton'
 
 export interface SearchableSelectOption {
   value: string
@@ -415,11 +415,11 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
       close('pick')
     }
 
-    // A chip press keeps focus in the search box. Safari doesn't give a
-    // pressed button focus, so stopping the press from taking focus keeps
-    // the search box's focus in every browser; keyboard use of the chips is
-    // unchanged.
-    const keepSearchFocused = (e: ReactMouseEvent) => e.preventDefault()
+    // A chip press keeps focus in the search box (`preventFocusOnPress`).
+    // Safari doesn't give a pressed button focus anyway, so this keeps the
+    // search box's focus in every browser; keyboard use of the chips is
+    // unchanged. The last chip's id marks where Tab leaves the picker.
+    const lastChipId = useId()
 
     const triggerLabel = value && selectedLabel ? selectedLabel : placeholder
     const showPlaceholder = !value || !selectedLabel
@@ -549,7 +549,7 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
               const hasChips = !!facets && facets.length > 0
               const leaving = e.shiftKey
                 ? fromSearch
-                : (fromSearch && !hasChips) || target.hasAttribute('data-last-chip')
+                : (fromSearch && !hasChips) || target.id === lastChipId
               if (leaving) {
                 // Taken here: React Aria's focus trap would otherwise send
                 // focus back into the search box as the popover closes.
@@ -583,15 +583,17 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
                     { key: null, label: 'All Models', count: allCount }].map((chip, i, all) => {
                     const on = activeFacet === chip.key
                     return (
-                      <button
+                      // Lone toggles, not a one-at-a-time group: each press
+                      // sends focus back to the search box, so the arrow
+                      // keys a group would use belong to the list.
+                      <ToggleButton
                         key={chip.key ?? '_all'}
-                        type="button"
-                        aria-pressed={on}
-                        data-last-chip={i === all.length - 1 ? '' : undefined}
-                        onMouseDown={keepSearchFocused}
-                        onClick={(e) => {
+                        pressed={on}
+                        id={i === all.length - 1 ? lastChipId : undefined}
+                        preventFocusOnPress
+                        onPressedChange={() => {
                           setActiveFacet(chip.key)
-                          e.currentTarget.closest('[role=dialog]')?.querySelector<HTMLInputElement>('input')?.focus()
+                          popoverRef.current?.querySelector<HTMLInputElement>('input')?.focus()
                         }}
                         className={cn(
                           'rounded-full border px-2 py-0.5 text-xs transition-colors',
@@ -602,7 +604,7 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
                       >
                         {chip.label}
                         <span className="ml-1 opacity-70">{chip.count}</span>
-                      </button>
+                      </ToggleButton>
                     )
                   })}
                   {/* Hint for the active chip, on its own row below the chips

@@ -41,7 +41,7 @@ import {
 import { useAnalyticsScopeKey } from './scope'
 import { ChartShell } from './ChartShell'
 import { getDimensionDefinition } from './qualityCharts/dimensionDefinitions'
-import { Select } from '@/components/ui'
+import { Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 
 interface Props { filter: BiFilter }
 
@@ -318,23 +318,23 @@ function AgentPicker({
   onChange: (next: ModelComparisonAgent) => void
 }) {
   return (
-    <div className="inline-flex overflow-hidden rounded-md border text-xs" role="group" aria-label="Agent">
+    <ToggleButtonGroup
+      selectionMode="single"
+      aria-label="Agent"
+      value={value}
+      onChange={(v) => onChange(v as ModelComparisonAgent)}
+      className="inline-flex overflow-hidden rounded-md border text-xs"
+    >
       {AGENTS.map((a, i) => (
-        <button
+        <ToggleButton
           key={a}
-          type="button"
-          aria-pressed={a === value}
-          onClick={() => onChange(a)}
-          className={`px-3 py-1.5 transition-colors ${i > 0 ? 'border-l' : ''} ${
-            a === value
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-background hover:bg-muted'
-          }`}
+          value={a}
+          className={`px-3 py-1.5 transition-colors ${i > 0 ? 'border-l' : ''} bg-background hover:bg-muted data-[selected]:bg-primary data-[selected]:text-primary-foreground`}
         >
           {AGENT_LABEL[a]}
-        </button>
+        </ToggleButton>
       ))}
-    </div>
+    </ToggleButtonGroup>
   )
 }
 

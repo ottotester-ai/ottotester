@@ -39,6 +39,7 @@ import {
   type SearchableSelectOption,
   RadioGroup,
   Radio,
+  ToggleButton,
 } from '@/components/ui'
 
 import { applicationsAPI, runTemplatesAPI, testDataSetsAPI, type TestDataSetSummary } from '@/lib/api'
@@ -533,17 +534,16 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
                   const isPlan = p === 'plan'
                   const active = phases.includes(p)
                   return (
-                    <button
+                    <ToggleButton
                       key={p}
-                      type="button"
                       aria-disabled={isPlan}
-                      aria-pressed={active}
+                      pressed={active}
                       title={isPlan ? 'Plan is required — every other phase depends on it' : undefined}
-                      onClick={isPlan ? undefined : () => setPhases(prev => prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p])}
+                      onPressedChange={() => { if (!isPlan) setPhases(prev => prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]) }}
                       className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'} ${isPlan ? 'cursor-default opacity-90' : ''}`}
                     >
                       {p.charAt(0).toUpperCase() + p.slice(1)}
-                    </button>
+                    </ToggleButton>
                   )
                 })}
               </div>

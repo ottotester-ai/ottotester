@@ -46,7 +46,7 @@ describe('ComparisonControls reason line', () => {
   it('names each date box until all four are typed, then turns Compare on', async () => {
     const user = userEvent.setup()
     const { compare, onApply } = renderControls()
-    await user.click(screen.getByRole('button', { name: 'Date range' }))
+    await user.click(screen.getByRole('radio', { name: 'Date range' }))
     expect(reason()).toHaveTextContent('Baseline (A) needs a start date.')
 
     await typeDate(user, 'Baseline (A) start', '12012026')

@@ -50,6 +50,7 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
+  ToggleButton,
 } from '@/components/ui'
 import { runTemplatesAPI } from '@/lib/api'
 import { BetweenTestsPauseRow } from '@/components/BetweenTestsPauseRow'
@@ -322,11 +323,10 @@ export function ResumeTemplateDialog({
               {RESUME_PHASE_OPTIONS.map(({ value, label }) => {
                 const active = phaseFilter.includes(value)
                 return (
-                  <button
+                  <ToggleButton
                     key={value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => togglePhase(value)}
+                    pressed={active}
+                    onPressedChange={() => togglePhase(value)}
                     className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
                       active
                         ? 'bg-primary text-primary-foreground'
@@ -334,7 +334,7 @@ export function ResumeTemplateDialog({
                     }`}
                   >
                     {label}
-                  </button>
+                  </ToggleButton>
                 )
               })}
             </div>

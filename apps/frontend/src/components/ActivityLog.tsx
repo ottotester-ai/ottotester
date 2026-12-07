@@ -7,6 +7,7 @@ import {
   CardTitle,
   Chip,
   Input,
+  ToggleButton,
 } from '@/components/ui'
 import { testRunsAPI } from '@/lib/api'
 import type { TestRunPhase } from '@/lib/api'
@@ -541,11 +542,11 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
                 const selected = agentFilter.size === 0 || agentFilter.has(agent)
                 const isActive = nowAgent === agent
                 return (
-                  <button
+                  <ToggleButton
                     key={agent}
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); toggleAgent(agent) }}
-                    aria-pressed={agentFilter.has(agent)}
+                    // A press doesn't reach the row behind it: React Aria stops it.
+                    pressed={agentFilter.has(agent)}
+                    onPressedChange={() => toggleAgent(agent)}
                     className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-[filter] hover:brightness-125"
                     style={{
                       color: style.c,
@@ -562,7 +563,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
                     <span className={isActive ? 'inline-block animate-spin' : ''}>
                       {isActive ? '⟳' : '✓'}
                     </span>
-                  </button>
+                  </ToggleButton>
                 )
               })}
             </div>

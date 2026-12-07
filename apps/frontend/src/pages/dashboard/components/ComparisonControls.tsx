@@ -13,7 +13,7 @@
  * them to full ISO instants when calling the API.
  */
 import { useState, type ReactNode } from 'react'
-import { Button, Card, CardContent, Combobox, DateField, Select } from '@/components/ui'
+import { Button, Card, CardContent, Combobox, DateField, Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { ComparisonAxis } from '@/types'
 import { compareBlocker, SIDE_LABEL } from '../compareBlocker'
@@ -86,27 +86,26 @@ export function ComparisonControls({
       <CardContent className="p-4 space-y-4">
         {/* Axis toggle */}
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
+          <span id="compare-by-label" className="text-xs font-medium text-muted-foreground">
             Compare by
           </span>
-          <div className="flex items-center gap-1">
+          <ToggleButtonGroup
+            selectionMode="single"
+            aria-labelledby="compare-by-label"
+            value={axis}
+            onChange={(v) => setAxis(v as typeof axis)}
+            className="flex items-center gap-1"
+          >
             {(['release', 'date'] as const).map((opt) => (
-              <button
+              <ToggleButton
                 key={opt}
-                type="button"
-                aria-pressed={axis === opt}
-                onClick={() => setAxis(opt)}
-                className={cn(
-                  'px-2.5 py-1 rounded-md text-xs transition-colors',
-                  axis === opt
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted',
-                )}
+                value={opt}
+                className="px-2.5 py-1 rounded-md text-xs transition-colors text-muted-foreground hover:bg-muted data-[selected]:bg-primary data-[selected]:text-primary-foreground"
               >
                 {opt === 'release' ? 'Release' : 'Date range'}
-              </button>
+              </ToggleButton>
             ))}
-          </div>
+          </ToggleButtonGroup>
         </div>
 
         {/* Bucket pickers */}
