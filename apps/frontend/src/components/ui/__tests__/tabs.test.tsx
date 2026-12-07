@@ -118,6 +118,16 @@ describe('Tabs, each inside a hover tip', () => {
     expect(one).toHaveAccessibleDescription('About one')
   })
 
+  it('shows one tip at a time: a clicked tab\'s tip closes when the pointer moves on', async () => {
+    const user = userEvent.setup()
+    renderTipped()
+    await user.click(screen.getByRole('tab', { name: 'Two' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('About two')
+    await user.hover(screen.getByRole('tab', { name: 'One' }))
+    expect(screen.getAllByRole('tooltip')).toHaveLength(1)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('About one')
+  })
+
   it('keeps the tip out of the tab name, and Esc closes it', () => {
     renderTipped()
     const one = screen.getByRole('tab', { name: 'One' })

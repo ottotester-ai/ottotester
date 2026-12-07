@@ -72,15 +72,15 @@ export function TabsTrigger({
   const tip = useContext(TabTipContext)
   const ref = useRef<HTMLDivElement>(null)
   const tipId = useId()
-  const [hovered, setHovered] = useState(false)
-  const [focused, setFocused] = useState(false)
-  // Esc closes the tip until the pointer and focus have both left the tab.
-  const [dismissed, setDismissed] = useState(false)
-  if (dismissed && !hovered && !focused) setDismissed(false)
-  const shown = tip !== null && tip.content != null && (hovered || focused) && !dismissed
+  // One open state, as the shared Tooltip keeps: the pointer or focus
+  // arriving opens the tip, and the pointer or focus leaving closes it. So
+  // a clicked tab's tip closes once the pointer moves on, and only one tab
+  // shows its tip at a time.
+  const [open, setOpen] = useState(false)
+  const shown = tip !== null && tip.content != null && open
   useEffect(() => {
     if (!shown) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDismissed(true) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [shown])
@@ -90,8 +90,8 @@ export function TabsTrigger({
       id={value}
       ref={ref}
       aria-describedby={shown ? tipId : describedBy}
-      onHoverChange={setHovered}
-      onFocusChange={setFocused}
+      onHoverChange={setOpen}
+      onFocusChange={setOpen}
       className={({ isSelected }) => cn(
         'inline-flex cursor-default items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all',
         'outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring data-[focus-visible]:ring-offset-2',
@@ -107,7 +107,7 @@ export function TabsTrigger({
         // React Aria's tooltip reads its open state from this context even
         // when told `isOpen` directly, so it is given here too.
         <TooltipTriggerStateContext.Provider
-          value={{ isOpen: shown, open: () => {}, close: () => setDismissed(true), shouldSkipAnimation: false }}
+          value={{ isOpen: shown, open: () => {}, close: () => setOpen(false), shouldSkipAnimation: false }}
         >
         <AriaTooltip
           triggerRef={ref}
