@@ -338,6 +338,51 @@ describe('prepareTestLaunch', () => {
   })
 })
 
+describe('DEPLOYMENT_TYPE and the two test settings', () => {
+  const lease = { user: null, release: async () => undefined, connectionsRefused: async () => 0 }
+
+  // The issue's table, through the real readers. Each row: the type, the
+  // private network switch, the connection limit, and what results.
+  it.each([
+    ['not set', {}, false, undefined],
+    ['empty', { DEPLOYMENT_TYPE: '' }, false, undefined],
+    ['spaces', { DEPLOYMENT_TYPE: '   ' }, false, undefined],
+    ['hosted, both blank', { DEPLOYMENT_TYPE: 'hosted' }, true, 10],
+    ['hosted, limit 50', { DEPLOYMENT_TYPE: 'hosted', TEST_CONNECTIONS_PER_SECOND: '50' }, true, 50],
+    ['hosted, block false', { DEPLOYMENT_TYPE: 'hosted', TEST_PRIVATE_NETWORK_BLOCK_ENABLED: 'false' }, false, 10],
+    ['self-hosted, block yes', { DEPLOYMENT_TYPE: 'self-hosted', TEST_PRIVATE_NETWORK_BLOCK_ENABLED: 'yes' }, false, undefined],
+  ] as const)('%s', (_row, env, blocked, perSecond) => {
+    expect(privateNetworkBlocked(env)).toBe(blocked)
+    expect(testConnectionsPerSecond(env)).toBe(perSecond)
+  })
+
+  it('refuses test launches on a hosted server whose private network switch is neither true nor false, naming the setting', async () => {
+    const env = { DEPLOYMENT_TYPE: 'hosted', TEST_PRIVATE_NETWORK_BLOCK_ENABLED: 'yes' }
+    expect(() => privateNetworkBlocked(env)).toThrow(TestSettingInvalid)
+    expect(() => privateNetworkBlocked(env)).toThrow(/TEST_PRIVATE_NETWORK_BLOCK_ENABLED\) is "yes"\. On a hosted server \(DEPLOYMENT_TYPE=hosted\) it must be true or false/)
+    await expect(prepareTestLaunch(os.tmpdir(), lease, env)).rejects.toBeInstanceOf(TestSettingInvalid)
+    await expect(prepareTestLaunch(os.tmpdir(), lease, { ...env, TEST_ISOLATION_ENABLED: 'false' })).rejects.toBeInstanceOf(TestSettingInvalid)
+  })
+
+  it('on a hosted server with the fence off, keeps the server up but refuses test launches with a plain reason', async () => {
+    const env = { DEPLOYMENT_TYPE: 'hosted', TEST_ISOLATION_ENABLED: 'false' }
+    await expect(prepareTestLaunch(os.tmpdir(), lease, env)).rejects.toThrow(/10 a second by default on a hosted server \(DEPLOYMENT_TYPE=hosted\), but TEST_ISOLATION_ENABLED is false/)
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      // Startup only logs: it never throws, so the server stays up.
+      await expect(checkTestIsolationAtStartup(env)).resolves.toBeUndefined()
+      expect(String(errors.mock.calls[0]?.[0])).toMatch(/No tests or setup steps will run\..*DEPLOYMENT_TYPE=hosted/)
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('leaves a self-hosted server with the fence off as before', async () => {
+    const launch = await prepareTestLaunch(os.tmpdir(), lease, { DEPLOYMENT_TYPE: 'self-hosted', TEST_ISOLATION_ENABLED: 'false' })
+    expect(launch.wrap('npx', ['playwright'])).toEqual({ command: 'npx', args: ['playwright'] })
+  })
+})
+
 describe('prepareRunFolder', () => {
   let runDir: string
   let outside: string

@@ -52,6 +52,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { openInsideFolder } from '../pathSafety.js'
 import { CLOUD_METADATA_ADDRESS_LIST } from '../urlFetch/addressPolicy.js'
+import { hostedDefault } from '../deploymentType.js'
 import { RUN_OUTPUT_FOLDER, SIGN_IN_STATE_LINK, runOutputDir } from './runFolderNames.js'
 import { getLiveRunsRoot, getRunCheckoutsRoot } from '../git/stateLayout.js'
 
@@ -110,14 +111,19 @@ export class TestSettingInvalid extends Error {
  * the fence off throws too, since the fence is what applies it. Pure.
  */
 export function testConnectionsPerSecond(env: NodeJS.ProcessEnv = process.env): number | undefined {
-  const raw = env.TEST_CONNECTIONS_PER_SECOND?.trim()
+  const own = env.TEST_CONNECTIONS_PER_SECOND?.trim()
+  // Blank on a hosted server is the hosted default (`deploymentType.ts`),
+  // checked the same way as a value set by hand.
+  const raw = own || hostedDefault('TEST_CONNECTIONS_PER_SECOND', env)
   if (!raw) return undefined
   const n = /^\d+$/.test(raw) ? Number(raw) : NaN
   if (!(n >= 1 && n <= CONNECTIONS_PER_SECOND_MAX)) {
     throw new TestSettingInvalid(`the connection limit (TEST_CONNECTIONS_PER_SECOND) is "${raw.slice(0, 40)}". It must be a whole number from 1 to ${CONNECTIONS_PER_SECOND_MAX}, or blank for no limit`)
   }
   if (!testIsolationEnabled(env)) {
-    throw new TestSettingInvalid('the connection limit (TEST_CONNECTIONS_PER_SECOND) is set, but TEST_ISOLATION_ENABLED is false, which turns off the fence that applies it')
+    throw new TestSettingInvalid(own
+      ? 'the connection limit (TEST_CONNECTIONS_PER_SECOND) is set, but TEST_ISOLATION_ENABLED is false, which turns off the fence that applies it'
+      : `the connection limit (TEST_CONNECTIONS_PER_SECOND) is ${raw} a second by default on a hosted server (DEPLOYMENT_TYPE=hosted), but TEST_ISOLATION_ENABLED is false, which turns off the fence that applies it`)
   }
   return n
 }
@@ -538,9 +544,23 @@ export function testNetworkAllow(env: NodeJS.ProcessEnv = process.env): { host: 
   })
 }
 
-/** `TEST_PRIVATE_NETWORK_BLOCK_ENABLED`: on only when exactly `true`. */
+/**
+ * `TEST_PRIVATE_NETWORK_BLOCK_ENABLED`: whether every private range is
+ * closed to test code too.
+ *
+ * On a self-hosted server, on only when exactly `true`, as before. On a
+ * hosted server (`deploymentType.ts`), blank means on, and a value must be
+ * `true` or `false`: anything else throws `TestSettingInvalid`, so a typo
+ * can't quietly turn the block off.
+ */
 export function privateNetworkBlocked(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.TEST_PRIVATE_NETWORK_BLOCK_ENABLED?.trim().toLowerCase() === 'true'
+  const raw = env.TEST_PRIVATE_NETWORK_BLOCK_ENABLED?.trim().toLowerCase() ?? ''
+  const hosted = hostedDefault('TEST_PRIVATE_NETWORK_BLOCK_ENABLED', env)
+  if (hosted === undefined) return raw === 'true'
+  const value = raw || hosted
+  if (value === 'true') return true
+  if (value === 'false') return false
+  throw new TestSettingInvalid(`the private network switch (TEST_PRIVATE_NETWORK_BLOCK_ENABLED) is "${raw.slice(0, 40)}". On a hosted server (DEPLOYMENT_TYPE=hosted) it must be true or false, or blank for on`)
 }
 
 /**
@@ -971,8 +991,10 @@ function missingPiece(): string | null {
  * user.
  */
 export async function prepareTestLaunch(runDir: string, lease: RunUserLease, env: NodeJS.ProcessEnv = process.env): Promise<TestLaunch> {
-  // A bad limit stops every launch, the fence's off switch included.
+  // A bad limit or private network switch stops every launch, the fence's
+  // off switch included.
   const perSecond = testConnectionsPerSecond(env)
+  privateNetworkBlocked(env)
   if (!testIsolationEnabled(env)) {
     console.warn('[testUser] TEST_ISOLATION_ENABLED is false: test code runs as the server\'s own user and can read its settings and reach its databases.')
     prepareRunFolder(runDir, null)
@@ -1066,6 +1088,7 @@ export async function checkTestIsolationAtStartup(env: NodeJS.ProcessEnv = proce
   // included, so it is said here whichever way the fence is set.
   try {
     testConnectionsPerSecond(env)
+    privateNetworkBlocked(env)
   } catch (err) {
     console.error(`[testUser] No tests or setup steps will run. ${err instanceof Error ? err.message : String(err)}`)
     return
