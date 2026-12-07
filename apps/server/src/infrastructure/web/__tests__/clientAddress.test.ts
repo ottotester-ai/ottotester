@@ -55,7 +55,7 @@ describe('the address the auth routes see', () => {
 
   /** An app set up as `index.ts` sets it up, answering with the header
    * it set and the address the auth library reads from it. */
-  async function app(env: NodeJS.ProcessEnv): Promise<string> {
+  async function app(env: NodeJS.ProcessEnv, host = '127.0.0.1'): Promise<string> {
     const a = express()
     a.set('trust proxy', trustProxySetting(env))
     a.all('/api/auth/*splat', passClientAddress, (req, res) => {
@@ -69,8 +69,9 @@ describe('the address the auth routes see', () => {
       })
     })
     server = createServer(a)
-    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r))
-    return `http://127.0.0.1:${(server!.address() as AddressInfo).port}/api/auth/sign-in/email`
+    await new Promise<void>((r) => server!.listen(0, host, r))
+    const shown = host.includes(':') ? `[${host}]` : host
+    return `http://${shown}:${(server!.address() as AddressInfo).port}/api/auth/sign-in/email`
   }
 
   const ask = async (url: string, headers: Record<string, string> = {}) =>
@@ -94,6 +95,23 @@ describe('the address the auth routes see', () => {
     // it saw them connect from at the end.
     expect(await ask(url, { 'x-forwarded-for': '198.51.100.7, 203.0.113.9', [CLIENT_ADDRESS_HEADER]: '198.51.100.7' }))
       .toEqual({ header: '203.0.113.9', library: '203.0.113.9' })
+  })
+
+  // The session list shows an IPv6 address with its last four groups as
+  // zeros (the library keeps the first half). The help says to add /64 to
+  // that address. Here the proxy connects from ::1, shown as all zeros.
+  const SHOWN_FOR_LOOPBACK_V6 = '0000:0000:0000:0000:0000:0000:0000:0000'
+
+  it('behind an IPv6 proxy, trusts it through the /64 range the session list shows', async () => {
+    const url = await app({ TRUSTED_PROXIES: `${SHOWN_FOR_LOOPBACK_V6}/64` }, '::1')
+    expect(await ask(url, { 'x-forwarded-for': '203.0.113.9' })).toEqual({ header: '203.0.113.9', library: '203.0.113.9' })
+  })
+
+  it('behind an IPv6 proxy, does not trust it through the shown address without /64', async () => {
+    const url = await app({ TRUSTED_PROXIES: SHOWN_FOR_LOOPBACK_V6 }, '::1')
+    const seen = await ask(url, { 'x-forwarded-for': '203.0.113.9' })
+    expect(seen.header).toBe('::1')
+    expect(seen.library).toBe(SHOWN_FOR_LOOPBACK_V6)
   })
 
   it('from a caller that is not a trusted proxy, ignores its X-Forwarded-For', async () => {
