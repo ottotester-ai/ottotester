@@ -12,7 +12,7 @@
  *      no stored state.
  */
 import { describe, it, expect } from 'vitest'
-import { freshenValue, deriveFreshToken, isFreshenableType, FRESHENABLE_COLUMN_TYPES, explorationValues, withExplorationValues } from '@server/application/runs/freshValue.js'
+import { freshenValue, splitEmail, deriveFreshToken, isFreshenableType, FRESHENABLE_COLUMN_TYPES, explorationValues, withExplorationValues } from '@server/application/runs/freshValue.js'
 import { inferColumnType } from '@server/application/agents/testDataAutoCreate.js'
 import { parameterizePlannedValues } from '@server/application/scriptProcessing/parameterizePlannedValues.js'
 
@@ -178,5 +178,31 @@ describe('withExplorationValues', () => {
     ].join('\n')
     const out = parameterizePlannedValues(spec, withExplorationValues(fields, new Map([['teamName', 'QA Pool Alpha-k3x9']])))
     expect(out).toContain('.fill(data.teamName)')
+  })
+})
+
+describe('splitEmail', () => {
+  /** The regex it replaces, for comparison. */
+  const EMAIL_RE = /^([^@\s]+)@([^@\s]+\.[^@\s]+)$/
+
+  it('agrees with the old email pattern', () => {
+    const seeds = [
+      'user@example.com', 'a@b.c', 'first.last@sub.example.co.uk', 'user+tag@example.com',
+      'user@example', 'user@.com', 'user@com.', 'user@.', '@example.com', 'user@', 'user',
+      'a@b@c.com', 'us er@example.com', 'user@exa mple.com', 'user@ex..com', 'user@..', 'user@a..',
+      'user@.a.', ' user@example.com', 'user@example.com\n', '', '@', '.@.', 'x@y.z.',
+    ]
+    for (const seed of seeds) {
+      const m = seed.match(EMAIL_RE)
+      expect(splitEmail(seed), seed).toEqual(m ? [m[1], m[2]] : null)
+    }
+  })
+
+  it('handles a long seed quickly', () => {
+    const seed = `a@${'.'.repeat(20_000)}`
+    const started = Date.now()
+    expect(splitEmail(seed)).toEqual(['a', '.'.repeat(20_000)])
+    expect(splitEmail(`${seed}@`)).toBeNull()
+    expect(Date.now() - started).toBeLessThan(100)
   })
 })

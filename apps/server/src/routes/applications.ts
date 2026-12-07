@@ -169,7 +169,7 @@ function sanitizeFilename(raw: string): string {
   // Strip path components ('/path/to/file.txt' → 'file.txt';
   // 'C:\\foo\\bar.docx' → 'bar.docx'). Windows + POSIX separators
   // both handled.
-  const stripped = raw.replace(/.*[\\/]/, '')
+  const stripped = raw.slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1)
   // Strip ASCII control chars (0x00-0x1F, 0x7F). Leaves printable
   // Unicode alone.
   // eslint-disable-next-line no-control-regex

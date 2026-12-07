@@ -1073,7 +1073,7 @@ function uploadWithErrorMapping(
  * extracted to avoid a third cross-cut import (route filename is
  * stable across renames). */
 function sanitizeFilename(raw: string): string {
-  const stripped = raw.replace(/.*[\\/]/, '')
+  const stripped = raw.slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1)
   // eslint-disable-next-line no-control-regex
   const controlsStripped = stripped.replace(/[\x00-\x1F\x7F]+/g, '')
   return controlsStripped.slice(0, 200)

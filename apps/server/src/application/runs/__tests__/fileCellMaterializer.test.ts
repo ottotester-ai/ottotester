@@ -330,6 +330,25 @@ describe('createRunFileCellMaterializer', () => {
     })
   })
 
+  describe('a stored hash that is not a hash', () => {
+    it('refuses it before making any folder from it', async () => {
+      const bytes = Buffer.from('%PDF-1.4 sample', 'utf8')
+      const { store, spec, allowed } = await seedFile({ bytes })
+      const bad = '../../outside'
+      const m = createRunFileCellMaterializer({
+        runId: 'r',
+        runDir,
+        orgId: ORG,
+        allowed: [{ ...allowed, sha256: bad }],
+        store,
+        log: () => undefined,
+      })
+      await expect(m.materialize({ ...spec, ref: { ...spec.ref, sha256: bad } })).rejects.toThrow()
+      const outside = path.join(runDir, __MATERIALIZED_SUBDIR_FOR_TESTING, bad)
+      await expect(fsp.access(outside)).rejects.toThrow()
+    })
+  })
+
   describe('sha mismatch', () => {
     it('throws FileChecksumMismatchError when storage bytes hash to a different value', async () => {
       const bytes = Buffer.from('truth', 'utf8')
