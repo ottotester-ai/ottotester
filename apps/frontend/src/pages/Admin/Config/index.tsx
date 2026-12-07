@@ -171,13 +171,13 @@ function PlannerRagSection({
       if (hardKCap.trim()) {
         // The whole text, so 2.5 is refused, not cut to 2.
         const n = Number(hardKCap)
-        if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) throw new Error('K cap must be a positive integer')
+        if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) throw new Error('K cap must be a whole number above 0')
         plannerRag.hardKCap = n
       }
       if (backgroundCap.trim()) {
         // The whole text, so 2.5 is refused, not cut to 2.
         const n = Number(backgroundCap)
-        if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) throw new Error('Background char cap must be a positive integer')
+        if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) throw new Error('Background char cap must be a whole number above 0')
         plannerRag.backgroundTotalCapChars = n
       }
       await adminAppSettingsAPI.update({ plannerRag })

@@ -407,8 +407,8 @@ describe('ConfigPage — Links OttoTester can read', () => {
 
 describe('ConfigPage — planner memory caps take whole numbers', () => {
   it.each([
-    ['Hard K cap (max candidates injected)', 'K cap must be a positive integer'],
-    ['Background context char budget', 'Background char cap must be a positive integer'],
+    ['Hard K cap (max candidates injected)', 'K cap must be a whole number above 0'],
+    ['Background context char budget', 'Background char cap must be a whole number above 0'],
   ])('refuses 2.5 in %s with its own message, saving nothing', async (label, message) => {
     renderPage()
     const box = await screen.findByLabelText(label)
