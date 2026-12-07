@@ -1119,7 +1119,7 @@ describe('ReferenceDocsSection — the tip on each button', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       'Paste a link to a web page or a file. We read it once and save a copy of its text.',
     )
-    expect(addLink).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id)
+    expect(addLink).toHaveAccessibleDescription(screen.getByRole('tooltip').textContent!)
     await user.unhover(addLink)
     expect(screen.queryByRole('tooltip')).toBeNull()
 

@@ -16,13 +16,13 @@
  * The snippet builder's internal mechanics live in
  * `pipelineSnippets.test.ts`; this file is the host-side contract.
  */
-import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import type { AppIntegrationsResponse } from '@/lib/api'
+import { closeLayerWithEscape } from '@/__tests__/popupLayer'
 
 const apiMock = vi.hoisted(() => ({
   getIntegrations: vi.fn(),
@@ -266,13 +266,10 @@ describe('Pipeline drawer URL state', () => {
       expect(screen.getByTestId('variant-pipeline-integration-drawer')).toBeInTheDocument()
     })
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    // Escape is pressed where focus is. Opening the drawer moves focus into
-    // it by itself; wait for that before pressing.
-    const drawer = screen.getByTestId('variant-pipeline-integration-drawer')
-    await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true))
-    await userEvent.keyboard('{Escape}')
+    // Escape where focus is: opening the drawer moves focus into it by
+    // itself, which also checks that it does.
+    await closeLayerWithEscape(() => screen.queryByTestId('variant-pipeline-integration-drawer'))
     expect(await screen.findByTestId('app-integrations-panel')).toBeInTheDocument()
-    expect(screen.queryByTestId('variant-pipeline-integration-drawer')).not.toBeInTheDocument()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     const search = screen.getByTestId('location-probe').dataset.search ?? ''
     expect(search).toContain('tab=integrations')

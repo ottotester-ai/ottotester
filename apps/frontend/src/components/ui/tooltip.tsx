@@ -1,40 +1,29 @@
 /**
- * Minimal hover/focus tooltip primitive. No external dependency —
- * the app's other primitives (Tabs, Dialog, etc.) are hand-rolled in
- * the same style, so adding `@radix-ui/react-tooltip` for one
- * use-site (chart-title (i) icons on the Analytics page) isn't
- * worth the dep weight.
+ * Tooltip — a short tip that shows while the pointer is over its trigger
+ * or the trigger has keyboard focus. Built on React Aria Components: the
+ * tip is React Aria's `Tooltip`, drawn at the page level next to its
+ * trigger. React Aria places it, moves it to the other side when there is
+ * no room, and keeps it inside the window, so a tip in a table cell or a
+ * dialog is never cut off.
  *
  * Accessibility:
- *   - The trigger renders as a real `<button>`, so the (i) icon
- *     is keyboard-focusable and the hover-vs-focus distinction is
- *     real for keyboard users. `children` becomes the visible label
- *     inside the button (typically the lucide `Info` icon).
- *   - The popover gets a stable `id` (via `useId()`); when open, the
- *     button gets `aria-describedby` pointing at that id, so screen
- *     readers announce the tooltip content on focus.
- *   - `role="tooltip"` on the popover.
- *   - Default `side='bottom'` so the popover drops below the
- *     trigger and the chart title stays unobscured.
+ *   - By default the trigger is a real `<button>` holding `children`
+ *     (typically the lucide `Info` icon), so it can be reached with Tab.
+ *     `triggerLabel` names it.
+ *   - While the tip shows, the trigger is described by it
+ *     (`aria-describedby`), so a screen reader reads it on focus.
+ *   - Esc closes any open tip, so it can be dismissed without moving the
+ *     pointer.
  *
- * Scope deliberately tight: no `delayDuration` knob and no smart
- * positioning in place. Good enough for "info icon next to a chart
- * title"; promote to a richer primitive when a second use site demands
- * it. The exceptions are opt-in:
- *   - `portal`, for a trigger inside a scrolling container such as a
- *     table cell, which would otherwise cut the tooltip off at its edge.
- *   - `wrap`, for a tip on a real control such as a Button, which can't
- *     sit inside the button this component would otherwise render.
- *   - `holdOnPress`, for a tip with a link in it. Such a tip can be
- *     reached with the pointer: it takes clicks while it shows, covers the
- *     small gap to the control, and waits a moment before closing when the
- *     pointer leaves, so the pointer can cross onto the link. Pressing the
- *     control also holds it open, until a click outside or Esc. The
- *     Sources panel's grayed Import issues button uses it to say what to
- *     set up, with a link to where.
- *
- * Esc closes any open tip, so it can always be dismissed without moving
- * the pointer.
+ * Opt-in options:
+ *   - `wrap`: `children` is the trigger itself, a real control such as a
+ *     Button, instead of what goes inside a button this component renders.
+ *   - `holdOnPress` (with `wrap`): for a tip with a link in it. A tip
+ *     can't take clicks, so its hover tip shows the text only, and
+ *     pressing the control opens the same text in a small popover, where
+ *     its link can be clicked or reached with Tab. Esc or a click outside
+ *     closes it. The Sources panel's grayed
+ *     Import issues button uses it to say what to set up, with a link.
  */
 import {
   cloneElement,
@@ -43,12 +32,18 @@ import {
   useContext,
   useEffect,
   useId,
-  useState,
-  useRef,
   useLayoutEffect,
+  useRef,
+  useState,
   type ReactNode,
+  type RefObject,
 } from 'react'
-import { createPortal } from 'react-dom'
+import {
+  Dialog as AriaDialog,
+  Popover,
+  Tooltip as AriaTooltip,
+  TooltipTriggerStateContext,
+} from 'react-aria-components'
 import { cn } from '@/lib/utils'
 
 interface TooltipProps {
@@ -60,55 +55,27 @@ interface TooltipProps {
    * a `<button>` for keyboard focus, so the icon itself does NOT
    * need to be tabbable. */
   children: ReactNode
-  /** Which side of the trigger to render on. Default `bottom` — drops
-   * below the trigger so the (i) icon stays clearly visible above
-   * its explanation and the chart title isn't obscured. */
+  /** Which side of the trigger to open on. Default `bottom`. It opens on
+   * the other side when there is no room. */
   side?: 'top' | 'bottom'
-  /** Extra classes on the popover. */
+  /** Extra classes on the tip. */
   className?: string
   /** Accessible label for the button when the icon alone doesn't
    * convey purpose. Defaults to `'More info'`. */
   triggerLabel?: string
-  /** Horizontal placement of the popover relative to the trigger.
-   * `center` (default) centers it. `start` aligns the popover's
-   * left edge to the trigger — use it for a trigger near a
-   * container's left edge so a wide popover opens inward instead
-   * of off the edge (where an `overflow` ancestor clips it). `end`
-   * mirrors that on the right. No automatic flip-when-clipped — the
-   * caller picks the safe side. */
+  /** How the tip lines up with the trigger: centered (default), or its
+   * start or end edge with the trigger's. */
   align?: 'center' | 'start' | 'end'
-  /** Render the open tooltip at the page level, pinned to the trigger,
-   * instead of inside it. Needed wherever the trigger sits in a scrolling
-   * container (a table cell): there the tooltip would otherwise be cut off
-   * at the container's edge. It opens on the other side when there is no
-   * room on `side`, and stays inside the viewport. Same approach as
-   * `KebabMenu`'s `portal`. */
-  portal?: boolean
   /** `children` is the trigger itself, an interactive control such as a
-   * Button, instead of what goes inside a button this component renders.
-   * The tip opens when the pointer enters it or focus moves into it, and
-   * stays open while focus moves on into the tip, so a link in it can be
-   * reached with Tab. The control is described by the tip while it shows;
-   * `triggerLabel` is not used, since the control names itself. With
-   * `holdOnPress`, always in place: `portal` is ignored, because a tip with
-   * a link has to sit inside the wrapper for focus moving into it to count.
-   * Without it, `portal` works as for any tip: a status badge's tip in a
-   * scrolling list renders at the page level. */
+   * Button. `triggerLabel` is not used, since the control names itself. */
   wrap?: boolean
-  /** With `wrap`, for a tip with a link in it. The tip takes clicks while
-   * it shows, and the pointer can move from the control onto it without
-   * it closing. Pressing the control holds the tip open until a click
-   * outside it, focus leaving it, or Esc; pressing it again lets go. */
+  /** With `wrap`, for a tip with a link in it: pressing the control opens
+   * the tip's text in a popover that takes clicks and focus. */
   holdOnPress?: boolean
 }
 
-/** How long a tip with a link waits after the pointer leaves before it
- * closes: long enough to cross from the control onto the tip, short
- * enough that leaving for somewhere else still feels immediate. */
-const REACH_DELAY_MS = 200
-
 /** The look of every tip: a small card, wide rather than tall, so long
- * lines wrap less. Shared with a tab's tip (`TabsTrigger`). */
+ * lines wrap less. */
 export const tipLook =
   'z-50 px-3 py-2 rounded-md bg-popover text-popover-foreground text-xs leading-relaxed shadow-md border w-max max-w-md whitespace-normal pointer-events-none'
 
@@ -124,6 +91,96 @@ export interface TabTip {
 }
 export const TabTipContext = createContext<TabTip | null>(null)
 
+/** Where a tip opens: below or above, lined up with the trigger's start,
+ * center or end. */
+function placementOf(side: 'top' | 'bottom', align: 'center' | 'start' | 'end') {
+  return align === 'center' ? side : (`${side} ${align}` as const)
+}
+
+/** Open while the pointer or focus is on the trigger; Esc closes it first,
+ * before anything around it. The pointer or focus arriving opens it, and
+ * either leaving closes it. */
+export function useTipOpen(shown: (open: boolean) => boolean) {
+  const [open, setOpen] = useState(false)
+  const visible = shown(open)
+  useEffect(() => {
+    if (!visible) return
+    // Caught on the way down, before a dialog or menu around the trigger
+    // sees it: one Esc closes the innermost thing, the tip, and the next
+    // closes what holds it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [visible])
+  return [visible, setOpen] as const
+}
+
+/** The tip itself: React Aria's `Tooltip`, placed next to `triggerRef`.
+ * The text sits in a span with `id`, which the trigger points at with
+ * `aria-describedby` while it shows. */
+export function TipPopup({
+  triggerRef,
+  open,
+  onClose,
+  id,
+  content,
+  side,
+  align,
+  className,
+  inert = false,
+}: {
+  triggerRef: RefObject<Element | null>
+  open: boolean
+  onClose: () => void
+  id: string
+  content: ReactNode
+  side: 'top' | 'bottom'
+  align: 'center' | 'start' | 'end'
+  className?: string
+  /** Shown as text only: any link in it can't be reached or clicked here.
+   * For a tip whose link lives in the popover a press opens. */
+  inert?: boolean
+}) {
+  // An inert tip is left out of what a screen reader reads, description and
+  // all, so the trigger is described by a plain-text copy of it instead.
+  const shownRef = useRef<HTMLSpanElement>(null)
+  const [text, setText] = useState('')
+  useLayoutEffect(() => {
+    const el = shownRef.current
+    if (!inert || !open || !el) return
+    // The tip can fill in after it opens (names that load), so follow it.
+    const copy = () => setText(el.textContent ?? '')
+    copy()
+    const watch = new MutationObserver(copy)
+    watch.observe(el, { childList: true, subtree: true, characterData: true })
+    return () => watch.disconnect()
+  }, [inert, open, content])
+  return (
+    // React Aria's tooltip reads its open state from this context even when
+    // told `isOpen` directly, so it is given here too.
+    <TooltipTriggerStateContext.Provider
+      value={{ isOpen: open, open: () => {}, close: onClose, shouldSkipAnimation: false }}
+    >
+      <AriaTooltip
+        triggerRef={triggerRef}
+        isOpen={open}
+        placement={placementOf(side, align)}
+        offset={6}
+        containerPadding={8}
+        className={cn(tipLook, className)}
+      >
+        {inert ? <span ref={shownRef} inert>{content}</span> : <span id={id}>{content}</span>}
+      </AriaTooltip>
+      {/* Beside the trigger, not in the tip, so the tip shows its text once. */}
+      {inert && <span id={id} className="sr-only">{text}</span>}
+    </TooltipTriggerStateContext.Provider>
+  )
+}
+
 export function Tooltip(props: TooltipProps) {
   // A tab row keeps only its tabs: a wrapper element around a tab would be
   // dropped, and the tab with it. So around a tab, `wrap` adds no element.
@@ -138,250 +195,25 @@ export function Tooltip(props: TooltipProps) {
     }
     return <TabTipContext.Provider value={tip}>{props.children}</TabTipContext.Provider>
   }
-  return <PlacedTooltip {...props} />
+  return props.wrap ? <WrapTooltip {...props} /> : <ButtonTooltip {...props} />
 }
 
-function PlacedTooltip({
+/** The default: a button holding `children`, with the tip beside it. */
+function ButtonTooltip({
   content,
   children,
   side = 'bottom',
   align = 'center',
   className,
   triggerLabel = 'More info',
-  portal: portalProp = false,
-  wrap = false,
-  holdOnPress = false,
 }: TooltipProps) {
   const id = useId()
-  // Only a tip someone has to reach (a link in it) must stay in place.
-  const portal = portalProp && !(wrap && holdOnPress)
-  const [open, setOpen] = useState(false)
-  // Held open by a press (`holdOnPress`). Kept apart from `open`, which
-  // follows the pointer and focus, so the pointer leaving does not undo it.
-  const [held, setHeld] = useState(false)
-  const shown = (open || held) && content != null
-  // A tip with a link can be reached with the pointer. It sits inside the
-  // wrapper, so moving onto it is not leaving; the delay covers the gap.
-  const reachable = wrap && holdOnPress
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const cancelClose = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current)
-    closeTimer.current = null
-  }
-  useEffect(() => cancelClose, [])
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const wrapperRef = useRef<HTMLSpanElement>(null)
-  /** Where the page-level tooltip sits, measured from the trigger. */
-  const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
-  // Horizontal collision clamp. The popover anchors to a fixed side
-  // (`align`), and there is no flip-when-clipped — so a popover near a
-  // viewport (or clipping container) edge gets cut off. After it opens we
-  // measure it and shift it horizontally just enough to stay on screen.
-  // The shift is 0 whenever it already fits, so this never moves a
-  // tooltip that wasn't clipping. Replaces the per-call "pick the safe
-  // side" guesswork that broke when a card changed columns responsively.
-  // Runs in a layout effect so the shift lands before
-  // paint — no visible jump.
-  const popRef = useRef<HTMLSpanElement>(null)
-  const [shiftX, setShiftX] = useState(0)
-  useLayoutEffect(() => {
-    if (!shown) {
-      // Reset so the next open re-measures from the natural position.
-      if (shiftX !== 0) setShiftX(0)
-      return
-    }
-    // A page-level tooltip is placed whole by the effect below.
-    if (portal) return
-    const el = popRef.current
-    if (!el) return
-    const margin = 8
-    const rect = el.getBoundingClientRect()
-    // width 0 = not laid out (e.g. jsdom in tests) — nothing to measure.
-    if (rect.width === 0) return
-    // Clamp within the nearest CLIPPING ancestor (a dialog body with
-    // overflow:auto, a scroll area, …), not just the viewport. A centered
-    // dialog narrower than the viewport would otherwise let the popover
-    // spill past the dialog's edge — still inside the viewport, so the
-    // viewport-only clamp never moved it — and get cut off by the dialog's
-    // overflow. Falls back to the viewport when there is no clipping
-    // ancestor (e.g. a chart-title tooltip on an open page).
-    let leftBound = margin
-    let rightBound = window.innerWidth - margin
-    for (let node = el.parentElement; node; node = node.parentElement) {
-      const o = getComputedStyle(node)
-      if (o.overflowX !== 'visible' || o.overflowY !== 'visible') {
-        const cr = node.getBoundingClientRect()
-        leftBound = Math.max(leftBound, cr.left + margin)
-        rightBound = Math.min(rightBound, cr.right - margin)
-        break
-      }
-    }
-    // Wider than the available band → clamping can't win; leave it
-    // anchored rather than oscillate between the two clipped edges.
-    if (rect.width >= rightBound - leftBound) {
-      if (shiftX !== 0) setShiftX(0)
-      return
-    }
-    // `rect` already includes the current shift, so adjust relative to it.
-    let next = shiftX
-    if (rect.left < leftBound) next = shiftX + (leftBound - rect.left)
-    else if (rect.right > rightBound) next = shiftX - (rect.right - rightBound)
-    if (next !== shiftX) setShiftX(next)
-  }, [shown, shiftX, portal])
-
-  // Page-level placement: measured after the tooltip renders, so its own
-  // size decides whether it fits on `side` or has to open on the other one,
-  // and where it can sit horizontally without leaving the viewport. A
-  // layout effect, so it moves into place before paint.
-  useLayoutEffect(() => {
-    if (!portal || !shown) { setPlace(null); return }
-    // A wrapped control is measured through its wrapper; there is no button.
-    const btn = (wrap ? wrapperRef : triggerRef).current?.getBoundingClientRect()
-    const el = popRef.current
-    if (!btn || !el) return
-    const margin = 8
-    const gap = 6
-    const { width, height } = el.getBoundingClientRect()
-    const fitsBelow = btn.bottom + gap + height <= window.innerHeight - margin
-    const fitsAbove = btn.top - gap - height >= margin
-    const above = side === 'top' ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove
-    const ideal =
-      align === 'start' ? btn.left : align === 'end' ? btn.right - width : btn.left + btn.width / 2 - width / 2
-    setPlace({
-      top: above ? btn.top - gap - height : btn.bottom + gap,
-      left: Math.min(Math.max(margin, ideal), Math.max(margin, window.innerWidth - margin - width)),
-    })
-  }, [portal, shown, side, align, wrap])
-
-  // A page-level tooltip does not move with the page, so close it on scroll
-  // or resize rather than leave it pointing at the wrong row.
-  useEffect(() => {
-    if (!portal || !shown) return
-    const close = () => setOpen(false)
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('resize', close)
-    return () => {
-      window.removeEventListener('scroll', close, true)
-      window.removeEventListener('resize', close)
-    }
-  }, [portal, shown])
-
-  // Esc closes any open tip. A held tip also closes on a press anywhere
-  // outside it; the control itself is inside, and pressing it again lets
-  // go through its own click instead.
-  useEffect(() => {
-    if (!shown) return
-    const close = () => { setOpen(false); setHeld(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node
-      if (wrapperRef.current?.contains(target) || popRef.current?.contains(target)) return
-      close()
-    }
-    document.addEventListener('keydown', onKey)
-    if (held) document.addEventListener('mousedown', onDown)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.removeEventListener('mousedown', onDown)
-    }
-  }, [shown, held])
-
-  // Center alignment carries its own -50% base; fold the clamp shift into
-  // one transform so the two don't fight (a className `-translate-x-1/2`
-  // would be overridden by an inline `transform`).
-  const transform =
-    align === 'center'
-      ? `translateX(calc(-50% + ${shiftX}px))`
-      : `translateX(${shiftX}px)`
-  // A tip with a link takes clicks, so the link works. A strip above or
-  // below it covers the gap to the control, so the pointer crossing that
-  // gap is still over the tip.
-  const look = cn(
-    tipLook,
-    (held || reachable) && 'pointer-events-auto',
-    reachable && "before:absolute before:inset-x-0 before:h-2 before:content-['']",
-    reachable && (side === 'top' ? 'before:-bottom-2' : 'before:-top-2'),
-  )
-  const popover = !shown
-    ? null
-    : portal
-      ? (
-        <span
-          ref={popRef}
-          id={id}
-          role="tooltip"
-          // Off screen until measured; the layout effect places it before paint.
-          style={{ position: 'fixed', top: place?.top ?? -9999, left: place?.left ?? -9999 }}
-          className={cn(look, className)}
-        >
-          {content}
-        </span>
-      )
-      : (
-        <span
-          ref={popRef}
-          id={id}
-          role="tooltip"
-          style={{ transform }}
-          className={cn(
-            'absolute',
-            look,
-            side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
-            // The center base offset moves into the inline transform above;
-            // here we only set the anchor edge.
-            align === 'start' ? 'left-0' : align === 'end' ? 'right-0' : 'left-1/2',
-            className,
-          )}
-        >
-          {content}
-        </span>
-      )
-  if (wrap) {
-    const trigger = isValidElement<{ 'aria-describedby'?: string }>(children)
-      ? cloneElement(children, { 'aria-describedby': shown ? id : undefined })
-      : children
-    return (
-      <span
-        ref={wrapperRef}
-        className="relative inline-flex items-center"
-        onMouseEnter={() => {
-          cancelClose()
-          setOpen(true)
-        }}
-        onMouseLeave={() => {
-          cancelClose()
-          if (!reachable) return setOpen(false)
-          closeTimer.current = setTimeout(() => setOpen(false), REACH_DELAY_MS)
-        }}
-        // React's focus events bubble, so these see focus on the control
-        // and on anything inside the tip.
-        onFocus={() => setOpen(true)}
-        onBlur={(e) => {
-          const next = e.relatedTarget
-          // Focus moving on into the tip, such as to its link, keeps it open.
-          if (next instanceof Node && e.currentTarget.contains(next)) return
-          setOpen(false)
-          // Focus going nowhere (a click on plain text) leaves a held tip
-          // held; the outside-press check above handles clicks elsewhere.
-          if (next) setHeld(false)
-        }}
-        onClick={(e) => {
-          if (!holdOnPress || content == null) return
-          // A click inside the tip, such as on its link, is not a press of
-          // the control.
-          if (popRef.current?.contains(e.target as Node)) return
-          setHeld((h) => !h)
-        }}
-      >
-        {trigger}
-        {portal && popover && typeof document !== 'undefined' ? createPortal(popover, document.body) : popover}
-      </span>
-    )
-  }
+  const ref = useRef<HTMLButtonElement>(null)
+  const [shown, setOpen] = useTipOpen((open) => open && content != null)
   return (
     <span className="relative inline-flex items-center">
       <button
-        ref={triggerRef}
+        ref={ref}
         type="button"
         aria-label={triggerLabel}
         aria-describedby={shown ? id : undefined}
@@ -396,8 +228,89 @@ function PlacedTooltip({
       >
         {children}
       </button>
-      {/* `createPortal` needs a real document; fall back to in place without one. */}
-      {portal && popover && typeof document !== 'undefined' ? createPortal(popover, document.body) : popover}
+      {content != null && (
+        <TipPopup
+          triggerRef={ref}
+          open={shown}
+          onClose={() => setOpen(false)}
+          id={id}
+          content={content}
+          side={side}
+          align={align}
+          className={className}
+        />
+      )}
+    </span>
+  )
+}
+
+/** `wrap`: the control itself is the trigger. A wrapper span takes the
+ * pointer and focus, so a tip on a disabled control still shows. */
+function WrapTooltip({
+  content,
+  children,
+  side = 'bottom',
+  align = 'center',
+  className,
+  holdOnPress = false,
+}: TooltipProps) {
+  const id = useId()
+  const ref = useRef<HTMLSpanElement>(null)
+  // The popover a press opens, for a tip with a link in it.
+  const [pressed, setPressed] = useState(false)
+  const pressable = holdOnPress && content != null
+  const [shown, setOpen] = useTipOpen((open) => open && content != null && !pressed)
+  const trigger = isValidElement<{ 'aria-describedby'?: string }>(children)
+    ? cloneElement(children, { 'aria-describedby': shown ? id : undefined })
+    : children
+  return (
+    <span
+      ref={ref}
+      className="relative inline-flex items-center"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      // React's focus events bubble, so these see focus on the control.
+      onFocus={() => setOpen(true)}
+      onBlur={(e) => {
+        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
+        setOpen(false)
+      }}
+      onClick={() => {
+        if (!pressable) return
+        setOpen(false)
+        setPressed(true)
+      }}
+    >
+      {trigger}
+      {content != null && (
+        <TipPopup
+          triggerRef={ref}
+          open={shown}
+          onClose={() => setOpen(false)}
+          id={id}
+          content={content}
+          side={side}
+          align={align}
+          className={className}
+          // Its link lives in the popover a press opens, not in this tip.
+          inert={pressable}
+        />
+      )}
+      {pressable && (
+        <Popover
+          triggerRef={ref}
+          isOpen={pressed}
+          onOpenChange={setPressed}
+          placement={placementOf(side, align)}
+          offset={6}
+          containerPadding={8}
+          className={cn(tipLook, 'pointer-events-auto outline-hidden', className)}
+        >
+          <AriaDialog aria-label="More about this" className="outline-hidden">
+            {content}
+          </AriaDialog>
+        </Popover>
+      )}
     </span>
   )
 }

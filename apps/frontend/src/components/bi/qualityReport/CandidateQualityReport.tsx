@@ -51,7 +51,7 @@ function sameGradeReason(block: CandidatePassBlock): string {
 function SameGradeMark({ block }: { block: CandidatePassBlock }) {
   if (!block.sameGrade) return null
   return (
-    <Tooltip content={sameGradeReason(block)} triggerLabel="Same as Proposer" portal>
+    <Tooltip content={sameGradeReason(block)} triggerLabel="Same as Proposer">
       <span className="text-[10px] text-muted-foreground">Same as Proposer</span>
     </Tooltip>
   )
@@ -63,7 +63,7 @@ const SOURCE_TOO_LONG_REASON = 'Only the beginning was used for this grade.'
 /** Under a test's first grade, when it rests on only the start of its source. */
 function SourceTooLongMark() {
   return (
-    <Tooltip content={SOURCE_TOO_LONG_REASON} triggerLabel="Source too long" portal>
+    <Tooltip content={SOURCE_TOO_LONG_REASON} triggerLabel="Source too long">
       <span className="text-[10px] text-muted-foreground">Source too long</span>
     </Tooltip>
   )

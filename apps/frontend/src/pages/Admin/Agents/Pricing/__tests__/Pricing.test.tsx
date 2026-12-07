@@ -1482,7 +1482,8 @@ describe('PricingPage — copy and Assign to', () => {
     expect(generator.textContent).toMatch(/fits/)
     const auditor = within(menu).getByRole('menuitem', { name: /Auditor/ })
     expect(auditor.textContent).toMatch(/already using it/)
-    expect(menu.textContent).toMatch(/Nothing changes until you press Save agent models/)
+    // The note sits under the menu, and the menu is described by it.
+    expect(menu).toHaveAccessibleDescription(/Nothing changes until you press Save agent models/)
   })
 
   it('opens Assignments with the model filled in for the picked agent', async () => {

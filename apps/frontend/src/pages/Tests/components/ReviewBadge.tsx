@@ -107,7 +107,7 @@ export function ReviewBadge({ label, badge, onOpen }: ReviewBadgeProps) {
     open?.()
   }
   return (
-    <Tooltip wrap portal content={tipContent(badge)}>
+    <Tooltip wrap content={tipContent(badge)}>
       <span
         className={cn(badgeVariants({ variant: VARIANT[badge.tone] }), open && 'cursor-pointer')}
         role={open ? 'button' : undefined}

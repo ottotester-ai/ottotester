@@ -19,6 +19,7 @@ import userEvent from '@testing-library/user-event'
 import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
+import { waitForLayerFocus } from '@/__tests__/popupLayer'
 
 const integrations = vi.hoisted(() => ({ get: vi.fn() }))
 const trackers = vi.hoisted(() => ({ listProviders: vi.fn() }))
@@ -172,6 +173,8 @@ const toggleSources = async () => {
 const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 
 const tip = () => screen.queryByRole('tooltip')
+/** The popover a press on the grayed button opens, for a tip with a link. */
+const popover = () => screen.queryByRole('dialog', { name: 'More about this' })
 /** Point at Import issues and return what its tip says. */
 const hoverImport = async () => {
   await userEvent.hover(importButton())
@@ -283,10 +286,11 @@ describe('Sources panel — Import issues before a tracker is linked', () => {
     await openSources()
     greyed(importButton())
     expect((await hoverImport())?.textContent).toBe(`${REMOVED_LINE} Open Integrations`)
-    expect(screen.getByRole('link', { name: 'Open Integrations' })).toHaveAttribute('href', INTEGRATIONS_HREF)
-    // Nothing to import from: a press opens no issue list.
+    // Nothing to import from: a press opens no issue list, only the tip's
+    // text in a popover, where its link works.
     fireEvent.click(importButton())
     expect(issueList()).toBeNull()
+    expect(within(popover()!).getByRole('link', { name: 'Open Integrations' })).toHaveAttribute('href', INTEGRATIONS_HREF)
   })
 
   it('says the connection was removed even when other connections survive', async () => {
@@ -307,62 +311,56 @@ describe('Sources panel — Import issues before a tracker is linked', () => {
     expect((await hoverImport())?.textContent).toBe(FAILED_LINE)
   })
 
-  it('opens the tip from the keyboard, and Tab reaches its link without closing it', async () => {
+  // A tip can't take clicks, so a press opens the tip's text in a popover,
+  // where its link can be clicked or reached with Tab.
+  it('opens the tip from the keyboard, and Enter opens it in a popover where Tab reaches the link', async () => {
     integrations.get.mockResolvedValue(response([]))
     await openSources()
     act(() => importButton().focus())
     // The tracker names load when the tip first opens.
     await settle()
     expect(tip()?.textContent).toContain(NO_CONNECTION_LINE)
-    expect(importButton()).toHaveAttribute('aria-describedby', tip()!.id)
+    expect(importButton()).toHaveAccessibleDescription(tip()!.textContent!)
+    await userEvent.keyboard('{Enter}')
+    expect(popover()?.textContent).toContain(NO_CONNECTION_LINE)
+    // The popover takes focus as it opens.
+    await waitFor(() => expect(popover()!.contains(document.activeElement)).toBe(true))
     await userEvent.tab()
-    expect(screen.getByRole('link', { name: 'Open Workspace Settings' })).toHaveFocus()
-    expect(tip()).not.toBeNull()
+    expect(within(popover()!).getByRole('link', { name: 'Open Workspace Settings' })).toHaveFocus()
     await userEvent.keyboard('{Escape}')
-    expect(tip()).toBeNull()
+    expect(popover()).toBeNull()
   })
 
-  it('holds the tip open when the grayed button is pressed, until a click elsewhere', async () => {
+  it('opens the tip in a popover when the grayed button is pressed, until a click elsewhere', async () => {
     integrations.get.mockResolvedValue(response([]))
     await openSources()
     await userEvent.click(importButton())
-    await userEvent.unhover(importButton())
-    expect(tip()?.textContent).toContain(NO_CONNECTION_LINE)
-    // The tip takes clicks while held, so its link can be clicked.
-    expect(tip()).toHaveClass('pointer-events-auto')
+    expect(popover()?.textContent).toContain(NO_CONNECTION_LINE)
     // It opens nothing else.
     expect(issueList()).toBeNull()
-    // A click on the tip's own text keeps it.
-    await userEvent.click(tip()!)
-    expect(tip()).not.toBeNull()
+    // A click on the popover's own text keeps it.
+    await userEvent.click(within(popover()!).getByText(NO_CONNECTION_LINE, { exact: false }))
+    expect(popover()).not.toBeNull()
     await userEvent.click(document.body)
-    expect(tip()).toBeNull()
+    expect(popover()).toBeNull()
   })
 
-  it('lets go of a held tip on Esc, or when the button is pressed again', async () => {
+  it('closes the popover on Esc, and a press opens it again', async () => {
     integrations.get.mockResolvedValue(response([CONNECTION]))
     await openSources()
     await userEvent.click(importButton())
-    await userEvent.unhover(importButton())
-    expect(tip()).not.toBeNull()
+    expect(popover()).not.toBeNull()
     await userEvent.keyboard('{Escape}')
-    expect(tip()).toBeNull()
-
+    expect(popover()).toBeNull()
     await userEvent.click(importButton())
-    await userEvent.click(importButton())
-    await userEvent.unhover(importButton())
-    // Let go, so it closes once the pointer has had a moment to reach it.
-    await waitFor(() => expect(tip()).toBeNull())
+    expect(popover()).not.toBeNull()
   })
 
-  it('stays open while the pointer moves from the button onto its link', async () => {
+  it('links to Integrations from the popover', async () => {
     integrations.get.mockResolvedValue(response([CONNECTION]))
     await openSources()
-    await userEvent.hover(importButton())
-    await userEvent.unhover(importButton())
-    await userEvent.hover(screen.getByRole('link', { name: 'Open Integrations' }))
-    await act(() => new Promise((r) => setTimeout(r, 300)))
-    expect(screen.getByRole('link', { name: 'Open Integrations' })).toHaveAttribute('href', INTEGRATIONS_HREF)
+    await userEvent.click(importButton())
+    expect(within(popover()!).getByRole('link', { name: 'Open Integrations' })).toHaveAttribute('href', INTEGRATIONS_HREF)
   })
 })
 
@@ -489,7 +487,7 @@ describe("Sources panel — the app's issue settings above the list", () => {
     await waitFor(() => expect(within(drawer()!).getByRole('button', { name: 'Save changes' })).toBeEnabled())
     // The drawer moves focus into itself on opening; keys pressed before
     // that land on the page instead.
-    await waitFor(() => expect(drawer()!.contains(document.activeElement)).toBe(true))
+    await waitForLayerFocus(drawer)
   }
   /** Open the list with two issues, pick the first, and narrow the list to
    * one project. */
