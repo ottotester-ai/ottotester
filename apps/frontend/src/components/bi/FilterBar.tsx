@@ -25,7 +25,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Select, TextField } from '@/components/ui'
+import { Button, Select, TextField } from '@/components/ui'
 import { useAnalyticsScope } from './scope'
 import {
   adminBiPickersAPI,
@@ -403,30 +403,33 @@ function TestCasePickerTypeahead({ filter, onChange }: Props) {
       />
       {open && (
         <div className="absolute top-full left-0 z-10 mt-1 w-72 max-h-72 overflow-y-auto bg-card border rounded-md shadow-lg">
-          <button
+          <Button
+            variant="bare"
             type="button"
             className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50 italic text-muted-foreground"
-            onMouseDown={e => {
-              e.preventDefault()
+            // Keeps focus in the box, so its blur doesn't close the list first.
+            preventFocusOnPress
+            onPress={() => {
               onChange({ ...filter, testCaseId: undefined })
               setOpen(false)
             }}
           >
             All test cases
-          </button>
+          </Button>
           {(optionsQuery.data ?? []).map(c => (
-            <button
+            <Button
+              variant="bare"
               key={c.id}
               type="button"
               className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50"
-              onMouseDown={e => {
-                e.preventDefault()
+              preventFocusOnPress
+              onPress={() => {
                 onChange({ ...filter, testCaseId: c.id })
                 setOpen(false)
               }}
             >
               {c.name}
-            </button>
+            </Button>
           ))}
           {optionsQuery.data?.length === 0 && (
             <p className="px-3 py-2 text-xs text-muted-foreground italic">No matches</p>
@@ -525,11 +528,14 @@ function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId
             const total = r.testsPassed + r.testsFailed + r.testsSkipped
             const ok = r.testsFailed === 0
             return (
-              <button
+              <Button
+                variant="bare"
                 key={r.runId}
                 type="button"
                 className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50 flex items-center gap-2"
-                onMouseDown={e => { e.preventDefault(); go(r.runId) }}
+                // Keeps focus in the box, so its blur doesn't close the list first.
+                preventFocusOnPress
+                onPress={() => go(r.runId)}
               >
                 <span className="font-medium">{r.runType ? runTypeDisplayLabel(r.runType) : 'Run'}</span>
                 <span className={ok ? 'text-success' : 'text-destructive'}>
@@ -537,7 +543,7 @@ function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId
                 </span>
                 <span className="text-muted-foreground">{formatRelativeTime(new Date(r.completedAt), tz)}</span>
                 <span className="ml-auto font-mono text-muted-foreground">{r.runId.slice(0, 8)}</span>
-              </button>
+              </Button>
             )
           })}
         </div>

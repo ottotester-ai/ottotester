@@ -20,6 +20,7 @@ import ReactECharts from 'echarts-for-react'
 import { biAPI, type BiFilter, type AgentMemoryChartsPayload, type AgentMemoryHintRow } from '@/lib/api'
 import { useAnalyticsScopeKey } from './scope'
 import { ChartShell } from './ChartShell'
+import { SortableHeader } from './SortableHeader'
 
 /** Display label for a hint row in the analytics views.
  *
@@ -186,10 +187,10 @@ function EffectivenessTable({
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="py-2 pr-4 font-medium">Hint</th>
-              <Sortable label="Shown" active={sortKey === 'shownCount'} direction={direction} onClick={() => toggleSort('shownCount')} className="text-right" />
-              <Sortable label="Mean TQI shown" active={sortKey === 'meanTqiWhenShown'} direction={direction} onClick={() => toggleSort('meanTqiWhenShown')} className="text-right" />
-              <Sortable label="Mean TQI baseline" active={sortKey === 'meanTqiBaseline'} direction={direction} onClick={() => toggleSort('meanTqiBaseline')} className="text-right" />
-              <Sortable label="Pass rate shown" active={sortKey === 'passRateWhenShown'} direction={direction} onClick={() => toggleSort('passRateWhenShown')} className="text-right" />
+              <SortableHeader label="Shown" active={sortKey === 'shownCount'} direction={direction} onPress={() => toggleSort('shownCount')} className="text-right" />
+              <SortableHeader label="Mean TQI shown" active={sortKey === 'meanTqiWhenShown'} direction={direction} onPress={() => toggleSort('meanTqiWhenShown')} className="text-right" />
+              <SortableHeader label="Mean TQI baseline" active={sortKey === 'meanTqiBaseline'} direction={direction} onPress={() => toggleSort('meanTqiBaseline')} className="text-right" />
+              <SortableHeader label="Pass rate shown" active={sortKey === 'passRateWhenShown'} direction={direction} onPress={() => toggleSort('passRateWhenShown')} className="text-right" />
               <th className="py-2 pl-4 font-medium text-right">Pass rate baseline</th>
             </tr>
           </thead>
@@ -227,20 +228,6 @@ function EffectivenessTable({
       setDirection('desc')
     }
   }
-}
-
-function Sortable({ label, active, direction, onClick, className }: { label: string; active: boolean; direction: 'asc' | 'desc'; onClick: () => void; className?: string }) {
-  return (
-    <th className={`py-2 px-2 font-medium ${className ?? ''}`}>
-      <button
-        type="button"
-        onClick={onClick}
-        className={`hover:text-foreground transition-colors ${active ? 'text-foreground' : ''}`}
-      >
-        {label}{active ? (direction === 'asc' ? ' ▲' : ' ▼') : ''}
-      </button>
-    </th>
-  )
 }
 
 function SectionGrid({ children }: { children: React.ReactNode }) {

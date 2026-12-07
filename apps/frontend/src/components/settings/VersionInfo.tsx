@@ -289,7 +289,7 @@ function ReleaseLine({
         Release notes
       </a>
       {canCheck && (
-        <Button type="button" variant="outline" size="sm" onClick={onCheck} disabled={checking}>
+        <Button type="button" variant="outline" size="sm" onPress={onCheck} disabled={checking}>
           {checking ? (
             'Checking…'
           ) : (

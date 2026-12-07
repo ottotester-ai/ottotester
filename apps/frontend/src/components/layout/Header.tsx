@@ -214,7 +214,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             `justify-between`, so this is the side that must yield; the right
             cluster is fixed-size icon buttons with nothing to give. */}
         <div data-testid="header-left-cluster" className="flex items-center gap-3 min-w-0 flex-1">
-          <Button variant="ghost" size="icon-sm" onClick={onMenuClick} className="lg:hidden">
+          <Button variant="ghost" size="icon-sm" onPress={onMenuClick} className="lg:hidden">
             <MenuIcon className="h-5 w-5" />
           </Button>
 
@@ -333,12 +333,13 @@ export function Header({ onMenuClick }: HeaderProps) {
           )}
 
           {appCtx && apps.length === 0 && (
-            <button
-              onClick={() => navigate(`/workspaces/${workspaceId}/applications`)}
+            <Button
+              variant="bare"
+              href={`/workspaces/${workspaceId}/applications`}
               className="ml-4 text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
               Set up an application to start
-            </button>
+            </Button>
           )}
         </div>
 
@@ -371,7 +372,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             </ToggleButton>
           )}
           <NotificationsBell />
-          <Button variant="ghost" size="icon" onClick={toggleTheme} title="Toggle theme">
+          <Button variant="ghost" size="icon" onPress={toggleTheme} title="Toggle theme">
             {theme === 'dark' ? (
               <Sun className="h-5 w-5" />
             ) : (
@@ -395,14 +396,14 @@ export function Header({ onMenuClick }: HeaderProps) {
             size="icon"
             title="Help"
             aria-label="Open help"
-            onClick={() => setHelpOpen(true)}
+            onPress={() => setHelpOpen(true)}
           >
             <HelpCircle className="h-5 w-5" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setSignOutConfirmOpen(true)}
+            onPress={() => setSignOutConfirmOpen(true)}
             title="Sign out"
           >
             <LogOut className="h-5 w-5" />
@@ -430,12 +431,12 @@ export function Header({ onMenuClick }: HeaderProps) {
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setSignOutConfirmOpen(false)}
+              onPress={() => setSignOutConfirmOpen(false)}
               disabled={signingOut}
             >
               Cancel
             </Button>
-            <Button onClick={handleSignOut} disabled={signingOut}>
+            <Button onPress={handleSignOut} disabled={signingOut}>
               {signingOut ? 'Signing out…' : 'Yes, sign out'}
             </Button>
           </DialogFooter>

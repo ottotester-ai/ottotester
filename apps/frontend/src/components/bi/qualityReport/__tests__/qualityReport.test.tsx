@@ -5,7 +5,8 @@
  * states).
  */
 import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ColumnDef } from '@tanstack/react-table'
 import {
   ScoreBadge,
@@ -117,6 +118,31 @@ describe('QualityReportTable', () => {
     expect(screen.getByText('evidence-for-alpha')).toBeInTheDocument()
   })
 
+  it("the row's arrow is a button: a press opens its details once, and a click elsewhere on the row still does", async () => {
+    const user = userEvent.setup()
+    renderTable()
+    const arrow = screen.getByRole('button', { name: 'Details' })
+    expect(arrow).toHaveAttribute('aria-expanded', 'false')
+    // The arrow names the details row it opens, through the shared
+    // split disclosure.
+    const panelId = arrow.getAttribute('aria-controls')
+    expect(panelId).toBeTruthy()
+    expect(document.getElementById(panelId!)?.tagName).toBe('TR')
+    // The arrow sits inside the clickable row. A press stays with it, so
+    // the row's own click doesn't toggle the details straight back.
+    await user.click(arrow)
+    expect(screen.getByText('evidence-for-alpha')).toBeInTheDocument()
+    expect(arrow).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(panelId!)).toHaveTextContent('evidence-for-alpha')
+    // The keyboard closes it.
+    arrow.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByText('evidence-for-alpha')).not.toBeInTheDocument()
+    // A click on another cell of the row still opens it.
+    await user.click(screen.getByText('alpha'))
+    expect(screen.getByText('evidence-for-alpha')).toBeInTheDocument()
+  })
+
   it('keeps rows distinct when their semantic key collides', () => {
     // The reports can carry duplicate (runId, testName) pairs, so
     // `getRowId` must fold in the row index — a semantic key alone
@@ -155,6 +181,29 @@ describe('QualityReportTable', () => {
     expect(names()).toEqual(['item 9', 'item 10', 'item 100'])
     fireEvent.click(screen.getByText('Name'))
     expect(names()).toEqual(['item 100', 'item 10', 'item 9'])
+  })
+
+  it('a sortable header is a button the keyboard sorts with, and the column says how it is sorted', async () => {
+    const user = userEvent.setup()
+    renderTable({
+      data: [
+        { name: 'item 10', score: 1 },
+        { name: 'item 9', score: 2 },
+      ],
+      totalLoaded: 2,
+    })
+    const names = () => screen.getAllByText(/^item /).map(el => el.textContent)
+    const nameHeader = screen.getByRole('columnheader', { name: /Name/ })
+    expect(nameHeader).toHaveAttribute('aria-sort', 'none')
+    screen.getByRole('button', { name: /Name/ }).focus()
+    await user.keyboard('{Enter}')
+    expect(names()).toEqual(['item 9', 'item 10'])
+    expect(nameHeader).toHaveAttribute('aria-sort', 'ascending')
+    // The button fills the cell, padding and all, so a click anywhere in
+    // the header sorts.
+    const button = within(nameHeader).getByRole('button')
+    expect(button).toHaveClass('block', 'w-full', 'px-2.5', 'py-2')
+    expect(nameHeader).toHaveClass('p-0')
   })
 
   it('pages through the rows 50 at a time', async () => {

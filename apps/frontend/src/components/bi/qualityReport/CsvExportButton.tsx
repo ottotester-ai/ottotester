@@ -9,7 +9,7 @@
  */
 import { useState } from 'react'
 import { Download } from 'lucide-react'
-import { Menu } from '@/components/ui'
+import { Button, Menu } from '@/components/ui'
 import type { CsvMode } from '@/lib/api'
 
 /** Menu copy for the two export modes. Defaults describe the Test / Plan /
@@ -72,15 +72,16 @@ export function CsvExportButton({
   return (
     <div className="relative">
       {singleAction ? (
-        <button
+        <Button
+          variant="bare"
           type="button"
           disabled={busy}
-          onClick={() => run('scores')}
+          onPress={() => run('scores')}
           title="Export / save as CSV"
           className={buttonClass}
         >
           {face}
-        </button>
+        </Button>
       ) : (
         // A menu of the two downloads: React Aria's, through the shared
         // Menu, so the arrow keys, Escape and a click outside work.

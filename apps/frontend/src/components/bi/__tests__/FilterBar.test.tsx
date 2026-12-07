@@ -298,9 +298,14 @@ describe('FilterBar — run picker (with drill-down drawer)', () => {
       ),
     )
     // Focus opens the dropdown and triggers the recent-runs fetch.
-    fireEvent.focus(screen.getByPlaceholderText('Search recent runs…'))
+    const user = userEvent.setup()
+    const box = screen.getByPlaceholderText('Search recent runs…')
+    await user.click(box)
     const optionText = await screen.findByText('✓ 12/12')
-    fireEvent.mouseDown(optionText.closest('button')!)
+    // A real click: focus stays in the box, so the list doesn't close
+    // before the pick lands.
+    await user.click(optionText.closest('button')!)
+    expect(box).toHaveFocus()
     // Hands the runId to the host, which opens the drawer via `?run=`
     // without leaving the (filtered) dashboard.
     expect(onOpenRun).toHaveBeenCalledWith('run-abc12345')

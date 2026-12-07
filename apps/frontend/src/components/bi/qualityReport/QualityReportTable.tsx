@@ -28,6 +28,7 @@ import {
   type RowData,
   type SortingState,
 } from '@tanstack/react-table'
+import { Button, SPLIT_PANEL_CLASS, useSplitDisclosure } from '@/components/ui'
 
 /** The table features every report uses: sorting, paging and row
  * expansion. The library only turns on what is listed here. The three sort
@@ -163,16 +164,26 @@ export function QualityReportTable<TRow extends RowData>({
                 return (
                   <th
                     key={header.id}
-                    onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
-                    className={`border-b border-input px-2.5 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground ${
-                      canSort ? 'cursor-pointer select-none hover:text-foreground' : ''
-                    }`}
+                    aria-sort={canSort ? (sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none') : undefined}
+                    className={`border-b border-input text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground ${canSort ? 'p-0' : 'px-2.5 py-2'}`}
                   >
-                    {flexRender(header.column.columnDef.header, header.getContext())}
-                    {canSort && (
-                      <span className="ml-1 text-primary">
-                        {sorted === 'asc' ? '▲' : sorted === 'desc' ? '▼' : <span className="opacity-30">↕</span>}
-                      </span>
+                    {canSort ? (
+                      // A real button filling the cell, padding and all, so
+                      // the whole header sorts and the keyboard does too.
+                      // Shift still adds a column to the sort, as it did.
+                      <Button
+                        variant="bare"
+                        type="button"
+                        onPress={(e) => header.column.getToggleSortingHandler()?.(e)}
+                        className="block w-full cursor-pointer select-none px-2.5 py-2 text-left uppercase hover:text-foreground"
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        <span className="ml-1 text-primary">
+                          {sorted === 'asc' ? '▲' : sorted === 'desc' ? '▼' : <span className="opacity-30">↕</span>}
+                        </span>
+                      </Button>
+                    ) : (
+                      flexRender(header.column.columnDef.header, header.getContext())
                     )}
                   </th>
                 )
@@ -228,22 +239,24 @@ export function QualityReportTable<TRow extends RowData>({
             Page {pageIndex + 1} of {pageCount}
           </span>
           <div className="flex gap-1">
-            <button
+            <Button
+              variant="bare"
               type="button"
-              onClick={() => table.previousPage()}
+              onPress={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
-              className="rounded-md border border-input px-2.5 py-1 disabled:opacity-40"
+              className="rounded-md border border-input px-2.5 py-1 data-[disabled]:opacity-40"
             >
               Previous
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
-              onClick={() => table.nextPage()}
+              onPress={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
-              className="rounded-md border border-input px-2.5 py-1 disabled:opacity-40"
+              className="rounded-md border border-input px-2.5 py-1 data-[disabled]:opacity-40"
             >
               Next
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -269,25 +282,51 @@ function FragmentRow({
   cells: ReactNode
   expandedContent: ReactNode
 }) {
+  // The details are a second table row, which nothing can wrap together
+  // with the arrow, so the two are linked through useSplitDisclosure.
+  const details = useSplitDisclosure<HTMLTableRowElement>({
+    expanded,
+    onExpandedChange: (open) => { if (open !== expanded) onToggle() },
+  })
   if (!expandable) {
     return <tr className="border-b border-input hover:bg-muted/40">{cells}</tr>
   }
   return (
     <>
+      {/* A click anywhere on the row opens its details, as before; the
+          arrow is the button the keyboard reaches, and says whether the
+          details are open. A press on it stays with it. */}
       <tr onClick={onToggle} className="cursor-pointer border-b border-input hover:bg-muted/40">
         <td className="px-2 py-2 align-top text-xs text-muted-foreground">
-          <span className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`}>▶</span>
+          <Button
+            ref={details.triggerRef}
+            {...details.triggerProps}
+            variant="bare"
+            aria-label="Details"
+            className="rounded-sm"
+          >
+            <span className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true">▶</span>
+          </Button>
         </td>
         {cells}
       </tr>
-      {expanded && (
-        <tr className="border-b border-input bg-muted/20">
-          <td />
-          <td colSpan={colSpan - 1} className="px-3 pb-4 pt-1">
-            {expandedContent}
-          </td>
-        </tr>
-      )}
+      {/* Always in the table, empty and hidden while closed; a table row
+          keeps its row role. */}
+      <tr
+        ref={details.panelRef}
+        {...details.panelProps}
+        role="row"
+        className={`border-b border-input bg-muted/20 ${SPLIT_PANEL_CLASS}`}
+      >
+        {expanded && (
+          <>
+            <td />
+            <td colSpan={colSpan - 1} className="px-3 pb-4 pt-1">
+              {expandedContent}
+            </td>
+          </>
+        )}
+      </tr>
     </>
   )
 }
