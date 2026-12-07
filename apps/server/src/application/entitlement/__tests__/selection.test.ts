@@ -150,7 +150,8 @@ describe('PLAN_ENTITLEMENT_SOURCE and its old name, ENTITLEMENT_SOURCE', () => {
     expect(askOrgEntitlements).toHaveBeenCalledTimes(1)
     const warning = checkPlanSourceSetting()
     expect(warning).toContain('PLAN_ENTITLEMENT_SOURCE')
-    expect(warning).toContain('rename it')
+    expect(warning).toContain('Copy its value into PLAN_ENTITLEMENT_SOURCE')
+    expect(warning).toContain('then delete the ENTITLEMENT_SOURCE line')
   })
 
   it('answers for itself with neither set, and asks nothing', async () => {
@@ -199,5 +200,18 @@ describe('PLAN_ENTITLEMENT_SOURCE and its old name, ENTITLEMENT_SOURCE', () => {
     process.env.ENTITLEMENT_SOURCE = settings.ENTITLEMENT_SOURCE
     expect((await entitlement().effectiveFor('org-1')).limits.maxApplications).toBe(7)
     expect(askOrgEntitlements).toHaveBeenCalledTimes(1)
+
+    // Then the operator follows the startup warning: the value copied into
+    // the new line, the old line deleted. Still remote. Renaming the old
+    // line instead would leave the blank one below it to win.
+    const followed = parse(synced.replace(/^ENTITLEMENT_SOURCE=remote\n/m, '').replace(/^PLAN_ENTITLEMENT_SOURCE=$/m, 'PLAN_ENTITLEMENT_SOURCE=remote'))
+    expect(followed).not.toHaveProperty('ENTITLEMENT_SOURCE')
+    delete process.env.ENTITLEMENT_SOURCE
+    process.env.PLAN_ENTITLEMENT_SOURCE = followed.PLAN_ENTITLEMENT_SOURCE
+    expect((await entitlement().effectiveFor('org-1')).limits.maxApplications).toBe(7)
+    expect(checkPlanSourceSetting()).toBeNull()
+
+    const renamed = parse(synced.replace(/^ENTITLEMENT_SOURCE=remote$/m, 'PLAN_ENTITLEMENT_SOURCE=remote'))
+    expect(renamed.PLAN_ENTITLEMENT_SOURCE).toBe('')
   })
 })

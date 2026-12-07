@@ -94,7 +94,7 @@ The firewall rule needs the container to have the `NET_ADMIN` capability. The Co
 
 ## Plans and limits
 
-Your copy sets its own plans and limits: every feature is on, with no limits. That is `PLAN_ENTITLEMENT_SOURCE` left blank, which is how the install ships. Leave it that way. If your `.env` still has the old name, `ENTITLEMENT_SOURCE`, the server says so at startup; rename it to `PLAN_ENTITLEMENT_SOURCE`.
+Your copy sets its own plans and limits: every feature is on, with no limits. That is `PLAN_ENTITLEMENT_SOURCE` left blank, which is how the install ships. Leave it that way. If your `.env` still has the old name, `ENTITLEMENT_SOURCE`, the server says so at startup. Copy its value into the `PLAN_ENTITLEMENT_SOURCE` line, then delete the old line. Don't just rename the old line: an update may have added a blank `PLAN_ENTITLEMENT_SOURCE` line further down, and the later line wins.
 
 ## Behind a proxy
 

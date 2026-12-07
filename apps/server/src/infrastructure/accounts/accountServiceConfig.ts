@@ -46,9 +46,14 @@ export const PLAN_SOURCE_SETTING = 'PLAN_ENTITLEMENT_SOURCE'
  * never quietly lose its limits because the old name stopped working. */
 export const OLD_PLAN_SOURCE_SETTING = 'ENTITLEMENT_SOURCE'
 
-/** One name's value: spaces dropped, case ignored, '' when not set. */
-function planSourceValue(name: string): string {
-  return read(name).toLowerCase()
+/** Both names' values, read once: spaces dropped, case ignored, '' when
+ * not set. The one place either name is read; `entitlementSource()` and
+ * the startup check both start here. */
+function planSourceValues(): { current: string; old: string } {
+  return {
+    current: read(PLAN_SOURCE_SETTING).toLowerCase(),
+    old: read(OLD_PLAN_SOURCE_SETTING).toLowerCase(),
+  }
 }
 
 /**
@@ -62,7 +67,8 @@ function planSourceValue(name: string): string {
  * never meant to enable.
  */
 export function entitlementSource(): EntitlementSource {
-  const value = planSourceValue(PLAN_SOURCE_SETTING) || planSourceValue(OLD_PLAN_SOURCE_SETTING)
+  const { current, old } = planSourceValues()
+  const value = current || old
   return value === 'remote' ? 'remote' : 'local'
 }
 
@@ -87,13 +93,12 @@ export class PlanSourceSettingsDisagree extends Error {
  * agreement.
  */
 export function checkPlanSourceSetting(): string | null {
-  const current = planSourceValue(PLAN_SOURCE_SETTING)
-  const old = planSourceValue(OLD_PLAN_SOURCE_SETTING)
+  const { current, old } = planSourceValues()
   if (!old) return null
   if (current && current !== old) throw new PlanSourceSettingsDisagree()
   return current
     ? `[accounts] ${OLD_PLAN_SOURCE_SETTING} is the old name of ${PLAN_SOURCE_SETTING}. Both are set and agree; remove ${OLD_PLAN_SOURCE_SETTING}.`
-    : `[accounts] ${OLD_PLAN_SOURCE_SETTING} is the old name of ${PLAN_SOURCE_SETTING}. It still works for now; rename it to ${PLAN_SOURCE_SETTING}.`
+    : `[accounts] ${OLD_PLAN_SOURCE_SETTING} is the old name of ${PLAN_SOURCE_SETTING}. It still works for now. Copy its value into ${PLAN_SOURCE_SETTING}, which a settings sync may have added blank further down, then delete the ${OLD_PLAN_SOURCE_SETTING} line.`
 }
 
 /**

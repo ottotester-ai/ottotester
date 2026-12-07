@@ -75,7 +75,7 @@ describe('the real start, with PLAN_ENTITLEMENT_SOURCE and ENTITLEMENT_SOURCE', 
   it('starts with one warning naming the new setting when only the old name is set', () => {
     const { output } = start({ ENTITLEMENT_SOURCE: 'remote' })
     expect(count(output, OLD_NAME_WARNING)).toBe(1)
-    expect(output).toContain('rename it to PLAN_ENTITLEMENT_SOURCE')
+    expect(output).toContain('Copy its value into PLAN_ENTITLEMENT_SOURCE')
     expect(output).toContain(MISSING_MASTER_KEY)
   }, 120_000)
 
