@@ -24,7 +24,7 @@ vi.mock('@server/infrastructure/auth/middleware.js', () => ({
 }))
 vi.mock('@server/domain/testCases/caseRepository.js', () => ({
   testCaseRepo: {
-    findById: async (id: string) => (['tc-1', 'tc-2', 'tc-3', 'tc-4', 'tc-5'].includes(id) ? { _id: id, workspaceId: 'ws-a', variantId: 'var-1', name: 'Pay', mcpSteps: [] } : null),
+    findById: async (id: string) => (['tc-1', 'tc-2', 'tc-3', 'tc-4', 'tc-5', 'tc-6', 'tc-7'].includes(id) ? { _id: id, workspaceId: 'ws-a', variantId: 'var-1', name: 'Pay', mcpSteps: [] } : null),
     findAllByVariant: async (_variantId: string, workspaceId: string) => (workspaceId === 'ws-a' ? ['tc-1', 'tc-2', 'tc-3', 'tc-4', 'tc-5'].map(id => ({ _id: id, workspaceId: 'ws-a', variantId: 'var-1', name: 'Pay', mcpSteps: [] })) : []),
   },
 }))
@@ -82,6 +82,12 @@ vi.mock('@server/infrastructure/bi/index.js', () => ({
           },
         }],
       },
+    }], ['tc-6', {
+      // A plan review whose quoted step is only spaces.
+      plan: { runId: 'run-6', createdAt: new Date('2026-11-30T09:00:00Z'), row: { testName: 'Pay', oracleQuality: 3, stepExecutability: 3, testCaseId: 'tc-6', evidence: { representativeStep: '   ', strongestExpect: 'e' } } },
+    }], ['tc-7', {
+      // A plan review saved with no quoted step.
+      plan: { runId: 'run-7', createdAt: new Date('2026-11-30T09:00:00Z'), row: { testName: 'Pay', oracleQuality: 3, stepExecutability: 3, testCaseId: 'tc-7', evidence: { strongestExpect: 'e' } } },
     }]]),
   }),
 }))
@@ -179,6 +185,14 @@ describe('the test-reviews route', () => {
     const badges = await (await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)).json() as Record<string, { plan: { scores: unknown }; script: { scores: unknown; blocks: number } }>
     expect(badges['tc-5']!.plan.scores).toEqual([{ id: 'objectiveCompletion', score: 3, setsColour: true }, { id: 'oracleQuality', score: 1 }, { id: 'stepExecutability', score: 4 }])
     expect(badges['tc-5']!.script.blocks).toBe(1)
+  })
+
+  it('gives "Steps can run" no words when the saved step is blank or missing', async () => {
+    for (const id of ['tc-6', 'tc-7']) {
+      const { blocks: [block] } = await (await fetch(`${root}/ws-a/test-reviews/${id}/plan`)).json() as { blocks: Array<{ context: Record<string, string>; scores: Array<{ id: string; fields: Record<string, string> }> }> }
+      expect(block!.scores.find(s => s.id === 'stepExecutability')!.fields).toEqual({})
+      expect(block!.context).toEqual({})
+    }
   })
 
   it('masks the words of every script score, each under its own score', async () => {
