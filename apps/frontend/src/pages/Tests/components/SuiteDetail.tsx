@@ -56,12 +56,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Label,
-  Textarea,
   Checkbox,
+  SearchField,
+  TextField,
 } from '@/components/ui'
-import { SearchInput } from '@/components/SearchInput'
 import { healthIcon } from '@/components/TestCaseListItem'
 import { useAppContext } from '@/hooks/useAppContext'
 import { useManualRunTemplates } from '@/hooks/useManualRunTemplates'
@@ -404,9 +403,9 @@ export function SuiteDetail({
 
       {/* Header — inline-editable name + description */}
       <div className="flex-none px-5 py-3 border-b space-y-2">
-        <Input
+        <TextField
           value={draftName}
-          onChange={(e) => setDraftName(e.target.value)}
+          onChange={setDraftName}
           onBlur={saveHeader}
           className="text-lg font-semibold"
           aria-label="Suite name"
@@ -416,9 +415,10 @@ export function SuiteDetail({
              first is a step the menu already implied was done. */
           onFocus={e => { if (autoFocusName) e.currentTarget.select() }}
         />
-        <Textarea
+        <TextField
+          multiline
           value={draftDescription}
-          onChange={(e) => setDraftDescription(e.target.value)}
+          onChange={setDraftDescription}
           onBlur={saveHeader}
           rows={2}
           placeholder="Description (optional)"
@@ -470,7 +470,7 @@ export function SuiteDetail({
           <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
             Add tests
           </Label>
-          <SearchInput
+          <SearchField
             value={addPickerSearch}
             onChange={setAddPickerSearch}
             placeholder="Search tests not in this suite..."
@@ -541,9 +541,9 @@ export function SuiteDetail({
               )}
             </p>
             {requiresTypedConfirm && (
-              <Input
+              <TextField
                 value={confirmName}
-                onChange={(e) => setConfirmName(e.target.value)}
+                onChange={setConfirmName}
                 placeholder={suite.name}
                 aria-label="Type the suite name to confirm"
                 autoFocus
@@ -689,9 +689,9 @@ function SortableMemberRow({
         {planCase.name}
       </button>
       {workflowMode ? (
-        <Input
+        <TextField
           value={draftLabel}
-          onChange={(e) => setDraftLabel(e.target.value)}
+          onChange={setDraftLabel}
           onBlur={() => {
             if (draftLabel !== stepLabel) onStepLabelChange(draftLabel)
           }}

@@ -41,8 +41,8 @@ import {
   Disclosure,
   DisclosurePanel,
   DisclosureTrigger,
+  SearchField,
 } from '@/components/ui'
-import { SearchInput } from '@/components/SearchInput'
 import { ResizablePanels } from '@/components/ResizablePanels'
 import { ConfirmDeleteDialog } from '@/components/ConfirmDeleteDialog'
 import { DeleteAllIcon } from '@/components/DeleteAllIcon'
@@ -1665,7 +1665,7 @@ export function CandidatesSection({
                       })}
                     </ToggleButtonGroup>
                   )}
-                  <SearchInput
+                  <SearchField
                     value={searchText}
                     onChange={setSearchText}
                     placeholder="Search tests…"

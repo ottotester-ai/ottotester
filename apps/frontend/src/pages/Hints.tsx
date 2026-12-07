@@ -5,7 +5,6 @@ import { Plus, Trash2, Pencil, RotateCcw, BookOpen, Info } from 'lucide-react'
 import {
   Button,
   EmptyState,
-  Input,
   Label,
   Badge,
   Chip,
@@ -17,8 +16,9 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
+  SearchField,
+  TextField,
 } from '@/components/ui'
-import { SearchInput } from '@/components/SearchInput'
 import { ResizablePanels } from '@/components/ResizablePanels'
 import { hintsAPI, type Hint } from '@/lib/api'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -327,7 +327,7 @@ export default function HintsPage() {
             <div className="h-full flex flex-col">
               {/* Filters */}
               <div className="p-2 border-b space-y-2">
-                <SearchInput value={searchText} onChange={setSearchText} placeholder="Search entries..." />
+                <SearchField value={searchText} onChange={setSearchText} placeholder="Search entries..." />
                 <div className="flex gap-1.5">
                   <Select
                     aria-label="Category"
@@ -677,22 +677,30 @@ export default function HintsPage() {
                 <Select label="Category" options={CATEGORY_OPTIONS} value={formCategory} onChange={v => setFormCategory(v)} />
               </div>
             )}
-            <div className="space-y-2">
-              <Label>Element <span className="text-muted-foreground font-normal">(what UI element)</span></Label>
-              <Input value={formElement} onChange={e => setFormElement(e.target.value)} placeholder="e.g. Log In button" />
-            </div>
-            <div className="space-y-2">
-              <Label>Selector <span className="text-muted-foreground font-normal">(Playwright locator)</span></Label>
-              <Input value={formSelector} onChange={e => setFormSelector(e.target.value)} placeholder="e.g. getByRole('button', { name: 'Log In' })" />
-            </div>
-            <div className="space-y-2">
-              <Label>Pattern <span className="text-muted-foreground font-normal">(what to do)</span></Label>
-              <Input value={formPattern} onChange={e => setFormPattern(e.target.value)} placeholder="e.g. Use getByRole('button', { name: 'Log In' }) for login." />
-            </div>
-            <div className="space-y-2">
-              <Label>Antipattern <span className="text-muted-foreground font-normal">(what to avoid)</span></Label>
-              <Input value={formAntipattern} onChange={e => setFormAntipattern(e.target.value)} placeholder="e.g. Don't use .btn-primary — too generic" />
-            </div>
+            <TextField
+              label={<>Element <span className="text-muted-foreground font-normal">(what UI element)</span></>}
+              value={formElement}
+              onChange={setFormElement}
+              placeholder="e.g. Log In button"
+            />
+            <TextField
+              label={<>Selector <span className="text-muted-foreground font-normal">(Playwright locator)</span></>}
+              value={formSelector}
+              onChange={setFormSelector}
+              placeholder="e.g. getByRole('button', { name: 'Log In' })"
+            />
+            <TextField
+              label={<>Pattern <span className="text-muted-foreground font-normal">(what to do)</span></>}
+              value={formPattern}
+              onChange={setFormPattern}
+              placeholder="e.g. Use getByRole('button', { name: 'Log In' }) for login."
+            />
+            <TextField
+              label={<>Antipattern <span className="text-muted-foreground font-normal">(what to avoid)</span></>}
+              value={formAntipattern}
+              onChange={setFormAntipattern}
+              placeholder="e.g. Don't use .btn-primary — too generic"
+            />
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saveAction.isRunning}>Cancel</Button>

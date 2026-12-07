@@ -33,9 +33,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Label,
   PasswordInput,
+  TextField,
 } from '@/components/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ProviderBlock, ConnectedBadge, type ProviderBlockMenuItem } from '@/components/ProviderBlock'
@@ -439,49 +439,40 @@ function MailboxDialog({
         </DialogHeader>
         <form onSubmit={(e) => void handleSubmit(e)}>
           <DialogBody className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor={`${id}-address`}>Email address</Label>
-              <Input
-                id={`${id}-address`}
-                type="email"
-                autoComplete="off"
-                value={values.address}
-                disabled={submitting}
-                placeholder="casey@acme.com"
-                onChange={(e) =>
-                  set({ address: e.target.value, ...(usernameTouched ? {} : { username: e.target.value }) })
-                }
-              />
-              <p className="text-xs text-muted-foreground">
-                Each run sends mail to its own copy of this address, such as casey+a1f3@acme.com.
-              </p>
-            </div>
+            <TextField
+              label="Email address"
+              id={`${id}-address`}
+              type="email"
+              autoComplete="off"
+              value={values.address}
+              disabled={submitting}
+              placeholder="casey@acme.com"
+              onChange={(v) => set({ address: v, ...(usernameTouched ? {} : { username: v }) })}
+              description="Each run sends mail to its own copy of this address, such as casey+a1f3@acme.com."
+            />
             <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-              <div className="space-y-1.5 min-w-0">
-                <Label htmlFor={`${id}-host`}>Mail server</Label>
-                <Input
-                  id={`${id}-host`}
-                  autoComplete="off"
-                  value={values.host}
-                  disabled={submitting}
-                  placeholder="imap.gmail.com"
-                  onChange={(e) => set({ host: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor={`${id}-port`}>Port</Label>
-                <Input
-                  id={`${id}-port`}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={values.port}
-                  disabled={submitting}
-                  onChange={(e) => {
-                    setPortTouched(true)
-                    set({ port: e.target.value })
-                  }}
-                />
-              </div>
+              <TextField
+                label="Mail server"
+                fieldClassName="min-w-0"
+                id={`${id}-host`}
+                autoComplete="off"
+                value={values.host}
+                disabled={submitting}
+                placeholder="imap.gmail.com"
+                onChange={(v) => set({ host: v })}
+              />
+              <TextField
+                label="Port"
+                id={`${id}-port`}
+                inputMode="numeric"
+                autoComplete="off"
+                value={values.port}
+                disabled={submitting}
+                onChange={(v) => {
+                  setPortTouched(true)
+                  set({ port: v })
+                }}
+              />
             </div>
             <div className="flex items-start gap-2">
               <Checkbox
@@ -500,39 +491,37 @@ function MailboxDialog({
                 </p>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={`${id}-username`}>Username</Label>
-              <Input
-                id={`${id}-username`}
-                autoComplete="off"
-                value={values.username}
-                disabled={submitting}
-                onChange={(e) => {
-                  setUsernameTouched(true)
-                  set({ username: e.target.value })
-                }}
-              />
-              <p className="text-xs text-muted-foreground">Usually the email address.</p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={`${id}-password`}>Password</Label>
-              <PasswordInput
-                id={`${id}-password`}
-                autoComplete="new-password"
-                reMaskOnBlur
-                value={values.password}
-                disabled={submitting}
-                placeholder={isUpdate ? 'Leave blank to keep the current password' : undefined}
-                onChange={(e) => set({ password: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">
-                For Gmail, use an app password, not your normal password.{' '}
-                <a href={MAILBOX_HELP_URL} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                  How to make one
-                  <ExternalLink className="ml-0.5 inline h-3 w-3 align-[-1px]" aria-hidden="true" />
-                </a>
-              </p>
-            </div>
+            <TextField
+              label="Username"
+              id={`${id}-username`}
+              autoComplete="off"
+              value={values.username}
+              disabled={submitting}
+              onChange={(v) => {
+                setUsernameTouched(true)
+                set({ username: v })
+              }}
+              description="Usually the email address."
+            />
+            <PasswordInput
+              label="Password"
+              id={`${id}-password`}
+              autoComplete="new-password"
+              reMaskOnBlur
+              value={values.password}
+              disabled={submitting}
+              placeholder={isUpdate ? 'Leave blank to keep the current password' : undefined}
+              onChange={(v) => set({ password: v })}
+              description={
+                <>
+                  For Gmail, use an app password, not your normal password.{' '}
+                  <a href={MAILBOX_HELP_URL} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                    How to make one
+                    <ExternalLink className="ml-0.5 inline h-3 w-3 align-[-1px]" aria-hidden="true" />
+                  </a>
+                </>
+              }
+            />
             {refusal && <ResultBanner ok={false} message={refusal} />}
           </DialogBody>
           <DialogFooter>

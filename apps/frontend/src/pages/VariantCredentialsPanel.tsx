@@ -32,7 +32,7 @@
  */
 import { useState, useEffect, useRef } from 'react'
 import { Plus, Trash2, Copy, ChevronDown, ChevronRight, Info } from 'lucide-react'
-import { badgeVariants, Button, Chip, Input, PasswordInput, Label, Tooltip, Select } from '@/components/ui'
+import { badgeVariants, Button, Chip, PasswordInput, TextField, Tooltip, Select } from '@/components/ui'
 import { testDataAPI, systemFixturesAPI, LoginInUseError, type SystemFixtureSummary, type DetectedSignInMethod, type LoginUse, type CredentialReadDTO } from '@/lib/api'
 import type { LoginFixtureBinding } from '@/types'
 import { parseRoleList, foldRoleName, describeSavedLogin, duplicateRoleMessage, loginUseWording } from '@ottotester/shared-types'
@@ -564,39 +564,36 @@ export function CredentialsEditor({ credentials, onChange, variantId, variantNam
                     <SectionHeader>Who this is</SectionHeader>
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <Label className="text-xs flex items-center gap-1.5">
-                          Roles
-                          <Tooltip
-                            content="Name each role for what that user can do, like Workspace Admin or Reviewer. When OttoTester writes a test, it reads these names to decide which one the test signs in as."
-                            triggerLabel="How should I name roles?"
-                            align="start"
-                          >
-                            <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                          </Tooltip>
-                        </Label>
-                        <Input
+                        <TextField
+                          label="Roles"
+                          labelEnd={
+                            <Tooltip
+                              content="Name each role for what that user can do, like Workspace Admin or Reviewer. When OttoTester writes a test, it reads these names to decide which one the test signs in as."
+                              triggerLabel="How should I name roles?"
+                              align="start"
+                            >
+                              <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                            </Tooltip>
+                          }
+                          labelClassName="text-xs"
                           className="h-8 text-xs"
                           value={v.rolesText ?? v.roles.join('; ')}
                           placeholder="e.g. admin, editor, reviewer"
-                          onChange={e => {
-                            const text = e.target.value
-                            editDraft(cred.id, c => ({ ...c, rolesText: text, roles: parseRoleList(text) }))
-                          }}
+                          onChange={text => editDraft(cred.id, c => ({ ...c, rolesText: text, roles: parseRoleList(text) }))}
                         />
                         {v.roles.length > 0 && <RoleLabels roles={v.roles} />}
                         <p className="text-[11px] text-muted-foreground">
                           Separate roles with a comma or semicolon. List more than one only when this account can act as each of them.
                         </p>
                       </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Display name (optional)</Label>
-                        <Input
-                          className="h-8 text-xs"
-                          value={v.label || ''}
-                          placeholder="A friendly name shown on screen"
-                          onChange={e => editDraft(cred.id, c => ({ ...c, label: e.target.value }))}
-                        />
-                      </div>
+                      <TextField
+                        label="Display name (optional)"
+                        labelClassName="text-xs"
+                        className="h-8 text-xs"
+                        value={v.label || ''}
+                        placeholder="A friendly name shown on screen"
+                        onChange={text => editDraft(cred.id, c => ({ ...c, label: text }))}
+                      />
                     </div>
                   </section>
 
@@ -613,28 +610,31 @@ export function CredentialsEditor({ credentials, onChange, variantId, variantNam
                     />
 
                     <div className="space-y-1">
-                      <Label className="text-xs flex items-center gap-1.5">
-                        {/* The bound sign-in helper decides whether the
-                            address is required — flip the hint so the
-                            operator sees it's needed before they hit a
-                            blocked Save. A recorded sign-in path makes
-                            the address optional too. */}
-                        Sign-in address {boundFixture?.requiredFields.includes('LOGIN_URL') && !boundFixture?.authEntryPathHints?.length && !v.hasUsableSignInRecording ? '(required)' : '(optional)'}
-                        {/* The round trip is the whole point of this
-                            field, and the field used to teach the opposite
-                            (its placeholder was a provider address). */}
-                        <Tooltip
-                          content="Enter the URL of the app under test where OttoTester should start signing in."
-                          triggerLabel="Which sign-in address should I enter?"
-                        >
-                          <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                        </Tooltip>
-                      </Label>
-                      <Input
+                      <TextField
+                        // The bound sign-in helper decides whether the
+                        // address is required — flip the hint so the
+                        // operator sees it's needed before they hit a
+                        // blocked Save. A recorded sign-in path makes the
+                        // address optional too.
+                        label={`Sign-in address ${boundFixture?.requiredFields.includes('LOGIN_URL') && !boundFixture?.authEntryPathHints?.length && !v.hasUsableSignInRecording ? '(required)' : '(optional)'}`}
+                        // The round trip is the whole point of this field,
+                        // and the field used to teach the opposite (its
+                        // placeholder was a provider address). The help
+                        // button sits beside the label, so it isn't read
+                        // as part of the box's name.
+                        labelEnd={
+                          <Tooltip
+                            content="Enter the URL of the app under test where OttoTester should start signing in."
+                            triggerLabel="Which sign-in address should I enter?"
+                          >
+                            <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                          </Tooltip>
+                        }
+                        labelClassName="text-xs"
                         className="h-8 text-xs"
                         value={step0?.loginUrl || ''}
                         placeholder="https://app.example.com/sign-in"
-                        onChange={e => editDraft(cred.id, c => setFirstStepLoginUrl(c, e.target.value))}
+                        onChange={text => editDraft(cred.id, c => setFirstStepLoginUrl(c, text))}
                       />
                       {step0?.loginUrl && !isLikelyHttpUrl(step0.loginUrl) && (
                         <p className="text-[11px] text-amber-500">
@@ -749,15 +749,16 @@ export function CredentialsEditor({ credentials, onChange, variantId, variantNam
                   {/* ── Notes ───────────────────────────────────────── */}
                   <section className="px-3 py-3 space-y-2 border-t border-border/40">
                     <SectionHeader>Notes</SectionHeader>
-                    <Input
+                    <TextField
+                      aria-label="Notes"
                       className="h-8 text-xs"
                       value={step0?.notes || ''}
                       placeholder="Anything OttoTester should know about this sign-in"
-                      onChange={e => editDraft(cred.id, c => ({
+                      onChange={text => editDraft(cred.id, c => ({
                         ...c,
                         steps: c.steps.length === 0
-                          ? [{ ...newStep(1), notes: e.target.value }]
-                          : c.steps.map((s, idx) => idx === 0 ? { ...s, notes: e.target.value } : s),
+                          ? [{ ...newStep(1), notes: text }]
+                          : c.steps.map((s, idx) => idx === 0 ? { ...s, notes: text } : s),
                       }))}
                     />
                   </section>
@@ -1196,45 +1197,30 @@ export function StepFieldGrid({ step, onChange }: {
     <div className="grid grid-cols-2 gap-2">
       {(step.method === 'basic' || step.method === 'mfa') && (
         <>
+          <TextField label="Username or email" labelClassName="text-xs" className="h-8 text-xs" value={step.username || ''} onChange={username => onChange({ username })} placeholder="e.g. jane@example.gov" />
           <div className="space-y-1">
-            <Label className="text-xs">Username or email</Label>
-            <Input className="h-8 text-xs" value={step.username || ''} onChange={e => onChange({ username: e.target.value })} placeholder="e.g. jane@example.gov" />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Password</Label>
-            <PasswordInput className="h-8 text-xs" revealLabel="password" reMaskOnBlur value={step.password || ''} onChange={e => onChange({ password: e.target.value })} />
+            <PasswordInput label="Password" labelClassName="text-xs" className="h-8 text-xs" revealLabel="password" reMaskOnBlur value={step.password || ''} onChange={password => onChange({ password })} />
             <WhitespaceWarning value={step.password || ''} fieldLabel="password" onTrim={() => onChange({ password: (step.password || '').trim() })} />
           </div>
         </>
       )}
       {step.method === 'mfa' && (
-        <div className="space-y-1 col-span-2">
-          <Label className="text-xs">Authenticator code (TOTP secret)</Label>
-          <PasswordInput className="h-8 text-xs" revealLabel="authenticator code" reMaskOnBlur value={step.totpSecret || ''} onChange={e => onChange({ totpSecret: e.target.value })} placeholder="Base32 secret" />
-        </div>
+        <PasswordInput label="Authenticator code (TOTP secret)" labelClassName="text-xs" fieldClassName="col-span-2" className="h-8 text-xs" revealLabel="authenticator code" reMaskOnBlur value={step.totpSecret || ''} onChange={totpSecret => onChange({ totpSecret })} placeholder="Base32 secret" />
       )}
       {step.method === 'bearer' && (
         <div className="space-y-1 col-span-2">
-          <Label className="text-xs">Bearer token</Label>
-          <PasswordInput className="h-8 text-xs" revealLabel="bearer token" reMaskOnBlur value={step.token || ''} onChange={e => onChange({ token: e.target.value })} placeholder="Token or API key" />
+          <PasswordInput label="Bearer token" labelClassName="text-xs" className="h-8 text-xs" revealLabel="bearer token" reMaskOnBlur value={step.token || ''} onChange={token => onChange({ token })} placeholder="Token or API key" />
           <WhitespaceWarning value={step.token || ''} fieldLabel="bearer token" onTrim={() => onChange({ token: (step.token || '').trim() })} />
         </div>
       )}
       {step.method === 'oauth' && (
         <>
+          <TextField label="Client ID" labelClassName="text-xs" className="h-8 text-xs" value={step.clientId || ''} onChange={clientId => onChange({ clientId })} />
           <div className="space-y-1">
-            <Label className="text-xs">Client ID</Label>
-            <Input className="h-8 text-xs" value={step.clientId || ''} onChange={e => onChange({ clientId: e.target.value })} />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Client secret</Label>
-            <PasswordInput className="h-8 text-xs" revealLabel="client secret" reMaskOnBlur value={step.clientSecret || ''} onChange={e => onChange({ clientSecret: e.target.value })} />
+            <PasswordInput label="Client secret" labelClassName="text-xs" className="h-8 text-xs" revealLabel="client secret" reMaskOnBlur value={step.clientSecret || ''} onChange={clientSecret => onChange({ clientSecret })} />
             <WhitespaceWarning value={step.clientSecret || ''} fieldLabel="client secret" onTrim={() => onChange({ clientSecret: (step.clientSecret || '').trim() })} />
           </div>
-          <div className="space-y-1 col-span-2">
-            <Label className="text-xs">Token endpoint</Label>
-            <Input className="h-8 text-xs" value={step.tokenEndpoint || ''} onChange={e => onChange({ tokenEndpoint: e.target.value })} placeholder="https://…/oauth/token" />
-          </div>
+          <TextField label="Token endpoint" labelClassName="text-xs" fieldClassName="col-span-2" className="h-8 text-xs" value={step.tokenEndpoint || ''} onChange={tokenEndpoint => onChange({ tokenEndpoint })} placeholder="https://…/oauth/token" />
         </>
       )}
     </div>
@@ -1290,11 +1276,12 @@ export function StepCard({ step, stepNumber, canRemove, showMethodDropdown = tru
 
       <StepFieldGrid step={step} onChange={onChange} />
 
-      <Input
+      <TextField
+        aria-label={`Step ${stepNumber} notes`}
         className="h-8 text-xs"
         value={step.notes || ''}
         placeholder="Notes — a hint about this sign-in step (e.g. 'federated sign-in step')"
-        onChange={e => onChange({ notes: e.target.value })}
+        onChange={notes => onChange({ notes })}
       />
 
       <MissingFieldsWarning fields={missingRequiredFields} helperName={boundFixtureName} location={`in Step ${stepNumber}`} />

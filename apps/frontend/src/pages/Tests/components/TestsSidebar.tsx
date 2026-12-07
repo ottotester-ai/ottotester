@@ -38,8 +38,7 @@ import { ReviewBadge, NO_REVIEW } from './ReviewBadge'
 import type { TestReviewBadges } from '@/lib/api'
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
-import { Input, KebabMenu, Select, ToggleButton } from '@/components/ui'
-import { SearchInput } from '@/components/SearchInput'
+import { KebabMenu, SearchField, Select, ToggleButton } from '@/components/ui'
 import { usePersistedState } from '@/hooks/usePersistedState'
 import { useQueryParamState } from '@/hooks/useQueryParamState'
 import { healthIcon } from '@/components/TestCaseListItem'
@@ -268,7 +267,7 @@ export function TestsSidebar({
     <div className="h-full flex flex-col bg-card">
       {/* Search + group-by + sort row */}
       <div className="p-2 border-b space-y-2">
-        <SearchInput value={searchText} onChange={setSearchText} placeholder="Search tests..." />
+        <SearchField value={searchText} onChange={setSearchText} placeholder="Search tests..." />
         {onlyIds && (
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-2.5 py-0.5 text-[11.5px] font-medium text-primary">
@@ -572,7 +571,3 @@ export function TestsSidebar({
 
 // Re-export for use in index.tsx if it needs to introspect.
 export { NO_SUITE_KEY }
-
-// Make TypeScript happy if Input is later swapped in. Keeps the
-// import non-broken under a future shake.
-void Input

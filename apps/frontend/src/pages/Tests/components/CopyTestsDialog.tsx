@@ -39,9 +39,9 @@ import {
   Checkbox,
   RadioGroup,
   Radio,
+  SearchField,
 } from '@/components/ui'
 import { TypedConfirmDialog } from '@/components/ConfirmDialog'
-import { SearchInput } from '@/components/SearchInput'
 import { testCasesAPI, testDataAPI, CopyTestsError, type CopyBlock, type CopyPreview } from '@/lib/api'
 import { importMessage } from '@/lib/importTestDataMessage'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
@@ -364,7 +364,7 @@ export function CopyTestsDialog({
                           return next
                         })} />
                       <div className="flex-1">
-                        <SearchInput value={search} onChange={setSearch} placeholder="Search tests..." />
+                        <SearchField value={search} onChange={setSearch} placeholder="Search tests..." />
                       </div>
                     </div>
                     <div className="max-h-56 overflow-y-auto divide-y">

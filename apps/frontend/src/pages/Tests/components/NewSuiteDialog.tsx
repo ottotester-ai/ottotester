@@ -55,14 +55,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Label,
-  Textarea,
   Checkbox,
   RadioGroup,
   Radio,
+  SearchField,
+  TextField,
 } from '@/components/ui'
-import { SearchInput } from '@/components/SearchInput'
 import { testSuitesAPI } from '@/lib/api'
 import type { PlanTestCase, TestSuite, WorkflowMemberMetadata } from '@/types'
 
@@ -265,34 +264,25 @@ export function NewSuiteDialog({
           )}
 
           {/* Name */}
-          <div className="space-y-1.5">
-            <Label htmlFor="new-suite-name" className="text-sm">
-              Name <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="new-suite-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Smoke Tests / Customer Workflow"
-              aria-label="Suite name"
-              autoFocus
-            />
-          </div>
+          <TextField
+            label={<>Name <span className="text-destructive" aria-hidden="true">*</span></>}
+            id="new-suite-name"
+            value={name}
+            onChange={setName}
+            placeholder="e.g., Smoke Tests / Customer Workflow"
+            autoFocus
+          />
 
           {/* Description */}
-          <div className="space-y-1.5">
-            <Label htmlFor="new-suite-description" className="text-sm">
-              Description
-            </Label>
-            <Textarea
-              id="new-suite-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What does this suite cover?"
-              rows={2}
-              aria-label="Suite description"
-            />
-          </div>
+          <TextField
+            label="Description"
+            id="new-suite-description"
+            multiline
+            value={description}
+            onChange={setDescription}
+            placeholder="What does this suite cover?"
+            rows={2}
+          />
 
           {/* Type — Batch / Workflow radio cards */}
           <RadioGroup label="Type" labelClassName="mb-1.5" value={mode} onChange={(v) => setMode(v as SuiteMode)}>
@@ -527,7 +517,7 @@ function WorkflowStepEditor({
 
       {pickerOpen && (
         <div className="border rounded-md p-2 space-y-2 bg-muted/20">
-          <SearchInput
+          <SearchField
             value={pickerSearch}
             onChange={onPickerSearchChange}
             placeholder="Search tests to add..."
@@ -618,9 +608,9 @@ function WorkflowStepRow({
         {testName}
       </span>
       <span className="text-[11px] text-muted-foreground">Label</span>
-      <Input
+      <TextField
         value={label}
-        onChange={(e) => onLabelChange(e.target.value)}
+        onChange={onLabelChange}
         placeholder="step label"
         aria-label={`Step label for ${testName}`}
         className="h-7 w-32 text-xs"

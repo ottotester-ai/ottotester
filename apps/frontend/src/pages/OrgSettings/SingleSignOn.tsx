@@ -25,7 +25,7 @@
  * endpoints, because they are reachable without this screen.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription, Checkbox, Input, Label, Badge } from '@/components/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription, Checkbox, Label, Badge, PasswordInput, TextField } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { orgsAPI, type OrgWithRole, type OrgSsoSettings } from '@/lib/api'
 import { toUserMessage } from '@/lib/userMessage'
@@ -244,62 +244,52 @@ export function OrgSingleSignOn({ org }: { org: OrgWithRole }) {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleConnect} className="space-y-4" aria-label="Connect company sign-in">
-              <div className="space-y-2">
-                <Label htmlFor="sso-domain">Company email domain</Label>
-                <Input
-                  id="sso-domain"
-                  required
-                  placeholder="acme.com"
-                  value={domain}
-                  disabled={!canEdit}
-                  onChange={(e) => setDomain(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  People with an email at this domain will be offered your company sign-in.
-                  You&apos;ll prove you own it in the next step.
-                </p>
-              </div>
+              <TextField
+                label="Company email domain"
+                id="sso-domain"
+                required
+                placeholder="acme.com"
+                value={domain}
+                disabled={!canEdit}
+                onChange={setDomain}
+                description={
+                  <>
+                    People with an email at this domain will be offered your company sign-in.
+                    You&apos;ll prove you own it in the next step.
+                  </>
+                }
+              />
 
-              <div className="space-y-2">
-                <Label htmlFor="sso-issuer">Sign-in web address</Label>
-                <Input
-                  id="sso-issuer"
-                  required
-                  placeholder="https://login.microsoftonline.com/your-tenant-id/v2.0"
-                  value={issuer}
-                  disabled={!canEdit}
-                  onChange={(e) => setIssuer(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Microsoft calls this the authority or issuer address.
-                </p>
-              </div>
+              <TextField
+                label="Sign-in web address"
+                id="sso-issuer"
+                required
+                placeholder="https://login.microsoftonline.com/your-tenant-id/v2.0"
+                value={issuer}
+                disabled={!canEdit}
+                onChange={setIssuer}
+                description="Microsoft calls this the authority or issuer address."
+              />
 
-              <div className="space-y-2">
-                <Label htmlFor="sso-client-id">Application ID</Label>
-                <Input
-                  id="sso-client-id"
-                  required
-                  value={clientId}
-                  disabled={!canEdit}
-                  onChange={(e) => setClientId(e.target.value)}
-                />
-              </div>
+              <TextField
+                label="Application ID"
+                id="sso-client-id"
+                required
+                value={clientId}
+                disabled={!canEdit}
+                onChange={setClientId}
+              />
 
-              <div className="space-y-2">
-                <Label htmlFor="sso-secret">Secret value</Label>
-                <Input
-                  id="sso-secret"
-                  type="password"
-                  required
-                  value={clientSecret}
-                  disabled={!canEdit}
-                  onChange={(e) => setClientSecret(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Stored encrypted. We show it once and never again.
-                </p>
-              </div>
+              <PasswordInput
+                label="Secret value"
+                revealLabel="secret value"
+                id="sso-secret"
+                required
+                value={clientSecret}
+                disabled={!canEdit}
+                onChange={setClientSecret}
+                description="Stored encrypted. We show it once and never again."
+              />
 
               <div className="flex items-center gap-3">
                 <Button type="submit" disabled={!canEdit || busy}>
