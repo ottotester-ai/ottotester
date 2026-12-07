@@ -26,8 +26,8 @@
  * message so the page never regresses to "unknown error".
  */
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertCircle } from 'lucide-react'
-import { Button } from '@/components/ui'
+import { AlertCircle, ChevronRight } from 'lucide-react'
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui'
 import { AuthLayout } from '@/auth/AuthLayout'
 
 /** Map of known auth-error codes to operator-friendly headline +
@@ -101,11 +101,14 @@ export function OAuthError() {
             digging in DevTools. Only renders when the provider gave
             us something to show. */}
         {(code || description) && (
-          <details className="w-full mt-2 text-xs">
-            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+          // Kept in the page while closed, as the <details> this was, so
+          // support can still find the code in the page.
+          <Disclosure className="w-full mt-2 text-xs group">
+            <DisclosureTrigger className="inline-flex items-center gap-1 cursor-pointer text-muted-foreground hover:text-foreground">
+              <ChevronRight className="h-3 w-3 transition-transform group-data-[expanded]:rotate-90" aria-hidden="true" />
               Technical details (for support)
-            </summary>
-            <div className="mt-2 rounded-md border border-border bg-muted/30 p-3 space-y-2 break-words">
+            </DisclosureTrigger>
+            <DisclosurePanel keepMounted className="mt-2 rounded-md border border-border bg-muted/30 p-3 space-y-2 break-words">
               {code && (
                 <div>
                   <span className="font-semibold text-muted-foreground">Code: </span>
@@ -118,8 +121,8 @@ export function OAuthError() {
                   <span className="text-foreground">{description}</span>
                 </div>
               )}
-            </div>
-          </details>
+            </DisclosurePanel>
+          </Disclosure>
         )}
 
         <div className="flex gap-2 w-full mt-2">

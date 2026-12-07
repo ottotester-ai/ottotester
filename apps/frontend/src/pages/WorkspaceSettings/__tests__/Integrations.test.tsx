@@ -25,6 +25,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { optionValues } from '@/__tests__/chooseOption'
+import { openCard, cardIsOpen } from '@/__tests__/providerCard'
 
 const ciIntegrationsAPIMock = {
   list: vi.fn(),
@@ -193,6 +194,8 @@ beforeEach(() => {
     oversight: { github: [], slack: [] },
   })
 })
+
+
 
 describe('WorkspaceIntegrations — card rendering combinations', () => {
   it('renders one GitHub card, holding the install, and no separate GitHub card', async () => {
@@ -585,16 +588,16 @@ describe('WorkspaceIntegrations — collapsible provider cards', () => {
   it('collapses the Slack card when Slack is connected', async () => {
     slackAPIMock.listInstalls.mockResolvedValue([SAMPLE_SLACK_INSTALL])
     renderAt('/')
-    const slackCard = await screen.findByTestId('provider-card-slack')
+    await screen.findByTestId('provider-card-slack')
     // The default is set once both lists have loaded, which can take a
     // while on a busy test run.
-    await waitFor(() => expect((slackCard as HTMLDetailsElement).open).toBe(false), { timeout: 10_000 })
+    await waitFor(() => expect(cardIsOpen('Slack')).toBe(false), { timeout: 10_000 })
   }, 15_000)
 
   it('expands the Slack card when Slack is not connected', async () => {
     renderAt('/')
-    const slackCard = await screen.findByTestId('provider-card-slack')
-    expect((slackCard as HTMLDetailsElement).open).toBe(true)
+    await screen.findByTestId('provider-card-slack')
+    expect(cardIsOpen('Slack')).toBe(true)
   })
 })
 
@@ -606,6 +609,7 @@ describe('WorkspaceIntegrations — a failed Slack disconnect', () => {
     slackAPIMock.disconnectInstall.mockRejectedValue(new Error('Slack did not answer'))
     renderAt('/')
     await screen.findByText('Acme Corp')
+    openCard('Slack')
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     const dialog = screen.getByRole('dialog', { name: 'Disconnect Slack?' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }))

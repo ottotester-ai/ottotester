@@ -28,7 +28,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FileArchive, Import } from 'lucide-react'
-import { Button, Drawer, DrawerBody, DrawerContent, DrawerHeader, Tooltip } from '@/components/ui'
+import { Button, Drawer, DrawerBody, DrawerContent, DrawerHeader, SPLIT_PANEL_CLASS, Tooltip, useSplitDisclosure } from '@/components/ui'
 import { ReferenceDocsSection } from '@/components/ReferenceDocsSection'
 import {
   AppIssueSourceCard,
@@ -87,6 +87,15 @@ export function ProposedSources({
   const [issuesOpen, setIssuesOpen] = useState(false)
   const binding = issueSource.kind === 'connected' ? issueSource.binding : null
   const linked = (binding?.projectKeys.length ?? 0) > 0
+  // Import issues sits in a toolbar with other sections' buttons, so it and
+  // the issue list are linked through useSplitDisclosure. Unlinked, it is
+  // marked disabled and its press only opens the tip.
+  const issueList = useSplitDisclosure({
+    expanded: linked && issuesOpen,
+    onExpandedChange: (open) => {
+      if (linked) setIssuesOpen(open)
+    },
+  })
   const integrationsUrl = wp(`/applications?app=${appId}&tab=integrations`)
   const settingsUrl = wp('/settings?tab=workspace.integrations')
 
@@ -134,15 +143,15 @@ export function ProposedSources({
             or linked, where a press opens the list) behaves as a plain tip. */}
         <Tooltip wrap align="start" holdOnPress={tipHasLink} content={tip}>
           <Button
+            ref={issueList.triggerRef}
+            // Unlinked, a press opens the tip's popover (the Tooltip around
+            // it listens for it), and there is no list to show or name.
+            {...(linked ? issueList.triggerProps : {})}
             variant="outline"
             size="sm"
             aria-disabled={linked ? undefined : true}
             // Looks like a disabled Button: faded, and no hover highlight.
             className={linked ? undefined : 'opacity-50 hover:bg-background hover:text-foreground'}
-            onClick={() => {
-              if (linked) setIssuesOpen((v) => !v)
-            }}
-            aria-expanded={linked ? issuesOpen : undefined}
           >
             <Import className="h-3 w-3 mr-1" />
             Import issues
@@ -157,16 +166,20 @@ export function ProposedSources({
         </>
       }
       belowActions={
-        linked && issuesOpen && binding && issueSource.kind === 'connected' ? (
-          <LinkedIssueList
-            appId={appId}
-            appName={appName}
-            binding={binding}
-            connections={issueSource.connections}
-            settingsUrl={settingsUrl}
-            onSettingsChange={onIssueSettingsChange}
-          />
-        ) : null
+        // Always in the page, empty and hidden while closed, so the Import
+        // issues button can name it.
+        <div ref={issueList.panelRef} {...issueList.panelProps} className={SPLIT_PANEL_CLASS}>
+          {linked && issuesOpen && binding && issueSource.kind === 'connected' ? (
+            <LinkedIssueList
+              appId={appId}
+              appName={appName}
+              binding={binding}
+              connections={issueSource.connections}
+              settingsUrl={settingsUrl}
+              onSettingsChange={onIssueSettingsChange}
+            />
+          ) : null}
+        </div>
       }
     />
   )

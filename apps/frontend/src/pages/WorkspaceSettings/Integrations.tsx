@@ -41,8 +41,8 @@
  * problem — operators looking for "Slack" had to remember it lived
  * under Notifications, not Integrations.
  *
- * Collapsible cards (bug sweep). Each provider card wraps its
- * body in a native `<details>` element so the operator can collapse
+ * Collapsible cards (bug sweep). Each provider card is a shared
+ * `Disclosure` (through `ProviderCardShell`) so the operator can collapse
  * the provider they don't care about today. The default-open state
  * follows the heuristic in `computeDefaultExpanded`:
  *   - Both connected → both collapsed (the connection details are
@@ -55,8 +55,6 @@
  * after that the operator's manual toggle wins so a mid-session
  * disconnect doesn't snap-collapse the card they're looking at.
  * No persistence across visits — local component state by design.
- * Native `<details>` keeps it dep-free and matches the file's
- * hand-rolled primitive style (Tooltip etc.).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
