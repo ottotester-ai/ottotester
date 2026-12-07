@@ -97,16 +97,24 @@ function placementOf(side: 'top' | 'bottom', align: 'center' | 'start' | 'end') 
   return align === 'center' ? side : (`${side} ${align}` as const)
 }
 
-/** Open while the pointer or focus is on the trigger; Esc closes it. The
- * pointer or focus arriving opens it, and either leaving closes it. */
+/** Open while the pointer or focus is on the trigger; Esc closes it first,
+ * before anything around it. The pointer or focus arriving opens it, and
+ * either leaving closes it. */
 export function useTipOpen(shown: (open: boolean) => boolean) {
   const [open, setOpen] = useState(false)
   const visible = shown(open)
   useEffect(() => {
     if (!visible) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    // Caught on the way down, before a dialog or menu around the trigger
+    // sees it: one Esc closes the innermost thing, the tip, and the next
+    // closes what holds it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
   }, [visible])
   return [visible, setOpen] as const
 }

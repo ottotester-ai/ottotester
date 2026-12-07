@@ -6,8 +6,9 @@
  */
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { Tooltip } from '../tooltip'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../dialog'
 
 describe('Tooltip — the default (i) button', () => {
   it('shows on focus, describes the button, and hides on blur', () => {
@@ -43,6 +44,27 @@ describe('Tooltip — the default (i) button', () => {
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
+describe('Tooltip — in a dialog', () => {
+  it('closes on the first Esc, and the dialog only on the next', async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit</DialogTitle></DialogHeader>
+          <Tooltip content="help" triggerLabel="info"><span>i</span></Tooltip>
+        </DialogContent>
+      </Dialog>,
+    )
+    act(() => screen.getByRole('button', { name: 'info' }).focus())
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })
 
