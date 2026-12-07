@@ -1,6 +1,6 @@
 # OttoTester
 
-OttoTester tests your web app for you. Point it at an app that is running, and its AI agents explore the app, decide what to test, write the tests, run them, and fix a test when the app changes. The tests are ordinary [Playwright](https://playwright.dev) files, so they are yours to read, keep and run without OttoTester.
+OttoTester's AI agents explore your web app, write end-to-end tests for it as ordinary [Playwright](https://playwright.dev) files, run them, and fix them when the app changes. The tests are yours to read, keep and run without OttoTester.
 
 ## Who it is for
 
@@ -56,7 +56,7 @@ The [docs](https://docs.ottotester.ai) cover the rest: [what OttoTester is](http
 
 ## License
 
-OttoTester is free for individual developers and testers working for themselves, and for companies of 10 people or fewer with US $500,000 or less in revenue. If you work for a larger company, its trial or license covers you. Larger companies get one free 30-day trial, then need a license from us. The full terms are in [LICENSE](LICENSE), with a plain-words summary on the [docs site](https://docs.ottotester.ai/license/). Your install folder holds a copy of the license for the version you run, and Global Admin → About links to it.
+OttoTester is source available under the Business Source License. It is free for individual developers and testers working for themselves, and for companies of 10 people or fewer with US $500,000 or less in revenue. If you work for a larger company, its trial or license covers you. Larger companies get one free 30-day trial, then need a license from us. The full terms are in [LICENSE](LICENSE), with a plain-words summary on the [docs site](https://docs.ottotester.ai/license/). Your install folder holds a copy of the license for the version you run, and Global Admin → About links to it.
 
 ## Contributing
 
