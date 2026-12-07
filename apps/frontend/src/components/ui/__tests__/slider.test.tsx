@@ -37,4 +37,18 @@ describe('Slider', () => {
     await userEvent.keyboard('{Home}')
     expect(spy).toHaveBeenLastCalledWith(0)
   })
+
+  it('Page Up and Page Down move it by a tenth of the range', async () => {
+    const spy = vi.fn()
+    function Wide() {
+      const [v, setV] = useState(50)
+      return <Slider aria-label="Volume" minValue={0} maxValue={100} value={v} onChange={(n) => { setV(n); spy(n) }} />
+    }
+    render(<Wide />)
+    await userEvent.tab()
+    await userEvent.keyboard('{PageUp}')
+    expect(spy).toHaveBeenLastCalledWith(60)
+    await userEvent.keyboard('{PageDown}{PageDown}')
+    expect(spy).toHaveBeenLastCalledWith(40)
+  })
 })
