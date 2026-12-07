@@ -31,10 +31,14 @@ ignoredOptionalDependencies:
 # pins 1.9.1 exactly. Two copies would each hold their own tracer and
 # context state, so the AI SDK's spans could land outside the trace that
 # Phoenix and Sentry read. 1.10 is a minor release of the same API.
+#
+# DOMPurify 3.5.0 has a security fix. monaco-editor pins 3.4.17 exactly,
+# and no newer monaco release raises it yet.
 overrides:
   playwright: 1.65.1
   playwright-core: 1.65.1
   '@opentelemetry/api': 1.10.0
+  dompurify: 3.5.0
 
 # @opentelemetry/sdk-node and sdk-trace-node load context-async-hooks
 # without declaring it, so it goes to the root node_modules where Node
