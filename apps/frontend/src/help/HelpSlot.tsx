@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { HelpCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui'
 import { HelpPanel } from './HelpPanel'
 
 interface HelpIconButtonProps {
@@ -13,9 +14,10 @@ export function HelpIconButton({ slug, className, label = 'Open help' }: HelpIco
   const [open, setOpen] = React.useState(false)
   return (
     <>
-      <button
+      <Button
+        variant="bare"
         type="button"
-        onClick={() => setOpen(true)}
+        onPress={() => setOpen(true)}
         aria-label={label}
         className={cn(
           'inline-flex items-center justify-center rounded-sm opacity-70 hover:opacity-100',
@@ -24,7 +26,7 @@ export function HelpIconButton({ slug, className, label = 'Open help' }: HelpIco
         )}
       >
         <HelpCircle className="h-4 w-4" />
-      </button>
+      </Button>
       <HelpPanel slug={slug} open={open} onOpenChange={setOpen} />
     </>
   )
@@ -40,16 +42,17 @@ export function HelpInlineLink({ slug, children, className }: HelpInlineLinkProp
   const [open, setOpen] = React.useState(false)
   return (
     <>
-      <button
+      <Button
+        variant="bare"
         type="button"
-        onClick={() => setOpen(true)}
+        onPress={() => setOpen(true)}
         className={cn(
           'inline text-primary hover:underline focus:outline-hidden focus:ring-2 focus:ring-ring',
           className,
         )}
       >
         {children}
-      </button>
+      </Button>
       <HelpPanel slug={slug} open={open} onOpenChange={setOpen} />
     </>
   )

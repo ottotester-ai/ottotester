@@ -76,7 +76,7 @@ export function DateRangePicker({ filter, onChange }: Props) {
             variant={activePreset === p.days ? 'default' : 'outline'}
             size="sm"
             className="h-8 px-2 text-xs"
-            onClick={() => pickPreset(p.days)}
+            onPress={() => pickPreset(p.days)}
           >
             {p.label}
           </Button>

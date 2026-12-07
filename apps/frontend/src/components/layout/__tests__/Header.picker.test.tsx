@@ -79,6 +79,20 @@ describe('Header — OrgWorkspacePicker placement', () => {
     expect(picker).toHaveAttribute('data-active-workspace-id', 'ws-acme-marketing')
   })
 
+  it('with no applications yet, "Set up an application to start" is a link to the applications page', () => {
+    mockUseAppContextOptional.mockReturnValue({
+      workspaceId: 'ws-acme-marketing',
+      apps: [],
+      allVariants: [],
+    })
+    renderHeader()
+    // A link, so it can also open in a new tab.
+    expect(screen.getByRole('link', { name: 'Set up an application to start' })).toHaveAttribute(
+      'href',
+      '/workspaces/ws-acme-marketing/applications',
+    )
+  })
+
   it('does NOT mount the picker in admin-only mode (no workspace context)', () => {
     mockUseAppContextOptional.mockReturnValue(null)
     renderHeader()

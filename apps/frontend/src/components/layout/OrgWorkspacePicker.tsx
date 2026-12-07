@@ -59,7 +59,7 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, Plus, X } from 'lucide-react'
-import { PopoverPanel, SearchField, TextField } from '@/components/ui'
+import { Button, PopoverPanel, SearchField, TextField } from '@/components/ui'
 import {
   workspacesAPI,
   type WorkspaceSummary,
@@ -458,10 +458,11 @@ function OrgSection({
         const flatIdx = flatVisibleWorkspaces.indexOf(ws)
         const isCursor = flatIdx === keyboardCursor
         return (
-          <button
+          <Button
+            variant="bare"
             key={ws._id}
             type="button"
-            onClick={() => onPickWorkspace(ws._id)}
+            onPress={() => onPickWorkspace(ws._id)}
             className={`w-full flex items-center gap-2 px-3 py-2 text-sm rounded hover:bg-muted/50 text-left ${
               isCursor ? 'bg-muted/40' : ''
             } ${isActive ? 'bg-primary/10 font-medium' : ''}`}
@@ -479,7 +480,7 @@ function OrgSection({
                 current
               </span>
             )}
-          </button>
+          </Button>
         )
       })}
       {showCreate && (
@@ -491,16 +492,17 @@ function OrgSection({
               onCreated={onCreated}
             />
           ) : (
-            <button
+            <Button
+              variant="bare"
               type="button"
-              onClick={() => setCreatingInOrgId(org._id)}
+              onPress={() => setCreatingInOrgId(org._id)}
               className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground rounded"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>
                 {isMultiOrg ? `New workspace in ${org.name}` : 'New workspace'}
               </span>
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -549,23 +551,25 @@ function CreateWorkspaceInline({
           fieldClassName="flex-1"
           className="h-7 px-2 text-sm bg-muted/50 rounded border-0 shadow-none"
         />
-        <button
+        <Button
+          variant="bare"
           type="button"
-          onClick={onCancel}
+          onPress={onCancel}
           className="p-1 text-muted-foreground hover:text-foreground"
           aria-label="Cancel"
         >
           <X className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
-      <button
+      <Button
+        variant="bare"
         type="submit"
         disabled={!name.trim() || submitting}
-        className="w-full text-xs h-7 bg-primary text-primary-foreground rounded disabled:opacity-50 hover:bg-primary/90"
+        className="w-full text-xs h-7 bg-primary text-primary-foreground rounded data-[disabled]:opacity-50 hover:bg-primary/90"
       >
         {submitting ? 'Creating…' : 'Create'}
-      </button>
+      </Button>
     </form>
   )
 }

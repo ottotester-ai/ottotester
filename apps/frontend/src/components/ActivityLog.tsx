@@ -602,8 +602,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
           )}
 
           {/* Text filter (kept) — combines with the agent pill filter. */}
-          {/* A press here stays out of the panel's own click handler. */}
-          <div className="mb-2" onClick={(e) => e.stopPropagation()}>
+          <div className="mb-2">
             <SearchField
               aria-label="Filter logs"
               placeholder="Filter logs..."

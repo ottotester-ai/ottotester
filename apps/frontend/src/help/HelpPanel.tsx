@@ -1,7 +1,7 @@
 import * as React from 'react'
 import ReactMarkdown from 'react-markdown'
 import { X, ExternalLink } from 'lucide-react'
-import { Drawer, DrawerContent } from '@/components/ui'
+import { Button, Drawer, DrawerContent } from '@/components/ui'
 
 // Fallback splits on build mode so a production bundle never ships pointing at
 // localhost. Dev fallback keeps the dev-server origin so frontend devs who
@@ -261,16 +261,17 @@ export function HelpPanel({ slug, open, onOpenChange }: HelpPanelProps) {
               <h2 className="text-lg font-semibold truncate">{state.topic.title}</h2>
             )}
           </div>
-          <button
+          <Button
+            variant="bare"
             // Focus lands on Close when the panel opens, as before.
             autoFocus
             type="button"
-            onClick={() => onOpenChange(false)}
+            onPress={() => onOpenChange(false)}
             className="rounded-sm opacity-70 hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring"
             aria-label="Close help"
           >
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-4">
