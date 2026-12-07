@@ -6,4 +6,4 @@
  */
 import type { RunUserLease } from '../testUser.js'
 
-export const noRunUser: RunUserLease = { user: null, release: async () => undefined }
+export const noRunUser: RunUserLease = { user: null, release: async () => undefined, connectionsRefused: async () => 0 }

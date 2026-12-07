@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { classifyLoadFailure } from '../loadFailure.js'
+import { TestSettingInvalid } from '@server/infrastructure/playwright/testUser.js'
 
 const cleanExit = { exitCode: 0, signal: null, stderrTail: '' }
 
@@ -29,6 +30,17 @@ describe('classifyLoadFailure', () => {
     })
     expect(f).not.toBeNull()
     expect(f!.logDetail).toMatch(/failed to spawn/i)
+  })
+
+  it("says what is wrong with a test setting, instead of asking to try again", () => {
+    const err = new TestSettingInvalid('the connection limit (TEST_CONNECTIONS_PER_SECOND) is "fast"')
+    const f = classifyLoadFailure({
+      prepared: 2, collected: 0,
+      result: { exitCode: null, signal: null, spawnError: err, stderrTail: '' },
+    })
+    expect(f!.operatorMessage).toBe(err.message)
+    expect(f!.operatorMessage).toContain('TEST_CONNECTIONS_PER_SECOND')
+    expect(f!.operatorMessage).not.toMatch(/Try again/)
   })
 
   it('flags prepared ≥1 but 0 collected — nothing loaded (the wrong-depth shared-set import symptom)', () => {

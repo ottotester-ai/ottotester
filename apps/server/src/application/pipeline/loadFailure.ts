@@ -10,6 +10,7 @@
  * noise).
  */
 import type { PlaywrightRunResult } from '@server/infrastructure/playwright/index.js'
+import { TestSettingInvalid } from '@server/infrastructure/playwright/testUser.js'
 
 export interface LoadFailure {
   /** Plain-language reason for the operator, shown on the run. */
@@ -58,6 +59,15 @@ export function classifyLoadFailure(input: {
   // Nothing was prepared for execution → not this check's concern. The
   // plan/generate-only and resume-all-green early-returns own that path.
   if (prepared === 0) return null
+
+  // A test setting this server can't use (`TEST_CONNECTIONS_PER_SECOND`)
+  // already says what is wrong and who fixes it. Trying again won't help.
+  if (result?.spawnError instanceof TestSettingInvalid) {
+    return {
+      operatorMessage: result.spawnError.message,
+      logDetail: `Playwright not started: ${result.spawnError.message}`,
+    }
+  }
 
   if (result?.spawnError) {
     return {

@@ -2105,7 +2105,7 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
     })
     // A run user of its own, as a fenced install has. Here it is this
     // process's own id, so the server makes the file without handing it over.
-    const { result } = await run({ user: { uid: process.getuid!(), gid: process.getgid!(), home: runDir }, release: async () => undefined })
+    const { result } = await run({ user: { uid: process.getuid!(), gid: process.getgid!(), home: runDir }, release: async () => undefined, connectionsRefused: async () => 0 })
 
     expect(hoisted.runCallCount.value).toBe(2)
     expect(result.scriptsGenerated).toBe(1)
