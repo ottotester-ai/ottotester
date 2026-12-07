@@ -6,7 +6,7 @@ import {
   CardContent,
   CardTitle,
   Chip,
-  Input,
+  TextField,
   ToggleButton,
   Disclosure,
   DisclosureTrigger,
@@ -602,16 +602,16 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
           )}
 
           {/* Text filter (kept) — combines with the agent pill filter. */}
-          <div className="mb-2">
-            <Input
-              placeholder="Filter logs..."
-              value={filter}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFilter(e.target.value)}
-              className="h-7 text-xs"
-              onClick={(e: React.MouseEvent) => e.stopPropagation()}
-              clearable
-            />
-          </div>
+          <TextField
+            aria-label="Filter logs"
+            placeholder="Filter logs..."
+            value={filter}
+            onChange={setFilter}
+            className="h-7 text-xs"
+            fieldClassName="mb-2"
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+            clearable
+          />
 
           <div className="space-y-1 text-xs max-h-80 overflow-y-auto bg-muted/50 rounded p-3">
             {fetchError && (

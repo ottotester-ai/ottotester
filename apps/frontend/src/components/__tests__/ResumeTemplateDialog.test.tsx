@@ -10,9 +10,10 @@
  * Mirrors the ReplayTemplateDialog test pattern (mock @/lib/api,
  * import-after-mock, drive via user events).
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { setNumber } from '@/__tests__/numberBox'
 
 // ResumeTemplateDialog calls useToast() (save-failure path).
 import { ToastProvider } from '@/hooks/useToast'
@@ -111,9 +112,7 @@ describe('ResumeTemplateDialog — Time limit per test default', () => {
 
 describe('ResumeTemplateDialog — starting pauses', () => {
   function inputNear(label: string): HTMLInputElement {
-    const input = screen.getByText(label).closest('div')?.querySelector('input')
-    if (!input) throw new Error(`No input near "${label}"`)
-    return input as HTMLInputElement
+    return screen.getByLabelText(label) as HTMLInputElement
   }
 
   it('starts a fresh template at 1000 ms between steps and 2 seconds between tests', () => {
@@ -154,9 +153,7 @@ describe('ResumeTemplateDialog — starting pauses', () => {
 
 /** The number input that sits with a label in one field. */
 function inputBy(label: string): HTMLInputElement {
-  const input = screen.getByText(label).closest('div')?.querySelector('input')
-  if (!input) throw new Error(`No input near "${label}"`)
-  return input as HTMLInputElement
+  return screen.getByLabelText(label) as HTMLInputElement
 }
 
 describe('ResumeTemplateDialog — how many tests one run writes', () => {
@@ -184,7 +181,7 @@ describe('ResumeTemplateDialog — how many tests one run writes', () => {
   it('keeps a number typed before the cap arrives when it is within the cap', async () => {
     const arrive = ceilingLater()
     freshDialog()
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '3' } })
+    setNumber(inputBy('Max test cases'), '3')
     arrive(5)
     expect(await screen.findByText('Capped at 5.')).toBeInTheDocument()
     expect(inputBy('Max test cases').value).toBe('3')
@@ -193,7 +190,7 @@ describe('ResumeTemplateDialog — how many tests one run writes', () => {
   it('drops a number typed above the cap to the cap when it arrives', async () => {
     const arrive = ceilingLater()
     freshDialog()
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '9' } })
+    setNumber(inputBy('Max test cases'), '9')
     arrive(5)
     await waitFor(() => expect(inputBy('Max test cases').value).toBe('5'))
   })
@@ -214,7 +211,7 @@ describe('ResumeTemplateDialog — how many tests one run writes', () => {
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     existingDialog({ maxTestCases: 1 })
     await screen.findByText('Capped at 5.')
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '4' } })
+    setNumber(inputBy('Max test cases'), '4')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(runTemplatesAPI.update).toHaveBeenCalledWith('t-1', expect.objectContaining({ maxTestCases: 4 }))
   })
@@ -225,7 +222,7 @@ describe('ResumeTemplateDialog — how many tests one run writes', () => {
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     existingDialog({ maxTestCases: 1 }, { launch })
     await screen.findByText('Capped at 5.')
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '2' } })
+    setNumber(inputBy('Max test cases'), '2')
     await user.click(screen.getByRole('button', { name: 'Run' }))
     expect(launch).toHaveBeenCalledWith(expect.objectContaining({ maxTestCases: 2 }))
     expect(runTemplatesAPI.update).not.toHaveBeenCalled()
@@ -238,10 +235,10 @@ describe('ResumeTemplateDialog — Save settings', () => {
     await screen.findByText('Capped at 5.')
     expect(screen.queryByRole('checkbox', { name: 'Save settings' })).toBeNull()
 
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '3' } })
+    setNumber(inputBy('Max test cases'), '3')
     expect(screen.getByRole('checkbox', { name: 'Save settings' })).not.toBeChecked()
 
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '1' } })
+    setNumber(inputBy('Max test cases'), '1')
     expect(screen.queryByRole('checkbox', { name: 'Save settings' })).toBeNull()
   })
 
@@ -249,10 +246,10 @@ describe('ResumeTemplateDialog — Save settings', () => {
     const user = userEvent.setup()
     existingDialog({ maxTestCases: 1 }, { launch: vi.fn() })
     await screen.findByText('Capped at 5.')
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '3' } })
+    setNumber(inputBy('Max test cases'), '3')
     await user.click(screen.getByRole('checkbox', { name: 'Save settings' }))
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '1' } })
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '4' } })
+    setNumber(inputBy('Max test cases'), '1')
+    setNumber(inputBy('Max test cases'), '4')
     expect(screen.getByRole('checkbox', { name: 'Save settings' })).not.toBeChecked()
   })
 
@@ -270,7 +267,7 @@ describe('ResumeTemplateDialog — Save settings', () => {
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     existingDialog({ maxTestCases: 1 }, { launch })
     await screen.findByText('Capped at 5.')
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '3' } })
+    setNumber(inputBy('Max test cases'), '3')
     await user.click(screen.getByRole('checkbox', { name: 'Save settings' }))
     await user.click(screen.getByRole('button', { name: 'Run' }))
 
@@ -284,7 +281,7 @@ describe('ResumeTemplateDialog — Save settings', () => {
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('server said no'))
     existingDialog({ maxTestCases: 1 }, { launch })
     await screen.findByText('Capped at 5.')
-    fireEvent.change(inputBy('Max test cases'), { target: { value: '3' } })
+    setNumber(inputBy('Max test cases'), '3')
     await user.click(screen.getByRole('checkbox', { name: 'Save settings' }))
     await user.click(screen.getByRole('button', { name: 'Run' }))
 
@@ -297,14 +294,14 @@ describe('ResumeTemplateDialog — Save settings', () => {
     // timeout is put back: nothing the operator made is left (Codex review).
     const arrive = ceilingLater()
     existingDialog({ maxTestCases: 8, playwrightTimeout: 10_000 }, { launch: vi.fn() })
-    fireEvent.change(findPageTimeoutInput(), { target: { value: '30' } })
+    setNumber(findPageTimeoutInput(), '30')
     expect(screen.getByRole('checkbox', { name: 'Save settings' })).toBeInTheDocument()
 
     arrive(5)
     await waitFor(() => expect(inputBy('Max test cases').value).toBe('5'))
     expect(screen.getByRole('checkbox', { name: 'Save settings' })).toBeInTheDocument()
 
-    fireEvent.change(findPageTimeoutInput(), { target: { value: '10' } })
+    setNumber(findPageTimeoutInput(), '10')
     expect(screen.queryByRole('checkbox', { name: 'Save settings' })).toBeNull()
   })
 
@@ -348,7 +345,7 @@ describe('ResumeTemplateDialog — one test', () => {
     existingDialog({}, { launch: vi.fn(), oneTest: runAndFix })
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Run' })).toBeInTheDocument()
-    fireEvent.change(findPageTimeoutInput(), { target: { value: '90' } })
+    setNumber(findPageTimeoutInput(), '90')
     expect(screen.queryByRole('checkbox', { name: 'Save settings' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save and run' })).not.toBeInTheDocument()
   })
@@ -397,7 +394,7 @@ describe('ResumeTemplateDialog — Time limit per browser action', () => {
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     existingDialog({ phaseFilter: ['execute', 'heal'], playwrightTimeout: 180_000, browserStepTimeout: 120_000 })
     expect(field()).toBeNull()
-    fireEvent.change(findPageTimeoutInput(), { target: { value: '60' } })
+    setNumber(findPageTimeoutInput(), '60')
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runTemplatesAPI.update).toHaveBeenCalledWith(
@@ -410,7 +407,7 @@ describe('ResumeTemplateDialog — Time limit per browser action', () => {
     // Saved before: the saved 120 seconds would make the save refused.
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     existingDialog({ phaseFilter: ['execute', 'heal'], playwrightTimeout: 60_000, browserStepTimeout: 120_000 })
-    fireEvent.change(findPageTimeoutInput(), { target: { value: '7' } })
+    setNumber(findPageTimeoutInput(), '7')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runTemplatesAPI.update).toHaveBeenCalledWith(
       't-1',
@@ -423,7 +420,7 @@ describe('ResumeTemplateDialog — Time limit per browser action', () => {
     freshDialog()
     await userEvent.type(screen.getByPlaceholderText('Default Resume Incomplete Work'), 'Nightly')
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
-    fireEvent.change(findPageTimeoutInput(), { target: { value: '7' } })
+    setNumber(findPageTimeoutInput(), '7')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runTemplatesAPI.create).toHaveBeenCalledWith(
       expect.objectContaining({ playwrightTimeout: 7_000, browserStepTimeout: null }),
@@ -459,7 +456,7 @@ describe('ResumeTemplateDialog — Time limit per browser action', () => {
       oneTest: { title: 'Write this Test', testName: 'User filters results by date', initial: { phaseFilter: ['generate', 'execute', 'heal'] } },
     })
     expect(field()?.value).toBe('120')
-    fireEvent.change(findPageTimeoutInput(), { target: { value: '60' } })
+    setNumber(findPageTimeoutInput(), '60')
     expect(screen.getByText("Can't be more than the time limit per test, 60 seconds (1 minute).")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled()
   })

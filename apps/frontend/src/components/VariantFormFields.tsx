@@ -12,7 +12,7 @@
  * caller, because the two callers save differently (create or update,
  * scan or not, one save or two).
  */
-import { Input, Label, Select } from '@/components/ui'
+import { NumberField, Select, TextField } from '@/components/ui'
 import type { Variant, VariantStatus } from '@/types'
 
 const ENVIRONMENT_OPTIONS = [
@@ -120,15 +120,13 @@ export function VariantFormFields({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label>Name</Label>
-          <Input
-            value={value.name}
-            onChange={(e) => set('name', e.target.value)}
-            placeholder="Production"
-            disabled={disabled}
-          />
-        </div>
+        <TextField
+          label="Name"
+          value={value.name}
+          onChange={(v) => set('name', v)}
+          placeholder="Production"
+          disabled={disabled}
+        />
         <div className="space-y-2">
           <Select
             label="Environment"
@@ -139,15 +137,13 @@ export function VariantFormFields({
           />
         </div>
       </div>
-      <div className="space-y-2">
-        <Label>Base URL</Label>
-        <Input
-          value={value.baseUrl}
-          onChange={(e) => set('baseUrl', e.target.value)}
-          placeholder="https://app.example.com"
-          disabled={disabled}
-        />
-      </div>
+      <TextField
+        label="Base URL"
+        value={value.baseUrl}
+        onChange={(v) => set('baseUrl', v)}
+        placeholder="https://app.example.com"
+        disabled={disabled}
+      />
 
       <div className="space-y-2">
         <button
@@ -160,44 +156,41 @@ export function VariantFormFields({
         </button>
         {value.browserOpen && (
           <div className="grid grid-cols-2 gap-3 pt-1 pl-4 border-l border-border/40">
-            <div className="space-y-1">
-              <Label className="text-xs">Timezone</Label>
-              <Input
-                value={value.timezone}
-                onChange={(e) => set('timezone', e.target.value)}
-                placeholder="America/New_York"
-                disabled={disabled}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Locale</Label>
-              <Input
-                value={value.locale}
-                onChange={(e) => set('locale', e.target.value)}
-                placeholder="en-US"
-                disabled={disabled}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Viewport width</Label>
-              <Input
-                type="number"
-                value={value.viewportWidth}
-                onChange={(e) => set('viewportWidth', e.target.value)}
-                placeholder="1280"
-                disabled={disabled}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Viewport height</Label>
-              <Input
-                type="number"
-                value={value.viewportHeight}
-                onChange={(e) => set('viewportHeight', e.target.value)}
-                placeholder="720"
-                disabled={disabled}
-              />
-            </div>
+            <TextField
+              label="Timezone"
+              labelClassName="text-xs"
+              value={value.timezone}
+              onChange={(v) => set('timezone', v)}
+              placeholder="America/New_York"
+              disabled={disabled}
+            />
+            <TextField
+              label="Locale"
+              labelClassName="text-xs"
+              value={value.locale}
+              onChange={(v) => set('locale', v)}
+              placeholder="en-US"
+              disabled={disabled}
+            />
+            {/* The form keeps viewport sizes as text, '' when blank. */}
+            <NumberField
+              label="Viewport width"
+              labelClassName="text-xs"
+              formatOptions={{ maximumFractionDigits: 0 }}
+              value={value.viewportWidth === '' ? undefined : Number(value.viewportWidth)}
+              onChange={(n) => set('viewportWidth', n === undefined ? '' : String(n))}
+              placeholder="1280"
+              disabled={disabled}
+            />
+            <NumberField
+              label="Viewport height"
+              labelClassName="text-xs"
+              formatOptions={{ maximumFractionDigits: 0 }}
+              value={value.viewportHeight === '' ? undefined : Number(value.viewportHeight)}
+              onChange={(n) => set('viewportHeight', n === undefined ? '' : String(n))}
+              placeholder="720"
+              disabled={disabled}
+            />
             {/* Pacing is not a variant setting: slow-motion and the pause
                 between tests live on the run templates. */}
             <p className="col-span-2 text-[10px] text-muted-foreground">

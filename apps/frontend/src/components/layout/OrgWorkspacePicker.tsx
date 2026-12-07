@@ -58,8 +58,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, Plus, X, Search } from 'lucide-react'
-import { PopoverPanel } from '@/components/ui'
+import { ChevronDown, Plus, X } from 'lucide-react'
+import { PopoverPanel, SearchField, TextField } from '@/components/ui'
 import {
   workspacesAPI,
   type WorkspaceSummary,
@@ -331,21 +331,14 @@ export function OrgWorkspacePicker({
           gate so muscle memory works the same regardless of workspace
           count. Cmd-F equivalence becomes universal. */}
       <div className="px-2 py-2 border-b">
-        <div className="relative">
-          <Search
-            className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={isMultiOrg ? 'Search all workspaces…' : 'Search workspaces…'}
-            className="w-full h-7 pl-7 pr-2 text-sm bg-muted/50 rounded focus:outline-hidden focus:ring-1 focus:ring-ring"
-            aria-label="Search workspaces"
-          />
-        </div>
+        <SearchField
+          ref={searchInputRef}
+          value={search}
+          onChange={setSearch}
+          placeholder={isMultiOrg ? 'Search all workspaces…' : 'Search workspaces…'}
+          inputClassName="h-7 text-sm bg-muted/50 rounded border-0 data-[focused]:ring-1 data-[focused]:ring-ring"
+          aria-label="Search workspaces"
+        />
       </div>
 
       {/* Scrollable section list */}
@@ -546,14 +539,15 @@ function CreateWorkspaceInline({
   return (
     <form onSubmit={handleSubmit} className="space-y-1.5">
       <div className="flex items-center gap-1">
-        <input
-          type="text"
+        <TextField
+          aria-label="Workspace name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={setName}
           placeholder="Workspace name (e.g. Marketing)"
           autoFocus
           disabled={submitting}
-          className="flex-1 h-7 px-2 text-sm bg-muted/50 rounded focus:outline-hidden focus:ring-1 focus:ring-ring"
+          fieldClassName="flex-1"
+          className="h-7 px-2 text-sm bg-muted/50 rounded border-0 shadow-none"
         />
         <button
           type="button"

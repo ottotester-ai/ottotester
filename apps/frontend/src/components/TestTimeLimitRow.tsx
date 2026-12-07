@@ -12,7 +12,7 @@
 import { useId } from 'react'
 import { Info } from 'lucide-react'
 import { DEFAULT_PLAYWRIGHT_TIMEOUT_MS, secondsInWords } from '@ottotester/shared-types'
-import { Label, Input, Tooltip } from '@/components/ui'
+import { NumberField, Tooltip } from '@/components/ui'
 
 /** The highest time limit per test the dialogs accept, in seconds. */
 export const MAX_TEST_TIME_LIMIT_SEC = 300
@@ -30,12 +30,18 @@ export function TestTimeLimitRow({ value, onChange, align = 'start', className =
   className?: string
 }) {
   const id = useId()
+  // The caller's `space-y-*` spaced the label row from the box; the
+  // label row keeps that gap.
+  const labelRowClassName = className.includes('space-y-2') ? 'mb-2' : 'mb-1'
   return (
-    <div className={className}>
-      {/* The info button sits beside the label, not inside it: inside, the
-          label would name the button as well as the field. */}
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id} className="text-xs">Time limit per test (sec)</Label>
+    // The info button sits beside the label, not inside it: inside, the
+    // label would name the button as well as the field.
+    <NumberField
+      id={id}
+      label="Time limit per test (sec)"
+      labelClassName="text-xs"
+      labelRowClassName={labelRowClassName}
+      labelEnd={
         <Tooltip
           content={`The longest one test may run, start to finish. A test that takes longer fails. Default: ${secondsInWords(DEFAULT_SEC)}.`}
           triggerLabel="What is the time limit per test?"
@@ -43,22 +49,17 @@ export function TestTimeLimitRow({ value, onChange, align = 'start', className =
         >
           <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
         </Tooltip>
-      </div>
-      <Input
-        id={id}
-        type="number"
-        min={1}
-        max={MAX_TEST_TIME_LIMIT_SEC}
-        value={value}
-        onChange={e => {
-          // Held inside the range as it is typed. A cleared or unreadable
-          // field falls back to the default rather than to 0, which
-          // Playwright would read as no limit at all.
-          const parsed = parseInt(e.target.value, 10)
-          onChange(Number.isFinite(parsed) ? Math.min(Math.max(parsed, 1), MAX_TEST_TIME_LIMIT_SEC) : DEFAULT_SEC)
-        }}
-        className="w-24"
-      />
-    </div>
+      }
+      formatOptions={WHOLE}
+      value={value}
+      // Held inside the range when the field is left or Enter is pressed.
+      // A cleared field falls back to the default rather than to 0, which
+      // Playwright would read as no limit at all.
+      onChange={n => onChange(n === undefined ? DEFAULT_SEC : Math.min(Math.max(Math.trunc(n), 1), MAX_TEST_TIME_LIMIT_SEC))}
+      className="w-24"
+    />
   )
 }
+
+/** Whole numbers only, as parseInt kept them. */
+const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }

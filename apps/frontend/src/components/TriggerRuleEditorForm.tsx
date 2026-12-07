@@ -28,7 +28,7 @@ import { Info, FileQuestion } from 'lucide-react'
 import {
   Button,
   Label,
-  Input,
+  TextField,
   SearchableSelect,
 } from '@/components/ui'
 import {
@@ -304,31 +304,31 @@ export function TriggerRuleEditorForm({
 
       {/* Environment filter — optional. Blank fires on every deploy. */}
       {providerSupported && (
-        <div className="space-y-2">
-          <Label className="text-sm font-semibold" htmlFor="trigger-environment-input">
-            Environment{' '}
-            <span className="font-normal text-muted-foreground">(optional)</span>
-          </Label>
-          {!compact && (
-            <p className="text-xs text-muted-foreground">
-              Match the deployment's{' '}
-              <code className="font-mono text-[11px]">environment</code> label.
-              Leave blank to fire on every successful deploy.
-            </p>
-          )}
-          <Input
-            id="trigger-environment-input"
-            value={environment}
-            onChange={(e) => setEnvironment(e.target.value)}
-            placeholder="e.g. Preview or Production"
-            className="font-mono text-sm"
-          />
-          {compact && (
-            <p className="text-[11px] text-muted-foreground">
-              Optional. Leave blank to fire on every deploy.
-            </p>
-          )}
-        </div>
+        <TextField
+          id="trigger-environment-input"
+          label={
+            <>
+              Environment{' '}
+              <span className="font-normal text-muted-foreground">(optional)</span>
+            </>
+          }
+          labelClassName="font-semibold"
+          value={environment}
+          onChange={setEnvironment}
+          placeholder="e.g. Preview or Production"
+          className="font-mono text-sm"
+          description={
+            compact ? (
+              'Optional. Leave blank to fire on every deploy.'
+            ) : (
+              <>
+                Match the deployment's{' '}
+                <code className="font-mono text-[11px]">environment</code> label.
+                Leave blank to fire on every successful deploy.
+              </>
+            )
+          }
+        />
       )}
 
       {error && <p className="text-xs text-destructive">{error}</p>}

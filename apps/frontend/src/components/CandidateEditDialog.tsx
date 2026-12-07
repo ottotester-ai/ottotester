@@ -32,9 +32,7 @@ import { useState, type FormEvent } from 'react'
 import { X, Plus } from 'lucide-react'
 import {
   Button,
-  Input,
-  Label,
-  Textarea,
+  TextField,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -237,33 +235,30 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <DialogBody className="space-y-4">
-            <div className="space-y-1">
-              <Label htmlFor="candidate-name">Name</Label>
-              <Input
-                id="candidate-name"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder='e.g. "User logs in with MFA enabled"'
-                maxLength={200}
-                disabled={submitting}
-              />
-            </div>
+            <TextField
+              id="candidate-name"
+              label="Name"
+              value={name}
+              onChange={setName}
+              placeholder='e.g. "User logs in with MFA enabled"'
+              maxLength={200}
+              disabled={submitting}
+            />
 
-            <div className="space-y-1">
-              <Label htmlFor="candidate-description">Description</Label>
-              <Textarea
-                id="candidate-description"
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                placeholder="1–2 sentences: what defect would this test catch?"
-                rows={3}
-                maxLength={1000}
-                disabled={submitting}
-              />
-            </div>
+            <TextField
+              id="candidate-description"
+              label="Description"
+              multiline
+              value={description}
+              onChange={setDescription}
+              placeholder="1–2 sentences: what defect would this test catch?"
+              rows={3}
+              maxLength={1000}
+              disabled={submitting}
+            />
 
             <div className="space-y-2">
-              <Label>Tags (multi-select)</Label>
+              <span className="text-sm font-medium leading-none">Tags (multi-select)</span>
               <div className="flex flex-wrap gap-2">
                 {/* Chip-styled toggle buttons. The selected state is
                     shown by border and background color. */}
@@ -290,7 +285,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>Preconditions (optional)</Label>
+                <span className="text-sm font-medium leading-none">Preconditions (optional)</span>
                 <Button type="button" variant="ghost" size="sm" onClick={addPrecondition} disabled={submitting}>
                   <Plus className="h-3 w-3 mr-1" />
                   Add precondition
@@ -301,9 +296,11 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
               )}
               {preconditions.map((p, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <Input
+                  <TextField
+                    aria-label={`Precondition ${i + 1}`}
+                    fieldClassName="flex-1"
                     value={p}
-                    onChange={e => setPreconditionAt(i, e.target.value)}
+                    onChange={v => setPreconditionAt(i, v)}
                     placeholder='e.g. "User has MFA configured"'
                     disabled={submitting}
                   />
@@ -316,7 +313,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>Steps (optional)</Label>
+                <span className="text-sm font-medium leading-none">Steps (optional)</span>
                 <Button type="button" variant="ghost" size="sm" onClick={addStep} disabled={submitting}>
                   <Plus className="h-3 w-3 mr-1" />
                   Add step
@@ -336,19 +333,18 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
                       Remove step
                     </Button>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs" htmlFor={`step-${i}-perform`}>Perform (optional)</Label>
-                    <Input
-                      id={`step-${i}-perform`}
-                      value={step.perform ?? ''}
-                      onChange={e => setStepPerformAt(i, e.target.value)}
-                      placeholder='e.g. "Submit the login form"'
-                      disabled={submitting}
-                    />
-                  </div>
+                  <TextField
+                    id={`step-${i}-perform`}
+                    label="Perform (optional)"
+                    labelClassName="text-xs"
+                    value={step.perform ?? ''}
+                    onChange={v => setStepPerformAt(i, v)}
+                    placeholder='e.g. "Submit the login form"'
+                    disabled={submitting}
+                  />
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs">Expect (at least one)</Label>
+                      <span className="text-xs font-medium leading-none">Expect (at least one)</span>
                       <Button type="button" variant="ghost" size="sm" onClick={() => addExpectAt(i)} disabled={submitting}>
                         <Plus className="h-3 w-3 mr-1" />
                         Add expect
@@ -356,9 +352,11 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
                     </div>
                     {step.expect.map((e, j) => (
                       <div key={j} className="flex items-center gap-2">
-                        <Input
+                        <TextField
+                          aria-label={`Step ${i + 1} expect ${j + 1}`}
+                          fieldClassName="flex-1"
                           value={e.description}
-                          onChange={ev => setExpectAt(i, j, ev.target.value)}
+                          onChange={v => setExpectAt(i, j, v)}
                           placeholder='e.g. "MFA prompt appears"'
                           disabled={submitting}
                         />

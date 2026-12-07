@@ -25,7 +25,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Input, Select } from '@/components/ui'
+import { Select, TextField } from '@/components/ui'
 import { useAnalyticsScope } from './scope'
 import {
   adminBiPickersAPI,
@@ -385,10 +385,11 @@ function TestCasePickerTypeahead({ filter, onChange }: Props) {
 
   return (
     <div className="flex flex-col gap-1 relative">
-      <label className="text-xs text-muted-foreground">Test case</label>
-      <Input
+      <TextField
+        label="Test case"
+        labelClassName="block mb-1 text-xs font-normal leading-normal text-muted-foreground"
         value={open ? q : chosenName}
-        onChange={e => setQ(e.target.value)}
+        onChange={setQ}
         onFocus={() => {
           setOpen(true)
           setQ('')
@@ -491,10 +492,11 @@ function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId
 
   return (
     <div className="flex flex-col gap-1 relative">
-      <label className="text-xs text-muted-foreground">Run</label>
-      <Input
+      <TextField
+        label="Run"
+        labelClassName="block mb-1 text-xs font-normal leading-normal text-muted-foreground"
         value={q}
-        onChange={e => setQ(e.target.value)}
+        onChange={setQ}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={e => {

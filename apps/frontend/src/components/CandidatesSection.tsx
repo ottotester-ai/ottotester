@@ -24,7 +24,6 @@ import { ArrowUpRight, ChevronDown, ChevronRight, Info, Plus, Pencil, Archive, R
 import {
   Badge,
   Button,
-  Label,
   Select,
   Dialog,
   DialogContent,
@@ -2298,9 +2297,9 @@ function CandidateDetailPanel({
       {scriptedLinks && scriptedLinks.length > 0 && (
         <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <Label className="text-xs text-muted-foreground">
+            <span className="text-xs font-medium leading-none text-muted-foreground">
               Scripted as{scriptedVariantName ? ` (in ${scriptedVariantName})` : ''}
-            </Label>
+            </span>
           </div>
           <ul className="space-y-1.5">
             {scriptedLinks.map(link => {
@@ -2339,7 +2338,7 @@ function CandidateDetailPanel({
 
       {candidate.tags.length > 0 && (
         <div>
-          <Label className="text-xs text-muted-foreground">Tags</Label>
+          <span className="text-xs font-medium leading-none text-muted-foreground">Tags</span>
           <div className="flex flex-wrap gap-1.5 mt-1">
             {candidate.tags.map(t => (
               <span key={t} className="text-[11px] px-2 py-0.5 rounded bg-muted text-muted-foreground">
@@ -2352,7 +2351,7 @@ function CandidateDetailPanel({
 
       {candidate.preconditions && candidate.preconditions.length > 0 && (
         <div>
-          <Label className="text-xs text-muted-foreground">Preconditions</Label>
+          <span className="text-xs font-medium leading-none text-muted-foreground">Preconditions</span>
           <ul className="text-sm mt-1 list-disc pl-5 space-y-0.5">
             {candidate.preconditions.map((p, i) => (
               <li key={i}>{p}</li>
@@ -2363,7 +2362,7 @@ function CandidateDetailPanel({
 
       {candidate.steps && candidate.steps.length > 0 && (
         <div>
-          <Label className="text-xs text-muted-foreground">Steps</Label>
+          <span className="text-xs font-medium leading-none text-muted-foreground">Steps</span>
           <ol className="text-sm mt-1 space-y-2">
             {candidate.steps.map((s, i) => (
               <li key={i} className="leading-relaxed">
@@ -2382,7 +2381,7 @@ function CandidateDetailPanel({
       )}
 
       <div>
-        <Label className="text-xs text-muted-foreground">Source</Label>
+        <span className="text-xs font-medium leading-none text-muted-foreground">Source</span>
         <p className="text-xs mt-1">
           {/* Jira-sourced candidates carry the issue key,
               not a reference-doc filename. Checked first because their

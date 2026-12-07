@@ -16,6 +16,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient } from '@tanstack/react-query'
 import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { setNumber } from '@/__tests__/numberBox'
 import { MemoryRouter } from 'react-router-dom'
 import { setActiveWorkspaceId } from '@/lib/workspace'
 import { optionLabels, selectButtons } from '@/__tests__/chooseOption'
@@ -516,7 +517,7 @@ describe('Tests page — Run Tests', () => {
     renderPage()
     await openRunTests()
 
-    fireEvent.change(screen.getByDisplayValue('12'), { target: { value: '30' } })
+    setNumber(screen.getByDisplayValue('12'), '30')
     fireEvent.click(screen.getByRole('button', { name: /^Run$/ }))
 
     await waitFor(() => expect(api.triggerRun).toHaveBeenCalledWith(
@@ -532,7 +533,7 @@ describe('Tests page — Run Tests', () => {
     renderPage()
     await openRunTests()
 
-    fireEvent.change(screen.getByDisplayValue('12'), { target: { value: '30' } })
+    setNumber(screen.getByDisplayValue('12'), '30')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Save settings' }))
     fireEvent.click(screen.getByRole('button', { name: /^Run$/ }))
 

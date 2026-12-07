@@ -56,10 +56,14 @@ export function FieldLabel({
   label,
   labelEnd,
   className,
+  rowClassName,
 }: {
   label: React.ReactNode
   labelEnd?: React.ReactNode
   className?: string
+  /** Classes for the row a `labelEnd` makes, such as `mb-1` to match a
+   * form row's old 4px gap. Default `mb-1.5`. */
+  rowClassName?: string
 }) {
   const node = <AriaLabel className={cn(fieldLabelClass, className)}>{label}</AriaLabel>
   // A label alone sits in a line of its own with nothing under it, as the
@@ -67,7 +71,7 @@ export function FieldLabel({
   // the box sits where it did.
   if (labelEnd == null) return <div>{node}</div>
   return (
-    <div className="mb-1.5 flex items-center gap-1.5">
+    <div className={cn('mb-1.5 flex items-center gap-1.5', rowClassName)}>
       {node}
       {labelEnd}
     </div>
@@ -113,6 +117,8 @@ export interface TextFieldProps extends NativeInputProps {
    * part of the box's name: a help button, or a "Forgot?" link (give it
    * `ml-auto` to push it to the row's end). */
   labelEnd?: React.ReactNode
+  /** Classes for the row `labelEnd` makes; see `FieldLabel`. */
+  labelRowClassName?: string
   /** A hint under the box. */
   description?: React.ReactNode
   /** The screen's error, shown under the box. Marks the box invalid. */
@@ -144,6 +150,7 @@ const TextField = React.forwardRef<HTMLInputElement & HTMLTextAreaElement, TextF
       label,
       labelClassName,
       labelEnd,
+      labelRowClassName,
       description,
       errorMessage,
       multiline,
@@ -221,7 +228,7 @@ const TextField = React.forwardRef<HTMLInputElement & HTMLTextAreaElement, TextF
         aria-describedby={ariaDescribedby}
         className={cn(fieldRootClass, fieldClassName)}
       >
-        {label != null && <FieldLabel label={label} labelEnd={labelEnd} className={labelClassName} />}
+        {label != null && <FieldLabel label={label} labelEnd={labelEnd} className={labelClassName} rowClassName={labelRowClassName} />}
         {multiline ? (
           <AriaTextArea
             {...(boxProps as React.ComponentProps<typeof AriaTextArea>)}

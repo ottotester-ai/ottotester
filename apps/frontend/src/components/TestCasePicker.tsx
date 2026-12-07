@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
-import { CheckCircle2, XCircle, Clock, Search } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter, Button, Input, Checkbox, Badge, Chip, Select } from '@/components/ui'
+import { CheckCircle2, XCircle, Clock } from 'lucide-react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter, Button, SearchField, Checkbox, Badge, Chip, Select } from '@/components/ui'
 import type { TestCase, ScriptHealthStatus } from '@/types'
 
 interface TestCasePickerProps {
@@ -156,15 +156,12 @@ export function TestCasePicker({ open, onOpenChange, testCases, onSelect }: Test
         </DialogHeader>
         <DialogBody className="flex-1 overflow-hidden flex flex-col gap-4">
           {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Search test cases..."
-              className="pl-9 h-9"
-            />
-          </div>
+          <SearchField
+            value={searchText}
+            onChange={setSearchText}
+            placeholder="Search test cases..."
+            inputClassName="h-9 text-sm"
+          />
 
           {/* Filters */}
           <div className="flex flex-wrap gap-2">

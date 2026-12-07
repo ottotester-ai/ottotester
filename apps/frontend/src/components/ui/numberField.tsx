@@ -33,6 +33,11 @@ export interface NumberFieldProps {
   step?: number
   label?: React.ReactNode
   labelClassName?: string
+  /** Drawn after the label in its row, outside the label, such as a help
+   * button; see `TextField`. */
+  labelEnd?: React.ReactNode
+  /** Classes for the row `labelEnd` makes; see `FieldLabel`. */
+  labelRowClassName?: string
   description?: React.ReactNode
   /** The screen's error, such as a value out of range. Marks the box invalid. */
   errorMessage?: React.ReactNode
@@ -75,6 +80,8 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
       step,
       label,
       labelClassName,
+      labelEnd,
+      labelRowClassName,
       description,
       errorMessage,
       formatOptions,
@@ -134,7 +141,7 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
         aria-describedby={ariaDescribedby}
         className={cn(fieldRootClass, fieldClassName)}
       >
-        {label != null && <FieldLabel label={label} className={labelClassName} />}
+        {label != null && <FieldLabel label={label} labelEnd={labelEnd} className={labelClassName} rowClassName={labelRowClassName} />}
         <AriaInput
           ref={ref}
           placeholder={placeholder}

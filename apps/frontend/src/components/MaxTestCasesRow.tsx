@@ -14,7 +14,7 @@
  * number once it does. The server clamps whatever it is sent regardless.
  */
 import { useEffect, useState } from 'react'
-import { Label, Input } from '@/components/ui'
+import { NumberField } from '@/components/ui'
 import { useMaxTestCasesPerRun } from '@/hooks/useRunLimits'
 
 export interface MaxTestCases {
@@ -70,19 +70,15 @@ export function MaxTestCasesRow({ value, onChange, ceiling, hint }: {
 }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs">Max test cases</Label>
-      <Input
-        type="number"
-        min={1}
-        {...(ceiling !== null ? { max: ceiling } : {})}
-        value={value ?? ''}
-        onChange={e => {
-          // parseInt returns NaN on empty or garbage and "1.9" becomes 1.
-          // Fall back to 1 rather than keep a non-finite value, then clamp
-          // on both sides so the server's lower and upper bounds never trip.
-          const parsed = parseInt(e.target.value, 10)
-          const safe = Number.isFinite(parsed) ? parsed : 1
-          const floored = Math.max(safe, 1)
+      <NumberField
+        label="Max test cases"
+        labelClassName="text-xs"
+        formatOptions={{ maximumFractionDigits: 0 }}
+        value={value ?? undefined}
+        // Reported when the field is left or Enter is pressed, then held to
+        // 1 up to the ceiling, as before. A cleared field counts as 1.
+        onChange={n => {
+          const floored = Math.max(n === undefined ? 1 : Math.trunc(n), 1)
           onChange(ceiling === null ? floored : Math.min(floored, ceiling))
         }}
         className="w-24"

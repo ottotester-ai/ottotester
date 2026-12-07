@@ -27,7 +27,7 @@ async function hoverText(name: string): Promise<void> {
 describe('TestTimeLimitRow', () => {
   it('is named for what it limits, and its hover text gives the default with units', async () => {
     render(<TestTimeLimitRow value={180} onChange={vi.fn()} />)
-    expect(screen.getByLabelText('Time limit per test (sec)')).toHaveValue(180)
+    expect(screen.getByLabelText('Time limit per test (sec)')).toHaveValue('180')
     await hoverText('What is the time limit per test?')
     expect(await screen.findByText(
       'The longest one test may run, start to finish. A test that takes longer fails. Default: 180 seconds (3 minutes).',
@@ -37,9 +37,13 @@ describe('TestTimeLimitRow', () => {
   it('falls back to the default for an empty field, never to 0, which would mean no limit', () => {
     const onChange = vi.fn()
     render(<TestTimeLimitRow value={180} onChange={onChange} />)
-    fireEvent.change(screen.getByLabelText('Time limit per test (sec)'), { target: { value: '' } })
+    const field = screen.getByLabelText('Time limit per test (sec)')
+    // The box reports when it is left, so each value is typed, then left.
+    fireEvent.change(field, { target: { value: '' } })
+    fireEvent.blur(field)
     expect(onChange).toHaveBeenLastCalledWith(180)
-    fireEvent.change(screen.getByLabelText('Time limit per test (sec)'), { target: { value: '900' } })
+    fireEvent.change(field, { target: { value: '900' } })
+    fireEvent.blur(field)
     expect(onChange).toHaveBeenLastCalledWith(300)
   })
 })
@@ -47,7 +51,7 @@ describe('TestTimeLimitRow', () => {
 describe('CheckWaitRow', () => {
   it('is named for what it waits for, and its hover text gives the default with units', async () => {
     render(<CheckWaitRow value={5} onChange={vi.fn()} />)
-    expect(screen.getByLabelText('Wait for each check (sec)')).toHaveValue(5)
+    expect(screen.getByLabelText('Wait for each check (sec)')).toHaveValue('5')
     await hoverText('What is the wait for each check?')
     expect(await screen.findByText(
       'How long a test waits for the page to show what a check expects, like a message or a button, before the check fails. Default: 5 seconds.',
@@ -64,7 +68,7 @@ function Harness({ start, perTest }: { start: number; perTest: number }) {
 describe('BrowserStepLimitRow', () => {
   it('says what an action is and that the run stops, with the default in units', async () => {
     render(<BrowserStepLimitRow value={120} perTestSeconds={180} onChange={vi.fn()} />)
-    expect(screen.getByLabelText('Time limit per browser action (sec)')).toHaveValue(120)
+    expect(screen.getByLabelText('Time limit per browser action (sec)')).toHaveValue('120')
     await hoverText('What is the time limit per browser action?')
     expect(await screen.findByText(
       'While OttoTester plans or writes tests, it works your site one action at a time, like opening a page or clicking. ' +
@@ -78,7 +82,7 @@ describe('BrowserStepLimitRow', () => {
     const field = screen.getByLabelText('Time limit per browser action (sec)')
     expect(screen.getByText("Can't be more than the time limit per test, 60 seconds (1 minute).")).toBeInTheDocument()
     expect(field).toHaveAttribute('aria-invalid', 'true')
-    expect(field).toHaveValue(120)
+    expect(field).toHaveValue('120')
   })
 
   it('says nothing when it is at or under the time limit per test', () => {
@@ -90,9 +94,9 @@ describe('BrowserStepLimitRow', () => {
     render(<Harness start={120} perTest={180} />)
     const field = screen.getByLabelText('Time limit per browser action (sec)')
     fireEvent.change(field, { target: { value: '5' } })
-    expect(field).toHaveValue(5)
+    expect(field).toHaveValue('5')
     fireEvent.blur(field)
-    expect(field).toHaveValue(10)
+    expect(field).toHaveValue('10')
   })
 })
 
@@ -121,7 +125,7 @@ describe('what the browser action row opens on and saves', () => {
     const field = screen.getByLabelText('Time limit per browser action (sec)')
     fireEvent.blur(field)
     // Floored at the limit per test, not raised past it.
-    expect(field).toHaveValue(7)
+    expect(field).toHaveValue('7')
     expect(screen.queryByText(/Can't be more than/)).toBeNull()
   })
 })

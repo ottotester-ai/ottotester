@@ -19,9 +19,10 @@
  * Run and fix open the Resume settings for it. The dialog's Run starts it,
  * and none of them offers to save.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { setNumber } from '@/__tests__/numberBox'
 import { MemoryRouter } from 'react-router-dom'
 import { chooseOptionAsUser, optionLabels, selectedLabel } from '@/__tests__/chooseOption'
 
@@ -170,7 +171,7 @@ describe('TestDetail — Run this test', () => {
 
     // Not even after a change: saving would write this one run into the
     // settings every later Run Tests uses.
-    fireEvent.change(screen.getByDisplayValue('12'), { target: { value: '30' } })
+    setNumber(screen.getByDisplayValue('12'), '30')
     expect(screen.getByDisplayValue('30')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Save settings' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Save and run' })).toBeNull()
@@ -179,7 +180,7 @@ describe('TestDetail — Run this test', () => {
   it('runs only this test with the changed timeout, and saves nothing', async () => {
     renderDetail()
     await openRunThisTest()
-    fireEvent.change(screen.getByDisplayValue('12'), { target: { value: '30' } })
+    setNumber(screen.getByDisplayValue('12'), '30')
     await userEvent.click(screen.getByRole('button', { name: /^Run$/ }))
 
     await waitFor(() => expect(api.triggerRun).toHaveBeenCalled())

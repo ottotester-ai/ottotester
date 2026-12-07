@@ -13,7 +13,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Clock } from 'lucide-react'
-import { DateField, Input, Label, Select, TimeField } from '@/components/ui'
+import { DateField, Select, TextField, TimeField } from '@/components/ui'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { calendarDateInZone } from '@/lib/utils'
 
@@ -167,7 +167,7 @@ export function ScheduleFields({ initial, onChange }: {
     <div className="space-y-4">
       {/* Frequency */}
       <div className="space-y-2">
-        <Label>Frequency</Label>
+        <span className="text-sm font-medium leading-none">Frequency</span>
         <div className="grid grid-cols-4 gap-1">
           {(['once', 'daily', 'weekly', 'cron'] as const).map(f => (
             <button
@@ -186,7 +186,7 @@ export function ScheduleFields({ initial, onChange }: {
       {frequency !== 'cron' && (
         <div className="flex gap-3">
           <div className="space-y-2 flex-1">
-            <Label>Time</Label>
+            <span className="text-sm font-medium leading-none">Time</span>
             <TimeField value={time} onChange={setTime} aria-label="Time" />
           </div>
           <div className="space-y-2 flex-1">
@@ -204,7 +204,7 @@ export function ScheduleFields({ initial, onChange }: {
       {/* Day of week (for weekly) */}
       {frequency === 'weekly' && (
         <div className="space-y-2">
-          <Label>Days</Label>
+          <span className="text-sm font-medium leading-none">Days</span>
           <div className="flex gap-1">
             {DAYS_OF_WEEK.map(d => (
               <button
@@ -223,10 +223,10 @@ export function ScheduleFields({ initial, onChange }: {
       {/* Custom cron */}
       {frequency === 'cron' && (
         <div className="space-y-2">
-          <Label>Cron Expression</Label>
-          <Input
+          <TextField
+            label="Cron Expression"
             value={cronExpression}
-            onChange={e => setCronExpression(e.target.value)}
+            onChange={setCronExpression}
             placeholder="0 9 * * 1-5"
             className="font-mono text-sm"
           />
@@ -246,11 +246,11 @@ export function ScheduleFields({ initial, onChange }: {
       {/* Start / End dates */}
       <div className="flex gap-3">
         <div className="space-y-2 flex-1">
-          <Label>Start Date</Label>
+          <span className="text-sm font-medium leading-none">Start Date</span>
           <DateField value={startDate} onChange={setStartDate} aria-label="Start date" />
         </div>
         <div className="space-y-2 flex-1">
-          <Label>End Date <span className="text-muted-foreground font-normal">(optional)</span></Label>
+          <span className="text-sm font-medium leading-none">End Date <span className="text-muted-foreground font-normal">(optional)</span></span>
           <DateField value={endDate} onChange={setEndDate} onUnfinishedChange={setEndUnfinished} aria-label="End date" />
         </div>
       </div>

@@ -24,8 +24,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogError,
-  Input,
-  Label,
+  TextField,
 } from '@/components/ui'
 
 interface ConfirmDialogProps {
@@ -147,20 +146,20 @@ export function TypedConfirmDialog({
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           <DialogBody>
-            <div className="space-y-2">
-              <Label htmlFor="typed-confirm">
-                Type <span className="font-mono font-semibold">{expectedPhrase}</span> to confirm
-              </Label>
-              <Input
-                id="typed-confirm"
-                type="text"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                disabled={busy}
-                autoFocus
-                autoComplete="off"
-              />
-            </div>
+            <TextField
+              id="typed-confirm"
+              label={
+                <>
+                  Type <span className="font-mono font-semibold">{expectedPhrase}</span> to confirm
+                </>
+              }
+              type="text"
+              value={typed}
+              onChange={setTyped}
+              disabled={busy}
+              autoFocus
+              autoComplete="off"
+            />
             <DialogError className="mt-2">{error}</DialogError>
           </DialogBody>
           <DialogFooter>

@@ -40,8 +40,7 @@
 import { useState } from 'react'
 import {
   Button,
-  Label,
-  Input,
+  TextField,
   Select,
   Checkbox,
   Dialog,
@@ -302,14 +301,8 @@ export function ResumeTemplateDialog({
             </p>
           ) : (
             <>
-              <div className="space-y-2">
-                <Label>Name</Label>
-                <Input value={name} onChange={e => setName(e.target.value)} placeholder="Default Resume Incomplete Work" />
-              </div>
-              <div className="space-y-2">
-                <Label>Description (optional)</Label>
-                <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Brief description" />
-              </div>
+              <TextField label="Name" value={name} onChange={setName} placeholder="Default Resume Incomplete Work" />
+              <TextField label="Description (optional)" value={description} onChange={setDescription} placeholder="Brief description" />
             </>
           )}
 
@@ -318,7 +311,7 @@ export function ResumeTemplateDialog({
               can narrow to e.g. "execute + heal" to skip regeneration of
               already-scripted tests. */}
           <div className="space-y-2">
-            <Label className="text-xs">Resume phases</Label>
+            <span className="text-xs font-medium leading-none">Resume phases</span>
             <div className="flex gap-1">
               {RESUME_PHASE_OPTIONS.map(({ value, label }) => {
                 const active = phaseFilter.includes(value)
@@ -422,7 +415,7 @@ export function ResumeTemplateDialog({
           {/* Issue reporting section. Same shape as the other
               two editors for symmetric operator mental model. */}
           <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
-            <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Issue reporting</Label>
+            <span className="text-xs font-semibold uppercase leading-none tracking-wide text-muted-foreground">Issue reporting</span>
             <Checkbox labelClassName="flex items-start gap-2" checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors}>
               <span className="text-sm leading-snug">
                 Report console errors

@@ -17,7 +17,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { KeyRound } from 'lucide-react'
-import { Button, Input } from '@/components/ui'
+import { Button, TextField } from '@/components/ui'
 import { CopyIconButton } from '@/components/CopyIconButton'
 
 export function TokenReveal({
@@ -48,8 +48,9 @@ export function TokenReveal({
         CI before dismissing.
       </p>
       <div className="flex items-center gap-2">
-        <Input
+        <TextField
           readOnly
+          fieldClassName="flex-1 min-w-0"
           value={token}
           onFocus={(e) => e.currentTarget.select()}
           className="font-mono text-xs"

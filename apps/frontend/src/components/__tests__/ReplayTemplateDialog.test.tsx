@@ -100,13 +100,9 @@ function selectFor(labelText: string): HTMLElement {
   return select
 }
 
-/** The number input rendered beneath a label (same traversal as
- * `selectFor`, for an <input> instead of a <select>). */
+/** The number box its label names. */
 function numberInputFor(labelText: string): HTMLInputElement {
-  const label = screen.getByText(labelText)
-  const input = label.closest('div')?.querySelector('input')
-  if (!input) throw new Error(`No <input> found near label "${labelText}"`)
-  return input as HTMLInputElement
+  return screen.getByLabelText(labelText) as HTMLInputElement
 }
 
 beforeEach(() => {
@@ -415,12 +411,9 @@ describe('ReplayTemplateDialog — Pause between tests row', () => {
 })
 
 describe('ReplayTemplateDialog — Pause between test steps row', () => {
-  /** The number input within the BetweenStepsPauseRow. */
+  /** The number box in the BetweenStepsPauseRow, by its label. */
   function slowMoInput(): HTMLInputElement {
-    const label = screen.getByText('Pause between test steps (ms)')
-    const input = label.closest('div')?.querySelector('input[type="number"]')
-    if (!input) throw new Error('No "pause between test steps" number input found')
-    return input as HTMLInputElement
+    return screen.getByLabelText('Pause between test steps (ms)') as HTMLInputElement
   }
 
   it('renders the row with its help tooltip', () => {
