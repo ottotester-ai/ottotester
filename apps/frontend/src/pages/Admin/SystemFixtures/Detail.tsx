@@ -258,7 +258,7 @@ export function SystemFixtureDetailPage() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => void handleCopySpec()}
+              onPress={() => void handleCopySpec()}
             >
               Copy
             </Button>

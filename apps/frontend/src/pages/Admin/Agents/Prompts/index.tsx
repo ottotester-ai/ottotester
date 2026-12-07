@@ -140,7 +140,7 @@ export function PromptsPage() {
             Runtime-managed prompts the agent layer fetches by name. Edits land instantly without a deploy.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>+ New prompt</Button>
+        <Button onPress={() => setCreateOpen(true)}>+ New prompt</Button>
       </div>
 
       <AdvancedSettingsNotice />
@@ -227,9 +227,9 @@ export function PromptsPage() {
                                   <span className="text-xs text-muted-foreground italic">No agents</span>
                                 ) : (
                                   (row.usedBy ?? []).map(agent => (
-                                    // A label, not a button: a Chip on a span.
-                                    <Chip key={agent} asChild className="px-2 py-0.5 text-[11px] hover:bg-transparent">
-                                      <span>{TYPE_LABEL[agent]}</span>
+                                    // A label, not a button: a plain Chip.
+                                    <Chip key={agent} className="px-2 py-0.5 text-[11px] hover:bg-transparent">
+                                      {TYPE_LABEL[agent]}
                                     </Chip>
                                   ))
                                 )}

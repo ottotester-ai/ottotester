@@ -114,8 +114,8 @@ export function SaveVersionDialog({
           </Checkbox>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
-          <Button onClick={() => void handleSubmit()} disabled={!canSubmit}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+          <Button onPress={() => void handleSubmit()} disabled={!canSubmit}>
             {saving ? 'Saving…' : (publish ? 'Save & publish' : 'Save as draft')}
           </Button>
         </DialogFooter>

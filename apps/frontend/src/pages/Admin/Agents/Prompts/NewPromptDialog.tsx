@@ -153,8 +153,8 @@ export function NewPromptDialog({ open, onOpenChange, onCreated }: NewPromptDial
         </DialogBody>
         <DialogFooter>
           <span className="mr-auto text-xs text-muted-foreground self-center">* required</span>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
-          <Button onClick={() => void handleSubmit()} disabled={!canSubmit}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
+          <Button onPress={() => void handleSubmit()} disabled={!canSubmit}>
             {submitting ? 'Creating…' : 'Create + publish v1'}
           </Button>
         </DialogFooter>

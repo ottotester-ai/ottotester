@@ -100,6 +100,14 @@ describe('ScheduledJobsPage', () => {
     })
   })
 
+  it('links the job name and the View details icon to the job\'s own page', async () => {
+    apiState.list.mockResolvedValueOnce({ jobs: [baseRow] })
+    renderPage()
+    const name = await screen.findByRole('link', { name: /Candidate-embedding backfill/ })
+    expect(name).toHaveAttribute('href', '/admin/scheduled-jobs/a')
+    expect(screen.getByRole('link', { name: 'View details' })).toHaveAttribute('href', '/admin/scheduled-jobs/a')
+  })
+
   it('shows the "Code-owned" badge for code-owned-schedule rows', async () => {
     apiState.list.mockResolvedValueOnce({
       jobs: [{ ...baseRow, jobId: 'sweep', displayName: 'Hard delete sweep', editPolicy: 'code-owned-schedule' }],

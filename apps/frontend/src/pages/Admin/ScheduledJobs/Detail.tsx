@@ -178,27 +178,27 @@ export function ScheduledJobDetailPage() {
             </div>
             <div className="flex gap-2">
               {data.job.registered && data.job.status === 'active' && (
-                <Button variant="outline" onClick={() => handleStatusChange('paused')}>
+                <Button variant="outline" onPress={() => handleStatusChange('paused')}>
                   Pause
                 </Button>
               )}
               {data.job.registered && data.job.status === 'paused' && (
-                <Button variant="outline" onClick={() => handleStatusChange('active')}>
+                <Button variant="outline" onPress={() => handleStatusChange('active')}>
                   Resume
                 </Button>
               )}
               {data.job.registered && data.job.status === 'disabled' && (
-                <Button variant="outline" onClick={() => handleStatusChange('active')}>
+                <Button variant="outline" onPress={() => handleStatusChange('active')}>
                   Re-enable
                 </Button>
               )}
               {data.job.registered && !data.job.off && (
-                <Button onClick={handleRunNow} disabled={data.job.runInProgress}>
+                <Button onPress={handleRunNow} disabled={data.job.runInProgress}>
                   Run now
                 </Button>
               )}
               {!data.job.registered && (
-                <Button variant="destructive" onClick={handleDelete}>
+                <Button variant="destructive" onPress={handleDelete}>
                   Delete
                 </Button>
               )}
@@ -428,8 +428,8 @@ function OverviewTab({
             <p className="mt-2">
               Edit policy:{' '}
               {/* A tag, on a span: a <p> can't hold Badge's div. */}
-              <Chip asChild className="px-2 py-0.5 text-[10px] hover:bg-transparent">
-                <span>{job.editPolicy === 'code-owned-schedule' ? 'Code-owned schedule' : 'Editable schedule'}</span>
+              <Chip className="px-2 py-0.5 text-[10px] hover:bg-transparent">
+                {job.editPolicy === 'code-owned-schedule' ? 'Code-owned schedule' : 'Editable schedule'}
               </Chip>
             </p>
             <p className="mt-2">
@@ -552,7 +552,7 @@ function ConfigurationTab({
           identity (name, description, max duration) is owned by code and refreshed on every
           deploy.
         </p>
-        <Button onClick={onOpenDialog}>Open editor</Button>
+        <Button onPress={onOpenDialog}>Open editor</Button>
         <div className="text-xs text-muted-foreground space-y-1 mt-3 pt-3 border-t">
           <div>
             Current cadence: <code>{job.cron}</code> in {job.timezone}

@@ -451,7 +451,7 @@ function ModelHealth({
         size="sm"
         variant="outline"
         className="ml-auto"
-        onClick={onCheck}
+        onPress={onCheck}
         disabled={checking}
       >
         {checking ? 'Checking…' : 'Check now'}
@@ -803,7 +803,7 @@ export function AgentModelsPage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => void checkAll()}
+                onPress={() => void checkAll()}
                 disabled={checkAllRunning}
               >
                 <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${checkAllRunning ? 'animate-spin' : ''}`} />
@@ -1774,7 +1774,7 @@ function AgentModelsSection({
           <Button
             type="button"
             variant="outline"
-            onClick={() => void showRecommendations()}
+            onPress={() => void showRecommendations()}
             disabled={recoView?.phase === 'asking' || recoApplying || savingAgent !== null}
           >
             <span aria-hidden="true" className="mr-1.5">★</span>
@@ -1928,7 +1928,7 @@ function AgentModelsSection({
                   </div>
                   <Button
                     type="button"
-                    onClick={() => void saveAgent(agent)}
+                    onPress={() => void saveAgent(agent)}
                     disabled={savingAgent !== null || recoApplying || unresolvedTyping[agent] !== undefined}
                     data-testid={`${agent}-save`}
                   >

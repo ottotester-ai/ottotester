@@ -65,8 +65,8 @@ export function ActivateConfirmDialog({
           </p>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={activating}>Cancel</Button>
-          <Button onClick={() => void onConfirm()} disabled={activating}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={activating}>Cancel</Button>
+          <Button onPress={() => void onConfirm()} disabled={activating}>
             {activating ? 'Activating…' : `Activate v${target.version}`}
           </Button>
         </DialogFooter>

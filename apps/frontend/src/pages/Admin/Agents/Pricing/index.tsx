@@ -384,7 +384,7 @@ function FilterBuilder({
           </div>
         )}
 
-        <Button type="button" size="sm" onClick={add} disabled={!canAdd}>
+        <Button type="button" size="sm" onPress={add} disabled={!canAdd}>
           Add filter
         </Button>
       </div>
@@ -884,13 +884,14 @@ export function PricingPage() {
             {unpriced} model{unpriced === 1 ? '' : 's'} in use {unpriced === 1 ? 'has' : 'have'} no pricing
           </strong>
           <span className="text-muted-foreground"> — those tokens contribute $0 to the cost rollup. Use the </span>
-          <button
+          <Button
+            variant="bare"
             type="button"
             className="underline font-medium hover:text-foreground"
-            onClick={() => setInUseOnly(true)}
+            onPress={() => setInUseOnly(true)}
           >
             "In use" filter
-          </button>
+          </Button>
           <span className="text-muted-foreground"> to find them; rows tagged </span>
           <Badge variant="statusWarn" className="inline-flex">unpriced</Badge>
           <span className="text-muted-foreground"> need rates.</span>
@@ -976,23 +977,22 @@ export function PricingPage() {
               {filters.map((f, i) => (
                 <span key={f.id} className="flex items-center gap-2">
                   {i > 0 && <span className="text-xs text-muted-foreground">and</span>}
-                  {/* A tag for the filter, on a span: only its × is pressed. */}
-                  <Chip asChild className="gap-2 py-0.5 font-normal hover:bg-transparent">
-                    <span>
-                      {describeFilter(f)}
-                      <button
-                        type="button"
-                        aria-label={`Remove filter ${describeFilter(f)}`}
-                        className="text-muted-foreground hover:text-foreground"
-                        onClick={() => setFilters(prev => prev.filter(x => x.id !== f.id))}
-                      >
-                        ×
-                      </button>
-                    </span>
+                  {/* A tag for the filter: only its × is pressed. */}
+                  <Chip className="gap-2 py-0.5 font-normal hover:bg-transparent">
+                    {describeFilter(f)}
+                    <Button
+                      variant="bare"
+                      type="button"
+                      aria-label={`Remove filter ${describeFilter(f)}`}
+                      className="text-muted-foreground hover:text-foreground"
+                      onPress={() => setFilters(prev => prev.filter(x => x.id !== f.id))}
+                    >
+                      ×
+                    </Button>
                   </Chip>
                 </span>
               ))}
-              <Button type="button" variant="outline" size="sm" onClick={() => setFilters([])}>
+              <Button type="button" variant="outline" size="sm" onPress={() => setFilters([])}>
                 Clear all
               </Button>
             </div>
@@ -1005,9 +1005,9 @@ export function PricingPage() {
             {restoredView && (
               <span data-testid="kept-view">
                 Kept from your last visit ·{' '}
-                <button type="button" className="font-medium text-primary" onClick={resetView}>
+                <Button variant="bare" type="button" className="font-medium text-primary" onPress={resetView}>
                   Reset
-                </button>
+                </Button>
               </span>
             )}
           </div>
@@ -1019,13 +1019,14 @@ export function PricingPage() {
                 {showAllColumns
                   ? `Showing all ${COLUMN_COUNT} columns · `
                   : `Showing ${COLUMN_COUNT - HIDDEN_COLUMN_COUNT} of ${COLUMN_COUNT} columns · `}
-                <button
+                <Button
+                  variant="bare"
                   type="button"
                   className="font-medium text-primary"
-                  onClick={() => setShowAllColumns(!showAllColumns)}
+                  onPress={() => setShowAllColumns(!showAllColumns)}
                 >
                   {showAllColumns ? 'Show fewer columns' : 'Show all columns'}
-                </button>
+                </Button>
               </span>
             )}
           </div>
@@ -1037,36 +1038,36 @@ export function PricingPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead onClick={() => toggleSort('namePattern')} active={sortBy === 'namePattern'} dir={sortDir}>Model</SortHead>
-                  {allColumns && <SortHead onClick={() => toggleSort('provider')} active={sortBy === 'provider'} dir={sortDir}>Provider</SortHead>}
+                  <SortHead onPress={() => toggleSort('namePattern')} active={sortBy === 'namePattern'} dir={sortDir}>Model</SortHead>
+                  {allColumns && <SortHead onPress={() => toggleSort('provider')} active={sortBy === 'provider'} dir={sortDir}>Provider</SortHead>}
                   {/* Distinct from Provider beside it: that is the
                       serving path, this is who built the model. */}
                   {allColumns && <TableHead className="text-xs">Country of origin</TableHead>}
-                  <SortHead onClick={() => toggleSort('costCategory')} active={sortBy === 'costCategory'} dir={sortDir}>Cost</SortHead>
-                  <SortHead onClick={() => toggleSort('inputCentsPer1M')} active={sortBy === 'inputCentsPer1M'} dir={sortDir} align="right">Input ¢/1M</SortHead>
-                  <SortHead onClick={() => toggleSort('outputCentsPer1M')} active={sortBy === 'outputCentsPer1M'} dir={sortDir} align="right">Output ¢/1M</SortHead>
-                  {allColumns && <SortHead onClick={() => toggleSort('cacheReadCentsPer1M')} active={sortBy === 'cacheReadCentsPer1M'} dir={sortDir} align="right">Cache read ¢/1M</SortHead>}
-                  {allColumns && <SortHead onClick={() => toggleSort('cacheWriteCentsPer1M')} active={sortBy === 'cacheWriteCentsPer1M'} dir={sortDir} align="right">Cache write ¢/1M</SortHead>}
+                  <SortHead onPress={() => toggleSort('costCategory')} active={sortBy === 'costCategory'} dir={sortDir}>Cost</SortHead>
+                  <SortHead onPress={() => toggleSort('inputCentsPer1M')} active={sortBy === 'inputCentsPer1M'} dir={sortDir} align="right">Input ¢/1M</SortHead>
+                  <SortHead onPress={() => toggleSort('outputCentsPer1M')} active={sortBy === 'outputCentsPer1M'} dir={sortDir} align="right">Output ¢/1M</SortHead>
+                  {allColumns && <SortHead onPress={() => toggleSort('cacheReadCentsPer1M')} active={sortBy === 'cacheReadCentsPer1M'} dir={sortDir} align="right">Cache read ¢/1M</SortHead>}
+                  {allColumns && <SortHead onPress={() => toggleSort('cacheWriteCentsPer1M')} active={sortBy === 'cacheWriteCentsPer1M'} dir={sortDir} align="right">Cache write ¢/1M</SortHead>}
                   <TableHead className="text-center">Vision enabled</TableHead>
                   {/* Capability columns, following the `Vision enabled`
                       precedent that this tab is where per-model facts live.
                       Read-only, unlike the vision checkbox: upstream is the
                       source of truth here, and a bare checkbox could not show
                       whether a value came from the catalog or an operator. */}
-                  <SortHead onClick={() => toggleSort('toolCalling')} active={sortBy === 'toolCalling'} dir={sortDir} align="center">Tool calling</SortHead>
-                  <SortHead onClick={() => toggleSort('reasoning')} active={sortBy === 'reasoning'} dir={sortDir} align="center">Reasoning</SortHead>
-                  <SortHead onClick={() => toggleSort('maxInputTokens')} active={sortBy === 'maxInputTokens'} dir={sortDir} align="right">Context</SortHead>
+                  <SortHead onPress={() => toggleSort('toolCalling')} active={sortBy === 'toolCalling'} dir={sortDir} align="center">Tool calling</SortHead>
+                  <SortHead onPress={() => toggleSort('reasoning')} active={sortBy === 'reasoning'} dir={sortDir} align="center">Reasoning</SortHead>
+                  <SortHead onPress={() => toggleSort('maxInputTokens')} active={sortBy === 'maxInputTokens'} dir={sortDir} align="right">Context</SortHead>
                   {/* "Added", not "Released": the upstream value is
                       when the catalog listed the model, which is a good proxy
                       for a launch date but is not one. */}
-                  <SortHead onClick={() => toggleSort('listedAt')} active={sortBy === 'listedAt'} dir={sortDir} align="right">Added</SortHead>
+                  <SortHead onPress={() => toggleSort('listedAt')} active={sortBy === 'listedAt'} dir={sortDir} align="right">Added</SortHead>
                   {allColumns && <TableHead>Source</TableHead>}
                   {/* When the daily check last reached this row, which
                       is a different question from `updatedAt`: that one says
                       when the number last moved, and a rate holding steady for
                       ten weeks reads as abandoned under it. */}
                   {allColumns && <TableHead>Last checked</TableHead>}
-                  <SortHead onClick={() => toggleSort('lastSeen')} active={sortBy === 'lastSeen'} dir={sortDir}>Last used</SortHead>
+                  <SortHead onPress={() => toggleSort('lastSeen')} active={sortBy === 'lastSeen'} dir={sortDir}>Last used</SortHead>
                   {/* Empty on most rows: the only thing left to act on here is
                       a price change the daily check held back for review. */}
                   {allColumns && <TableHead className="text-right">Review</TableHead>}
@@ -1108,17 +1109,17 @@ export function PricingPage() {
   )
 }
 
-/** Sortable column header. Click toggles between this column +
+/** Sortable column header. A press toggles between this column +
  * ascending; clicking the active column flips the direction. */
 function SortHead({
   children,
-  onClick,
+  onPress,
   active,
   dir,
   align = 'left',
 }: {
   children: React.ReactNode
-  onClick: () => void
+  onPress: () => void
   active: boolean
   dir: 'asc' | 'desc'
   /** The rate columns are right-aligned to match their numeric cells.
@@ -1133,14 +1134,15 @@ function SortHead({
       aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
       className={align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : undefined}
     >
-      <button
+      <Button
+        variant="bare"
         type="button"
-        onClick={onClick}
+        onPress={onPress}
         className="inline-flex items-center gap-1 hover:text-foreground"
       >
         {children}
         {active && <span className="text-[10px]">{dir === 'asc' ? '▲' : '▼'}</span>}
-      </button>
+      </Button>
     </TableHead>
   )
 }
@@ -1408,7 +1410,7 @@ function PricingRow({
                 type="button"
                 size="sm"
                 variant="default"
-                onClick={handleApproveSwing}
+                onPress={handleApproveSwing}
                 disabled={busy}
               >
                 {actingOnSwing === 'approve' ? 'Approving…' : 'Approve'}
@@ -1417,7 +1419,7 @@ function PricingRow({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleRejectSwing}
+                onPress={handleRejectSwing}
                 disabled={busy}
               >
                 {actingOnSwing === 'reject' ? 'Rejecting…' : 'Reject'}

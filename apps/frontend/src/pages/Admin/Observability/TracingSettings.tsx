@@ -123,11 +123,11 @@ export function SendTracesToCard({
           {choice.value}
         </Provenance>
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-          <Button type="button" disabled={save.isPending} onClick={() => save.mutate({ tool: picked })}>
+          <Button type="button" disabled={save.isPending} onPress={() => save.mutate({ tool: picked })}>
             {save.isPending ? 'Saving…' : 'Save'}
           </Button>
           {choice.source === 'saved' && (
-            <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate({ tool: null })}>
+            <Button type="button" variant="ghost" disabled={save.isPending} onPress={() => save.mutate({ tool: null })}>
               Use the settings file
             </Button>
           )}
@@ -255,13 +255,13 @@ export function ToolSettingsCard({
           />
         ))}
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-          <Button type="button" disabled={busy} onClick={() => save.mutate()}>
+          <Button type="button" disabled={busy} onPress={() => save.mutate()}>
             {save.isPending ? 'Saving…' : 'Save'}
           </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => testConnection.mutate()}>
+          <Button type="button" variant="outline" disabled={busy} onPress={() => testConnection.mutate()}>
             {testConnection.isPending ? 'Testing…' : 'Test connection'}
           </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => testTrace.mutate()}>
+          <Button type="button" variant="outline" disabled={busy} onPress={() => testTrace.mutate()}>
             {testTrace.isPending ? 'Sending…' : 'Send test trace'}
           </Button>
           <span className="text-xs text-muted-foreground">Testing uses the values above and saves nothing.</span>
@@ -350,15 +350,15 @@ function SettingField({
                 : `${withArticle(field.label)} is saved`}
           </span>
           {removing ? (
-            <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => onChange({ mode: 'keep' })}>
+            <Button type="button" size="sm" variant="outline" disabled={disabled} onPress={() => onChange({ mode: 'keep' })}>
               Undo
             </Button>
           ) : (
             <>
-              <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => onChange({ mode: 'replace', text: '' })}>
+              <Button type="button" size="sm" variant="outline" disabled={disabled} onPress={() => onChange({ mode: 'replace', text: '' })}>
                 Replace
               </Button>
-              <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => onChange({ mode: 'remove', text: '' })}>
+              <Button type="button" size="sm" variant="outline" disabled={disabled} onPress={() => onChange({ mode: 'remove', text: '' })}>
                 Remove
               </Button>
             </>

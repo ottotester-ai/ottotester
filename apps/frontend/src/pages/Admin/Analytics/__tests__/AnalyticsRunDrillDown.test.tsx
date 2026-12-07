@@ -357,3 +357,24 @@ describe('RunDrillDownContent — per-test flags', () => {
     expect(screen.queryByText('whole page visible')).toBeNull()
   })
 })
+
+describe('RunDrillDownContent — retrieved hints', () => {
+  it('shows each retrieval closed, and its button opens the hints', async () => {
+    mockRunDrillDown.mockResolvedValue(basePayload({
+      hintsRetrieved: [{
+        id: 'h1', agentPhase: 'healer', queryText: 'click the save button', overlap: 1,
+        ragSkipped: false, ragFailed: false, createdAt: '2026-06-19T14:10:00Z',
+        topkHints: [{ id: 't1', pattern: 'prefer role locators' }],
+        ragHints: [{ id: 'r1', pattern: 'wait for the toast', score: 0.9 }],
+      }],
+    }))
+    renderPage()
+    const trigger = await screen.findByRole('button', { name: /click the save button/ })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('prefer role locators')).toBeNull()
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('prefer role locators')).toBeInTheDocument()
+    expect(screen.getByText('wait for the toast')).toBeInTheDocument()
+  })
+})

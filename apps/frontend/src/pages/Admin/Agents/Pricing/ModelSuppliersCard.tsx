@@ -151,7 +151,7 @@ function SupplierRow({ supplier, onListed }: { supplier: ModelSupplierStatus; on
         {message && <p className="text-muted-foreground" role="status">{message}</p>}
       </div>
       {canList ? (
-        <Button size="sm" variant="outline" onClick={() => void refreshNow()} disabled={running}>
+        <Button size="sm" variant="outline" onPress={() => void refreshNow()} disabled={running}>
           {running ? 'Checking…' : 'Refresh now'}
         </Button>
       ) : <span />}
