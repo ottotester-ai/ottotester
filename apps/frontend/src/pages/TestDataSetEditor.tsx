@@ -1272,7 +1272,7 @@ function CellEditor({
           onSave(v)
         }}
         options={[{ value: 'false', label: 'false' }, { value: 'true', label: 'true' }]}
-        className="h-auto w-full border-0 bg-transparent p-0 text-sm shadow-none"
+        className="h-auto w-full border-0 bg-transparent px-1 py-0 text-sm shadow-none"
       />
     )
   }
