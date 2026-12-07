@@ -260,8 +260,27 @@ function WrapTooltip({
   const [pressed, setPressed] = useState(false)
   const pressable = holdOnPress && content != null
   const [shown, setOpen] = useTipOpen((open) => open && content != null && !pressed)
-  const trigger = isValidElement<{ 'aria-describedby'?: string }>(children)
-    ? cloneElement(children, { 'aria-describedby': shown ? id : undefined })
+  const openOnPress = () => {
+    if (!pressable) return
+    setOpen(false)
+    setPressed(true)
+  }
+  // A React Aria control (the shared Button) keeps its press to itself, so
+  // the wrapper's click below never hears it: the press is handed to the
+  // control's own `onPress` too. A plain element can't take `onPress`; its
+  // click still reaches the wrapper.
+  const trigger = isValidElement<{ 'aria-describedby'?: string; onPress?: (e: unknown) => void }>(children)
+    ? cloneElement(children, {
+        'aria-describedby': shown ? id : undefined,
+        ...(typeof children.type === 'string'
+          ? {}
+          : {
+              onPress: (e: unknown) => {
+                children.props.onPress?.(e)
+                openOnPress()
+              },
+            }),
+      })
     : children
   return (
     <span
@@ -275,11 +294,7 @@ function WrapTooltip({
         if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
         setOpen(false)
       }}
-      onClick={() => {
-        if (!pressable) return
-        setOpen(false)
-        setPressed(true)
-      }}
+      onClick={openOnPress}
     >
       {trigger}
       {content != null && (

@@ -28,7 +28,7 @@ import {
   DisclosurePanel as AriaDisclosurePanel,
   DisclosureStateContext,
 } from 'react-aria-components'
-import { mergeProps, useButton, useDisclosure } from 'react-aria'
+import { useDisclosure } from 'react-aria'
 import { useTitle } from './useTitle'
 
 export interface DisclosureProps {
@@ -134,6 +134,13 @@ export const SPLIT_PANEL_CLASS = '[&[hidden]]:hidden'
  * `SPLIT_PANEL_CLASS`. The button gets `aria-expanded` and `aria-controls`,
  * and the panel is named by the button.
  */
+/** React Aria's button props, less its old `onClick`: `onPress` covers it. */
+function pressProps<T extends { onClick?: unknown }>(props: T): Omit<T, 'onClick'> {
+  const { onClick: _unused, ...rest } = props
+  void _unused
+  return rest
+}
+
 export function useSplitDisclosure<P extends HTMLElement = HTMLDivElement>({
   expanded,
   onExpandedChange,
@@ -151,10 +158,11 @@ export function useSplitDisclosure<P extends HTMLElement = HTMLDivElement>({
     toggle: () => onExpandedChange(!expanded),
   }
   const { buttonProps, panelProps } = useDisclosure({}, state, panelRef as React.RefObject<HTMLElement | null>)
-  const { buttonProps: domButtonProps } = useButton(buttonProps, triggerRef)
   return {
     triggerRef,
-    triggerProps: mergeProps(domButtonProps, { type: 'button' as const }),
+    // React Aria button props (`onPress`, `aria-expanded`, `aria-controls`)
+    // for the shared `Button`, which does its own press handling.
+    triggerProps: { ...pressProps(buttonProps), type: 'button' as const },
     panelRef,
     panelProps,
   }

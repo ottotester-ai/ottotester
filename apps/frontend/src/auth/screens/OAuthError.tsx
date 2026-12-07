@@ -25,7 +25,7 @@
  * affordance. Unknown codes fall through to a generic-friendly
  * message so the page never regresses to "unknown error".
  */
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, ChevronRight } from 'lucide-react'
 import { Button, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui'
 import { AuthLayout } from '@/auth/AuthLayout'
@@ -126,8 +126,8 @@ export function OAuthError() {
         )}
 
         <div className="flex gap-2 w-full mt-2">
-          <Button asChild variant="default" className="flex-1">
-            <Link to="/auth/login">Back to sign in</Link>
+          <Button href="/auth/login" variant="default" className="flex-1">
+            Back to sign in
           </Button>
         </div>
       </div>

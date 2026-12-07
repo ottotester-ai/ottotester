@@ -24,8 +24,8 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ChevronRight, Database } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Chip } from '@/components/ui'
 import {
   dataBindingsAPI,
@@ -120,23 +120,19 @@ export function TestDataBanner({ scriptId, compact = false }: TestDataBannerProp
   // two states and links as the full banner below.
   if (compact) {
     return usesASet ? (
-      <Chip asChild>
-        <Link
-          to={`${setHref}?test=${encodeURIComponent(binding!.scriptId)}`}
-          title={setSummary ? `Uses ${setSummary.name}` : 'Uses a Test Data Set'}
-        >
-          <span className="text-muted-foreground font-normal">Test Data</span>
-          <span className="text-muted-foreground">·</span>
-          <span className="truncate max-w-[10rem]">Uses {setSummary ? setSummary.name : 'a Set'}</span>
-          <ChevronRight className="h-3 w-3 text-primary shrink-0" />
-        </Link>
+      <Chip
+        href={`${setHref}?test=${encodeURIComponent(binding!.scriptId)}`}
+        title={setSummary ? `Uses ${setSummary.name}` : 'Uses a Test Data Set'}
+      >
+        <span className="text-muted-foreground font-normal">Test Data</span>
+        <span className="text-muted-foreground">·</span>
+        <span className="truncate max-w-[10rem]">Uses {setSummary ? setSummary.name : 'a Set'}</span>
+        <ChevronRight className="h-3 w-3 text-primary shrink-0" />
       </Chip>
     ) : (
-      <Chip asChild>
-        <Link to={catalogHref}>
-          Set up Test Data
-          <ChevronRight className="h-3 w-3 text-primary shrink-0" />
-        </Link>
+      <Chip href={catalogHref}>
+        Set up Test Data
+        <ChevronRight className="h-3 w-3 text-primary shrink-0" />
       </Chip>
     )
   }
