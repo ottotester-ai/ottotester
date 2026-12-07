@@ -303,9 +303,10 @@ export function RagInspectorPage() {
 
             <div className="flex flex-wrap gap-x-8 gap-y-4">
               <div className="space-y-1.5">
+                <Label id="rag-agent-label">Agent</Label>
                 <ToggleButtonGroup
                   selectionMode="single"
-                  aria-label="Agent"
+                  aria-labelledby="rag-agent-label"
                   value={agentKind}
                   onChange={(v) => {
                     setAgentKind(v as typeof agentKind)

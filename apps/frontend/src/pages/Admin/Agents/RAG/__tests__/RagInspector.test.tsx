@@ -93,6 +93,9 @@ describe('RagInspectorPage — two-column layout', () => {
     // Agent switched to the sample's phase ('healer'); 'generator' is no
     // longer the active segment.
     expect(screen.getByRole('radio', { name: 'healer' })).toBeChecked()
+    // The choice keeps its visible label, which also names it.
+    expect(screen.getByText('Agent')).toBeVisible()
+    expect(screen.getByRole('radiogroup', { name: 'Agent' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'generator' })).not.toBeChecked()
   })
 
