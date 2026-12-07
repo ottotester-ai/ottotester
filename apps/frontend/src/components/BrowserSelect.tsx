@@ -26,9 +26,9 @@
  *      switched to a vertical stack, then reverted to
  *      horizontal in the same PR series after operator feedback.
  *
- * Styled to match the Checkbox pattern (hand-rolled native input +
- * Tailwind) rather than introducing a radix dependency the rest of
- * the UI library doesn't use.
+ * Built on the shared `RadioGroup` and `Radio`, so the row is one Tab
+ * stop and the arrow keys move and pick. Each option is a tile with its
+ * circle hidden (`hideCircle`); its border and tint show it is picked.
  */
 import type { ComponentType, SVGProps } from 'react'
 import { cn } from '@/lib/utils'
