@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Loader2, Check, Plus, RefreshCw, Search, Ticket } from 'lucide-react'
-import { Button, Input, Label, Badge, badgeVariants, SearchableSelect, Select } from '@/components/ui'
+import { Button, Input, Label, Badge, badgeVariants, SearchableSelect, Select, Switch } from '@/components/ui'
 import {
   applicationsAPI,
   type AppIssueTrackerConnection,
@@ -743,16 +743,11 @@ export function AppIssueSourceCard({
                 </div>
               )}
               <div className="flex items-center gap-2.5 border-t border-border pt-2.5">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={syncEnabled}
+                <Switch
                   aria-label="Keep in sync automatically"
-                  onClick={() => setSyncEnabled((v) => !v)}
-                  className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${syncEnabled ? 'bg-primary' : 'bg-border'}`}
-                >
-                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${syncEnabled ? 'left-[18px]' : 'left-0.5'}`} />
-                </button>
+                  checked={syncEnabled}
+                  onCheckedChange={setSyncEnabled}
+                />
                 <div>
                   <span className="text-sm font-medium">Keep in sync automatically</span>
                   <p className="text-[11px] text-muted-foreground">Otto checks this tracker on a schedule and refreshes the proposed tests as issues change.</p>

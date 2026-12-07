@@ -50,6 +50,10 @@ import {
   DrawerHeader,
   Label,
   SearchableSelect,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
 } from '@/components/ui'
 import { CopyIconButton } from '@/components/CopyIconButton'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -384,34 +388,28 @@ export function VariantPipelineIntegrationDrawer({
 
               {/* Mode tabs — switches which format the snippet block
                   renders. Same call surface; different output. */}
-              <div
-                className="flex border-b border-border mb-2"
-                role="tablist"
+              <Tabs defaultValue={MODE_TABS[0]} value={mode} onValueChange={(m) => setMode(m as typeof mode)}>
+              <TabsList
+                className="flex h-auto justify-start rounded-none border-b border-border bg-transparent p-0 mb-2"
                 aria-label="Snippet output format"
                 data-testid="drawer-pipeline-mode-tabs"
               >
-                {MODE_TABS.map((m) => {
-                  const selected = mode === m
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => setMode(m)}
-                      data-testid={`drawer-pipeline-mode-tab-${m}`}
-                      className={
-                        'px-3 py-1.5 text-xs border-b-2 transition-colors ' +
-                        (selected
-                          ? 'border-primary text-primary font-semibold'
-                          : 'border-transparent text-muted-foreground hover:text-foreground')
-                      }
-                    >
-                      {snippetModeLabel(m)}
-                    </button>
-                  )
-                })}
-              </div>
+                {MODE_TABS.map((m) => (
+                  <TabsTrigger
+                    key={m}
+                    value={m}
+                    data-testid={`drawer-pipeline-mode-tab-${m}`}
+                    className={
+                      'rounded-none border-b-2 border-transparent bg-transparent px-3 py-1.5 text-xs font-normal text-muted-foreground shadow-none ' +
+                      'hover:bg-transparent hover:text-foreground data-[selected]:border-primary data-[selected]:font-semibold data-[selected]:text-primary ' +
+                      'data-[focus-visible]:ring-offset-0'
+                    }
+                  >
+                    {snippetModeLabel(m)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent value={mode} className="mt-0">
 
               {/* Snippet block — dark themed code shell with header
                   + copy. Pre + overflow-x-auto so long lines scroll
@@ -439,6 +437,8 @@ export function VariantPipelineIntegrationDrawer({
                   {snippetText}
                 </pre>
               </div>
+              </TabsContent>
+              </Tabs>
 
               <p className="mt-3 text-[11px] text-muted-foreground">
                 Snippet updates live as you change suite, URL strategy, or
