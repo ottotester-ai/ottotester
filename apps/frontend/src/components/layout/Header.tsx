@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState } from 'react'
 import { Moon, Sun, HelpCircle, Menu, ChevronDown, LogOut, Shield, ShieldOff } from 'lucide-react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import {
@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   ToggleButton,
+  KebabMenu,
   buttonVariants,
 } from '@/components/ui'
 import { useTheme } from '@/hooks/useTheme'
@@ -178,21 +179,6 @@ export function Header({ onMenuClick }: HeaderProps) {
 
   const currentValue = `${selectedAppId}:${selectedVariantId}`
   const currentOption = appVariantOptions.find(o => o.value === currentValue)
-  const [dropdownOpen, setDropdownOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-
-  // Close on outside click
-  useEffect(() => {
-    if (!dropdownOpen) return
-    function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [dropdownOpen])
-
   const handleAppVariantChange = (value: string) => {
     // Unreachable without workspace context — the dropdown that fires
     // this handler is only rendered when `apps.length > 0`, which is
@@ -202,7 +188,6 @@ export function Header({ onMenuClick }: HeaderProps) {
     const [appId, variantId] = value.split(':')
     setSelectedAppId(appId)
     setSelectedVariantId(variantId || '')
-    setDropdownOpen(false)
     // If the user is currently looking at a variant-scoped page,
     // also move the URL — VariantDashboard renders against the URL
     // param, not context state, so a pure context update would
@@ -282,65 +267,69 @@ export function Header({ onMenuClick }: HeaderProps) {
               CTA either (which would link into the workspace). The
               outer `appCtx &&` guard handles both branches together. */}
           {appCtx && apps.length > 0 && (
-            <div className="relative" ref={dropdownRef}>
-              <button
-                data-testid="app-variant-selector"
-                onClick={() => setDropdownOpen(prev => !prev)}
-                // `min-w-0` lets the button shrink; the label spans
-                // truncate inside it. The full value is never lost: it is in
-                // the `title` below and in the dropdown this opens.
-                className="flex items-center gap-2 h-8 px-3 text-sm font-medium bg-muted rounded-md cursor-pointer hover:bg-muted/80 focus:outline-hidden focus:ring-2 focus:ring-ring min-w-0"
-                title={
-                  currentOption
-                    ? [currentOption.appName, currentOption.variantName, currentOption.status]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : undefined
-                }
-              >
-                {currentOption ? (
-                  <>
-                    <span className="truncate">{currentOption.appName}</span>
-                    {currentOption.variantName && (
-                      <>
-                        <span className="text-muted-foreground shrink-0">·</span>
-                        <span className="truncate">{currentOption.variantName}</span>
-                      </>
-                    )}
-                    {currentOption.status && (
-                      // The status pill is short and carries the most meaning
-                      // per pixel, so it keeps its size while the names give.
-                      <Badge variant={currentOption.status as any} className="text-[10px] px-1.5 py-0 shrink-0">{currentOption.status}</Badge>
-                    )}
-                  </>
-                ) : (
-                  <span className="text-muted-foreground whitespace-nowrap">Select app…</span>
-                )}
-                <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {dropdownOpen && (
-                <div className="absolute top-full left-0 mt-1 min-w-[280px] bg-popover border rounded-lg shadow-lg z-50 py-1 max-h-80 overflow-y-auto">
-                  {appVariantOptions.map((opt) => (
-                    <button
-                      key={opt.value}
-                      onClick={() => handleAppVariantChange(opt.value)}
-                      className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted/50 transition-colors ${opt.value === currentValue ? 'bg-primary/10' : ''}`}
-                    >
-                      <span className="font-medium">{opt.appName}</span>
-                      {opt.variantName && (
+            // React Aria's menu, through the shared KebabMenu: the arrow keys,
+            // typing to jump, Escape and a press outside work, and the app in
+            // use is checked.
+            <KebabMenu
+              ariaLabel="App and variant"
+              triggerTestId="app-variant-selector"
+              // `min-w-0` lets the button shrink; the label spans truncate
+              // inside it. The full value is never lost: it is in the hover
+              // text and in the menu this opens.
+              triggerClassName="group flex items-center gap-2 h-8 px-3 text-sm font-medium bg-muted rounded-md cursor-pointer hover:bg-muted/80 min-w-0"
+              triggerTitle={
+                currentOption
+                  ? [currentOption.appName, currentOption.variantName, currentOption.status]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : undefined
+              }
+              trigger={
+                <>
+                  {currentOption ? (
+                    <>
+                      <span className="truncate">{currentOption.appName}</span>
+                      {currentOption.variantName && (
                         <>
-                          <span className="text-muted-foreground">·</span>
-                          <span>{opt.variantName}</span>
+                          <span className="text-muted-foreground shrink-0">·</span>
+                          <span className="truncate">{currentOption.variantName}</span>
                         </>
                       )}
-                      {opt.status && (
-                        <Badge variant={opt.status as any} className="text-[10px] px-1.5 py-0 ml-auto">{opt.status}</Badge>
+                      {currentOption.status && (
+                        // The status pill is short and carries the most meaning
+                        // per pixel, so it keeps its size while the names give.
+                        <Badge variant={currentOption.status as any} className="text-[10px] px-1.5 py-0 shrink-0">{currentOption.status}</Badge>
                       )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground whitespace-nowrap">Select app…</span>
+                  )}
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition-transform group-aria-expanded:rotate-180" />
+                </>
+              }
+              placement="bottom start"
+              menuClassName="min-w-[280px] max-h-80 overflow-y-auto"
+              selectedKey={currentOption ? currentValue : undefined}
+              items={appVariantOptions.map((opt) => ({
+                key: opt.value,
+                label: [opt.appName, opt.variantName].filter(Boolean).join(' · '),
+                labelNode: (
+                  <>
+                    <span className="font-medium">{opt.appName}</span>
+                    {opt.variantName && (
+                      <>
+                        {' '}<span className="text-muted-foreground">·</span>{' '}
+                        <span>{opt.variantName}</span>
+                      </>
+                    )}
+                  </>
+                ),
+                trailing: opt.status ? (
+                  <Badge variant={opt.status as any} className="text-[10px] px-1.5 py-0">{opt.status}</Badge>
+                ) : undefined,
+                onClick: () => handleAppVariantChange(opt.value),
+              }))}
+            />
           )}
 
           {appCtx && apps.length === 0 && (

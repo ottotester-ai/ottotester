@@ -1,13 +1,11 @@
 /**
- * The compact Suites chip on the test page.
- *
- * Its popover is portaled to <body>, so the chip's own button is the
- * only thing that says where to put it and what counts as a click
- * outside. Both come from the ref the chip hands back. A caller that
- * stops passing it gets no popover at all, or one that closes the
- * moment the chip is pressed; these tests catch either.
+ * The compact Suites chip on the test page. Its popover is React Aria's:
+ * drawn at the page level beside the chip, closed by Escape or a press
+ * outside, with focus going back to the chip.
  */
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { closeLayerWithEscape, waitForLayerFocus } from '@/__tests__/popupLayer'
 import { describe, it, expect, vi } from 'vitest'
 import type { TestSuite } from '@/types'
 import { MultiSuiteChips } from '../MultiSuiteChips'
@@ -22,36 +20,41 @@ const suite = (id: string, name: string, testCaseIds: string[]) =>
 
 const SUITES = [suite('s-1', 'Smoke', ['tc-1']), suite('s-2', 'Nightly', [])]
 
-function renderOpen() {
+const dialog = () => screen.queryByRole('dialog', { name: 'Suites this test is in' })
+
+async function renderOpen() {
   render(<MultiSuiteChips compact allSuites={SUITES} testCaseId="tc-1" onChanged={vi.fn()} />)
   const chip = screen.getByRole('button', { name: /Suites/ })
-  chip.getBoundingClientRect = () =>
-    ({ top: 20, bottom: 40, left: 300, right: 400, width: 100, height: 20, x: 300, y: 20, toJSON: () => ({}) }) as DOMRect
-  fireEvent.click(chip)
+  await userEvent.click(chip)
+  await waitForLayerFocus(dialog)
   return chip
 }
 
 describe('MultiSuiteChips, compact', () => {
-  it('places the popover under the chip, lined up with its right edge', () => {
-    renderOpen()
-    const popover = screen.getByText('In suites').parentElement!
-    expect(popover.style.position).toBe('fixed')
-    expect(popover.style.top).toBe('44px')
-    // 400 (the chip's right edge) less the popover's 256px width.
-    expect(popover.style.left).toBe('144px')
+  it('opens a dialog of the suites, and the chip says it is open', async () => {
+    const chip = await renderOpen()
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    expect(chip).toHaveAttribute('title', 'Suites this test is in')
+    expect(screen.getByText('In suites')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove from Smoke' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Nightly/ })).toBeInTheDocument()
   })
 
-  it('stays open when the chip or the popover is pressed', () => {
-    const chip = renderOpen()
-    fireEvent.pointerDown(chip)
-    expect(screen.getByText('In suites')).toBeInTheDocument()
-    fireEvent.pointerDown(screen.getByText('In suites'))
-    expect(screen.getByText('In suites')).toBeInTheDocument()
+  it('stays open when the popover itself is pressed', async () => {
+    await renderOpen()
+    await userEvent.click(screen.getByText('In suites'))
+    expect(dialog()).not.toBeNull()
   })
 
-  it('closes on a click anywhere else', () => {
-    renderOpen()
-    fireEvent.pointerDown(document.body)
-    expect(screen.queryByText('In suites')).toBeNull()
+  it('closes on a click anywhere else', async () => {
+    await renderOpen()
+    await userEvent.click(document.body)
+    await waitFor(() => expect(dialog()).toBeNull())
+  })
+
+  it('closes on Escape, and gives focus back to the chip', async () => {
+    const chip = await renderOpen()
+    await closeLayerWithEscape(dialog)
+    await waitFor(() => expect(chip).toHaveFocus())
   })
 })

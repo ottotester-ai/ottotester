@@ -14,6 +14,12 @@
  *
  * **Dismissal** (Escape, a click outside, focus going back to the button)
  * is React Aria's, so it works the same for every caller.
+ *
+ * **Not only dots.** Any button that opens a list of actions uses it:
+ * `triggerLabel` gives a small text button, and `trigger` with
+ * `triggerClassName` gives the button the screen's own content and look
+ * (the app picker, the CSV export). `selectedKey` marks the current item,
+ * for a menu that also shows which choice is in effect.
  */
 import { useId, type ReactNode } from 'react'
 import {
@@ -26,13 +32,17 @@ import {
   Popover,
   Separator,
 } from 'react-aria-components'
-import { MoreHorizontal, MoreVertical } from 'lucide-react'
+import { Check, MoreHorizontal, MoreVertical } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useTitle } from './useTitle'
 
 export interface KebabMenuItem {
   /** React key, and the handle a test uses to find the item. */
   key: string
   label: string
+  /** The label as shown, when it needs styling (a bold name beside a plain
+   * one). `label` stays its text, for typing to jump and for its name. */
+  labelNode?: ReactNode
   /** Optional second line under the label, in muted text. */
   detail?: string
   /** Optional short note at the right edge of the item, e.g. a status mark. */
@@ -69,6 +79,21 @@ export interface KebabMenuProps {
   heading?: string
   /** Optional muted note at the bottom of the open menu. */
   footer?: string
+  /** The button's own content, in place of the dots or `triggerLabel`. */
+  trigger?: ReactNode
+  /** With `trigger`: the button's classes, in place of the built-in look. */
+  triggerClassName?: string
+  /** The button's hover text. React Aria drops a `title` prop, so it is
+   * set on the button itself. */
+  triggerTitle?: string
+  triggerTestId?: string
+  /** The item in effect now, marked with a check; the menu then reads as a
+   * set of choices (`menuitemradio`). */
+  selectedKey?: string
+  /** Where the menu opens: under the button's right edge by default. */
+  placement?: 'bottom end' | 'bottom start'
+  /** Classes for the open menu, such as its width and a scrolling height. */
+  menuClassName?: string
 }
 
 /**
@@ -88,8 +113,16 @@ export function KebabMenu({
   triggerDisabled = false,
   heading,
   footer,
+  trigger,
+  triggerClassName,
+  triggerTitle,
+  triggerTestId,
+  selectedKey,
+  placement = 'bottom end',
+  menuClassName,
 }: KebabMenuProps) {
   const footerId = useId()
+  const titled = useTitle<HTMLButtonElement>(triggerTitle)
   if (items.length === 0) return null
   const Dots = orientation === 'vertical' ? MoreVertical : MoreHorizontal
   const byKey = new Map(items.map((item) => [item.key, item]))
@@ -107,6 +140,11 @@ export function KebabMenu({
         isFocused && !isDisabled && (item.danger ? 'bg-destructive/10' : 'bg-muted'),
       )}
     >
+      {selectedKey !== undefined && (
+        <span className="w-4 h-4 flex items-center justify-center flex-shrink-0 text-primary" aria-hidden>
+          {item.key === selectedKey && <Check className="h-3.5 w-3.5" />}
+        </span>
+      )}
       {item.icon && (
         <span className={cn(
           'w-4 h-4 flex items-center justify-center flex-shrink-0',
@@ -116,15 +154,18 @@ export function KebabMenu({
         </span>
       )}
       {item.detail || item.trailing ? (
+        // The bare spaces are for the item's spoken name: flex drops them
+        // from the layout, but without them a screen reader runs the label,
+        // detail and note together ("Fullincludes tokens").
         <span className="flex flex-1 items-center justify-between gap-2 text-left">
           <span className="flex flex-col">
-            <span>{item.label}</span>
-            {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
+            <span>{item.labelNode ?? item.label}</span>
+            {item.detail && <>{' '}<span className="text-xs text-muted-foreground">{item.detail}</span></>}
           </span>
-          {item.trailing && <span className="text-xs whitespace-nowrap">{item.trailing}</span>}
+          {item.trailing && <>{' '}<span className="text-xs whitespace-nowrap">{item.trailing}</span></>}
         </span>
       ) : (
-        <span>{item.label}</span>
+        <span>{item.labelNode ?? item.label}</span>
       )}
     </MenuItem>
   )
@@ -132,9 +173,11 @@ export function KebabMenu({
   return (
     <MenuTrigger>
       <AriaButton
-        aria-label={ariaLabel}
+        ref={titled}
+        aria-label={trigger ? undefined : ariaLabel}
         isDisabled={triggerDisabled}
-        className={({ isPressed }) => cn(
+        data-testid={triggerTestId}
+        className={({ isPressed }) => trigger ? cn('outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring', triggerClassName) : cn(
           'outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring',
           triggerLabel
             ? 'h-7 px-2.5 inline-flex items-center gap-1 rounded border text-xs font-semibold whitespace-nowrap transition-colors border-border hover:bg-muted data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed'
@@ -143,15 +186,16 @@ export function KebabMenu({
           className,
         )}
       >
-        {triggerLabel ? <>{triggerLabel} <span aria-hidden>▾</span></> : <Dots className="h-4 w-4" />}
+        {trigger ? trigger : triggerLabel ? <>{triggerLabel} <span aria-hidden>▾</span></> : <Dots className="h-4 w-4" />}
       </AriaButton>
       <Popover
-        placement="bottom end"
+        placement={placement}
         offset={4}
         containerPadding={8}
         className={cn(
           'z-50 rounded-md border border-border bg-background shadow-md py-1 outline-hidden',
           width === 'narrow' ? 'min-w-[160px]' : width === 'wide' ? 'w-[320px]' : 'min-w-[220px]',
+          menuClassName,
         )}
       >
         <Menu
@@ -160,6 +204,9 @@ export function KebabMenu({
           // tied to it as its description, for a screen reader.
           aria-describedby={footer ? footerId : undefined}
           disabledKeys={disabledKeys}
+          selectionMode={selectedKey !== undefined ? 'single' : undefined}
+          selectedKeys={selectedKey !== undefined ? [selectedKey] : undefined}
+          disallowEmptySelection={selectedKey !== undefined}
           onAction={(key) => byKey.get(String(key))?.onClick()}
           className="outline-hidden"
         >

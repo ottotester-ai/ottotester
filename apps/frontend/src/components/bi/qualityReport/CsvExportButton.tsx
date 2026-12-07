@@ -1,14 +1,15 @@
 /**
  * CSV export control for the quality detail reports.
  *
- * A contemporary download-icon button that opens a two-item menu:
+ * A download-icon button that opens a two-item menu (the shared KebabMenu):
  * "Scores only" (numeric, pivot-friendly) and "Full" (adds evidence
  * prose + token breakdown). Self-contained — given a `fetchCsv`
  * function it handles the blob → object-URL → anchor-click download
  * dance, so both report wrappers reuse it unchanged.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Download } from 'lucide-react'
+import { KebabMenu } from '@/components/ui'
 import type { CsvMode } from '@/lib/api'
 
 /** Menu copy for the two export modes. Defaults describe the Test / Plan /
@@ -35,23 +36,10 @@ export function CsvExportButton({
    * `fetchCsv` is called with `'scores'`, which such a report ignores. */
   singleAction?: boolean
 }) {
-  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const wrapRef = useRef<HTMLDivElement>(null)
-
-  // Close the menu on an outside click.
-  useEffect(() => {
-    if (!open) return
-    const onClick = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onClick)
-    return () => document.removeEventListener('mousedown', onClick)
-  }, [open])
 
   async function run(mode: CsvMode) {
-    setOpen(false)
     setBusy(true)
     setError(null)
     try {
@@ -71,37 +59,42 @@ export function CsvExportButton({
     }
   }
 
+  const buttonClass =
+    'inline-flex h-9 items-center gap-2 rounded-lg border border-input bg-card px-3 text-xs font-semibold hover:bg-accent hover:text-accent-foreground disabled:opacity-50 data-[disabled]:opacity-50'
+  const face = (
+    <>
+      <Download size={16} />
+      {busy ? 'Exporting…' : 'CSV'}
+    </>
+  )
+
   return (
-    <div ref={wrapRef} className="relative">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={singleAction ? () => run('scores') : () => setOpen(o => !o)}
-        title="Export / save as CSV"
-        className="inline-flex h-9 items-center gap-2 rounded-lg border border-input bg-card px-3 text-xs font-semibold hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-      >
-        <Download size={16} />
-        {busy ? 'Exporting…' : 'CSV'}
-      </button>
-      {!singleAction && open && (
-        <div className="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-input bg-card p-1 shadow-lg">
-          <button
-            type="button"
-            onClick={() => run('scores')}
-            className="w-full rounded-md px-2.5 py-2 text-left hover:bg-accent"
-          >
-            <div className="text-xs font-semibold">Scores only</div>
-            <div className="text-[11px] text-muted-foreground">{scoresDescription}</div>
-          </button>
-          <button
-            type="button"
-            onClick={() => run('full')}
-            className="w-full rounded-md px-2.5 py-2 text-left hover:bg-accent"
-          >
-            <div className="text-xs font-semibold">Full</div>
-            <div className="text-[11px] text-muted-foreground">{fullDescription}</div>
-          </button>
-        </div>
+    <div className="relative">
+      {singleAction ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run('scores')}
+          title="Export / save as CSV"
+          className={buttonClass}
+        >
+          {face}
+        </button>
+      ) : (
+        // A menu of the two downloads: React Aria's, through the shared
+        // KebabMenu, so the arrow keys, Escape and a click outside work.
+        <KebabMenu
+          ariaLabel="Export / save as CSV"
+          trigger={face}
+          triggerClassName={buttonClass}
+          triggerTitle="Export / save as CSV"
+          triggerDisabled={busy}
+          menuClassName="w-64"
+          items={[
+            { key: 'scores', label: 'Scores only', detail: scoresDescription, onClick: () => void run('scores') },
+            { key: 'full', label: 'Full', detail: fullDescription, onClick: () => void run('full') },
+          ]}
+        />
       )}
       {error && <div className="absolute right-0 mt-1 text-[11px] text-red-600">{error}</div>}
     </div>
