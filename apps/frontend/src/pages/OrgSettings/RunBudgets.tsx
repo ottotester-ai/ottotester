@@ -45,7 +45,21 @@ function toDraft(b: RunBudgets): DraftBudgets {
 // Regex match before Number() — `parseInt("1.9")` truncates to 1 and
 // `parseInt("1e2")` reads "1", so the admin would silently save a
 // budget different from what they typed. Require a clean digit string.
-function parseDraft(d: DraftBudgets): { ok: true; value: RunBudgets } | { ok: false; error: string } {
+/** Each budget's box. */
+const FIELD_IDS: Record<keyof DraftBudgets, string> = {
+  iterationsPerTestCase: 'run-budget-test-case',
+  iterationsPerScript: 'run-budget-script',
+  iterationsPerHeal: 'run-budget-heal',
+}
+
+/** Each budget's visible label, so an error names the box a person sees. */
+const FIELD_LABELS: Record<keyof DraftBudgets, string> = {
+  iterationsPerTestCase: PLANNER_STEPS_PER_TEST_LABEL,
+  iterationsPerScript: GENERATOR_STEPS_PER_SCRIPT_LABEL,
+  iterationsPerHeal: HEALER_STEPS_PER_HEAL_LABEL,
+}
+
+function parseDraft(d: DraftBudgets): { ok: true; value: RunBudgets } | { ok: false; field: keyof DraftBudgets; error: string } {
   const fields: Array<keyof DraftBudgets> = [
     'iterationsPerTestCase',
     'iterationsPerScript',
@@ -55,11 +69,11 @@ function parseDraft(d: DraftBudgets): { ok: true; value: RunBudgets } | { ok: fa
   for (const f of fields) {
     const raw = d[f].trim()
     if (!/^\d+$/.test(raw)) {
-      return { ok: false, error: `${f} must be a whole number above 0` }
+      return { ok: false, field: f, error: `${FIELD_LABELS[f]} must be a whole number above 0` }
     }
     const n = Number(raw)
     if (!Number.isInteger(n) || n <= 0) {
-      return { ok: false, error: `${f} must be a whole number above 0` }
+      return { ok: false, field: f, error: `${FIELD_LABELS[f]} must be a whole number above 0` }
     }
     out[f] = n
   }
@@ -86,6 +100,8 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** A box the save refused, and why. Shown under that box. */
+  const [fieldError, setFieldError] = useState<{ field: keyof DraftBudgets; message: string } | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   // The read was refused because this org's plan does not include Run
   // budgets. The tab is hidden then, so this is reached only if the plan
@@ -140,9 +156,11 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
     setError(null)
     const parsed = parseDraft(draft)
     if (!parsed.ok) {
-      setError(parsed.error)
+      setFieldError({ field: parsed.field, message: parsed.error })
+      document.getElementById(FIELD_IDS[parsed.field])?.focus()
       return
     }
+    setFieldError(null)
     setSubmitting(true)
     try {
       const updated = await orgsAPI.updateRunBudgets(org._id, parsed.value)
@@ -191,7 +209,11 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
           id="run-budget-test-case"
           // The draft holds the number as text; the save checks it.
           value={draft.iterationsPerTestCase === '' ? undefined : Number(draft.iterationsPerTestCase)}
-          onChange={n => setDraft(d => ({ ...d, iterationsPerTestCase: n === undefined ? '' : String(n) }))}
+          onChange={n => {
+            setDraft(d => ({ ...d, iterationsPerTestCase: n === undefined ? '' : String(n) }))
+            if (fieldError?.field === 'iterationsPerTestCase') setFieldError(null)
+          }}
+          errorMessage={fieldError?.field === 'iterationsPerTestCase' ? fieldError.message : undefined}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />
@@ -206,7 +228,11 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
           id="run-budget-script"
           // The draft holds the number as text; the save checks it.
           value={draft.iterationsPerScript === '' ? undefined : Number(draft.iterationsPerScript)}
-          onChange={n => setDraft(d => ({ ...d, iterationsPerScript: n === undefined ? '' : String(n) }))}
+          onChange={n => {
+            setDraft(d => ({ ...d, iterationsPerScript: n === undefined ? '' : String(n) }))
+            if (fieldError?.field === 'iterationsPerScript') setFieldError(null)
+          }}
+          errorMessage={fieldError?.field === 'iterationsPerScript' ? fieldError.message : undefined}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />
@@ -221,7 +247,11 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
           id="run-budget-heal"
           // The draft holds the number as text; the save checks it.
           value={draft.iterationsPerHeal === '' ? undefined : Number(draft.iterationsPerHeal)}
-          onChange={n => setDraft(d => ({ ...d, iterationsPerHeal: n === undefined ? '' : String(n) }))}
+          onChange={n => {
+            setDraft(d => ({ ...d, iterationsPerHeal: n === undefined ? '' : String(n) }))
+            if (fieldError?.field === 'iterationsPerHeal') setFieldError(null)
+          }}
+          errorMessage={fieldError?.field === 'iterationsPerHeal' ? fieldError.message : undefined}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />

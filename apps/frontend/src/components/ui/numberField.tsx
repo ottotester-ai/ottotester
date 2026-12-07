@@ -13,6 +13,12 @@
  * - 1000 stays "1000", not "1,000".
  * - There are no step buttons, as before.
  *
+ * Text that isn't a number when the box is left, such as a lone "-" or
+ * ".", counts as empty: the box empties and `onChange` gets `undefined`.
+ * React Aria would put the old number back instead, so a Save would send a
+ * value the person had replaced. The screen's own check then says what is
+ * missing.
+ *
  * It takes no lower or upper limit on purpose. React Aria would quietly
  * pull a typed value into range when focus leaves. The screen keeps its
  * own range check and its own message, passed as `errorMessage`.
@@ -122,6 +128,34 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
     // the value changes, so anything else would be rewritten under the
     // person's cursor: "1." would lose its dot. Partial text ("-", "1.")
     // waits for the box to be left, as without the prop.
+    // The text as typed, for the check when the box is left.
+    const typedText = React.useRef<string | null>(null)
+
+    /** Unfinished text ("-", ".") counts as empty, not as the old number. */
+    const settleUnfinished = (text: string) => {
+      const t = text.trim()
+      if (t !== '' && Number.isNaN(parser.parse(t)) && value !== undefined) onChange(undefined)
+    }
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      typedText.current = e.target.value
+      if (reportWhileTyping) reportTyped(e)
+    }
+
+    const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+      if (typedText.current !== null) settleUnfinished(typedText.current)
+      typedText.current = null
+      onBlur?.(e)
+    }
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter' && typedText.current !== null) {
+        settleUnfinished(typedText.current)
+        typedText.current = null
+      }
+      onKeyDown?.(e)
+    }
+
     const reportTyped = (e: React.ChangeEvent<HTMLInputElement>) => {
       const text = e.target.value.trim()
       if (text === '') return
@@ -173,10 +207,10 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
           placeholder={placeholder}
           title={title}
           data-testid={testId}
-          onBlur={onBlur}
+          onBlur={handleBlur}
           onKeyDownCapture={step === undefined ? undefined : stepByKey}
-          onChange={reportWhileTyping ? reportTyped : undefined}
-          onKeyDown={onKeyDown}
+          onChange={handleChange}
+          onKeyDown={handleKeyDown}
           className={cn(textBoxClass, 'h-9 py-1', className)}
         />
         <FieldHelp description={description} errorMessage={errorMessage} />

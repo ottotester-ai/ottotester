@@ -11,6 +11,7 @@
  */
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { setNumber } from '@/__tests__/numberBox'
 import type { OrgSettings, OrgWithRole } from '@/lib/api'
 
@@ -191,14 +192,43 @@ describe('OrgRunBudgets', () => {
 })
 
 describe('RunBudgets — whole numbers only', () => {
-  it('refuses 2.5 with its own plain message, saving nothing', async () => {
+  const HEAL = 'Healer iterations per heal attempt'
+
+  it('refuses 2.5 under its own box, by its label, and saves nothing', async () => {
     apiState.getSettings.mockResolvedValue(settings())
     render(<OrgRunBudgets org={ACME} />)
-    const box = screen.getByLabelText('Healer iterations per heal attempt')
+    const box = screen.getByLabelText(HEAL)
     await waitFor(() => expect(box).not.toHaveValue(''))
     setNumber(box, '2.5')
     fireEvent.submit(box.closest('form')!)
-    expect(await screen.findByRole('alert')).toHaveTextContent('iterationsPerHeal must be a whole number above 0')
+    await waitFor(() => expect(box).toHaveAccessibleDescription(`${HEAL} must be a whole number above 0`))
+    expect(box).toHaveAttribute('aria-invalid', 'true')
+    expect(document.activeElement).toBe(box)
     expect(apiState.updateRunBudgets).not.toHaveBeenCalled()
+  })
+
+  it('never saves the old number after the box is left with unfinished text', async () => {
+    apiState.getSettings.mockResolvedValue(settings())
+    render(<OrgRunBudgets org={ACME} />)
+    const box = screen.getByLabelText(HEAL)
+    await waitFor(() => expect(box).toHaveValue('25'))
+    await userEvent.clear(box)
+    await userEvent.type(box, '-')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(box).toHaveValue('')
+    expect(box).toHaveAccessibleDescription(`${HEAL} must be a whole number above 0`)
+    expect(apiState.updateRunBudgets).not.toHaveBeenCalled()
+  })
+
+  it('clears the message once the box is changed', async () => {
+    apiState.getSettings.mockResolvedValue(settings())
+    render(<OrgRunBudgets org={ACME} />)
+    const box = screen.getByLabelText(HEAL)
+    await waitFor(() => expect(box).not.toHaveValue(''))
+    setNumber(box, '2.5')
+    fireEvent.submit(box.closest('form')!)
+    await waitFor(() => expect(box).toHaveAttribute('aria-invalid', 'true'))
+    setNumber(box, '30')
+    expect(box).not.toHaveAttribute('aria-invalid')
   })
 })
