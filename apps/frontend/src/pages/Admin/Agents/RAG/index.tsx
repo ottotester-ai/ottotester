@@ -234,6 +234,7 @@ export function RagInspectorPage() {
                             // A lone toggle, not a one-at-a-time group: a
                             // click on the picked sample puts its query back.
                             pressed={selected}
+                            insetFocus
                             onPressedChange={() => applySample(s)}
                             className={
                               'w-full text-left px-3 py-2 border-l-2 transition-colors ' +

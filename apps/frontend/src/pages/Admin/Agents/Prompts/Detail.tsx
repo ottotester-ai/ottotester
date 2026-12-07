@@ -508,6 +508,7 @@ export function PromptDetailPage() {
                 <div key={v._id} className="relative group">
                   <ToggleButton
                     pressed={isSelected}
+                    insetFocus
                     onPressedChange={() => {
                       if (editMode) return
                       setComparingDefault(false)

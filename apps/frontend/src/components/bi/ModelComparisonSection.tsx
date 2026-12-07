@@ -323,6 +323,7 @@ function AgentPicker({
       aria-label="Agent"
       value={value}
       onChange={(v) => onChange(v as ModelComparisonAgent)}
+      insetFocus
       className="inline-flex overflow-hidden rounded-md border text-xs"
     >
       {AGENTS.map((a, i) => (

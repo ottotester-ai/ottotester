@@ -24,7 +24,7 @@ import {
   COST_CATEGORY_STYLE,
   CostCategoryText,
 } from '@/components/CostCategoryPill'
-import { ToggleButton } from '@/components/ui'
+import { ToggleButton, ToggleButtonGroup } from '@/components/ui'
 
 type CostCategory = NonNullable<ModelPricingRow['costCategory']>
 
@@ -52,16 +52,18 @@ export function CostBandToggles({ selected, counts, onChange }: CostBandTogglesP
    * `['medium','low']`. Toggling a third band off would then have carried that
    * order straight back out.
    */
-  const toggle = (band: CostCategory) => {
-    const next = COST_CATEGORY_ORDER.filter(b =>
-      b === band ? !selected.includes(band) : selected.includes(b),
-    )
-    onChange(next)
-  }
+  const pick = (bands: readonly string[]) => onChange(COST_CATEGORY_ORDER.filter(b => bands.includes(b)))
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="cost-band-toggles">
-      <span className="text-sm">Cost</span>
+      <span id="cost-band-label" className="text-sm">Cost</span>
+      <ToggleButtonGroup
+        selectionMode="multiple"
+        aria-labelledby="cost-band-label"
+        value={[...selected]}
+        onChange={pick}
+        className="flex flex-wrap items-center gap-2"
+      >
       {COST_CATEGORY_ORDER.map(band => {
         const on = selected.includes(band)
         const count = counts[band] ?? 0
@@ -76,9 +78,8 @@ export function CostBandToggles({ selected, counts, onChange }: CostBandTogglesP
           <ToggleButton
             key={band}
             disabled={empty}
-            pressed={on}
+            value={band}
             title={empty ? `No ${models} match the other filters` : `Show only ${models}`}
-            onPressedChange={() => toggle(band)}
             className={[
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
               on
@@ -92,6 +93,7 @@ export function CostBandToggles({ selected, counts, onChange }: CostBandTogglesP
           </ToggleButton>
         )
       })}
+      </ToggleButtonGroup>
     </div>
   )
 }

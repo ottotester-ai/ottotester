@@ -621,20 +621,29 @@ export function AppIssueSourceCard({
 
           {/* Projects */}
           <div className="space-y-1.5">
-            <Label>{words.Projects}</Label>
+            <Label id="issue-projects-label">{words.Projects}</Label>
             {projects === null ? (
               <div className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Loading {words.projects}…</div>
             ) : projects.length === 0 ? (
               <p className="text-xs text-muted-foreground">No {words.projects} are visible with this connection.</p>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <ToggleButtonGroup
+                selectionMode="multiple"
+                aria-labelledby="issue-projects-label"
+                value={projectKeys}
+                onChange={(keys) => {
+                  // One key changes per press; toggleProject keeps the rest.
+                  const changed = keys.find((k) => !projectKeys.includes(k)) ?? projectKeys.find((k) => !keys.includes(k))
+                  if (changed) toggleProject(changed)
+                }}
+                className="flex flex-wrap gap-2"
+              >
                 {projects.map((p) => {
                   const on = projectKeys.includes(p.key)
                   return (
                     <ToggleButton
                       key={p.key}
-                      pressed={on}
-                      onPressedChange={() => toggleProject(p.key)}
+                      value={p.key}
                       // Unselected reads as "add this": a plus and a dashed
                       // border, so it can't be taken for a picked one.
                       className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${on ? 'border-primary bg-primary/10 text-foreground' : 'border-dashed border-border text-muted-foreground hover:bg-muted'}`}
@@ -654,7 +663,7 @@ export function AppIssueSourceCard({
                     </ToggleButton>
                   )
                 })}
-              </div>
+              </ToggleButtonGroup>
             )}
             <p className="text-xs text-muted-foreground">Pick one or more. Issues from all of them show together.</p>
           </div>
@@ -827,6 +836,7 @@ function ClassPicker({
       aria-label={ariaLabel}
       value={value}
       onChange={(v) => onChange(v as Cls)}
+      insetFocus
       className="inline-flex rounded-md border border-border overflow-hidden"
     >
       {opts.map((o) => (

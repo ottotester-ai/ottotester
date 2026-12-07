@@ -493,6 +493,7 @@ export function TestsSidebar({
                       <ToggleButton
                         key={c.id}
                         pressed={isActive}
+                        insetFocus
                         onPressedChange={() => onSelect({ kind: 'test', id: c.id })}
                         className={`w-full text-left px-3 py-2 rounded-md transition-colors ${
                           isActive ? selectedSidebarClasses : 'hover:bg-muted/50'

@@ -50,9 +50,6 @@ export function ComparisonClassTiles({
               'block rounded-lg border p-3 text-left transition-colors',
               'border-border hover:bg-muted/50',
               'data-[selected]:border-primary data-[selected]:ring-1 data-[selected]:ring-primary data-[selected]:bg-primary/5 data-[selected]:hover:bg-primary/5',
-              // Focus is an outline, so a picked tile shows both its ring
-              // and the focus around it.
-              'data-[focus-visible]:outline-solid data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-ring',
             )}
           >
             <div

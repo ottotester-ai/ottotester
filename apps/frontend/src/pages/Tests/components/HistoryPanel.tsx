@@ -183,6 +183,7 @@ export function HistoryPanel({ testCaseId, selectedSha, onSelect, onClose, onRes
               <li key={entry.fullSha} className="relative group">
                 <ToggleButton
                   pressed={isSelected}
+                  insetFocus
                   onPressedChange={() => onSelect(isSelected ? null : entry.fullSha)}
                   aria-current={isCurrent ? 'true' : undefined}
                   className={`w-full text-left px-2 py-2 rounded-md border-2 ${

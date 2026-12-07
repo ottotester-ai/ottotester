@@ -95,4 +95,18 @@ describe('ToggleButtonGroup', () => {
     await user.click(screen.getByRole('button', { name: 'Jira' }))
     expect(onChange).toHaveBeenLastCalledWith(['docs'])
   })
+
+  it('many at a time: onChange keeps the order it was given, with a new press at the end', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <ToggleButtonGroup selectionMode="multiple" aria-label="Sources" value={['docs', 'jira']} onChange={onChange}>
+        <ToggleButton value="jira">Jira</ToggleButton>
+        <ToggleButton value="docs">Docs</ToggleButton>
+        <ToggleButton value="manual">Manual</ToggleButton>
+      </ToggleButtonGroup>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Manual' }))
+    expect(onChange).toHaveBeenLastCalledWith(['docs', 'jira', 'manual'])
+  })
 })
