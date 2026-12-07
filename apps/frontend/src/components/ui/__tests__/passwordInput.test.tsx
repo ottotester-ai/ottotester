@@ -153,6 +153,21 @@ describe('PasswordInput', () => {
       expect(input.type).toBe('password')
     })
 
+    it('re-masks when focus moves to a link in its own help text', () => {
+      render(
+        <PasswordInput
+          aria-label="Password"
+          reMaskOnBlur
+          description={<a href="/help">How to make one</a>}
+        />,
+      )
+      const input = screen.getByLabelText('Password') as HTMLInputElement
+      fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
+      expect(input.type).toBe('text')
+      fireEvent.blur(input, { relatedTarget: screen.getByRole('link', { name: 'How to make one' }) })
+      expect(input.type).toBe('password')
+    })
+
     it('forwards a caller-supplied onBlur even when re-masking fires', () => {
       const onBlur = vi.fn()
       render(

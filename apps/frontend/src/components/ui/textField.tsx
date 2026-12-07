@@ -121,7 +121,9 @@ export interface TextFieldProps extends NativeInputProps {
   multiline?: boolean
   /** Rows for a text area. */
   rows?: number
-  /** Show an X that clears the text, and clear it on Escape. */
+  /** Show an X that clears the text, and clear it on Escape. Needs a
+   * controlled `value` and `onChange`: the X shows only while `value`
+   * has text, and clearing calls `onChange('')`. */
   clearable?: boolean
   /** Drawn inside the box at its right end, such as a reveal button. Give
    * the box room for it with a right padding in `className`. */

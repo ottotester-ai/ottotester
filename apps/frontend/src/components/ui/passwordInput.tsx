@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 
+import { useObjectRef } from 'react-aria'
 import { cn } from '@/lib/utils'
 import { TextField, type TextFieldProps } from './textField'
 import { ToggleButton } from './toggleButton'
@@ -48,24 +49,27 @@ export interface PasswordInputProps
 export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ className, fieldClassName, disabled, revealLabel = 'password', reMaskOnBlur, ...props }, ref) => {
     const [show, setShow] = React.useState(false)
-    const wrapperRef = React.useRef<HTMLDivElement>(null)
+    const boxRef = useObjectRef(ref)
 
-    // Re-mask when focus actually leaves the box and its button, not
-    // when it moves between them. `relatedTarget` is the element gaining
-    // focus. One handler on the wrapper hears the box and the button, so
-    // reveal, then Tab away from the button, re-masks too.
+    // Re-mask when focus leaves the box and its button, not when it moves
+    // between them. `relatedTarget` is the element gaining focus. The pair
+    // is the box's own parent, which holds only the box and the button; a
+    // link in the label or the help text below is outside it, so moving
+    // there re-masks. One handler on the wrapper hears both the box and
+    // the button, so reveal, then Tab away from the button, re-masks too.
     const handleBlur = (e: React.FocusEvent<HTMLDivElement>) => {
       if (!reMaskOnBlur || !show) return
       const next = e.relatedTarget as Node | null
-      if (!next || !wrapperRef.current?.contains(next)) setShow(false)
+      const pair = boxRef.current?.parentElement
+      if (!next || !pair?.contains(next)) setShow(false)
     }
 
     const toggleLabel = show ? `Hide ${revealLabel}` : `Show ${revealLabel}`
 
     return (
-      <div ref={wrapperRef} onBlur={handleBlur} className={fieldClassName}>
+      <div onBlur={handleBlur} className={fieldClassName}>
         <TextField
-          ref={ref as React.Ref<HTMLInputElement & HTMLTextAreaElement>}
+          ref={boxRef as React.Ref<HTMLInputElement & HTMLTextAreaElement>}
           type={show ? 'text' : 'password'}
           disabled={disabled}
           // pr-9 leaves room for the button so long values don't slide

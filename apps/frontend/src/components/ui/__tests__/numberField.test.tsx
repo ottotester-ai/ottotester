@@ -65,6 +65,25 @@ describe('NumberField', () => {
     expect(spy).toHaveBeenLastCalledWith(5)
   })
 
+  it('keeps a typed value between steps when focus leaves', async () => {
+    const spy = vi.fn()
+    render(<Host step={5} onSpy={spy} />)
+    const box = screen.getByRole('textbox', { name: 'Retries' })
+    await userEvent.type(box, '12')
+    await userEvent.tab()
+    expect(spy).toHaveBeenLastCalledWith(12)
+    expect(box).toHaveValue('12')
+  })
+
+  it('steps a typed value by step, and a decimal step without float noise', async () => {
+    const spy = vi.fn()
+    render(<Host step={0.01} onSpy={spy} />)
+    const box = screen.getByRole('textbox', { name: 'Retries' })
+    await userEvent.type(box, '0.1')
+    fireEvent.keyDown(box, { key: 'ArrowUp' })
+    expect(spy).toHaveBeenLastCalledWith(0.11)
+  })
+
   it('keeps a large or negative value as typed: it has no limits', async () => {
     const spy = vi.fn()
     render(<Host onSpy={spy} />)

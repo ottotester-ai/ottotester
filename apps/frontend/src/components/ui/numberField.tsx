@@ -6,7 +6,9 @@
  * called when the typed value is done: on Enter, or when focus leaves.
  *
  * - Letters can't be typed in.
- * - The up and down arrow keys step the value by `step` (default 1).
+ * - The up and down arrow keys step the value by `step` (default 1). A
+ *   typed value is kept as typed, even between steps: `step` only sets
+ *   how far a key moves it.
  * - The mouse wheel doesn't change it.
  * - 1000 stays "1000", not "1,000".
  * - There are no step buttons, as before.
@@ -56,6 +58,12 @@ export interface NumberFieldProps {
   fieldClassName?: string
 }
 
+/** How many decimals a number is written with: 2 for 0.01. */
+function decimals(n: number): number {
+  const text = String(n)
+  return text.includes('.') ? text.split('.')[1].length : 0
+}
+
 /** Up to 20 decimals, so a typed 0.0001 isn't rounded to 0. */
 const DEFAULT_FORMAT: Intl.NumberFormatOptions = { useGrouping: false, maximumFractionDigits: 20 }
 
@@ -89,13 +97,29 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
     },
     ref,
   ) => {
+    // Up and Down by `step`, from the number in the box, typed or not.
+    // This runs before React Aria's own keys, which would step by 1, and
+    // stops them.
+    const stepByKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (step === undefined || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+      if (disabled || readOnly) return
+      e.preventDefault()
+      e.stopPropagation()
+      const typed = e.currentTarget.value.trim()
+      const base = typed === '' || Number.isNaN(Number(typed)) ? (value ?? 0) : Number(typed)
+      const next = base + (e.key === 'ArrowUp' ? step : -step)
+      // Round off float noise: 0.1 + 0.2 should read 0.3.
+      onChange(Number(next.toFixed(decimals(step) + decimals(base))))
+    }
     const format = React.useMemo(() => ({ ...DEFAULT_FORMAT, ...formatOptions }), [formatOptions])
     return (
       <AriaNumberField
         // React Aria holds an empty box as NaN; the screen gets undefined.
         value={value ?? NaN}
         onChange={(n) => onChange(Number.isNaN(n) ? undefined : n)}
-        step={step}
+        // No `step` for React Aria: given one, it rounds a typed value to
+        // the nearest step when focus leaves (12 becomes 10 with step 5).
+        // The arrow keys use `step` through `stepByKey` below instead.
         formatOptions={format}
         isWheelDisabled
         isDisabled={disabled}
@@ -117,6 +141,7 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
           title={title}
           data-testid={testId}
           onBlur={onBlur}
+          onKeyDownCapture={step === undefined ? undefined : stepByKey}
           onKeyDown={onKeyDown}
           className={cn(textBoxClass, 'h-9 py-1', className)}
         />
