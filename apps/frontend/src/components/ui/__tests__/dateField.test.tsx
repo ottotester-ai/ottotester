@@ -6,8 +6,9 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { closeLayerWithEscape } from '@/__tests__/popupLayer'
 import { DateField, TimeField, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody } from '@/components/ui'
 
 /** A DateField that holds its value like a screen does. */
@@ -168,11 +169,10 @@ describe('DateField', () => {
     const button = screen.getByRole('button', { name: /Open calendar/ })
     button.focus()
     await user.keyboard('{Enter}')
-    await screen.findByRole('grid')
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('grid')).toBeNull()
+    // Escape only reaches the calendar once focus has moved into it.
+    await closeLayerWithEscape(() => screen.queryByRole('grid'), button)
     expect(onClose).not.toHaveBeenCalled()
-    await waitFor(() => expect(button).toHaveFocus())
+    expect(button).toHaveFocus()
     await user.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledWith(false)
   })

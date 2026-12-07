@@ -19,7 +19,7 @@ import userEvent from '@testing-library/user-event'
 import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { waitForLayerFocus } from '@/__tests__/popupLayer'
+import { waitForFocusBack, waitForLayerFocus } from '@/__tests__/popupLayer'
 import { chooseOption, optionLabels, selectedValue } from '@/__tests__/chooseOption'
 
 const integrations = vi.hoisted(() => ({ get: vi.fn() }))
@@ -499,12 +499,6 @@ describe("Sources panel — the app's issue settings above the list", () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select SRCH-1' }))
     await chooseOption(screen.getByLabelText('Filter by project'), 'SRCH')
     await settle()
-    // The closed list hands focus back to its button a frame later. A
-    // drawer opened before then has that late hand-back pull focus out.
-    await act(async () => {
-      await new Promise(requestAnimationFrame)
-      await new Promise(requestAnimationFrame)
-    })
     expect(screen.getByText('1 selected.')).toBeInTheDocument()
   }
 
@@ -592,10 +586,7 @@ describe("Sources panel — the app's issue settings above the list", () => {
     expect(selectedValue(screen.getByLabelText('Filter by project'))).toBe('SRCH')
     // The closed drawer hands focus back a frame later. Opening it again
     // before then lets that late hand-back pull focus out of the new one.
-    await act(async () => {
-      await new Promise(requestAnimationFrame)
-      await new Promise(requestAnimationFrame)
-    })
+    await waitForFocusBack(within(settingsBox()).getByRole('button', { name: 'Change' }))
 
     await openDrawer()
     expect(syncSwitch()).not.toBeChecked()
