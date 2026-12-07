@@ -7,6 +7,7 @@
  * expiry rule and "Retry sync" render as before.
  */
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -127,5 +128,19 @@ describe('ArtifactsPage on S3', () => {
     renderPage()
     expect(await screen.findByText('S3 sync failed')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry sync' })).toBeInTheDocument()
+  })
+})
+
+describe('ArtifactsPage retention box', () => {
+  it('is named with its unit, and turns Apply on while the box still has focus', async () => {
+    apiState.getRetention.mockResolvedValue(retention({}))
+    renderPage()
+    const box = await screen.findByRole('textbox', { name: 'Keep run artifacts for days' })
+    const apply = screen.getAllByRole('button', { name: 'Apply' })[0]!
+    expect(apply).toBeDisabled()
+    await userEvent.clear(box)
+    await userEvent.type(box, '120')
+    expect(document.activeElement).toBe(box)
+    expect(apply).toBeEnabled()
   })
 })

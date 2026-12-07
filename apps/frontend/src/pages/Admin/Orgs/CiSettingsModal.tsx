@@ -28,9 +28,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
   Checkbox,
+  NumberField,
 } from '@/components/ui'
 import { adminOrgsAPI, type AdminOrgCiSettings, type AdminOrgRow } from '@/lib/api'
 
@@ -194,19 +193,17 @@ export function CiSettingsModal({ open, onOpenChange, org, onSaved }: CiSettings
           {!loading && settings && (
             <>
               <div className="space-y-1">
-                <Label htmlFor="ci-concurrency">Maximum concurrent runs</Label>
-                <Input
+                <NumberField
+                  label="Maximum concurrent runs"
                   id="ci-concurrency"
-                  type="number"
-                  min={0}
                   step={1}
-                  value={concurrencyInput}
-                  onChange={(e) => setConcurrencyInput(e.target.value)}
+                  value={concurrencyInput === '' ? undefined : Number(concurrencyInput)}
+                  onChange={(n) => setConcurrencyInput(n === undefined ? '' : String(n))}
+                  // Save waits on this value, so report it as it is typed.
+                  reportWhileTyping
                   placeholder="Unset — no enforcement"
+                  errorMessage={parsedConcurrency.kind === 'invalid' ? 'Must be a non-negative integer.' : undefined}
                 />
-                {parsedConcurrency.kind === 'invalid' && (
-                  <p className="text-xs text-destructive">Must be a non-negative integer.</p>
-                )}
                 <p className="text-xs text-muted-foreground">
                   CI triggers above this cap return 429 with Retry-After. Empty = no
                   enforcement.
@@ -214,19 +211,17 @@ export function CiSettingsModal({ open, onOpenChange, org, onSaved }: CiSettings
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="ci-retention">Artifact retention (days)</Label>
-                <Input
+                <NumberField
+                  label="Artifact retention (days)"
                   id="ci-retention"
-                  type="number"
-                  min={0}
                   step={1}
-                  value={retentionInput}
-                  onChange={(e) => setRetentionInput(e.target.value)}
+                  value={retentionInput === '' ? undefined : Number(retentionInput)}
+                  onChange={(n) => setRetentionInput(n === undefined ? '' : String(n))}
+                  // Save waits on this value, so report it as it is typed.
+                  reportWhileTyping
                   placeholder={`Unset — system default ${settings.envDefaults.artifactRetentionDays}d`}
+                  errorMessage={parsedRetention.kind === 'invalid' ? 'Must be a non-negative integer.' : undefined}
                 />
-                {parsedRetention.kind === 'invalid' && (
-                  <p className="text-xs text-destructive">Must be a non-negative integer.</p>
-                )}
                 <p className="text-xs text-muted-foreground">
                   Worktrees older than this are swept daily at 04:00 UTC. Empty =
                   system default ({settings.envDefaults.artifactRetentionDays}d).

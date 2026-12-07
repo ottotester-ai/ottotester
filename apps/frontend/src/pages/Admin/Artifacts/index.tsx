@@ -22,8 +22,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Input,
-  Label,
+  NumberField,
 } from '@/components/ui'
 import {
   adminRunArtifactsAPI,
@@ -169,20 +168,20 @@ export function ArtifactsPage() {
           <form onSubmit={handleApply} className="space-y-4">
             <div className="flex items-end gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="maxAgeDays">Keep run artifacts for</Label>
+                <span id="maxAgeDays-label" className="text-sm font-medium leading-none">Keep run artifacts for</span>
                 <div className="flex items-center gap-2">
-                  <Input
+                  <NumberField
                     id="maxAgeDays"
-                    type="number"
-                    min={data.range.min}
-                    max={data.range.max}
+                    aria-labelledby="maxAgeDays-label maxAgeDays-unit"
                     step={1}
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    value={draft === '' ? undefined : Number(draft)}
+                    onChange={(n) => setDraft(n === undefined ? '' : String(n))}
+                    // Apply waits on this value, so report it as it is typed.
+                    reportWhileTyping
                     className="w-32"
                     disabled={saving}
                   />
-                  <span className="text-sm text-muted-foreground">days</span>
+                  <span id="maxAgeDays-unit" className="text-sm text-muted-foreground">days</span>
                 </div>
               </div>
               <Button type="submit" disabled={saving || !dirty}>
@@ -230,22 +229,20 @@ export function ArtifactsPage() {
           <form onSubmit={handleApplyTrace} className="space-y-4">
             <div className="flex items-end gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="traceRetentionDays">
-                  Keep Playwright trace files for
-                </Label>
+                <span id="traceRetentionDays-label" className="text-sm font-medium leading-none">Keep Playwright trace files for</span>
                 <div className="flex items-center gap-2">
-                  <Input
+                  <NumberField
                     id="traceRetentionDays"
-                    type="number"
-                    min={data.traceRange.min}
-                    max={data.traceRange.max}
+                    aria-labelledby="traceRetentionDays-label traceRetentionDays-unit"
                     step={1}
-                    value={traceDraft}
-                    onChange={(e) => setTraceDraft(e.target.value)}
+                    value={traceDraft === '' ? undefined : Number(traceDraft)}
+                    onChange={(n) => setTraceDraft(n === undefined ? '' : String(n))}
+                    // Apply waits on this value, so report it as it is typed.
+                    reportWhileTyping
                     className="w-32"
                     disabled={savingTrace}
                   />
-                  <span className="text-sm text-muted-foreground">days</span>
+                  <span id="traceRetentionDays-unit" className="text-sm text-muted-foreground">days</span>
                 </div>
               </div>
               <Button type="submit" disabled={savingTrace || !traceDirty}>

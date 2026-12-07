@@ -253,7 +253,7 @@ import { assertLegalDocumentUrls } from '@server/domain/users/legalDocuments.js'
 import { assertBetterAuthSecret, betterAuthAdminGate, createBetterAuth, setAuthSingleton } from '@server/infrastructure/auth/betterAuth.js'
 import { seedAccountServiceOAuthClient } from '@server/infrastructure/auth/seedAccountServiceClient.js'
 import { describeEmailSetup } from '@server/infrastructure/email/transport.js'
-import { describeAccountSetup, describeRetiredAddresses, accountServicePublicUrl, accountSetupProblems, describeAccountSetupProblem } from '@server/infrastructure/accounts/index.js'
+import { describeAccountSetup, describeRetiredAddresses, accountServicePublicUrl, accountSetupProblems, describeAccountSetupProblem, checkPlanSourceSetting } from '@server/infrastructure/accounts/index.js'
 import { healthRouter } from './routes/health.js'
 import { describeNoteSigning } from '@server/infrastructure/auth/deploymentNote.js'
 import { assertEmbeddingSupplierCanEmbed } from '@server/infrastructure/embed/index.js'
@@ -347,6 +347,18 @@ warnRetiredRunBudgetSettings()
 // Run links used to be built from APP_BASE_URL. It is ignored now, and an
 // install that still sets it is told so here.
 warnRetiredAddressSetting()
+
+// Where plans and limits come from (`PLAN_ENTITLEMENT_SOURCE`, once
+// `ENTITLEMENT_SOURCE`). The old name still works, with a warning. Both
+// names set to different values stop the server here, before the
+// database, so it never runs on the wrong plans and limits.
+try {
+  const planSourceWarning = checkPlanSourceSetting()
+  if (planSourceWarning) console.warn(planSourceWarning)
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err))
+  process.exit(1)
+}
 
 // Whether this server is self-hosted or hosted (`DEPLOYMENT_TYPE`), which
 // sets the defaults for how test code may reach the network

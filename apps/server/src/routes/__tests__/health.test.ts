@@ -10,7 +10,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { healthRouter } from '../health.js'
 
-const KEYS = ['ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'MODEL_API_KEY_OTTOCLOUD', 'ACCOUNT_SERVICE_URL'] as const
+const KEYS = ['PLAN_ENTITLEMENT_SOURCE', 'ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'MODEL_API_KEY_OTTOCLOUD', 'ACCOUNT_SERVICE_URL'] as const
 let before: Record<string, string | undefined> = {}
 let server: Server
 let base: string
@@ -42,7 +42,7 @@ describe('GET /api/health', () => {
   })
 
   it('still answers 200 when the remote account setup is incomplete, with the problems in the body', async () => {
-    process.env.ENTITLEMENT_SOURCE = 'remote'
+    process.env.PLAN_ENTITLEMENT_SOURCE = 'remote'
     process.env.ACCOUNT_SERVICE_URL = 'https://admin:hunter2@accounts.example.test'
     const res = await fetch(`${base}/api/health`)
     expect(res.status).toBe(200)
@@ -51,8 +51,8 @@ describe('GET /api/health', () => {
       status: 'degraded',
       timestamp: expect.any(String),
       problems: [
-        'MODEL_API_KEY_OTTOCLOUD is empty, so entitlement answers fall back to local rules until it is set',
-        'ACCOUNT_SERVICE_URL must not hold a user name or password',
+        'MODEL_API_KEY_OTTOCLOUD is empty, so entitlement answers fall back to local rules until it is set (needed with PLAN_ENTITLEMENT_SOURCE=remote)',
+        'ACCOUNT_SERVICE_URL must not hold a user name or password (needed with PLAN_ENTITLEMENT_SOURCE=remote)',
       ],
     })
     expect(JSON.stringify(body)).not.toContain('hunter2')

@@ -16,7 +16,7 @@
  * inspector query emits.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Label, ToggleButton, ToggleButtonGroup } from '@/components/ui'
+import { Button, NumberField, TextField, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import {
   adminRagAPI,
   type RagAgentKind,
@@ -38,6 +38,8 @@ export function RagInspectorPage() {
   const [agentKind, setAgentKind] = useState<RagAgentKind>('generator')
   const [queryText, setQueryText] = useState('')
   const [k, setK] = useState<number>(K_DEFAULT)
+  /** Why the hit count can't be sent, or null when it can. */
+  const kProblem = Number.isInteger(k) && k >= 1 && k <= K_MAX ? null : `Use a whole number from 1 to ${K_MAX}.`
 
   const [result, setResult] = useState<RagInspectorResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -129,6 +131,8 @@ export function RagInspectorPage() {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault()
+    // Run uses the count as entered, never a rounded one.
+    if (kProblem) return
     setError(null)
     setLoading(true)
     try {
@@ -151,7 +155,7 @@ export function RagInspectorPage() {
     }
   }
 
-  const canSubmit = variantId.trim().length > 0 && queryText.trim().length > 0 && !loading
+  const canSubmit = variantId.trim().length > 0 && queryText.trim().length > 0 && !loading && kProblem === null
 
   return (
     <div className="space-y-6 max-w-[1400px]">
@@ -274,37 +278,34 @@ export function RagInspectorPage() {
             <span className="text-sm font-medium">Query</span>
           </div>
           <div className="p-4 flex flex-col gap-4 flex-1">
-            <div className="space-y-1.5">
-              <Label htmlFor="rag-query">Query text</Label>
-              <textarea
-                id="rag-query"
-                value={queryText}
-                onChange={(e) => {
-                  setQueryText(e.target.value)
-                  setSelectedSampleId(null)
-                }}
-                placeholder="What the agent would ask the retriever — a failure message, step description, or natural-language intent."
-                className="w-full min-h-[88px] border rounded-md px-3 py-2 text-sm font-sans bg-background"
-              />
-            </div>
+            <TextField
+              multiline
+              label="Query text"
+              id="rag-query"
+              value={queryText}
+              onChange={(text) => {
+                setQueryText(text)
+                setSelectedSampleId(null)
+              }}
+              placeholder="What the agent would ask the retriever — a failure message, step description, or natural-language intent."
+              className="min-h-[88px] font-sans bg-background shadow-none"
+            />
 
-            <div className="space-y-1.5">
-              <Label htmlFor="rag-variant-id">Variant ID</Label>
-              <Input
-                id="rag-variant-id"
-                value={variantId}
-                onChange={(e) => {
-                  setVariantId(e.target.value)
-                  setSelectedSampleId(null)
-                }}
-                placeholder="paste a Variant _id"
-                className="font-mono"
-              />
-            </div>
+            <TextField
+              label="Variant ID"
+              id="rag-variant-id"
+              value={variantId}
+              onChange={(id) => {
+                setVariantId(id)
+                setSelectedSampleId(null)
+              }}
+              placeholder="paste a Variant _id"
+              className="font-mono"
+            />
 
             <div className="flex flex-wrap gap-x-8 gap-y-4">
               <div className="space-y-1.5">
-                <Label id="rag-agent-label">Agent</Label>
+                <span id="rag-agent-label" className="text-sm font-medium leading-none">Agent</span>
                 <ToggleButtonGroup
                   selectionMode="single"
                   aria-labelledby="rag-agent-label"
@@ -326,18 +327,18 @@ export function RagInspectorPage() {
                   ))}
                 </ToggleButtonGroup>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rag-k">Hits / column</Label>
-                <Input
-                  id="rag-k"
-                  type="number"
-                  min={1}
-                  max={K_MAX}
-                  value={k}
-                  onChange={(e) => setK(Number(e.target.value) || K_DEFAULT)}
-                  className="w-20"
-                />
-              </div>
+              <NumberField
+                label="Hits / column"
+                id="rag-k"
+                value={k}
+                // Reported when the box is left or Enter is pressed; empty
+                // or 0 takes the default, as before.
+                onChange={(n) => setK(n || K_DEFAULT)}
+                // The server takes a whole number from 1 to K_MAX; say so,
+                // and Run waits until it is.
+                errorMessage={kProblem ?? undefined}
+                className="w-20"
+              />
             </div>
 
             {error && (

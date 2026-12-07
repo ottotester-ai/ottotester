@@ -8,6 +8,7 @@
  */
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { setNumber } from '@/__tests__/numberBox'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -168,5 +169,23 @@ describe('RagInspectorPage — two-column layout', () => {
     await user.click(screen.getByRole('button', { name: /load recent searches/i }))
     await screen.findByText(SAMPLE.queryText)
     expect(container.textContent ?? '').not.toMatch(/production/i)
+  })
+})
+
+describe('RagInspectorPage — hits per column', () => {
+  it('refuses a fractional or out-of-range count, and Run waits until it is whole', async () => {
+    renderPage()
+    await userEvent.type(screen.getByLabelText('Variant ID'), 'v-1')
+    await userEvent.type(screen.getByLabelText('Query text'), 'login fails')
+    const hits = screen.getByRole('textbox', { name: 'Hits / column' })
+    for (const bad of ['1.5', '51']) {
+      setNumber(hits, bad)
+      expect(hits).toHaveAccessibleDescription('Use a whole number from 1 to 50.')
+      expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled()
+    }
+    setNumber(hits, '12')
+    expect(hits).not.toHaveAccessibleDescription(/whole number/)
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled()
+    expect(api.query).not.toHaveBeenCalled()
   })
 })

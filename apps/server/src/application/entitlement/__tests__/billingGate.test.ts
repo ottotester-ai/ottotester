@@ -24,12 +24,12 @@ const HANDOFF_KEYS = [
   'ACCOUNT_SERVICE_OAUTH_REDIRECT_URI',
   'ACCOUNT_SERVICE_PUBLIC_URL',
 ]
-const TOUCHED = ['ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'CALL_NOTE_SIGNING_KEY', ...HANDOFF_KEYS]
+const TOUCHED = ['PLAN_ENTITLEMENT_SOURCE', 'ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'CALL_NOTE_SIGNING_KEY', ...HANDOFF_KEYS]
 const saved: Record<string, string | undefined> = {}
 
 /** Everything a deployment needs before the gate can fire at all. */
 function billsItsCustomers() {
-  process.env['ENTITLEMENT_SOURCE'] = 'remote'
+  process.env['PLAN_ENTITLEMENT_SOURCE'] = 'remote'
   process.env['ACCOUNT_SCOPE'] = 'organization'
   process.env['CALL_NOTE_SIGNING_KEY'] = 'a-key'
 }
@@ -64,7 +64,7 @@ describe('which deployments the gate applies to', () => {
   })
 
   it.each([
-    ['ENTITLEMENT_SOURCE', 'entitlement answers come from here, not the account service'],
+    ['PLAN_ENTITLEMENT_SOURCE', 'entitlement answers come from here, not the account service'],
     ['ACCOUNT_SCOPE', 'one account covers the whole box rather than each customer'],
     ['CALL_NOTE_SIGNING_KEY', 'nothing can be signed, so no customer is being billed'],
   ])('does not apply when %s is missing, because %s', (missing) => {
@@ -198,12 +198,12 @@ describe('the gate never takes the identity read down with it', () => {
     // typo in one setting turns /api/me into a 500 and the customer sees the
     // generic server error instead of the screen saying we could not check.
     const saved = {
-      src: process.env['ENTITLEMENT_SOURCE'],
+      src: process.env['PLAN_ENTITLEMENT_SOURCE'],
       scope: process.env['ACCOUNT_SCOPE'],
       key: process.env['CALL_NOTE_SIGNING_KEY'],
       url: process.env['ACCOUNT_SERVICE_URL'],
     }
-    process.env['ENTITLEMENT_SOURCE'] = 'remote'
+    process.env['PLAN_ENTITLEMENT_SOURCE'] = 'remote'
     process.env['ACCOUNT_SCOPE'] = 'organization'
     process.env['CALL_NOTE_SIGNING_KEY'] = 'not-a-usable-key'
     process.env['ACCOUNT_SERVICE_URL'] = 'https://accounts.test/?oops=1'
@@ -212,7 +212,7 @@ describe('the gate never takes the identity read down with it', () => {
     await expect(remoteBackedEntitlement.billingGateState('org_1')).resolves.toBe('unknown')
 
     for (const [k, v] of [
-      ['ENTITLEMENT_SOURCE', saved.src],
+      ['PLAN_ENTITLEMENT_SOURCE', saved.src],
       ['ACCOUNT_SCOPE', saved.scope],
       ['CALL_NOTE_SIGNING_KEY', saved.key],
       ['ACCOUNT_SERVICE_URL', saved.url],

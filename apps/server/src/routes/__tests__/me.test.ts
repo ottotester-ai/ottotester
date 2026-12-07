@@ -227,7 +227,7 @@ describe('GET /api/me — billingHandoffUrl', () => {
 describe('GET /api/me — billingEnabled', () => {
   // `gateApplies()` reads these three straight from the environment: remote
   // entitlement, per-organization accounts, and a signing key present.
-  const GATE_KEYS = ['ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'CALL_NOTE_SIGNING_KEY'] as const
+  const GATE_KEYS = ['PLAN_ENTITLEMENT_SOURCE', 'ENTITLEMENT_SOURCE', 'ACCOUNT_SCOPE', 'CALL_NOTE_SIGNING_KEY'] as const
   const savedEnv: Record<string, string | undefined> = {}
 
   beforeEach(() => {
@@ -255,7 +255,7 @@ describe('GET /api/me — billingEnabled', () => {
   })
 
   it('is true when this deployment bills its customers (remote + per-org + signing key)', async () => {
-    process.env.ENTITLEMENT_SOURCE = 'remote'
+    process.env.PLAN_ENTITLEMENT_SOURCE = 'remote'
     process.env.ACCOUNT_SCOPE = 'organization'
     process.env.CALL_NOTE_SIGNING_KEY = 'a-signing-key'
     const { url, close } = await startServer()
@@ -269,7 +269,7 @@ describe('GET /api/me — billingEnabled', () => {
 
   it('is false when any one of the three conditions is missing', async () => {
     // Remote + per-org, but no signing key: not a billing deployment.
-    process.env.ENTITLEMENT_SOURCE = 'remote'
+    process.env.PLAN_ENTITLEMENT_SOURCE = 'remote'
     process.env.ACCOUNT_SCOPE = 'organization'
     const { url, close } = await startServer()
     try {

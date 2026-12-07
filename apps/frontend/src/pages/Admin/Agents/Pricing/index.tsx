@@ -28,7 +28,7 @@
  * date beside it should say so rather than reading as abandoned.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Chip, DateField, Input, Label, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select, Disclosure, DisclosureTrigger, DisclosurePanel } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Chip, DateField, NumberField, SearchField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select, Disclosure, DisclosureTrigger, DisclosurePanel } from '@/components/ui'
 import {
   adminAppSettingsAPI,
   adminPricingAPI,
@@ -360,13 +360,13 @@ function FilterBuilder({
               onChange={(v) => setOp(v as 'atLeast' | 'atMost')}
               options={[{ value: 'atMost', label: 'at most' }, { value: 'atLeast', label: 'at least' }]}
             />
-            <Input
+            <NumberField
               aria-label="Rate value"
-              type="number"
-              min={0}
-              className="w-28"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              fieldClassName="w-28"
+              value={amount === '' ? undefined : Number(amount)}
+              onChange={(n) => setAmount(n === undefined ? '' : String(n))}
+              // Add waits on this value, so report it as it is typed.
+              reportWhileTyping
             />
           </div>
         )}
@@ -953,13 +953,13 @@ export function PricingPage() {
           <Disclosure expanded={builderOpen} onExpandedChange={setBuilderOpen} className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1 flex-1 min-w-[240px]">
-              <Label htmlFor="pricing-filter">Filter by name pattern</Label>
-              <Input
+              <SearchField
+                label="Filter by name pattern"
                 id="pricing-filter"
-                type="search"
                 value={filter}
-                onChange={(e) => setFilter(e.target.value)}
+                onChange={setFilter}
                 placeholder="e.g. claude-haiku, openai:gpt"
+                inputClassName="h-9 text-sm"
               />
             </div>
             <DisclosureTrigger className="text-sm font-medium text-primary pb-2 whitespace-nowrap">
