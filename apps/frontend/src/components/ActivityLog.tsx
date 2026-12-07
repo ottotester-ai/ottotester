@@ -6,7 +6,7 @@ import {
   CardContent,
   CardTitle,
   Chip,
-  Input,
+  SearchField,
   ToggleButton,
   Disclosure,
   DisclosureTrigger,
@@ -602,14 +602,14 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
           )}
 
           {/* Text filter (kept) — combines with the agent pill filter. */}
-          <div className="mb-2">
-            <Input
+          {/* A press here stays out of the panel's own click handler. */}
+          <div className="mb-2" onClick={(e) => e.stopPropagation()}>
+            <SearchField
+              aria-label="Filter logs"
               placeholder="Filter logs..."
               value={filter}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFilter(e.target.value)}
-              className="h-7 text-xs"
-              onClick={(e: React.MouseEvent) => e.stopPropagation()}
-              clearable
+              onChange={setFilter}
+              inputClassName="h-7"
             />
           </div>
 

@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render as rtlRender, screen, waitFor, within, type 
 import type { TestDataSetSummary } from '@/lib/api'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { setNumber } from '@/__tests__/numberBox'
 
 const runLimitsMock = vi.hoisted(() => vi.fn())
 
@@ -181,14 +182,7 @@ describe('TestAuthoringTemplateDialog — Plan phase is mandatory', () => {
   // resilient to a third spinbutton — Assertion timeout — being present
   // in both the discover-mode and resume-mode grids.
   function inputByLabel(labelText: string): HTMLInputElement {
-    // The shared time-limit rows tie their label to the field.
-    const tied = screen.queryAllByLabelText(labelText).find(el => el instanceof HTMLInputElement)
-    if (tied) return tied as HTMLInputElement
-    const label = screen.getByText(labelText)
-    const container = label.closest('div')
-    const input = container?.querySelector('input[type="number"]')
-    if (!input) throw new Error(`No number input found near label "${labelText}"`)
-    return input as HTMLInputElement
+    return screen.getByLabelText(labelText) as HTMLInputElement
   }
 
   it('defaults: max test cases is 1 and the time limit per test matches the shared default', () => {
@@ -197,8 +191,8 @@ describe('TestAuthoringTemplateDialog — Plan phase is mandatory', () => {
     // smallest one that exercises the basics. The page timeout moved to the
     // shared constant — it had been 10s, which could not complete
     // a federated sign-in.
-    expect(inputByLabel('Max test cases')).toHaveValue(1)
-    expect(inputByLabel('Time limit per test (sec)')).toHaveValue(DEFAULT_PLAYWRIGHT_TIMEOUT_MS / 1000)
+    expect(inputByLabel('Max test cases')).toHaveValue('1')
+    expect(inputByLabel('Time limit per test (sec)')).toHaveValue(String(DEFAULT_PLAYWRIGHT_TIMEOUT_MS / 1000))
   })
 
   it('editing an existing template preserves its persisted maxTestCases (does NOT reset to the default)', () => {
@@ -217,7 +211,7 @@ describe('TestAuthoringTemplateDialog — Plan phase is mandatory', () => {
         onSaved={() => {}}
       />,
     )
-    expect(inputByLabel('Max test cases')).toHaveValue(4)
+    expect(inputByLabel('Max test cases')).toHaveValue('4')
   })
 
   it('a "Clear" button wipes the Agent Prompt in one click (only shown when non-empty)', async () => {
@@ -992,11 +986,7 @@ describe('opened from picked candidates', () => {
   }
 
   function inputByLabel(labelText: string): HTMLInputElement {
-    const label = screen.getByText(labelText)
-    const container = label.closest('div')
-    const input = container?.querySelector('input[type="number"]')
-    if (!input) throw new Error(`No number input found near label "${labelText}"`)
-    return input as HTMLInputElement
+    return screen.getByLabelText(labelText) as HTMLInputElement
   }
 
   it('does not warn that nothing will run, though the prompt is empty', () => {
@@ -1034,7 +1024,7 @@ describe('opened from picked candidates', () => {
   it('prefills Max test cases from the number picked, over the saved value', () => {
     // The template says 1. Four were picked. Four wins.
     openedFromPicks(4)
-    expect(inputByLabel('Max test cases')).toHaveValue(4)
+    expect(inputByLabel('Max test cases')).toHaveValue('4')
   })
 
   it('trims a selection larger than the ceiling once the server says what it is', async () => {
@@ -1044,7 +1034,7 @@ describe('opened from picked candidates', () => {
     // The number under the box stays hidden until then, so nothing on
     // screen ever states a limit that later changes.
     openedFromPicks(9)
-    await waitFor(() => expect(inputByLabel('Max test cases')).toHaveValue(5))
+    await waitFor(() => expect(inputByLabel('Max test cases')).toHaveValue('5'))
     expect(screen.getByText('Capped at 5.')).toBeInTheDocument()
   })
 
@@ -1055,7 +1045,7 @@ describe('opened from picked candidates', () => {
     openedFromPicks(4)
     const field = inputByLabel('Max test cases')
     fireEvent.change(field, { target: { value: '2' } })
-    expect(field).toHaveValue(2)
+    expect(field).toHaveValue('2')
   })
 
   it('uses the template value when not opened from picks', () => {
@@ -1072,7 +1062,7 @@ describe('opened from picked candidates', () => {
         onSaved={() => {}}
       />,
     )
-    expect(inputByLabel('Max test cases')).toHaveValue(4)
+    expect(inputByLabel('Max test cases')).toHaveValue('4')
   })
 
   it('does not write pickedCandidateIds when saving', async () => {
@@ -1082,7 +1072,7 @@ describe('opened from picked candidates', () => {
 
     // Save settings shows once something is changed.
     expect(screen.queryByRole('checkbox', { name: 'Save settings' })).toBeNull()
-    fireEvent.change(inputByLabel('Max test cases'), { target: { value: '3' } })
+    setNumber(inputByLabel('Max test cases'), '3')
     await user.click(screen.getByRole('checkbox', { name: 'Save settings' }))
     await user.click(screen.getByRole('button', { name: /^Run$/ }))
     await waitFor(() => expect(runTemplatesAPI.update).toHaveBeenCalled())
@@ -1105,10 +1095,7 @@ describe('opened from picked candidates', () => {
  */
 describe('before the ceiling is known', () => {
   function inputByLabel(labelText: string): HTMLInputElement {
-    const label = screen.getByText(labelText)
-    const input = label.closest('div')?.querySelector('input[type="number"]')
-    if (!input) throw new Error(`No number input near "${labelText}"`)
-    return input as HTMLInputElement
+    return screen.getByLabelText(labelText) as HTMLInputElement
   }
 
   it('shows no cap line and sets no ceiling on the box while in flight', () => {
@@ -1132,15 +1119,17 @@ describe('before the ceiling is known', () => {
     freshDialog()
 
     await waitFor(() => expect(screen.getByText('Capped at 9.')).toBeInTheDocument())
-    expect(inputByLabel('Max test cases')).toHaveAttribute('max', '9')
+    // The box takes no limit of its own; the row holds a typed number to
+    // the ceiling when the box is left.
+    const box = inputByLabel('Max test cases')
+    setNumber(box, '20')
+    expect(box).toHaveValue('9')
   })
 })
 
 describe('TestAuthoringTemplateDialog — starting pauses', () => {
   function inputNear(label: string): HTMLInputElement {
-    const input = screen.getByText(label).closest('div')?.querySelector('input')
-    if (!input) throw new Error(`No input near "${label}"`)
-    return input as HTMLInputElement
+    return screen.getByLabelText(label) as HTMLInputElement
   }
 
   it('starts a fresh template at 1000 ms between steps and 2 seconds between tests', () => {
@@ -1418,18 +1407,18 @@ describe('TestAuthoringTemplateDialog — Time limit per browser action', () => 
 
   it('turns Save off and says why when the limit per test drops below it, changing neither number', () => {
     dialogFor(existingTemplate({ name: 'tpl', aiInstructions: 'Plan smoke tests' }))
-    fireEvent.change(perTest(), { target: { value: '200' } })
-    fireEvent.change(field(), { target: { value: '120' } })
+    setNumber(perTest(), '200')
+    setNumber(field(), '120')
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 
-    fireEvent.change(perTest(), { target: { value: '60' } })
+    setNumber(perTest(), '60')
     expect(screen.getByText(WHY)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(field().value).toBe('120')
     expect(perTest().value).toBe('60')
 
     // Fixing either one turns Save back on.
-    fireEvent.change(field(), { target: { value: '45' } })
+    setNumber(field(), '45')
     expect(screen.queryByText(WHY)).toBeNull()
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
@@ -1437,15 +1426,15 @@ describe('TestAuthoringTemplateDialog — Time limit per browser action', () => 
   it('turns Run off too, when opened to start a run', () => {
     dialogFor(existingTemplate({ name: 'tpl', aiInstructions: 'Plan smoke tests', playwrightTimeout: 180_000 }), vi.fn())
     expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled()
-    fireEvent.change(perTest(), { target: { value: '60' } })
-    fireEvent.change(field(), { target: { value: '120' } })
+    setNumber(perTest(), '60')
+    setNumber(field(), '120')
     expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled()
   })
 
   it('saves it in milliseconds', async () => {
     ;(runTemplatesAPI.update as ReturnType<typeof vi.fn>).mockClear()
     dialogFor(existingTemplate({ name: 'tpl', aiInstructions: 'Plan smoke tests', playwrightTimeout: 240_000 }))
-    fireEvent.change(field(), { target: { value: '200' } })
+    setNumber(field(), '200')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runTemplatesAPI.update).toHaveBeenCalledWith(
       't-1',
@@ -1471,7 +1460,7 @@ describe('TestAuthoringTemplateDialog — Time limit per browser action', () => 
   it('offers the Save settings box when it is changed before a run', () => {
     dialogFor(existingTemplate({ name: 'tpl', aiInstructions: 'Plan smoke tests', playwrightTimeout: 180_000 }), vi.fn())
     expect(screen.queryByRole('checkbox', { name: 'Save settings' })).toBeNull()
-    fireEvent.change(field(), { target: { value: '90' } })
+    setNumber(field(), '90')
     expect(screen.getByRole('checkbox', { name: 'Save settings' })).toBeInTheDocument()
   })
 })

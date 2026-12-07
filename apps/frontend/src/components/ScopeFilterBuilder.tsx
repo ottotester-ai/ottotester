@@ -21,7 +21,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
-import { DateField, Label, SearchableSelect, Select } from '@/components/ui'
+import { DateField, NumberField, SearchableSelect, Select, TextField } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import {
   isConditionComplete,
@@ -318,19 +318,20 @@ export function ScopeFilterBuilder({
 
   return (
     <div className="space-y-2">
-      <Label>Which issues should be in play?</Label>
+      <span className="text-sm font-medium leading-none">Which issues should be in play?</span>
 
       {model.mode === 'advanced' ? (
         <div className="space-y-1.5">
-          <textarea
+          <TextField
+            multiline
             value={model.text}
-            onChange={(e) => {
+            onChange={(text) => {
               setAdvancedUnrepresentable(false)
-              setModel({ mode: 'advanced', text: e.target.value })
+              setModel({ mode: 'advanced', text })
             }}
             rows={2}
             placeholder={`Leave empty to include every mapped ${classifierWord} in the ${projectsWord} above.`}
-            className="w-full rounded-md border border-border bg-background px-2.5 py-2 font-mono text-xs"
+            className="min-h-0 border-border bg-background px-2.5 py-2 font-mono text-xs shadow-none"
             aria-label={`Scope filter (${translator.languageName})`}
           />
           {advancedUnrepresentable && (
@@ -691,15 +692,16 @@ function RelativeOrDateInput({ op, value, onChange }: { op: OperatorKey; value: 
     const unit = m ? m[2] : 'd'
     const emit = (nn: string, uu: string) => onChange(nn && Number(nn) > 0 ? `-${nn}${uu}` : '')
     return (
-      <span className="inline-flex items-center gap-1">
-        <input
-          type="number"
-          min={1}
-          value={n}
-          onChange={(e) => emit(e.target.value, unit)}
+      <div className="inline-flex items-center gap-1">
+        <NumberField
+          formatOptions={{ maximumFractionDigits: 0 }}
+          value={n === '' ? undefined : Number(n)}
+          // Reported when the box is left or Enter is pressed; `emit`
+          // keeps its own rule that a count below 1 means no filter.
+          onChange={(v) => emit(v === undefined ? '' : String(Math.trunc(v)), unit)}
           placeholder="30"
           aria-label="Amount"
-          className="w-16 rounded-md border border-border bg-background px-2 py-1 text-xs"
+          className="h-auto w-16 border-border bg-background px-2 py-1 text-xs shadow-none"
         />
         <Select
           value={unit}
@@ -708,7 +710,7 @@ function RelativeOrDateInput({ op, value, onChange }: { op: OperatorKey; value: 
           options={[{ value: 'd', label: 'days' }, { value: 'w', label: 'weeks' }]}
           className="h-7 w-auto px-2 text-xs shadow-none"
         />
-      </span>
+      </div>
     )
   }
   return <DateField value={value} onChange={onChange} aria-label="Date" size="xs" className="w-36" />

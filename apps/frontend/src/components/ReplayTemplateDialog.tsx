@@ -25,7 +25,7 @@ import {
   Button,
   Badge,
   Label,
-  Input,
+  TextField,
   Select,
   Checkbox,
   Tooltip,
@@ -493,14 +493,8 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
             </p>
           ) : (
             <>
-              <div className="space-y-2">
-                <Label>Name</Label>
-                <Input value={name} onChange={e => setName(e.target.value)} placeholder="Nightly Smoke" />
-              </div>
-              <div className="space-y-2">
-                <Label>Description (optional)</Label>
-                <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Brief description" />
-              </div>
+              <TextField label="Name" value={name} onChange={setName} placeholder="Nightly Smoke" />
+              <TextField label="Description (optional)" value={description} onChange={setDescription} placeholder="Brief description" />
             </>
           )}
           <div className="space-y-2">
@@ -671,7 +665,7 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
               authoring template editor so the operator's mental
               model is symmetric across both template surfaces. */}
           <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
-            <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Issue reporting</Label>
+            <span className="text-xs font-semibold uppercase leading-none tracking-wide text-muted-foreground">Issue reporting</span>
             <Checkbox labelClassName="flex items-start gap-2" checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors}>
               <span className="text-sm leading-snug">
                 Report console errors

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Input } from '@/components/ui'
+import { Button, TextField } from '@/components/ui'
 
 export function ConfirmDeleteDialog({ title, message, onConfirm, onCancel, confirmPhrase = 'DELETE' }: {
   title: string
@@ -25,14 +25,17 @@ export function ConfirmDeleteDialog({ title, message, onConfirm, onCancel, confi
       <div className="bg-card rounded-lg shadow-lg p-6 w-96 max-w-[90vw] border">
         <h3 className="text-lg font-semibold text-destructive mb-2">{title}</h3>
         <p className="text-sm text-muted-foreground mb-4">{message}</p>
-        <p className="text-sm mb-2">
-          Type <code className="px-1.5 py-0.5 bg-muted rounded font-mono">{confirmPhrase}</code> to confirm:
-        </p>
-        <Input
+        <TextField
+          label={
+            <>
+              Type <code className="px-1.5 py-0.5 bg-muted rounded font-mono">{confirmPhrase}</code> to confirm:
+            </>
+          }
+          labelClassName="block mb-2 font-normal leading-normal"
           value={confirmText}
-          onChange={(e) => setConfirmText(e.target.value)}
+          onChange={setConfirmText}
           placeholder={`Type ${confirmPhrase}`}
-          className="mb-4"
+          fieldClassName="mb-4"
           autoFocus
         />
         {/* A failed delete used to reject out of this handler with nothing

@@ -13,7 +13,7 @@
  */
 import { useId } from 'react'
 import { Info } from 'lucide-react'
-import { Label, Input, Tooltip } from '@/components/ui'
+import { NumberField, Tooltip } from '@/components/ui'
 
 /** The wait a new template starts with, and the fallback for an empty
  * field, in seconds. Matches the schema default and Playwright's own. */
@@ -30,10 +30,16 @@ export function CheckWaitRow({ value, onChange, align = 'start', className = 'sp
   className?: string
 }) {
   const id = useId()
+  // The caller's `space-y-*` spaced the label row from the box; the
+  // label row keeps that gap.
+  const labelRowClassName = className.includes('space-y-2') ? 'mb-2' : 'mb-1'
   return (
-    <div className={className}>
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id} className="text-xs">Wait for each check (sec)</Label>
+    <NumberField
+      id={id}
+      label="Wait for each check (sec)"
+      labelClassName="text-xs"
+      labelRowClassName={labelRowClassName}
+      labelEnd={
         <Tooltip
           content={`How long a test waits for the page to show what a check expects, like a message or a button, before the check fails. Default: ${DEFAULT_CHECK_WAIT_SEC} seconds.`}
           triggerLabel="What is the wait for each check?"
@@ -41,25 +47,22 @@ export function CheckWaitRow({ value, onChange, align = 'start', className = 'sp
         >
           <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
         </Tooltip>
-      </div>
-      <Input
-        id={id}
-        type="number"
-        min={1}
-        max={60}
-        step={1}
-        placeholder={String(DEFAULT_CHECK_WAIT_SEC)}
-        value={value}
-        onChange={e => {
-          // Any non-negative whole number while typing: holding it to the
-          // range mid-type would break clearing the field and typing a
-          // larger number. The range is applied when the field is left.
-          const parsed = parseInt(e.target.value, 10)
-          onChange(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0)
-        }}
-        onBlur={() => onChange(Math.min(Math.max(value || DEFAULT_CHECK_WAIT_SEC, 1), 60))}
-        className="w-28"
-      />
-    </div>
+      }
+      step={1}
+      formatOptions={WHOLE}
+      placeholder={String(DEFAULT_CHECK_WAIT_SEC)}
+      value={value}
+      // The box reports when it is left or Enter is pressed, so the range
+      // applies then, as before. A cleared field, 0 or a negative number
+      // takes the default, as on main.
+      onChange={n => {
+        const whole = Math.trunc(n ?? 0)
+        onChange(whole > 0 ? Math.min(whole, 60) : DEFAULT_CHECK_WAIT_SEC)
+      }}
+      className="w-28"
+    />
   )
 }
+
+/** Whole numbers only, as parseInt kept them. */
+const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }

@@ -24,10 +24,9 @@ import {
   Badge,
   Button,
   Label,
-  Input,
+  TextField,
   Select,
   SearchableSelect,
-  Textarea,
   Checkbox,
   Tooltip,
   Dialog,
@@ -508,17 +507,11 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
           <DialogTitle>{title ?? (template ? 'Edit Test Authoring Template' : 'New Test Authoring Template')}</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4">
-          <div className="space-y-2">
-            <Label>Name</Label>
-            <Input value={name} onChange={e => setName(e.target.value)} placeholder="Default" />
-          </div>
-          <div className="space-y-2">
-            <Label>Description (optional)</Label>
-            <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Brief description" />
-          </div>
+          <TextField label="Name" value={name} onChange={setName} placeholder="Default" />
+          <TextField label="Description (optional)" value={description} onChange={setDescription} placeholder="Brief description" />
 
             <div className="space-y-2">
-              <Label>Phases</Label>
+              <span className="text-sm font-medium leading-none">Phases</span>
               <div className="flex gap-1">
                 {(['plan', 'generate', 'execute', 'heal'] as const).map(p => {
                   // Plan is a prerequisite for every other phase, so the
@@ -549,27 +542,6 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
               </div>
             </div>
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Label htmlFor="aiHints">
-                  Agent Prompt{hasPicks ? ' (optional)' : ''}
-                </Label>
-                {/* One-click clear so the operator doesn't have to
-                    select-all + delete to wipe a prompt carried over from a
-                    saved template. Shown only when there's something to clear. */}
-                {aiInstructions.trim().length > 0 && (
-                  <button
-                    type="button"
-                    // Prevent the button from taking focus on click so a
-                    // keyboard user stays in the textarea and can keep typing
-                    // after clearing (matches SearchField's clear X).
-                    onMouseDown={e => e.preventDefault()}
-                    onClick={() => setAiInstructions('')}
-                    className="ml-auto text-xs font-medium text-primary hover:underline"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
               {/* No aria-required: saving is allowed with an empty
                   prompt (draft), so marking it required would mislead AT.
                   Default to 2 lines (resizable) so the box doesn't
@@ -589,7 +561,33 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
                       can sit below the examples, out of view.
                     - No candidates: there's nothing to select, so it leads
                       with a concrete example. */}
-              <Textarea id="aiHints" value={aiInstructions} onChange={e => setAiInstructions(e.target.value)}
+              <TextField
+                id="aiHints"
+                multiline
+                label={`Agent Prompt${hasPicks ? ' (optional)' : ''}`}
+                // The row stays even with no Clear button (`false` is not
+                // null), so its mb-2 keeps the old space-y-2 gap either way.
+                labelRowClassName="mb-2 gap-2"
+                labelEnd={
+                  // One-click clear so the operator doesn't have to
+                  // select-all + delete to wipe a prompt carried over from a
+                  // saved template. Shown only when there's something to clear.
+                  aiInstructions.trim().length > 0 && (
+                    <button
+                      type="button"
+                      // Prevent the button from taking focus on click so a
+                      // keyboard user stays in the textarea and can keep typing
+                      // after clearing (matches SearchField's clear X).
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={() => setAiInstructions('')}
+                      className="ml-auto text-xs font-medium text-primary hover:underline"
+                    >
+                      Clear
+                    </button>
+                  )
+                }
+                value={aiInstructions}
+                onChange={setAiInstructions}
                 rows={2}
                 placeholder={
                   pickedFromCandidates
@@ -813,7 +811,7 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
               template editor so authors don't have to remember which
               template type owns the signal. */}
           <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
-            <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Issue reporting</Label>
+            <span className="text-xs font-semibold uppercase leading-none tracking-wide text-muted-foreground">Issue reporting</span>
             <Checkbox labelClassName="flex items-start gap-2" checked={reportConsoleErrors} onCheckedChange={setReportConsoleErrors}>
               <span className="text-sm leading-snug">
                 Report console errors

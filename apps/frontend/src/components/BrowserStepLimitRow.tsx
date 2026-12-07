@@ -23,7 +23,7 @@ import {
   MIN_BROWSER_STEP_TIMEOUT_MS,
   secondsInWords,
 } from '@ottotester/shared-types'
-import { Label, Input, Tooltip } from '@/components/ui'
+import { NumberField, Tooltip } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
 const MIN_SEC = MIN_BROWSER_STEP_TIMEOUT_MS / 1000
@@ -84,15 +84,20 @@ export function BrowserStepLimitRow({ value, perTestSeconds, onChange, align = '
   className?: string
 }) {
   const id = useId()
-  const problemId = useId()
   const problem = browserStepLimitError(value, perTestSeconds)
   // The floor, unless the per-test limit is below it: then the per-test
   // limit, which is what such a run uses.
   const floor = Math.min(MIN_SEC, perTestSeconds)
+  // The caller's `space-y-*` spaced the label row from the box; the
+  // label row keeps that gap.
+  const labelRowClassName = className.includes('space-y-2') ? 'mb-2' : 'mb-1'
   return (
-    <div className={className}>
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id} className="text-xs">Time limit per browser action (sec)</Label>
+    <NumberField
+      id={id}
+      label="Time limit per browser action (sec)"
+      labelClassName="text-xs"
+      labelRowClassName={labelRowClassName}
+      labelEnd={
         <Tooltip
           content={
             'While OttoTester plans or writes tests, it works your site one action at a time, like opening a page or clicking. ' +
@@ -104,26 +109,15 @@ export function BrowserStepLimitRow({ value, perTestSeconds, onChange, align = '
         >
           <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
         </Tooltip>
-      </div>
-      <Input
-        id={id}
-        type="number"
-        min={floor}
-        max={perTestSeconds}
-        step={1}
-        value={value}
-        aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? problemId : undefined}
-        onChange={e => {
-          // Any non-negative whole number while typing; the floor is
-          // applied when the field is left, like the wait for each check.
-          const parsed = parseInt(e.target.value, 10)
-          onChange(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0)
-        }}
-        onBlur={() => onChange(Math.max(value || 0, floor))}
-        className={cn('w-28', problem && 'border-destructive')}
-      />
-      {problem && <p id={problemId} className="text-[11px] text-destructive">{problem}</p>}
-    </div>
+      }
+      step={1}
+      formatOptions={{ maximumFractionDigits: 0 }}
+      value={value}
+      // Reported when the field is left or Enter is pressed; the floor
+      // applies then, like the wait for each check.
+      onChange={n => onChange(Math.max(Math.trunc(n ?? 0) || 0, floor))}
+      errorMessage={problem || undefined}
+      className={cn('w-28', problem && 'border-destructive')}
+    />
   )
 }

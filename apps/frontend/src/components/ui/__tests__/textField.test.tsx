@@ -81,6 +81,26 @@ describe('TextField', () => {
     expect(box.getAttribute('aria-describedby')).toBeTruthy()
   })
 
+  it('hands onFocus the input itself, so a screen can select its text', () => {
+    // TokenReveal selects the token when its box gets focus.
+    let target: EventTarget | null = null
+    render(
+      <TextField
+        readOnly
+        aria-label="Token"
+        value="abc123"
+        onFocus={(e) => {
+          target = e.currentTarget
+          e.currentTarget.select()
+        }}
+      />,
+    )
+    const box = screen.getByRole('textbox', { name: 'Token' }) as HTMLInputElement
+    fireEvent.focus(box)
+    expect(target).toBe(box)
+    expect([box.selectionStart, box.selectionEnd]).toEqual([0, 6])
+  })
+
   it('multiline draws a text area', () => {
     render(<TextField label="Notes" multiline rows={4} value="" onChange={() => {}} />)
     const area = screen.getByRole('textbox', { name: 'Notes' })

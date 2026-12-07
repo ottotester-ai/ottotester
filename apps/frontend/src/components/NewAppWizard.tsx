@@ -38,9 +38,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-  Textarea,
+  TextField,
 } from '@/components/ui'
 import { applicationsAPI, variantsAPI } from '@/lib/api'
 import {
@@ -194,19 +192,15 @@ export function NewAppWizard({
         {step === 1 ? (
           <>
             <DialogBody className="space-y-4">
-              <div className="space-y-2">
-                <Label>Name</Label>
-                <Input value={appName} onChange={(e) => setAppName(e.target.value)} placeholder="My App" />
-              </div>
-              <div className="space-y-2">
-                <Label>Description (optional)</Label>
-                <Textarea
-                  value={appDescription}
-                  onChange={(e) => setAppDescription(e.target.value)}
-                  placeholder="Brief description of the application"
-                  rows={2}
-                />
-              </div>
+              <TextField label="Name" value={appName} onChange={setAppName} placeholder="My App" />
+              <TextField
+                label="Description (optional)"
+                multiline
+                value={appDescription}
+                onChange={setAppDescription}
+                placeholder="Brief description of the application"
+                rows={2}
+              />
             </DialogBody>
             <DialogFooter>
               <Button variant="outline" onClick={() => handleOpenChange(false)}>

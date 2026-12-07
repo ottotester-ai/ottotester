@@ -14,7 +14,7 @@
  * can't drift across them.
  */
 import { Info } from 'lucide-react'
-import { Label, Input, Tooltip } from '@/components/ui'
+import { NumberField, Tooltip } from '@/components/ui'
 
 export function BetweenTestsPauseRow({ value, onChange, align = 'start' }: {
   value: number
@@ -25,9 +25,12 @@ export function BetweenTestsPauseRow({ value, onChange, align = 'start' }: {
   align?: 'start' | 'end'
 }) {
   return (
-    <div className="space-y-1">
-      <Label className="text-xs flex items-center gap-1.5">
-        Pause between tests (sec)
+    <NumberField
+      label="Pause between tests (sec)"
+      labelClassName="text-xs"
+      // The old label row took its parent's 4px gap.
+      labelRowClassName="mb-1"
+      labelEnd={
         <Tooltip
           content="Waits this long after each test before the next one starts. Use it when the app under test rate-limits or blocks rapid automation and a run hits 'too many requests'. 0 = no pause."
           triggerLabel="What is the pause between tests?"
@@ -35,24 +38,15 @@ export function BetweenTestsPauseRow({ value, onChange, align = 'start' }: {
         >
           <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
         </Tooltip>
-      </Label>
-      <Input
-        type="number"
-        min={0}
-        max={30}
-        step={1}
-        placeholder="0"
-        value={value}
-        onChange={e => {
-          // Accept any non-negative integer during typing; the final
-          // clamp to [0, 30] happens on blur so the "clear-then-type-a-
-          // bigger-number" flow isn't snapped mid-edit.
-          const parsed = parseInt(e.target.value, 10)
-          onChange(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0)
-        }}
-        onBlur={() => onChange(Math.min(Math.max(value || 0, 0), 30))}
-        className="w-28"
-      />
-    </div>
+      }
+      step={1}
+      formatOptions={{ maximumFractionDigits: 0 }}
+      placeholder="0"
+      value={value}
+      // Reported when the field is left or Enter is pressed, then held to
+      // 0 to 30, as before.
+      onChange={n => onChange(Math.min(Math.max(Math.trunc(n ?? 0) || 0, 0), 30))}
+      className="w-28"
+    />
   )
 }
