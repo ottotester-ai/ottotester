@@ -31,9 +31,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-  Textarea,
+  TextField,
 } from '@/components/ui'
 import { testCasesAPI, type CommitPhase, type TestCaseHistoryEntry, type TestCaseRevision } from '@/lib/api'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
@@ -175,7 +173,7 @@ export function RestoreCommitDialog({
           </p>
 
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Restoring from</Label>
+            <span className="text-xs font-medium leading-none text-muted-foreground">Restoring from</span>
             <div className="rounded-md border bg-muted/30 px-3 py-2 text-sm space-y-1">
               <div className="flex items-center gap-2">
                 <span className="text-xs px-1.5 py-0.5 rounded bg-muted">
@@ -206,41 +204,40 @@ export function RestoreCommitDialog({
           )}
 
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Author</Label>
+            <span className="text-xs font-medium leading-none text-muted-foreground">Author</span>
             <div className="text-sm">
               {author.name}{' '}
               <span className="text-muted-foreground">&lt;{author.email}&gt;</span>
             </div>
           </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="restore-message">
-              Commit message <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="restore-message"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault()
-                  void handleSubmit()
-                }
-              }}
-            />
-          </div>
+          <TextField
+            label={
+              <>
+                Commit message <span className="text-destructive" aria-hidden="true">*</span>
+              </>
+            }
+            id="restore-message"
+            value={message}
+            onChange={setMessage}
+            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                void handleSubmit()
+              }
+            }}
+          />
 
-          <div className="space-y-1">
-            <Label htmlFor="restore-details">Details (optional)</Label>
-            <Textarea
-              id="restore-details"
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="Why the rollback, or additional context"
-              rows={3}
-            />
-          </div>
+          <TextField
+            multiline
+            label="Details (optional)"
+            id="restore-details"
+            value={details}
+            onChange={setDetails}
+            placeholder="Why the rollback, or additional context"
+            rows={3}
+          />
           <DialogError>{error}</DialogError>
         </DialogBody>
         <DialogFooter>

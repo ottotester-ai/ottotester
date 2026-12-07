@@ -19,6 +19,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderAssertion } from '@/types'
 import type { McpStep, TypedAssertion } from '@/types'
 import { chooseOption, optionLabels, selectedValue } from '@/__tests__/chooseOption'
+import { setNumber } from '@/__tests__/numberBox'
 import { McpStepsEditor, findSavedNumberProblems, mcpStepsEqual } from '../McpStepsEditor'
 
 const freeform = (text: string): TypedAssertion => ({ kind: 'freeform', text })
@@ -296,7 +297,7 @@ describe('McpStepsEditor number checks', () => {
         onChange={onChange}
       />,
     )
-    expect(screen.queryByRole('spinbutton', { name: 'Fixed number' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Fixed number' })).not.toBeInTheDocument()
     await chooseOption(screen.getByLabelText('Compare with'), 'fixed')
     const next = onChange.mock.calls[0][0] as McpStep[]
     expect(next[1].expect[0]).toEqual({
@@ -323,7 +324,7 @@ describe('McpStepsEditor number checks', () => {
         onChange={onChange}
       />,
     )
-    expect(screen.getByRole('spinbutton', { name: 'Fixed number' })).toHaveValue(5)
+    expect(screen.getByRole('textbox', { name: 'Fixed number' })).toHaveValue('5')
     await chooseOption(screen.getByLabelText('Compare with'), 'saved:AND total')
     const next = onChange.mock.calls[0][0] as McpStep[]
     expect(next[1].expect[0]).toEqual({
@@ -348,6 +349,34 @@ describe('McpStepsEditor number checks', () => {
     expect(onChange).toHaveBeenCalledWith([
       { perform: 'go', expect: [{ kind: 'number_saved', target: 'the results total', measure: 'shown', name: '' }] },
     ])
+  })
+})
+
+describe('McpStepsEditor expected count', () => {
+  function countEditor(onChange: (steps: McpStep[]) => void) {
+    render(
+      <McpStepsEditor
+        value={[{ perform: 'Search', expect: [{ kind: 'count_equals', target: 'result rows', value: 3 }] }]}
+        onChange={onChange}
+      />,
+    )
+    return screen.getByRole('textbox', { name: 'Expected count' })
+  }
+
+  it('never goes below 0: a negative count saves 0 when the box is left', () => {
+    const onChange = vi.fn()
+    setNumber(countEditor(onChange), '-4')
+    const next = onChange.mock.calls.at(-1)![0] as McpStep[]
+    expect(next[0].expect[0]).toEqual({ kind: 'count_equals', target: 'result rows', value: 0 })
+  })
+
+  it('keeps a typed count, and saves 0 for an empty box', () => {
+    const onChange = vi.fn()
+    const box = countEditor(onChange)
+    setNumber(box, '7')
+    expect((onChange.mock.calls.at(-1)![0] as McpStep[])[0].expect[0]).toMatchObject({ value: 7 })
+    setNumber(box, '')
+    expect((onChange.mock.calls.at(-1)![0] as McpStep[])[0].expect[0]).toMatchObject({ value: 0 })
   })
 })
 

@@ -46,7 +46,7 @@
  */
 import { ReviewBadge, NO_REVIEW } from './ReviewBadge'
 import type { TestReviewBadges } from '@/lib/api'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { PanelRight, Pencil, Play, Wrench } from 'lucide-react'
 import {
   Camera,
@@ -73,11 +73,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-  Textarea,
   Chip,
   Select,
+  TextField,
   ToggleButton,
   buttonVariants,
 } from '@/components/ui'
@@ -200,6 +198,7 @@ export function TestDetail({
   const { selectedAppId, selectedVariantId, selectedVariant } = useAppContext()
   const undoCopy = useUndoCopy()
   const { user } = useIdentityReady()
+  const descriptionHeadingId = useId()
 
   // View / Edit modes are operator-muscle-memory across page
   // reloads — localStorage, not URL. Default view = 'script' so the
@@ -798,7 +797,7 @@ export function TestDetail({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {editMode === 'edit' ? (
-              <Input value={draftName} onChange={(e) => setDraftName(e.target.value)} className="text-lg font-semibold" />
+              <TextField aria-label="Test name" value={draftName} onChange={setDraftName} className="text-lg font-semibold" />
             ) : (
               <h2 className="text-lg font-semibold truncate" title={testCase.name}>{testCase.name}</h2>
             )}
@@ -1217,12 +1216,14 @@ export function TestDetail({
                   ))}
                   {editingTags && (
                     <div className="flex items-center gap-1">
-                      <Input
+                      <TextField
+                        aria-label="New tag"
                         value={newTag}
-                        onChange={(e) => setNewTag(e.target.value)}
+                        onChange={setNewTag}
                         onKeyDown={(e) => e.key === 'Enter' && addTag(newTag)}
                         placeholder="Add…"
-                        className="h-6 w-24 text-xs"
+                        className="h-6 text-xs"
+                        fieldClassName="w-24"
                       />
                       <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => addTag(newTag)}>
                         <Plus className="h-3 w-3" />
@@ -1395,10 +1396,20 @@ export function TestDetail({
         </div>
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
         {/* Description */}
+        {/* A real heading, so a screen reader can jump to it. Inline, as
+            the old label was, so the spacing stays. In edit mode it names
+            the box. */}
         <div>
-          <Label className="text-xs uppercase text-muted-foreground tracking-wider font-semibold">Description</Label>
+          <h3 id={descriptionHeadingId} className="inline text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Description</h3>
           {editMode === 'edit' ? (
-            <Textarea value={draftDescription} onChange={(e) => setDraftDescription(e.target.value)} rows={3} className="mt-1" />
+            <TextField
+              multiline
+              aria-labelledby={descriptionHeadingId}
+              value={draftDescription}
+              onChange={setDraftDescription}
+              rows={3}
+              className="mt-1"
+            />
           ) : (
             <p className="text-sm mt-1">{testCase.description || <span className="text-muted-foreground italic">none</span>}</p>
           )}
@@ -1410,7 +1421,7 @@ export function TestDetail({
             because the underlying schema doesn't carry them anymore. */}
         <div>
           <div className="flex items-center gap-2">
-            <Label className="text-xs uppercase text-muted-foreground tracking-wider font-semibold">Steps</Label>
+            <h3 className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Steps</h3>
             <ReviewBadge label="Plan" badge={reviews?.plan ?? NO_REVIEW.plan} onOpen={() => onOpenReview?.('plan')} />
           </div>
           {editMode === 'edit' ? (

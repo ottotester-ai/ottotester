@@ -31,9 +31,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-  Textarea,
+  TextField,
 } from '@/components/ui'
 
 export interface SaveCommitDialogProps {
@@ -95,40 +93,39 @@ export function SaveCommitDialog({
         </DialogHeader>
         <DialogBody className="space-y-4">
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Author</Label>
+            <span className="text-xs font-medium leading-none text-muted-foreground">Author</span>
             <div className="text-sm">
               {author.name}{' '}
               <span className="text-muted-foreground">&lt;{author.email}&gt;</span>
             </div>
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="commit-message">
-              Commit message <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="commit-message"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Short description of what changed"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault()
-                  void handleSubmit()
-                }
-              }}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="commit-details">Details (optional)</Label>
-            <Textarea
-              id="commit-details"
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="Why the change, or additional context"
-              rows={4}
-            />
-          </div>
+          <TextField
+            label={
+              <>
+                Commit message <span className="text-destructive" aria-hidden="true">*</span>
+              </>
+            }
+            id="commit-message"
+            value={message}
+            onChange={setMessage}
+            placeholder="Short description of what changed"
+            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                void handleSubmit()
+              }
+            }}
+          />
+          <TextField
+            multiline
+            label="Details (optional)"
+            id="commit-details"
+            value={details}
+            onChange={setDetails}
+            placeholder="Why the change, or additional context"
+            rows={4}
+          />
           <DialogError>{error}</DialogError>
         </DialogBody>
         <DialogFooter>

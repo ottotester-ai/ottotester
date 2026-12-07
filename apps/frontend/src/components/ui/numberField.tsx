@@ -23,7 +23,7 @@
 import * as React from 'react'
 import { Input as AriaInput, NumberField as AriaNumberField } from 'react-aria-components'
 import { useLocale } from 'react-aria'
-import { NumberParser } from '@internationalized/number'
+import { NumberFormatter, NumberParser } from '@internationalized/number'
 import { cn } from '@/lib/utils'
 import { fieldRootClass, FieldHelp, FieldLabel, textBoxClass } from './textField'
 
@@ -33,6 +33,12 @@ export interface NumberFieldProps {
   onChange: (value: number | undefined) => void
   /** How far an arrow key moves the value. Default 1. */
   step?: number
+  /** Also report each whole number as it is typed, not only when the box
+   * is left. For a box a Save button waits on, so the first click saves.
+   * The screen's own check runs on each report, so use it only where that
+   * check can't get in the way of typing (a floor of 0, not a floor of
+   * 10, which would jump "1" to 10 before "15" is typed). */
+  reportWhileTyping?: boolean
   label?: React.ReactNode
   labelClassName?: string
   /** Drawn after the label in its row, outside the label, such as a help
@@ -80,6 +86,7 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
       value,
       onChange,
       step,
+      reportWhileTyping,
       label,
       labelClassName,
       labelEnd,
@@ -109,6 +116,18 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
     const format = React.useMemo(() => ({ ...DEFAULT_FORMAT, ...formatOptions }), [formatOptions])
     const { locale } = useLocale()
     const parser = React.useMemo(() => new NumberParser(locale, format), [locale, format])
+    const formatter = React.useMemo(() => new NumberFormatter(locale, format), [locale, format])
+    // With `reportWhileTyping`, report text that already reads exactly as
+    // its number is written. React Aria rewrites the box in that form when
+    // the value changes, so anything else would be rewritten under the
+    // person's cursor: "1." would lose its dot. Partial text ("-", "1.")
+    // waits for the box to be left, as without the prop.
+    const reportTyped = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const text = e.target.value.trim()
+      if (text === '') return
+      const n = parser.parse(text)
+      if (!Number.isNaN(n) && formatter.format(n) === text && n !== value) onChange(n)
+    }
     // Up and Down by `step`, from the number in the box, typed or not.
     // This runs before React Aria's own keys, which would step by 1, and
     // stops them.
@@ -156,6 +175,7 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
           data-testid={testId}
           onBlur={onBlur}
           onKeyDownCapture={step === undefined ? undefined : stepByKey}
+          onChange={reportWhileTyping ? reportTyped : undefined}
           onKeyDown={onKeyDown}
           className={cn(textBoxClass, 'h-9 py-1', className)}
         />

@@ -99,6 +99,32 @@ describe('NumberField', () => {
     expect(spy).toHaveBeenLastCalledWith(2050)
   })
 
+  it('reports only when left, by default', async () => {
+    const spy = vi.fn()
+    render(<Host onSpy={spy} />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Retries' }), '15')
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('with reportWhileTyping, reports each whole number as it is typed, and waits on partial text', async () => {
+    const spy = vi.fn()
+    function Live() {
+      const [v, setV] = useState<number | undefined>(undefined)
+      return <NumberField aria-label="Total" reportWhileTyping value={v} onChange={(n) => { setV(n); spy(n) }} />
+    }
+    render(<Live />)
+    const box = screen.getByRole('textbox', { name: 'Total' })
+    await userEvent.type(box, '15')
+    expect(spy.mock.calls.map((c) => c[0])).toEqual([1, 15])
+    // "15." isn't how 15 is written, so it waits, and the dot stays.
+    await userEvent.type(box, '.')
+    expect(box).toHaveValue('15.')
+    expect(spy).toHaveBeenLastCalledWith(15)
+    await userEvent.type(box, '5')
+    expect(spy).toHaveBeenLastCalledWith(15.5)
+    expect(box).toHaveValue('15.5')
+  })
+
   it('keeps a large or negative value as typed: it has no limits', async () => {
     const spy = vi.fn()
     render(<Host onSpy={spy} />)

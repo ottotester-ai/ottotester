@@ -55,7 +55,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
   Checkbox,
   RadioGroup,
   Radio,
@@ -304,7 +303,7 @@ export function NewSuiteDialog({
               toggle (one source of truth for this string). */}
           {mode === 'workflow' && (
             <div className="space-y-1.5">
-              <Label className="text-sm">Failure handling</Label>
+              <span className="text-sm font-medium leading-none">Failure handling</span>
               <Checkbox
                 labelClassName="flex items-start cursor-pointer border rounded-md px-3 py-2 hover:border-primary/40"
                 className="mt-0.5"
@@ -324,9 +323,9 @@ export function NewSuiteDialog({
           {/* Members / Tests section. Top border + uppercase label
               mirrors the mockup's section-header style. */}
           <div className="pt-3 border-t">
-            <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+            <span className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">
               {mode === 'workflow' ? 'Tests' : 'Members'}
-            </Label>
+            </span>
 
             {mode === 'batch' ? (
               <BatchMemberPicker
