@@ -28,14 +28,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  TextField,
 } from '@/components/ui'
 import { adminSuperadminGrantsAPI, type AdminSuperadminGrantRow } from '@/lib/api'
 import { useIdentityReady } from '@/hooks/useIdentity'
@@ -279,19 +278,17 @@ function AddAdminDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-4">
-            <div className="space-y-1">
-              <Label htmlFor="new-admin-email">Email</Label>
-              <Input
-                id="new-admin-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@example.com"
-                disabled={submitting}
-                autoFocus
-                required
-              />
-            </div>
+            <TextField
+              label="Email"
+              id="new-admin-email"
+              type="email"
+              value={email}
+              onChange={setEmail}
+              placeholder="admin@example.com"
+              disabled={submitting}
+              autoFocus
+              required
+            />
             {error && (
               <p className="text-sm text-destructive" role="alert">
                 {error}

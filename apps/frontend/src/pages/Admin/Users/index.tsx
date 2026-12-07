@@ -40,8 +40,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Label,
+  SearchField,
   Select,
   Table,
   TableBody,
@@ -319,16 +319,15 @@ export function UsersPage() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-            <div className="space-y-1 md:col-span-2">
-              <Label htmlFor="users-search">Search email or name</Label>
-              <Input
-                id="users-search"
-                value={searchInput}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="substring match"
-                clearable
-              />
-            </div>
+            <SearchField
+              label="Search email or name"
+              id="users-search"
+              value={searchInput}
+              onChange={handleSearchChange}
+              placeholder="substring match"
+              className="md:col-span-2"
+              inputClassName="h-9 text-sm"
+            />
             <div className="space-y-1">
               <Select
                 label="Provider"

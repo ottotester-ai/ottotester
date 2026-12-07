@@ -7,7 +7,7 @@
  * the parent navigates to the new prompt's detail page.
  */
 import { useEffect, useState } from 'react'
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Textarea, Select } from '@/components/ui'
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Select, TextField } from '@/components/ui'
 import { adminPromptsAPI, ADMIN_PROMPT_TYPES, type AdminPromptType } from '@/lib/api'
 
 const TYPE_LABEL: Record<AdminPromptType, string> = {
@@ -86,18 +86,18 @@ export function NewPromptDialog({ open, onOpenChange, onCreated }: NewPromptDial
         </DialogHeader>
         <DialogBody className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="prompt-name">
-                Name <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="prompt-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. planner.system"
-                autoFocus
-              />
-            </div>
+            <TextField
+              label={
+                <>
+                  Name <span className="text-destructive" aria-hidden="true">*</span>
+                </>
+              }
+              id="prompt-name"
+              value={name}
+              onChange={setName}
+              placeholder="e.g. planner.system"
+              autoFocus
+            />
             <div className="space-y-1">
               <Select
                 label={<>Type <span className="text-destructive">*</span></>}
@@ -109,47 +109,44 @@ export function NewPromptDialog({ open, onOpenChange, onCreated }: NewPromptDial
               />
             </div>
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="prompt-description">Description (optional)</Label>
-            <Input
-              id="prompt-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What this prompt is for"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="prompt-tags">Tags (comma-separated, optional)</Label>
-            <Input
-              id="prompt-tags"
-              value={tagsInput}
-              onChange={(e) => setTagsInput(e.target.value)}
-              placeholder="experimental, wave-3"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="prompt-body">
-              Body (v1) <span className="text-destructive">*</span>
-            </Label>
-            <Textarea
-              id="prompt-body"
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder="The initial prompt text..."
-              rows={8}
-              className="font-mono text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="prompt-commit">
-              Commit message <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="prompt-commit"
-              value={commitMessage}
-              onChange={(e) => setCommitMessage(e.target.value)}
-            />
-          </div>
+          <TextField
+            label="Description (optional)"
+            id="prompt-description"
+            value={description}
+            onChange={setDescription}
+            placeholder="What this prompt is for"
+          />
+          <TextField
+            label="Tags (comma-separated, optional)"
+            id="prompt-tags"
+            value={tagsInput}
+            onChange={setTagsInput}
+            placeholder="experimental, wave-3"
+          />
+          <TextField
+            multiline
+            label={
+              <>
+                Body (v1) <span className="text-destructive" aria-hidden="true">*</span>
+              </>
+            }
+            id="prompt-body"
+            value={body}
+            onChange={setBody}
+            placeholder="The initial prompt text..."
+            rows={8}
+            className="font-mono text-sm"
+          />
+          <TextField
+            label={
+              <>
+                Commit message <span className="text-destructive" aria-hidden="true">*</span>
+              </>
+            }
+            id="prompt-commit"
+            value={commitMessage}
+            onChange={setCommitMessage}
+          />
           {error && (
             <p className="text-sm text-destructive" role="alert">{error}</p>
           )}

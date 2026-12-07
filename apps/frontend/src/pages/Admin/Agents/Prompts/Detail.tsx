@@ -33,8 +33,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Input,
-  Textarea,
+  TextField,
   ToggleButton,
 } from '@/components/ui'
 import {
@@ -436,12 +435,14 @@ export function PromptDetailPage() {
             >×</button>
           </span>
         ))}
-        <Input
+        <TextField
+          aria-label="New tag"
           value={newTag}
-          onChange={(e) => setNewTag(e.target.value)}
+          onChange={setNewTag}
           onKeyDown={(e) => { if (e.key === 'Enter') void handleAddTag() }}
           placeholder="+ add tag"
-          className="h-7 w-32 text-xs"
+          fieldClassName="w-32"
+          className="h-7 text-xs"
         />
       </div>
 
@@ -636,12 +637,15 @@ export function PromptDetailPage() {
             </div>
           ))}
           <div className="flex gap-2 items-start pt-2 border-t">
-            <Textarea
+            <TextField
+              multiline
+              aria-label="New comment"
               value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
+              onChange={setNewComment}
               placeholder="Add a comment…"
               rows={2}
-              className="flex-1 text-sm"
+              fieldClassName="flex-1"
+              className="text-sm"
             />
             <Button
               onClick={() => void handleAddComment()}

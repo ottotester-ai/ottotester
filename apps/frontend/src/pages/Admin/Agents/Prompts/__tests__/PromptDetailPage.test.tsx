@@ -94,7 +94,7 @@ describe('PromptDetailPage — Used by', () => {
     updateTagsMock.mockResolvedValueOnce(row({ tags: ['selectors', 'tuned'] }))
     renderPage()
     await waitFor(() => expect(screen.getByText('Healer')).toBeInTheDocument())
-    await user.type(screen.getByPlaceholderText('+ add tag'), 'tuned{Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'New tag' }), 'tuned{Enter}')
     await waitFor(() => expect(screen.getByText('tuned')).toBeInTheDocument())
     expect(screen.getByText('Generator')).toBeInTheDocument()
     expect(screen.getByText('Healer')).toBeInTheDocument()

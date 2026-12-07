@@ -117,6 +117,9 @@ beforeEach(() => {
  * neighbor. Mirrors the helper of the same name in `Pricing.test.tsx`. */
 async function typeInto(el: HTMLElement, value: string): Promise<void> {
   fireEvent.change(el, { target: { value } })
+  // Leave the box, as a person does before pressing Save: a number box
+  // reports its value then.
+  fireEvent.blur(el)
   await waitFor(() => expect((el as HTMLInputElement).value).toBe(value))
 }
 

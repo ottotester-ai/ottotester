@@ -11,9 +11,10 @@
  * Mirrors the original Config.test.tsx coverage from before the
  * SuperAdmin → Agents sub-nav extraction, narrowed to this page.
  */
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { setNumber } from '@/__tests__/numberBox'
 import { MemoryRouter } from 'react-router-dom'
 
 const apiState = vi.hoisted(() => ({
@@ -113,7 +114,7 @@ describe('AgentBudgetsPage', () => {
 
     const input = document.getElementById('cap-snapshotWindow') as HTMLInputElement
     expect(input).toBeInTheDocument()
-    fireEvent.change(input, { target: { value: '1' } })
+    setNumber(input, '1')
     await user.click(screen.getByRole('button', { name: /Save context, retry & time caps/i }))
 
     await waitFor(() => expect(apiState.update).toHaveBeenCalledTimes(1))
@@ -129,7 +130,7 @@ describe('AgentBudgetsPage', () => {
 
     const input = document.getElementById('budget-iterationsPerScript') as HTMLInputElement
     expect(input).toBeInTheDocument()
-    fireEvent.change(input, { target: { value: '15' } })
+    setNumber(input, '15')
     await user.click(screen.getByRole('button', { name: /Save run budgets/i }))
 
     await waitFor(() => expect(apiState.update).toHaveBeenCalledTimes(1))
@@ -145,7 +146,7 @@ describe('AgentBudgetsPage', () => {
     await screen.findByRole('button', { name: /Save run budgets/i })
 
     const input = document.getElementById('budget-iterationsPerScript') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '15' } })
+    setNumber(input, '15')
     await user.click(screen.getByRole('button', { name: /Save run budgets/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('forbidden')
@@ -176,7 +177,7 @@ describe('AgentBudgetsPage — time limit for one AI answer', () => {
   async function timeLimitField(): Promise<{ input: HTMLInputElement; line: string }> {
     await screen.findByRole('button', { name: /Save context, retry & time caps/i })
     const input = screen.getByLabelText('Time limit for one AI answer (seconds)') as HTMLInputElement
-    return { input, line: input.parentElement?.textContent ?? '' }
+    return { input, line: input.closest('.space-y-1')?.textContent ?? '' }
   }
 
   it('shows a value from the server settings as a hint, not a saved value', async () => {
@@ -221,7 +222,7 @@ describe('AgentBudgetsPage — time limit for one AI answer', () => {
     const user = userEvent.setup()
     renderPage()
     const { input } = await timeLimitField()
-    fireEvent.change(input, { target: { value: '240' } })
+    setNumber(input, '240')
     await user.click(screen.getByRole('button', { name: /Save context, retry & time caps/i }))
     await waitFor(() => expect(apiState.update).toHaveBeenCalledTimes(1))
     expect(apiState.update).toHaveBeenCalledWith({ agentRuntimeCaps: { llmCallSeconds: 240 } })
@@ -242,7 +243,7 @@ describe('AgentBudgetsPage — time limit for one AI answer', () => {
     renderPage()
     const { input } = await timeLimitField()
     for (const bad of ['29', '601', '2.5']) {
-      fireEvent.change(input, { target: { value: bad } })
+      setNumber(input, bad)
       await user.click(screen.getByRole('button', { name: /Save context, retry & time caps/i }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Time limit for one AI answer (seconds) must be a whole number from 30 to 600',
@@ -281,7 +282,7 @@ describe('AgentBudgetsPage — what an empty run budget box uses', () => {
   async function budgetField(field: string): Promise<{ input: HTMLInputElement; line: string }> {
     await screen.findByRole('button', { name: /Save run budgets/i })
     const input = document.getElementById(`budget-${field}`) as HTMLInputElement
-    return { input, line: input.parentElement?.textContent ?? '' }
+    return { input, line: input.closest('.space-y-1')?.textContent ?? '' }
   }
 
   it('says an empty box uses the server setting before the built-in default', async () => {
@@ -320,7 +321,7 @@ describe('AgentBudgetsPage — what an empty run budget box uses', () => {
     renderPage()
 
     const before = await budgetField('iterationsPerTestCase')
-    fireEvent.change(before.input, { target: { value: '' } })
+    setNumber(before.input, '')
     await user.click(screen.getByRole('button', { name: /Save run budgets/i }))
 
     await waitFor(() => expect(apiState.update).toHaveBeenCalledWith({ defaultRunBudgets: { iterationsPerHeal: 7 } }))

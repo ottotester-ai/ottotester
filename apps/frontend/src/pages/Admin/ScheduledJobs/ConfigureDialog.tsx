@@ -34,9 +34,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
   Select,
+  TextField,
 } from '@/components/ui'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { useToast } from '@/hooks/useToast'
@@ -361,16 +360,14 @@ function ScheduleFields({
         />
         {usingCustomCron && (
           <div className="mt-2">
-            <Input
+            <TextField
+              aria-label="Cron expression"
               value={cron}
-              onChange={(e) => onCronChange(e.target.value)}
+              onChange={onCronChange}
               placeholder="e.g. 0 */4 * * *"
               className="font-mono"
+              description="Five fields, space-separated: minute, hour, day-of-month, month, day-of-week. Read in the time zone selected below."
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              Five fields, space-separated: minute, hour, day-of-month, month, day-of-week. Read in
-              the time zone selected below.
-            </p>
           </div>
         )}
         {cronError && (
@@ -380,20 +377,20 @@ function ScheduleFields({
         )}
       </div>
 
-      <div>
-        <Label htmlFor="sjcd-tz">Time zone</Label>
-        <Input
-          id="sjcd-tz"
-          value={timezone}
-          onChange={(e) => onTimezoneChange(e.target.value)}
-          placeholder="e.g. America/New_York"
-        />
-        <p className="text-xs text-muted-foreground mt-1">
-          The schedule is read in this time zone. Defaults to your preference ({userTimezone}) when
-          first created — change here if this job should follow a different zone (e.g. for nightly
-          jobs that should anchor to UTC for cross-region consistency).
-        </p>
-      </div>
+      <TextField
+        id="sjcd-tz"
+        label="Time zone"
+        value={timezone}
+        onChange={onTimezoneChange}
+        placeholder="e.g. America/New_York"
+        description={
+          <>
+            The schedule is read in this time zone. Defaults to your preference ({userTimezone}) when
+            first created — change here if this job should follow a different zone (e.g. for nightly
+            jobs that should anchor to UTC for cross-region consistency).
+          </>
+        }
+      />
     </>
   )
 }

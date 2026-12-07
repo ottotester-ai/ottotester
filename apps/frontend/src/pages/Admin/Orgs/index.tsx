@@ -36,8 +36,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
+  SearchField,
+  TextField,
   Table,
   TableBody,
   TableCell,
@@ -126,23 +126,16 @@ export function OrgsPage() {
           <CardTitle>Directory ({rows.length} active)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-1">
-            <Label htmlFor="orgs-filter">Filter</Label>
-            <Input
-              id="orgs-filter"
-              type="search"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="Name, slug, or owner email"
-              className="max-w-md"
-              clearable
-            />
-            {filter && (
-              <p className="text-xs text-muted-foreground">
-                Showing {visible.length} of {rows.length} orgs
-              </p>
-            )}
-          </div>
+          <SearchField
+            label="Filter"
+            id="orgs-filter"
+            value={filter}
+            onChange={setFilter}
+            placeholder="Name, slug, or owner email"
+            className="max-w-md"
+            inputClassName="h-9 text-sm"
+            description={filter ? `Showing ${visible.length} of ${rows.length} orgs` : undefined}
+          />
 
           <div className="border rounded-md">
             <Table>
@@ -277,30 +270,26 @@ function CreateOrgDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-4">
-            <div className="space-y-1">
-              <Label htmlFor="new-org-name">Org name</Label>
-              <Input
-                id="new-org-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Acme Inc"
-                disabled={submitting}
-                autoFocus
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="new-org-owner">Owner email</Label>
-              <Input
-                id="new-org-owner"
-                type="email"
-                value={ownerEmail}
-                onChange={(e) => setOwnerEmail(e.target.value)}
-                placeholder="owner@example.com"
-                disabled={submitting}
-                required
-              />
-            </div>
+            <TextField
+              label="Org name"
+              id="new-org-name"
+              value={name}
+              onChange={setName}
+              placeholder="Acme Inc"
+              disabled={submitting}
+              autoFocus
+              required
+            />
+            <TextField
+              label="Owner email"
+              id="new-org-owner"
+              type="email"
+              value={ownerEmail}
+              onChange={setOwnerEmail}
+              placeholder="owner@example.com"
+              disabled={submitting}
+              required
+            />
             {error && (
               <p className="text-sm text-destructive" role="alert">
                 {error}

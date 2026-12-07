@@ -30,8 +30,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Input,
-  Label,
   Select,
   Table,
   TableBody,
@@ -39,6 +37,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TextField,
 } from '@/components/ui'
 import {
   ADMIN_INVITATION_STATUSES,
@@ -247,38 +246,34 @@ export function InvitationsPage() {
                 options={orgOptions}
               />
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="filter-invitee">Invitee email contains</Label>
-              <Input
-                id="filter-invitee"
-                value={inviteeInput}
-                onChange={(e) => setInviteeInput(e.target.value)}
-                onBlur={() => updateParams({ inviteeSearch: inviteeInput || undefined })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    updateParams({ inviteeSearch: inviteeInput || undefined })
-                  }
-                }}
-                placeholder="e.g. @evil.com"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="filter-inviter">Inviter email contains</Label>
-              <Input
-                id="filter-inviter"
-                value={inviterInput}
-                onChange={(e) => setInviterInput(e.target.value)}
-                onBlur={() => updateParams({ inviterSearch: inviterInput || undefined })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    updateParams({ inviterSearch: inviterInput || undefined })
-                  }
-                }}
-                placeholder="e.g. alice"
-              />
-            </div>
+            <TextField
+              label="Invitee email contains"
+              id="filter-invitee"
+              value={inviteeInput}
+              onChange={setInviteeInput}
+              onBlur={() => updateParams({ inviteeSearch: inviteeInput || undefined })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  updateParams({ inviteeSearch: inviteeInput || undefined })
+                }
+              }}
+              placeholder="e.g. @evil.com"
+            />
+            <TextField
+              label="Inviter email contains"
+              id="filter-inviter"
+              value={inviterInput}
+              onChange={setInviterInput}
+              onBlur={() => updateParams({ inviterSearch: inviterInput || undefined })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  updateParams({ inviterSearch: inviterInput || undefined })
+                }
+              }}
+              placeholder="e.g. alice"
+            />
           </div>
         </CardContent>
       </Card>

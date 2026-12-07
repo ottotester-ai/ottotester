@@ -17,9 +17,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-  Textarea,
+  TextField,
   Checkbox,
 } from '@/components/ui'
 
@@ -79,34 +77,33 @@ export function SaveVersionDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
-          <div className="space-y-1">
-            <Label htmlFor="save-commit">
-              Commit message <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="save-commit"
-              value={commitMessage}
-              onChange={(e) => setCommitMessage(e.target.value)}
-              autoFocus
-              placeholder="Short description of what changed"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault()
-                  void handleSubmit()
-                }
-              }}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="save-details">Details (optional)</Label>
-            <Textarea
-              id="save-details"
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="Why the change, or additional context"
-              rows={3}
-            />
-          </div>
+          <TextField
+            label={
+              <>
+                Commit message <span className="text-destructive" aria-hidden="true">*</span>
+              </>
+            }
+            id="save-commit"
+            value={commitMessage}
+            onChange={setCommitMessage}
+            autoFocus
+            placeholder="Short description of what changed"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                void handleSubmit()
+              }
+            }}
+          />
+          <TextField
+            multiline
+            label="Details (optional)"
+            id="save-details"
+            value={details}
+            onChange={setDetails}
+            placeholder="Why the change, or additional context"
+            rows={3}
+          />
           <Checkbox
             labelClassName="flex items-start cursor-pointer"
             className="mt-0.5"

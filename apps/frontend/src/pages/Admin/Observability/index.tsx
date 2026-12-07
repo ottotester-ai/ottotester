@@ -26,7 +26,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Input,
+  SearchField,
   Table,
   TableBody,
   TableCell,
@@ -170,12 +170,13 @@ function RecentRunsCard({ runs }: { runs: TracedRunRow[] }) {
         </span>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Input
+        <SearchField
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={setQ}
           placeholder="Search recent runs…"
           aria-label="Search recent runs by id"
-          className="text-xs h-8 w-56 max-w-full font-mono"
+          className="w-56 max-w-full"
+          inputClassName="text-xs h-8 font-mono"
         />
         {runs.length === 0 ? (
           <p className="text-sm text-muted-foreground">No runs yet.</p>

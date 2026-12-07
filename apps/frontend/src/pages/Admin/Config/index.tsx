@@ -36,7 +36,7 @@
  * prior persisted value for that group).
  */
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Input, Label, Textarea, RadioGroup, Radio } from '@/components/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Label, NumberField, RadioGroup, Radio, TextField } from '@/components/ui'
 import {
   adminAppSettingsAPI,
   type AppSettingsResponse,
@@ -244,16 +244,13 @@ function PlannerRagSection({
               shape). This one gates which retrieved memory items are
               relevant enough to feed the planner. */}
           <div className="space-y-1">
-            <Label htmlFor="similarityThreshold">Memory retrieval threshold (0–1)</Label>
-            <Input
+            <NumberField
+              label="Memory retrieval threshold (0–1)"
               id="similarityThreshold"
-              type="number"
-              step="0.01"
-              min={0}
-              max={1}
-              value={similarityThreshold}
+              step={0.01}
+              value={similarityThreshold === '' ? undefined : Number(similarityThreshold)}
               placeholder={String(r.defaults.similarityThreshold)}
-              onChange={(e) => setSimilarityThreshold(e.target.value)}
+              onChange={(n) => setSimilarityThreshold(n === undefined ? '' : String(n))}
               disabled={submitting}
             />
             <p className="text-xs text-muted-foreground">
@@ -264,15 +261,13 @@ function PlannerRagSection({
 
           {/* Hard K cap */}
           <div className="space-y-1">
-            <Label htmlFor="hardKCap">Hard K cap (max candidates injected)</Label>
-            <Input
+            <NumberField
+              label="Hard K cap (max candidates injected)"
               id="hardKCap"
-              type="number"
               step={1}
-              min={1}
-              value={hardKCap}
+              value={hardKCap === '' ? undefined : Number(hardKCap)}
               placeholder={String(r.defaults.hardKCap)}
-              onChange={(e) => setHardKCap(e.target.value)}
+              onChange={(n) => setHardKCap(n === undefined ? '' : String(n))}
               disabled={submitting}
             />
             <p className="text-xs text-muted-foreground">
@@ -283,15 +278,13 @@ function PlannerRagSection({
 
           {/* Background char cap */}
           <div className="space-y-1">
-            <Label htmlFor="backgroundCap">Background context char budget</Label>
-            <Input
+            <NumberField
+              label="Background context char budget"
               id="backgroundCap"
-              type="number"
               step={100}
-              min={1}
-              value={backgroundCap}
+              value={backgroundCap === '' ? undefined : Number(backgroundCap)}
               placeholder={String(r.defaults.backgroundTotalCapChars)}
-              onChange={(e) => setBackgroundCap(e.target.value)}
+              onChange={(n) => setBackgroundCap(n === undefined ? '' : String(n))}
               disabled={submitting}
             />
             <p className="text-xs text-muted-foreground">
@@ -369,12 +362,12 @@ function EmailTemplatesSection({
             The body of every email is code, not operator-editable; see the inventory below.
           </p>
           <div className="space-y-1">
-            <Label htmlFor="subjectPrefix">Subject prefix</Label>
-            <Input
+            <TextField
+              label="Subject prefix"
               id="subjectPrefix"
               value={draft.subjectPrefix}
               placeholder="[Staging]"
-              onChange={(e) => setDraft((d) => ({ ...d, subjectPrefix: e.target.value }))}
+              onChange={(v) => setDraft((d) => ({ ...d, subjectPrefix: v }))}
               disabled={submitting}
             />
             <Provenance label="Currently" source={resolved.emailTemplates.subjectPrefix.source}>
@@ -382,12 +375,12 @@ function EmailTemplatesSection({
             </Provenance>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="senderName">Sender display name</Label>
-            <Input
+            <TextField
+              label="Sender display name"
               id="senderName"
               value={draft.senderName}
               placeholder="OttoTester"
-              onChange={(e) => setDraft((d) => ({ ...d, senderName: e.target.value }))}
+              onChange={(v) => setDraft((d) => ({ ...d, senderName: v }))}
               disabled={submitting}
             />
             <Provenance label="Currently" source={resolved.emailTemplates.senderName.source}>
@@ -497,18 +490,19 @@ function TestSimilaritySection({
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4" aria-label="test-similarity">
           <div className="space-y-1">
-            <Label htmlFor="duplicateThreshold">Duplicate threshold (0–1)</Label>
-            <p className="text-xs text-muted-foreground">
+            <span id="duplicateThreshold-label" className="text-sm font-medium leading-none">Duplicate threshold (0–1)</span>
+            <p id="duplicateThreshold-hint" className="text-xs text-muted-foreground">
               How close two tests must be to count as the same scenario. Drives the run-time
               deduplication and the candidate picker’s “already covered” badge.
             </p>
-            <Input
+            <NumberField
               id="duplicateThreshold"
-              type="number"
-              step="0.01"
-              value={draft}
+              aria-labelledby="duplicateThreshold-label"
+              aria-describedby="duplicateThreshold-hint"
+              step={0.01}
+              value={draft === '' ? undefined : Number(draft)}
               placeholder="0.88"
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(n) => setDraft(n === undefined ? '' : String(n))}
               disabled={submitting}
               className="w-40"
             />
@@ -601,21 +595,20 @@ function InputVariationsSection({
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4" aria-label="input-variations">
           <div className="space-y-1">
-            <Label htmlFor="maxClassesPerField">Max classes per field (1–50)</Label>
-            <p className="text-xs text-muted-foreground">
+            <span id="maxClassesPerField-label" className="text-sm font-medium leading-none">Max classes per field (1–50)</span>
+            <p id="maxClassesPerField-hint" className="text-xs text-muted-foreground">
               When “Add input variations” is on, the most valid input classes the planner will
               derive for a single field — each becomes one Test Data row. Higher = more coverage
               per field, but more rows and more run time under “All rows”.
             </p>
-            <Input
+            <NumberField
               id="maxClassesPerField"
-              type="number"
-              step="1"
-              min={1}
-              max={50}
-              value={draft}
+              aria-labelledby="maxClassesPerField-label"
+              aria-describedby="maxClassesPerField-hint"
+              step={1}
+              value={draft === '' ? undefined : Number(draft)}
               placeholder="6"
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(n) => setDraft(n === undefined ? '' : String(n))}
               disabled={submitting}
               className="w-40"
             />
@@ -748,14 +741,15 @@ function ReferenceDocLinksSection({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="alwaysAllow">Always allow</Label>
-            <Textarea
+            <TextField
+              multiline
+              label="Always allow"
               id="alwaysAllow"
               rows={4}
               className="font-mono text-sm"
               value={alwaysAllow}
               placeholder="wiki.corp.local"
-              onChange={(e) => setAlwaysAllow(e.target.value)}
+              onChange={setAlwaysAllow}
               disabled={submitting}
             />
             <p className="text-xs text-muted-foreground">
@@ -768,13 +762,14 @@ function ReferenceDocLinksSection({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="neverRead">Never read</Label>
-            <Textarea
+            <TextField
+              multiline
+              label="Never read"
               id="neverRead"
               rows={3}
               className="font-mono text-sm"
               value={neverRead}
-              onChange={(e) => setNeverRead(e.target.value)}
+              onChange={setNeverRead}
               disabled={submitting}
             />
             <p className="text-xs text-muted-foreground">
