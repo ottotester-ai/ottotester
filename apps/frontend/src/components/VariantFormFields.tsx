@@ -12,7 +12,7 @@
  * caller, because the two callers save differently (create or update,
  * scan or not, one save or two).
  */
-import { Button, NumberField, Select, TextField } from '@/components/ui'
+import { Disclosure, DisclosurePanel, DisclosureTrigger, NumberField, Select, TextField } from '@/components/ui'
 import type { Variant, VariantStatus } from '@/types'
 
 const ENVIRONMENT_OPTIONS = [
@@ -145,18 +145,18 @@ export function VariantFormFields({
         disabled={disabled}
       />
 
-      <div className="space-y-2">
-        <Button
-          variant="bare"
-          type="button"
-          onPress={() => set('browserOpen', !value.browserOpen)}
+      <Disclosure
+        expanded={value.browserOpen}
+        onExpandedChange={(open) => set('browserOpen', open)}
+        className="space-y-2"
+      >
+        <DisclosureTrigger
           disabled={disabled}
-          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {value.browserOpen ? '▾' : '▸'} Browser overrides (optional)
-        </Button>
-        {value.browserOpen && (
-          <div className="grid grid-cols-2 gap-3 pt-1 pl-4 border-l border-border/40">
+        </DisclosureTrigger>
+        <DisclosurePanel className="grid grid-cols-2 gap-3 pt-1 pl-4 border-l border-border/40">
             <TextField
               label="Timezone"
               labelClassName="text-xs"
@@ -198,9 +198,8 @@ export function VariantFormFields({
               Timezone, locale, and viewport inherit the test-runner defaults when blank.
               Pacing — slow-motion and pause between tests — is set on the run templates.
             </p>
-          </div>
-        )}
-      </div>
+        </DisclosurePanel>
+      </Disclosure>
     </div>
   )
 }

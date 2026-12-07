@@ -1482,8 +1482,7 @@ export function CandidatesSection({
               rather than whichever the active list returns first. */}
           <Button
             variant="bare"
-            type="button"
-            onPress={() => navigate(wp(`/results?run=${createdRunId}`))}
+            href={wp(`/results?run=${createdRunId}`)}
             className="text-xs font-medium text-primary underline underline-offset-2 shrink-0"
           >
             Open this run
