@@ -54,6 +54,8 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
+  RadioGroup,
+  Radio,
 } from '@/components/ui'
 import { CopyIconButton } from '@/components/CopyIconButton'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -322,34 +324,27 @@ export function VariantPipelineIntegrationDrawer({
                 </div>
 
                 <div className="space-y-1">
-                  <Label>Target URL strategy</Label>
-                  <div
-                    className="flex flex-col gap-1.5"
-                    role="radiogroup"
-                    aria-label="Target URL strategy"
+                  <RadioGroup
+                    label="Target URL strategy"
+                    labelClassName="mb-1"
+                    listClassName="gap-1.5"
                     data-testid="drawer-pipeline-url-strategy"
+                    value={urlStrategy}
+                    onChange={(v) => setUrlStrategy(v as typeof urlStrategy)}
                   >
                     {URL_STRATEGY_OPTIONS.map((opt) => {
-                      const selected = urlStrategy === opt.value
                       return (
-                        <label
+                        <Radio
                           key={opt.value}
+                          value={opt.value}
+                          data-testid={`drawer-pipeline-url-strategy-${opt.value}`}
+                          circleClassName="mt-0.5"
                           className={
-                            'flex gap-2 rounded-md border px-3 py-2 text-xs cursor-pointer transition-colors ' +
-                            (selected
-                              ? 'border-primary bg-primary/10'
-                              : 'border-border bg-background hover:bg-muted/40')
+                            'items-start rounded-md border px-3 py-2 text-xs cursor-pointer transition-colors ' +
+                            'border-border bg-background hover:bg-muted/40 ' +
+                            'data-[selected]:border-primary data-[selected]:bg-primary/10 data-[selected]:hover:bg-primary/10'
                           }
                         >
-                          <input
-                            type="radio"
-                            name="pipeline-url-strategy"
-                            value={opt.value}
-                            checked={selected}
-                            onChange={() => setUrlStrategy(opt.value)}
-                            className="mt-0.5"
-                            data-testid={`drawer-pipeline-url-strategy-${opt.value}`}
-                          />
                           <div className="flex-1">
                             <div className="font-medium text-foreground">
                               {opt.label}
@@ -358,10 +353,10 @@ export function VariantPipelineIntegrationDrawer({
                               {opt.help}
                             </div>
                           </div>
-                        </label>
+                        </Radio>
                       )
                     })}
-                  </div>
+                  </RadioGroup>
 
                   {urlStrategy === 'hardcoded' && (
                     <div className="mt-2 space-y-1">

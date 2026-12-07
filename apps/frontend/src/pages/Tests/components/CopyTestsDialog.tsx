@@ -37,6 +37,8 @@ import {
   SearchableSelect,
   type SearchableSelectOption,
   Checkbox,
+  RadioGroup,
+  Radio,
 } from '@/components/ui'
 import { TypedConfirmDialog } from '@/components/ConfirmDialog'
 import { SearchInput } from '@/components/SearchInput'
@@ -328,23 +330,25 @@ export function CopyTestsDialog({
             </div>
 
             {target && (
-              <fieldset className="space-y-1.5">
-                <legend className="text-sm font-medium">Which tests</legend>
-                <div className="flex items-center gap-5 text-sm">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="radio" name="copy-tests-which" className="accent-primary"
-                      checked={mode === 'all'} onChange={() => setMode('all')} />
+              <div className="space-y-1.5">
+                <RadioGroup
+                  label="Which tests"
+                  labelClassName="mb-1.5"
+                  orientation="horizontal"
+                  listClassName="items-center gap-5"
+                  value={mode}
+                  onChange={(v) => setMode(v as typeof mode)}
+                >
+                  <Radio value="all" className="cursor-pointer">
                     All tests <span className="text-xs text-muted-foreground tabular-nums">{pickable.length}</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="radio" name="copy-tests-which" className="accent-primary"
-                      checked={mode === 'pick'} onChange={() => setMode('pick')} />
+                  </Radio>
+                  <Radio value="pick" className="cursor-pointer">
                     Pick tests
                     {mode === 'pick' && picked.size > 0 && (
                       <span className="text-xs text-muted-foreground tabular-nums">{picked.size} picked</span>
                     )}
-                  </label>
-                </div>
+                  </Radio>
+                </RadioGroup>
                 {mode === 'pick' && (
                   <div className="border rounded-md overflow-hidden">
                     <div className="flex items-center gap-2 px-3 py-1.5 border-b">
@@ -387,7 +391,7 @@ export function CopyTestsDialog({
                     </div>
                   </div>
                 )}
-              </fieldset>
+              </div>
             )}
 
             {error && (

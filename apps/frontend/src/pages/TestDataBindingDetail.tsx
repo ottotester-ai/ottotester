@@ -28,7 +28,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { ChevronLeft, AlertTriangle } from 'lucide-react'
-import { Button } from '@/components/ui'
+import { Button, RadioGroup, Radio } from '@/components/ui'
 import {
   testDataSetsAPI,
   dataBindingsAPI,
@@ -254,26 +254,24 @@ export default function TestDataBindingDetail() {
             <p className="text-xs text-muted-foreground mt-1 mb-4">
               Choose what happens to a row after a run uses it.
             </p>
-            <div
-              role="radiogroup"
+            <RadioGroup
               aria-labelledby="reuse-choice-heading"
-              className="flex flex-col sm:flex-row gap-3"
+              listClassName="sm:flex-row gap-3"
+              value={consumption}
+              onChange={(v) => void chooseReuse(v as DataBindingConsumption)}
+              disabled={saving}
             >
               <ReuseChoice
-                selected={consumption === 'single-use'}
-                disabled={saving}
+                value="single-use"
                 title="Use each row once"
                 description="After a run uses a row, mark it Used so the next run takes a fresh one. Good for sign-ups, promo codes, one-time data."
-                onSelect={() => chooseReuse('single-use')}
               />
               <ReuseChoice
-                selected={consumption === 'reusable'}
-                disabled={saving}
+                value="reusable"
                 title="Reuse rows freely"
                 description="Every run may use any row. Good for data that doesn’t get spent."
-                onSelect={() => chooseReuse('reusable')}
               />
-            </div>
+            </RadioGroup>
           </div>
 
           <div className="mt-4 rounded-lg border border-dashed bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
@@ -291,38 +289,24 @@ export default function TestDataBindingDetail() {
 /** One reuse-choice card (radio semantics). Plain title + description;
  * the whole card is the click target. */
 function ReuseChoice({
-  selected,
-  disabled,
+  value,
   title,
   description,
-  onSelect,
 }: {
-  selected: boolean
-  disabled: boolean
+  value: DataBindingConsumption
   title: string
   description: string
-  onSelect: () => void
 }) {
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      disabled={disabled}
-      onClick={onSelect}
-      className={`flex-1 text-left flex gap-2.5 rounded-lg border p-3.5 transition-colors disabled:opacity-60 ${
-        selected ? 'border-primary bg-primary/5' : 'border-border hover:border-border-strong'
-      }`}
+    <Radio
+      value={value}
+      circleClassName="mt-0.5"
+      className="flex-1 items-start gap-2.5 rounded-lg border border-border p-3.5 cursor-pointer transition-colors hover:border-border-strong data-[selected]:border-primary data-[selected]:bg-primary/5"
     >
-      <span
-        className={`mt-0.5 h-3.5 w-3.5 flex-none rounded-full border-2 ${
-          selected ? 'border-primary bg-primary ring-2 ring-inset ring-background' : 'border-muted-foreground/40'
-        }`}
-      />
       <span>
         <span className="block text-[13px] font-semibold">{title}</span>
         <span className="block text-xs text-muted-foreground mt-1">{description}</span>
       </span>
-    </button>
+    </Radio>
   )
 }

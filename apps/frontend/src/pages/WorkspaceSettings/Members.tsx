@@ -28,7 +28,7 @@
  * question rather than returning nothing.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Label, Card, CardContent, Select } from '@/components/ui'
+import { Button, Label, Card, CardContent, Select, RadioGroup, Radio } from '@/components/ui'
 import type { Team, UserDisplayMap, WorkspaceMembership, WorkspaceSummary } from '@/lib/api'
 import { teamsAPI, workspaceMembersAPI } from '@/lib/api'
 import { isUserResolved, userDisplayName, userDisplaySecondary } from '@/lib/userDisplay'
@@ -382,29 +382,18 @@ function GrantAccessForm({
 
   return (
     <form onSubmit={handleSubmit} className="rounded border p-4 space-y-3">
-      <div className="flex gap-4 text-sm">
-        <label className="flex items-center gap-1.5">
-          <input
-            type="radio"
-            name="subject-type"
-            checked={subjectType === 'user'}
-            onChange={() => setSubjectType('user')}
-          />
-          User
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input
-            type="radio"
-            name="subject-type"
-            checked={subjectType === 'team'}
-            onChange={() => {
-              setSubjectType('team')
-              void ensureTeamsLoaded()
-            }}
-          />
-          Team
-        </label>
-      </div>
+      <RadioGroup
+        aria-label="Give access to"
+        orientation="horizontal"
+        value={subjectType}
+        onChange={(v) => {
+          setSubjectType(v as typeof subjectType)
+          if (v === 'team') void ensureTeamsLoaded()
+        }}
+      >
+        <Radio value="user" className="gap-1.5">User</Radio>
+        <Radio value="team" className="gap-1.5">Team</Radio>
+      </RadioGroup>
 
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px_auto] gap-3">
         <div>

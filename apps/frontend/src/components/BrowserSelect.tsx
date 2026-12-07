@@ -30,7 +30,6 @@
  * Tailwind) rather than introducing a radix dependency the rest of
  * the UI library doesn't use.
  */
-import { useId } from 'react'
 import type { ComponentType, SVGProps } from 'react'
 import { cn } from '@/lib/utils'
 import {
@@ -38,6 +37,7 @@ import {
   FirefoxBrandIcon,
   WebKitBrandIcon,
 } from './icons/BrowserBrandIcons'
+import { RadioGroup, Radio } from '@/components/ui'
 
 export type BrowserOption = 'chromium' | 'firefox' | 'webkit'
 
@@ -97,25 +97,22 @@ const OPTIONS: ReadonlyArray<BrowserOptionMeta> = [
 ]
 
 export function BrowserSelect({ value, onChange, disabled, className, ariaLabel, ariaLabelledby }: BrowserSelectProps) {
-  // Per-instance radio-group name. The original implementation
-  // hardcoded `name="browser-select"`; if two BrowserSelect mounts
-  // existed on the same page (the header note about future reuse
-  // for the Authoring template makes this plausible), their radio
-  // groups would conflict — selecting in one would deselect the
-  // other.
-  const groupName = useId()
   return (
-    <div
-      role="radiogroup"
+    <RadioGroup
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledby}
-      className={cn('flex gap-2', className)}
+      orientation="horizontal"
+      listClassName={cn('flex-nowrap gap-2', className)}
+      value={value}
+      onChange={(v) => onChange(v as BrowserSelectProps['value'])}
+      disabled={disabled}
     >
       {OPTIONS.map(({ value: optionValue, label, caption, Icon }) => {
-        const checked = value === optionValue
         return (
-          <label
+          <Radio
             key={optionValue}
+            value={optionValue}
+            hideCircle
             className={cn(
               // `flex-1` gives each option an equal share of the
               // row's width — the radiogroup parent is `flex gap-2`,
@@ -127,21 +124,11 @@ export function BrowserSelect({ value, onChange, disabled, className, ariaLabel,
               // narrow widths.
               'flex flex-1 min-w-0 flex-col items-center gap-1 text-center rounded-md border px-2 py-2 cursor-pointer transition-colors',
               'hover:bg-accent hover:text-accent-foreground',
-              checked
-                ? 'border-primary bg-primary/10 text-primary'
-                : 'border-input bg-background text-foreground',
-              disabled && 'cursor-not-allowed opacity-50',
+              'border-input bg-background text-foreground',
+              'data-[selected]:border-primary data-[selected]:bg-primary/10 data-[selected]:text-primary',
+              // React Aria's own disabled look is 50% opacity, as here.
             )}
           >
-            <input
-              type="radio"
-              name={groupName}
-              value={optionValue}
-              checked={checked}
-              onChange={() => onChange(optionValue)}
-              disabled={disabled}
-              className="sr-only"
-            />
             {/* Brand icon stays full-color whether the radio is
                 selected or not — recognition is the point. */}
             <Icon className="h-6 w-6 shrink-0" />
@@ -155,14 +142,14 @@ export function BrowserSelect({ value, onChange, disabled, className, ariaLabel,
             <span
               className={cn(
                 'text-[10px] leading-snug',
-                checked ? 'text-primary/80' : 'text-muted-foreground',
+                'text-muted-foreground group-data-[selected]:text-primary/80',
               )}
             >
               {caption}
             </span>
-          </label>
+          </Radio>
         )
       })}
-    </div>
+    </RadioGroup>
   )
 }

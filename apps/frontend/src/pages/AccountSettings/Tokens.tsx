@@ -43,7 +43,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { Button, Input, Label, Select, Checkbox } from '@/components/ui'
+import { Button, Input, Label, Select, Checkbox, RadioGroup, Radio } from '@/components/ui'
 import { TokenReveal } from '@/components/TokenReveal'
 import { authClient } from '@/auth/authClient'
 import { workspacesAPI, type WorkspaceSummary } from '@/lib/api'
@@ -387,27 +387,18 @@ function CreateTokenForm({
         />
       </div>
       <div className="space-y-2">
-        <Label>Workspace scope</Label>
-        <div className="space-y-1.5 text-sm">
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              checked={scopeAll}
-              onChange={() => setScopeAll(true)}
-              disabled={submitting}
-            />
-            <span>All of my workspaces</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              checked={!scopeAll}
-              onChange={() => setScopeAll(false)}
-              disabled={submitting}
-            />
-            <span>Limit to specific workspaces</span>
-          </label>
-        </div>
+        <RadioGroup
+          label="Workspace scope"
+          labelClassName="mb-0"
+          className="space-y-2"
+          listClassName="gap-1.5"
+          value={scopeAll ? 'all' : 'some'}
+          onChange={(v) => setScopeAll(v === 'all')}
+          disabled={submitting}
+        >
+          <Radio value="all">All of my workspaces</Radio>
+          <Radio value="some">Limit to specific workspaces</Radio>
+        </RadioGroup>
         {!scopeAll && (
           <div className="ml-6 mt-2 space-y-1.5 max-h-48 overflow-y-auto rounded border border-border p-2">
             {workspaces === null ? (

@@ -53,7 +53,7 @@ const sample: CandidateTest[] = [
 
 const checkedNames = () =>
   screen.getAllByRole('checkbox')
-    .filter(b => b.getAttribute('aria-checked') === 'true')
+    .filter(b => (b as HTMLInputElement).checked)
     .map(b => b.getAttribute('aria-label'))
 
 describe('CandidatePickerPanel', () => {
@@ -76,7 +76,7 @@ describe('CandidatePickerPanel', () => {
     expect(screen.getByText(/possible duplicate of .*Existing login test.* \(0\.91\)/i)).toBeInTheDocument()
     // The row stays tickable (not locked) — informational only.
     const loginRow = screen.getByRole('checkbox', { name: 'Login fails' })
-    expect(loginRow.getAttribute('aria-disabled')).not.toBe('true')
+    expect(loginRow).not.toBeDisabled()
   })
 
   it('does NOT show a coverage badge on an already-scripted candidate', () => {
@@ -167,9 +167,8 @@ describe('CandidatePickerPanel', () => {
     const user = userEvent.setup()
     render(<Harness candidates={sample} scriptedTierById={{ a: 'scripted' }} />)
     const row = screen.getByRole('checkbox', { name: 'Checkout success' })
-    // aria-disabled (not native disabled) so the row keeps its hover tooltip; the
-    // click is a no-op for locked rows.
-    expect(row).toHaveAttribute('aria-disabled', 'true')
+    // Disabled, and the row still shows its hover text. A click does nothing.
+    expect(row).toBeDisabled()
     expect(screen.getByText('Already scripted')).toBeInTheDocument()
     // Clicking does nothing — it stays unchecked and selection is unchanged.
     await user.click(row)
@@ -179,7 +178,7 @@ describe('CandidatePickerPanel', () => {
 
   it('a candidate with a planned-but-unscripted test reads "Already added" and is disabled', () => {
     render(<Harness candidates={sample} scriptedTierById={{ b: 'planned' }} />)
-    expect(screen.getByRole('checkbox', { name: 'Login fails' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('checkbox', { name: 'Login fails' })).toBeDisabled()
     expect(screen.getByText('Already added')).toBeInTheDocument()
   })
 
@@ -187,7 +186,7 @@ describe('CandidatePickerPanel', () => {
     const user = userEvent.setup()
     render(<Harness candidates={sample} scriptedTierById={{ a: 'proposed' }} />)
     const row = screen.getByRole('checkbox', { name: 'Checkout success' })
-    expect(row).toHaveAttribute('aria-disabled', 'false')
+    expect(row).not.toBeDisabled()
     await user.click(row)
     expect(checkedNames()).toEqual(['Checkout success'])
   })
@@ -199,10 +198,10 @@ describe('CandidatePickerPanel', () => {
     const row = screen.getByRole('checkbox', { name: 'Checkout success' })
     // Still badged, but NOT locked (it's checked) — so it can be removed.
     expect(screen.getByText('Already scripted')).toBeInTheDocument()
-    expect(row).toHaveAttribute('aria-disabled', 'false')
+    expect(row).not.toBeDisabled()
     await user.click(row)
     expect(checkedNames()).toEqual([])
     // Once unticked it becomes locked again (can't re-pick a scripted one).
-    expect(screen.getByRole('checkbox', { name: 'Checkout success' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('checkbox', { name: 'Checkout success' })).toBeDisabled()
   })
 })

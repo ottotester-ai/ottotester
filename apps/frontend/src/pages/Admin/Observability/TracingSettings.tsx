@@ -27,6 +27,8 @@ import {
   Label,
   PasswordInput,
   Textarea,
+  RadioGroup,
+  Radio,
 } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import {
@@ -103,25 +105,22 @@ export function SendTracesToCard({
         <span className="text-xs text-muted-foreground">One tool at a time. A change applies at once, with no restart.</span>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div role="radiogroup" aria-label="Send traces to" className="space-y-2.5">
+        <RadioGroup
+          aria-label="Send traces to"
+          listClassName="gap-2.5"
+          value={picked}
+          onChange={(v) => setPicked(v as typeof picked)}
+          disabled={save.isPending}
+        >
           {options.map((o) => (
-            <label key={o.value} className="flex items-start gap-2 cursor-pointer">
-              <input
-                type="radio"
-                name="traceTool"
-                className="mt-1"
-                value={o.value}
-                checked={picked === o.value}
-                onChange={() => setPicked(o.value)}
-                disabled={save.isPending}
-              />
+            <Radio key={o.value} value={o.value} className="items-start cursor-pointer text-base" circleClassName="mt-1">
               <span>
                 {o.label}
                 <span className="block text-xs text-muted-foreground">{o.detail}</span>
               </span>
-            </label>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
         <Provenance label="Currently" source={tier(choice.source)}>
           {choice.value}
         </Provenance>

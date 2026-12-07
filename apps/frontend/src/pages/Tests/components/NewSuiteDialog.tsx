@@ -59,6 +59,8 @@ import {
   Label,
   Textarea,
   Checkbox,
+  RadioGroup,
+  Radio,
 } from '@/components/ui'
 import { SearchInput } from '@/components/SearchInput'
 import { testSuitesAPI } from '@/lib/api'
@@ -293,25 +295,18 @@ export function NewSuiteDialog({
           </div>
 
           {/* Type — Batch / Workflow radio cards */}
-          <fieldset className="space-y-1.5">
-            <legend className="text-sm font-medium">Type</legend>
-            <div className="space-y-2">
-              <TypeOption
-                value="batch"
-                title="Batch"
-                description="A grouping for running tests together; OttoTester may run them in parallel. Reports show members as a flat checklist."
-                selected={mode === 'batch'}
-                onSelect={() => setMode('batch')}
-              />
-              <TypeOption
-                value="workflow"
-                title="Workflow"
-                description="A grouping representing a business workflow. Reports show members in your chosen order, each with a label."
-                selected={mode === 'workflow'}
-                onSelect={() => setMode('workflow')}
-              />
-            </div>
-          </fieldset>
+          <RadioGroup label="Type" labelClassName="mb-1.5" value={mode} onChange={(v) => setMode(v as SuiteMode)}>
+            <TypeOption
+              value="batch"
+              title="Batch"
+              description="A grouping for running tests together; OttoTester may run them in parallel. Reports show members as a flat checklist."
+            />
+            <TypeOption
+              value="workflow"
+              title="Workflow"
+              description="A grouping representing a business workflow. Reports show members in your chosen order, each with a label."
+            />
+          </RadioGroup>
 
           {/* Workflow-only: skip-rest toggle. Lives ABOVE the Tests
               section so the operator sees the failure-handling choice
@@ -393,37 +388,23 @@ function TypeOption({
   value,
   title,
   description,
-  selected,
-  onSelect,
 }: {
   value: SuiteMode
   title: string
   description: string
-  selected: boolean
-  onSelect: () => void
 }) {
   return (
-    <label
-      className={`flex items-start gap-3 px-3 py-2.5 rounded-md border cursor-pointer transition-colors ${
-        selected
-          ? 'border-primary bg-primary/5'
-          : 'border-border hover:border-primary/40'
-      }`}
+    <Radio
+      value={value}
+      aria-label={title}
+      circleClassName="mt-0.5"
+      className="items-start gap-3 px-3 py-2.5 rounded-md border border-border cursor-pointer transition-colors hover:border-primary/40 data-[selected]:border-primary data-[selected]:bg-primary/5"
     >
-      <input
-        type="radio"
-        name="new-suite-type"
-        value={value}
-        checked={selected}
-        onChange={onSelect}
-        className="mt-1 accent-primary"
-        aria-label={title}
-      />
       <div className="flex-1">
         <div className="text-sm font-medium">{title}</div>
         <div className="text-xs text-muted-foreground mt-0.5">{description}</div>
       </div>
-    </label>
+    </Radio>
   )
 }
 

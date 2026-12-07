@@ -39,7 +39,7 @@ const EACH_TEST = /^Each test\s*\d/
 /** The choices, top to bottom, as "label · sentence", with the selected one marked. */
 function choices() {
   return screen.getAllByRole('radio').map(radio => {
-    const [label, sentence] = Array.from(radio.parentElement!.querySelectorAll('span > span'), s => s.textContent)
+    const [label, sentence] = Array.from(radio.closest('label')!.querySelectorAll('span.block'), s => s.textContent)
     return `${label} · ${sentence}${(radio as HTMLInputElement).checked ? ' · selected' : ''}`
   })
 }

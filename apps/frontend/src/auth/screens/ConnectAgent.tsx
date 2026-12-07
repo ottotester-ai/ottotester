@@ -17,7 +17,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { Button, Label, Checkbox } from '@/components/ui'
+import { Button, Checkbox, RadioGroup, Radio } from '@/components/ui'
 import { AuthLayout } from '@/auth/AuthLayout'
 import { authClient } from '@/auth/authClient'
 import { useIdentity } from '@/hooks/useIdentity'
@@ -219,17 +219,18 @@ export function ConnectAgent() {
       )}
 
       <div className="space-y-2">
-        <Label>Workspaces</Label>
-        <div className="space-y-1.5 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="radio" checked={scopeAll} onChange={() => setScopeAll(true)} disabled={submitting !== null} />
-            <span>All of my workspaces</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" checked={!scopeAll} onChange={() => setScopeAll(false)} disabled={submitting !== null} />
-            <span>Limit to specific workspaces</span>
-          </label>
-        </div>
+        <RadioGroup
+          label="Workspaces"
+          labelClassName="mb-0"
+          className="space-y-2"
+          listClassName="gap-1.5"
+          value={scopeAll ? 'all' : 'some'}
+          onChange={(v) => setScopeAll(v === 'all')}
+          disabled={submitting !== null}
+        >
+          <Radio value="all">All of my workspaces</Radio>
+          <Radio value="some">Limit to specific workspaces</Radio>
+        </RadioGroup>
         {!scopeAll && (
           <div className="ml-6 mt-2 space-y-1.5 max-h-48 overflow-y-auto rounded border border-border p-2">
             {workspaces === null ? (
