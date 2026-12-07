@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 import type { ModelPricingRow } from '@/lib/api'
 
 /** One capability, or a fact like the context size, as a tag: the shared
- * `Chip` on a plain span, since nobody presses it. Every capability label on
+ * `Chip` with no press or link: a plain tag nobody presses. Every capability label on
  * both screens is drawn through this, so they all look alike. */
 export function CapabilityTag({
   children,
@@ -35,8 +35,8 @@ export function CapabilityTag({
   title?: string
 }) {
   return (
-    <Chip asChild className={cn('w-fit px-2 py-0.5 text-[10px] hover:bg-transparent', className)}>
-      <span title={title}>{children}</span>
+    <Chip title={title} className={cn('w-fit px-2 py-0.5 text-[10px] hover:bg-transparent', className)}>
+      {children}
     </Chip>
   )
 }

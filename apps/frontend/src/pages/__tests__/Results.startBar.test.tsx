@@ -202,8 +202,9 @@ describe('Runs — attaching to the run a button just started', () => {
     renderPage('/results?run=run-mine')
 
     // Landing on?run=<finished> shows the run on the current-run
-    // card, whose report button is the one that exists.
-    expect(await screen.findByRole('button', { name: /Detailed test results/i })).toBeInTheDocument()
+    // card, whose report link is the one that exists.
+    expect(await screen.findByRole('link', { name: /Detailed test results/i }))
+      .toHaveAttribute('href', expect.stringMatching(/\/runs\/run-mine\/report$/))
   })
 
   it('still falls back to the active list when no run is named', async () => {
@@ -247,7 +248,8 @@ describe('Runs — a finished run offers its results', () => {
     await waitFor(() => expect(card.textContent).toMatch(/Passed/))
     expect(card.textContent).toMatch(/Failed/)
     expect(within(card).getByText('A test')).toBeInTheDocument()
-    expect(within(card).getByRole('button', { name: /Detailed test results/i })).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: /Detailed test results/i }))
+      .toHaveAttribute('href', expect.stringMatching(/\/runs\/run-9\/report$/))
   })
 
   it('offers no report on the card when the run produced no tests', async () => {
@@ -265,7 +267,7 @@ describe('Runs — a finished run offers its results', () => {
     })
     const card = await screen.findByTestId('live-run')
     // Nothing ran, so there is nothing to report — no button on the card.
-    expect(within(card).queryByRole('button', { name: /Detailed test results/i })).toBeNull()
+    expect(within(card).queryByRole('link', { name: /Detailed test results/i })).toBeNull()
   })
 
   it('streams rows but withholds the report on the card while the run is going', async () => {
@@ -280,7 +282,7 @@ describe('Runs — a finished run offers its results', () => {
     renderPage()
     const card = await screen.findByTestId('live-run')
     expect(within(card).getByText('A test')).toBeInTheDocument()
-    expect(within(card).queryByRole('button', { name: /Detailed test results/i })).toBeNull()
+    expect(within(card).queryByRole('link', { name: /Detailed test results/i })).toBeNull()
   })
 
   it('collapses the past-runs list to a strip while a run is on the card, expandable', async () => {

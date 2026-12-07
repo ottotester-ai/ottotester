@@ -14,7 +14,7 @@
  * notice, the "Should be refused for" column, the broken cell and the
  * answers a row gives first, and no "Update from form schema".
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -23,6 +23,7 @@ import type { TestDataSet } from '@/lib/api'
 const apiState = vi.hoisted(() => ({
   get: vi.fn(),
   patchColumn: vi.fn(),
+  addRow: vi.fn(),
 }))
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api')
@@ -32,6 +33,7 @@ vi.mock('@/lib/api', async () => {
       ...actual.testDataSetsAPI,
       get: apiState.get,
       patchColumn: apiState.patchColumn,
+      addRow: apiState.addRow,
     },
   }
 })
@@ -79,6 +81,7 @@ const badge = () => screen.queryByRole('button', { name: 'Please confirm' })
 beforeEach(() => {
   apiState.get.mockReset().mockResolvedValue({ set: SET })
   apiState.patchColumn.mockReset().mockResolvedValue(undefined)
+  apiState.addRow.mockReset().mockResolvedValue({ id: 'r2' })
   toastSpy.mockReset()
   perms['testData.write'] = true
 })
@@ -116,15 +119,53 @@ describe('Test Data Set editor: Please confirm on a column header', () => {
     expect(badge()).not.toBeNull()
   })
 
-  it('still opens the column editor when the rest of the header is selected', async () => {
+  it("opens the column editor from the column's name, a button the keyboard reaches", async () => {
     const user = userEvent.setup()
     renderEditor()
     await screen.findByText('congressional_district')
 
-    await user.click(screen.getByText('congressional_district'))
+    await user.click(screen.getByRole('button', { name: 'congressional_district' }))
 
     expect(await screen.findByText('Edit column "congressional_district"')).toBeInTheDocument()
     expect(apiState.patchColumn).not.toHaveBeenCalled()
+  })
+
+  it('still opens the column editor on a click elsewhere in the header', async () => {
+    const user = userEvent.setup()
+    renderEditor()
+    await screen.findByText('congressional_district')
+
+    await user.click(within(header('congressional_district')).getByText('string'))
+
+    expect(await screen.findByText('Edit column "congressional_district"')).toBeInTheDocument()
+    expect(apiState.patchColumn).not.toHaveBeenCalled()
+  })
+})
+
+describe('Test Data Set editor: Add row and the way back', () => {
+  it('adds one row when the Add row button is pressed, not one for the button and one for the row', async () => {
+    const user = userEvent.setup()
+    renderEditor()
+    await screen.findByText('congressional_district')
+
+    await user.click(screen.getByRole('button', { name: /Add row/ }))
+
+    await waitFor(() => expect(apiState.addRow).toHaveBeenCalledTimes(1))
+    expect(apiState.addRow).toHaveBeenCalledWith('set-1')
+  })
+
+  it('makes the back chevron a link to the catalog', async () => {
+    renderEditor()
+    await screen.findByText('congressional_district')
+    expect(screen.getByRole('link', { name: 'Back to Test Data catalog' }))
+      .toHaveAttribute('href', expect.stringMatching(/\/test-data$/))
+  })
+
+  it('makes "Back to catalog" a link when the Set does not load', async () => {
+    apiState.get.mockRejectedValueOnce(new Error('Set not found'))
+    renderEditor()
+    expect(await screen.findByRole('link', { name: /Back to catalog/ }))
+      .toHaveAttribute('href', expect.stringMatching(/\/test-data$/))
   })
 })
 

@@ -219,7 +219,7 @@ export function AcceptInvitation() {
         subtitle={subtitle}
       >
         <div className="space-y-4">
-          <Button onClick={handleAccept} className="w-full">
+          <Button onPress={handleAccept} className="w-full">
             Accept invitation
           </Button>
           {state.kind === 'acceptError' && (

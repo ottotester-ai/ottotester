@@ -124,3 +124,12 @@ describe('a note that is on', () => {
     expect(screen.queryByText('Removed to make room at the 100-note limit.')).not.toBeInTheDocument()
   })
 })
+
+describe('the list of entries', () => {
+  it('marks the entry shown on the right as pressed', async () => {
+    const h = hint({ deactivationReason: 'x' })
+    await open(h)
+    const entry = screen.getAllByText(h.pattern as string).map((e) => e.closest('[aria-pressed]')).find(Boolean)!
+    expect(entry).toHaveAttribute('aria-pressed', 'true')
+  })
+})

@@ -112,7 +112,7 @@ export function TestDataBoundTestsPanel({
             ? 'No tests are using this Set yet.'
             : `Used by ${bindings.length} test${bindings.length === 1 ? '' : 's'}.`}
         </p>
-        <Button size="sm" onClick={() => setBindOpen(true)}>
+        <Button size="sm" onPress={() => setBindOpen(true)}>
           <Plus className="h-3.5 w-3.5 mr-1" /> Add a test
         </Button>
       </div>
@@ -125,7 +125,7 @@ export function TestDataBoundTestsPanel({
             Tests are added here automatically when OttoTester generates a script that
             reads from these columns. You can also add one manually below.
           </p>
-          <Button size="sm" onClick={() => setBindOpen(true)}>
+          <Button size="sm" onPress={() => setBindOpen(true)}>
             <Plus className="h-3.5 w-3.5 mr-1" /> Add a test
           </Button>
         </Card>
@@ -142,13 +142,17 @@ export function TestDataBoundTestsPanel({
               </tr>
             </thead>
             <tbody>
-              {bindings.map((b) => (
-                <BoundTestRow
-                  key={b._id}
-                  binding={b}
-                  onOpen={() => navigate(wp(`/test-data/${setId}/bindings/${b.scriptId}`))}
-                />
-              ))}
+              {bindings.map((b) => {
+                const href = wp(`/test-data/${setId}/bindings/${b.scriptId}`)
+                return (
+                  <BoundTestRow
+                    key={b._id}
+                    binding={b}
+                    href={href}
+                    onOpen={() => navigate(href)}
+                  />
+                )
+              })}
             </tbody>
           </table>
         </Card>
@@ -167,30 +171,34 @@ export function TestDataBoundTestsPanel({
 /** Exported for tests. */
 export function BoundTestRow({
   binding,
+  href,
   onOpen,
 }: {
   binding: DataBindingForSet
+  /** The binding page's address: the test's name links there. */
+  href: string
   onOpen: () => void
 }) {
   const tz = useUserTimezone()
   const consLabel = binding.consumption === 'single-use' ? 'Single-use' : 'Reusable'
 
+  // A row can't be a link, so the test's name is the link: Tab reaches
+  // it and Enter opens the binding. A mouse click anywhere else on the
+  // row still opens it too, through the row's own onClick.
   return (
     <tr
-      className="border-t hover:bg-muted/30 cursor-pointer focus:outline-none focus:bg-muted/40 transition-colors"
+      className="border-t hover:bg-muted/30 cursor-pointer transition-colors"
       onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onOpen()
-        }
-      }}
-      tabIndex={0}
-      role="button"
-      aria-label={`Open ${binding.scriptName}`}
     >
       <td className="px-3 py-3">
-        <div className="font-medium">{binding.scriptName}</div>
+        <Button
+          variant="bare"
+          href={href}
+          aria-label={`Open ${binding.scriptName}`}
+          className="block font-medium"
+        >
+          {binding.scriptName}
+        </Button>
         <div className="text-xs text-muted-foreground mt-0.5 font-mono">
           {Object.keys(binding.fieldMappings).length} field mapping
           {Object.keys(binding.fieldMappings).length === 1 ? '' : 's'}
@@ -230,9 +238,10 @@ export function BoundTestRow({
         <Button
           size="sm"
           variant="ghost"
-          // A press stops at the button, so the row's own click doesn't
-          // also run.
-          onPress={onOpen}
+          // Only goes to the test's page, so a link, which can also open in
+          // a new tab. A press stays with it, so the row's own click
+          // doesn't also run.
+          href={href}
           aria-label="Open this test"
         >
           <ExternalLink className="h-4 w-4" />
@@ -345,23 +354,24 @@ function BindTestDialog({
           {filtered.length > 0 && (
             <div className="max-h-80 overflow-y-auto border rounded divide-y">
               {filtered.map((s) => (
-                <button
+                <Button
+                  variant="bare"
                   key={s._id}
                   type="button"
-                  onClick={() => onBindCreated(s._id)}
+                  onPress={() => onBindCreated(s._id)}
                   className="w-full text-left px-3 py-2 hover:bg-muted/40 focus:bg-muted/40 focus:outline-none transition-colors"
                 >
                   <div className="font-medium text-sm">{s.name}</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     Updated {formatDate(s.updatedAt, tz)}
                   </div>
-                </button>
+                </Button>
               ))}
             </div>
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onPress={onClose}>Cancel</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

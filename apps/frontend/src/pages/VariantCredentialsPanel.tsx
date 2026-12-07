@@ -32,7 +32,7 @@
  */
 import { useState, useEffect, useRef } from 'react'
 import { Plus, Trash2, Copy, ChevronDown, ChevronRight, Info } from 'lucide-react'
-import { badgeVariants, Button, Chip, PasswordInput, TextField, Tooltip, Select } from '@/components/ui'
+import { badgeVariants, Button, Chip, Disclosure, DisclosurePanel, DisclosureTrigger, PasswordInput, TextField, Tooltip, Select } from '@/components/ui'
 import { testDataAPI, systemFixturesAPI, LoginInUseError, type SystemFixtureSummary, type DetectedSignInMethod, type LoginUse, type CredentialReadDTO } from '@/lib/api'
 import type { LoginFixtureBinding } from '@/types'
 import { parseRoleList, foldRoleName, describeSavedLogin, duplicateRoleMessage, loginUseWording } from '@ottotester/shared-types'
@@ -520,16 +520,21 @@ export function CredentialsEditor({ credentials, onChange, variantId, variantNam
           // site. Derived from the current value on every render, so it covers
           // both live typing and a pre-existing bad value.
           const providerForAddress = findSignInProviderForAddress(step0?.loginUrl || '', systemFixtures)
+          const who = v.roles.length > 0 ? v.roles.join(', ') : (v.label || 'this credential')
           return (
-            <div key={cred.id} className="border rounded-lg overflow-hidden bg-background">
+            <Disclosure
+              key={cred.id}
+              className="border rounded-lg overflow-hidden bg-background"
+              expanded={isOpen}
+              onExpandedChange={() => toggleExpanded(cred.id)}
+            >
               <div className="flex items-center gap-2 px-3 py-2 hover:bg-muted/20">
-                <button
-                  className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
-                  onClick={() => toggleExpanded(cred.id)}
-                  aria-label={isOpen ? 'collapse' : 'expand'}
+                <DisclosureTrigger
+                  className="flex items-center gap-1 text-muted-foreground hover:text-foreground outline-hidden data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring"
+                  aria-label={`${isOpen ? 'Hide' : 'Show'} sign-in details for ${who}`}
                 >
                   {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                </button>
+                </DisclosureTrigger>
                 <div className="flex-1 flex items-baseline gap-3 min-w-0">
                   {v.roles.length > 0 ? (
                     <RoleLabels roles={v.roles} />
@@ -542,7 +547,7 @@ export function CredentialsEditor({ credentials, onChange, variantId, variantNam
                 </div>
                 <div className="flex items-center gap-1">
                   {!isNew && (
-                    <Button variant="ghost" size="icon-sm" title="Duplicate" onClick={() => duplicateCredential(i)}>
+                    <Button variant="ghost" size="icon-sm" title="Duplicate" onPress={() => duplicateCredential(i)}>
                       <Copy className="h-3.5 w-3.5" />
                     </Button>
                   )}
@@ -550,248 +555,247 @@ export function CredentialsEditor({ credentials, onChange, variantId, variantNam
                     variant="ghost"
                     size="icon-sm"
                     title="Delete"
-                    onClick={() => { if (isNew) discardNewCard(cred.id); else void deleteCredential(i) }}
+                    onPress={() => { if (isNew) discardNewCard(cred.id); else void deleteCredential(i) }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </div>
 
-              {isOpen && (
-                <div className="border-t bg-muted/10">
-                  {/* ── Who this is ─────────────────────────────────── */}
-                  <section className="px-3 pt-3 pb-3 space-y-2">
-                    <SectionHeader>Who this is</SectionHeader>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <TextField
-                          label="Roles"
-                          labelEnd={
-                            <Tooltip
-                              content="Name each role for what that user can do, like Workspace Admin or Reviewer. When OttoTester writes a test, it reads these names to decide which one the test signs in as."
-                              triggerLabel="How should I name roles?"
-                              align="start"
-                            >
-                              <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                            </Tooltip>
-                          }
-                          labelClassName="text-xs"
-                          className="h-8 text-xs"
-                          value={v.rolesText ?? v.roles.join('; ')}
-                          placeholder="e.g. admin, editor, reviewer"
-                          onChange={text => editDraft(cred.id, c => ({ ...c, rolesText: text, roles: parseRoleList(text) }))}
-                        />
-                        {v.roles.length > 0 && <RoleLabels roles={v.roles} />}
-                        <p className="text-[11px] text-muted-foreground">
-                          Separate roles with a comma or semicolon. List more than one only when this account can act as each of them.
-                        </p>
-                      </div>
-                      <TextField
-                        label="Display name (optional)"
-                        labelClassName="text-xs"
-                        className="h-8 text-xs"
-                        value={v.label || ''}
-                        placeholder="A friendly name shown on screen"
-                        onChange={text => editDraft(cred.id, c => ({ ...c, label: text }))}
-                      />
-                    </div>
-                  </section>
-
-                  {/* ── How they sign in ────────────────────────────── */}
-                  <section className="px-3 py-3 space-y-2 border-t border-border/40">
-                    <SectionHeader>How they sign in</SectionHeader>
-                    <SignInMethodSection
-                      credentialId={cred.id}
-                      step1Method={step0?.method ?? 'basic'}
-                      binding={v.loginFixtureBinding}
-                      detected={v.detectedSignInMethod}
-                      systemFixtures={systemFixtures}
-                      onChange={selection => editDraft(cred.id, c => applyAuthSelection(c, selection))}
-                    />
-
+              <DisclosurePanel className="border-t bg-muted/10">
+                {/* ── Who this is ─────────────────────────────────── */}
+                <section className="px-3 pt-3 pb-3 space-y-2">
+                  <SectionHeader>Who this is</SectionHeader>
+                  <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <TextField
-                        // The bound sign-in helper decides whether the
-                        // address is required — flip the hint so the
-                        // operator sees it's needed before they hit a
-                        // blocked Save. A recorded sign-in path makes the
-                        // address optional too.
-                        label={`Sign-in address ${boundFixture?.requiredFields.includes('LOGIN_URL') && !boundFixture?.authEntryPathHints?.length && !v.hasUsableSignInRecording ? '(required)' : '(optional)'}`}
-                        // The round trip is the whole point of this field,
-                        // and the field used to teach the opposite (its
-                        // placeholder was a provider address). The help
-                        // button sits beside the label, so it isn't read
-                        // as part of the box's name.
+                        label="Roles"
                         labelEnd={
                           <Tooltip
-                            content="Enter the URL of the app under test where OttoTester should start signing in."
-                            triggerLabel="Which sign-in address should I enter?"
+                            content="Name each role for what that user can do, like Workspace Admin or Reviewer. When OttoTester writes a test, it reads these names to decide which one the test signs in as."
+                            triggerLabel="How should I name roles?"
+                            align="start"
                           >
                             <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                           </Tooltip>
                         }
                         labelClassName="text-xs"
                         className="h-8 text-xs"
-                        value={step0?.loginUrl || ''}
-                        placeholder="https://app.example.com/sign-in"
-                        onChange={text => editDraft(cred.id, c => setFirstStepLoginUrl(c, text))}
+                        value={v.rolesText ?? v.roles.join('; ')}
+                        placeholder="e.g. admin, editor, reviewer"
+                        onChange={text => editDraft(cred.id, c => ({ ...c, rolesText: text, roles: parseRoleList(text) }))}
                       />
-                      {step0?.loginUrl && !isLikelyHttpUrl(step0.loginUrl) && (
-                        <p className="text-[11px] text-amber-500">
-                          That doesn't look like a web address — it should start with http:// or https://.
-                        </p>
-                      )}
-                      {/* Computed during render (not in the change handler) so a
-                          credential that ALREADY holds a provider address warns
-                          the moment the editor opens — which is how the saved
-                          value that motivated this check went unnoticed. */}
-                      {providerForAddress && (
-                        <p className="text-[11px] text-amber-500">
-                          This looks like {providerForAddress}'s own website. Enter the sign-in page on your app
-                          instead — it hands off to {providerForAddress} and returns after signing in.
-                        </p>
-                      )}
-                      {/* The address OttoTester found by following your
-                          app's sign-in, shown only when it differs from the saved
-                          value and the tester hasn't dismissed it for now. */}
-                      {(() => {
-                        const found = step0?.suggestedLoginUrl?.trim()
-                        const dismissed = !!found && dismissedSuggestions.has(`${cred.id}::${found}`)
-                        if (!found || !shouldShowFoundSuggestion(step0, dismissed)) return null
-                        return (
-                          <div className="mt-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2.5 space-y-1.5">
-                            <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                              OttoTester found where sign-in actually starts
-                            </p>
-                            <p className="font-mono text-[11px] break-all">{displaySignInUrl(found!)}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              Your saved address is different. This is the page OttoTester reached by following your app's sign-in.
-                            </p>
-                            <div className="flex items-center gap-3 pt-0.5">
-                              <Button size="sm" className="h-6 text-[11px] px-2.5" onClick={() => acceptFoundAddress(cred)}>
-                                Use the found address
-                              </Button>
-                              <button
-                                type="button"
-                                className="text-[11px] text-muted-foreground underline hover:text-foreground"
-                                onClick={() => dismissSuggestion(cred.id, found)}
-                              >
-                                Keep mine
-                              </button>
-                            </div>
-                          </div>
-                        )
-                      })()}
+                      {v.roles.length > 0 && <RoleLabels roles={v.roles} />}
+                      <p className="text-[11px] text-muted-foreground">
+                        Separate roles with a comma or semicolon. List more than one only when this account can act as each of them.
+                      </p>
                     </div>
-
-                  </section>
-
-                  {/* ── Login details ───────────────────────────────── */}
-                  <section className="px-3 py-3 space-y-2 border-t border-border/40">
-                    {step0 ? (
-                      <>
-                        {/* Single-step credentials render the login fields
-                            inline — no nested "Step 1" card. The
-                            step framing returns only for the 2nd step on. */}
-                        <StepFieldGrid
-                          step={step0}
-                          onChange={updates => editDraft(cred.id, c => ({
-                            ...c,
-                            steps: c.steps.map((s, idx) => idx === 0 ? { ...s, ...updates } : s),
-                          }))}
-                        />
-                        <MissingFieldsWarning fields={missing} helperName={boundFixture?.name} location="here" />
-                      </>
-                    ) : null}
-
-                    {v.steps.slice(1).map((step, idx) => {
-                      const si = idx + 1
-                      return (
-                        <StepCard
-                          key={si}
-                          step={step}
-                          stepNumber={si + 1}
-                          canRemove={v.steps.length > 1}
-                          // Steps 2+ (a multi-page sign-in) keep the per-step
-                          // method picker; the first step's method is driven
-                          // by the sign-in picker above.
-                          showMethodDropdown
-                          missingRequiredFields={[]}
-                          onChange={updates => editDraft(cred.id, c => ({
-                            ...c,
-                            steps: c.steps.map((s, j) => j === si ? { ...s, ...updates } : s),
-                          }))}
-                          onRemove={() => editDraft(cred.id, c => ({
-                            ...c,
-                            steps: c.steps.filter((_, j) => j !== si),
-                          }))}
-                        />
-                      )
-                    })}
-
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => editDraft(cred.id, c => ({ ...c, steps: [...c.steps, newStep(c.steps.length + 1)] }))}
-                      >
-                        <Plus className="h-3 w-3 mr-1" /> Add another step
-                      </Button>
-                      <Tooltip
-                        content="Add another login step if signing in requires more than one page."
-                        triggerLabel="When should I add another step?"
-                      >
-                        <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      </Tooltip>
-                    </div>
-                  </section>
-
-                  {/* ── Notes ───────────────────────────────────────── */}
-                  <section className="px-3 py-3 space-y-2 border-t border-border/40">
-                    <SectionHeader>Notes</SectionHeader>
                     <TextField
-                      aria-label="Notes"
+                      label="Display name (optional)"
+                      labelClassName="text-xs"
                       className="h-8 text-xs"
-                      value={step0?.notes || ''}
-                      placeholder="Anything OttoTester should know about this sign-in"
-                      onChange={text => editDraft(cred.id, c => ({
-                        ...c,
-                        steps: c.steps.length === 0
-                          ? [{ ...newStep(1), notes: text }]
-                          : c.steps.map((s, idx) => idx === 0 ? { ...s, notes: text } : s),
-                      }))}
+                      value={v.label || ''}
+                      placeholder="A friendly name shown on screen"
+                      onChange={text => editDraft(cred.id, c => ({ ...c, label: text }))}
                     />
-                  </section>
-
-                  <div className="px-3 pb-3 pt-2 flex items-center justify-end gap-2 border-t border-border/40">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={!dirty && !isNew}
-                      onClick={() => { if (isNew) discardNewCard(cred.id); else clearDraft(cred.id) }}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      size="sm"
-                      // Blocked while the bound sign-in helper is still
-                      // missing a required login detail — the inline
-                      // warning above names what's needed.
-                      disabled={!dirty || missing.length > 0}
-                      title={missing.length > 0 ? 'Add the required login details above before saving' : undefined}
-                      onClick={() => commitDraft(cred.id)}
-                    >
-                      Save
-                    </Button>
                   </div>
+                </section>
+
+                {/* ── How they sign in ────────────────────────────── */}
+                <section className="px-3 py-3 space-y-2 border-t border-border/40">
+                  <SectionHeader>How they sign in</SectionHeader>
+                  <SignInMethodSection
+                    credentialId={cred.id}
+                    step1Method={step0?.method ?? 'basic'}
+                    binding={v.loginFixtureBinding}
+                    detected={v.detectedSignInMethod}
+                    systemFixtures={systemFixtures}
+                    onChange={selection => editDraft(cred.id, c => applyAuthSelection(c, selection))}
+                  />
+
+                  <div className="space-y-1">
+                    <TextField
+                      // The bound sign-in helper decides whether the
+                      // address is required — flip the hint so the
+                      // operator sees it's needed before they hit a
+                      // blocked Save. A recorded sign-in path makes the
+                      // address optional too.
+                      label={`Sign-in address ${boundFixture?.requiredFields.includes('LOGIN_URL') && !boundFixture?.authEntryPathHints?.length && !v.hasUsableSignInRecording ? '(required)' : '(optional)'}`}
+                      // The round trip is the whole point of this field,
+                      // and the field used to teach the opposite (its
+                      // placeholder was a provider address). The help
+                      // button sits beside the label, so it isn't read
+                      // as part of the box's name.
+                      labelEnd={
+                        <Tooltip
+                          content="Enter the URL of the app under test where OttoTester should start signing in."
+                          triggerLabel="Which sign-in address should I enter?"
+                        >
+                          <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        </Tooltip>
+                      }
+                      labelClassName="text-xs"
+                      className="h-8 text-xs"
+                      value={step0?.loginUrl || ''}
+                      placeholder="https://app.example.com/sign-in"
+                      onChange={text => editDraft(cred.id, c => setFirstStepLoginUrl(c, text))}
+                    />
+                    {step0?.loginUrl && !isLikelyHttpUrl(step0.loginUrl) && (
+                      <p className="text-[11px] text-amber-500">
+                        That doesn't look like a web address — it should start with http:// or https://.
+                      </p>
+                    )}
+                    {/* Computed during render (not in the change handler) so a
+                        credential that ALREADY holds a provider address warns
+                        the moment the editor opens — which is how the saved
+                        value that motivated this check went unnoticed. */}
+                    {providerForAddress && (
+                      <p className="text-[11px] text-amber-500">
+                        This looks like {providerForAddress}'s own website. Enter the sign-in page on your app
+                        instead — it hands off to {providerForAddress} and returns after signing in.
+                      </p>
+                    )}
+                    {/* The address OttoTester found by following your
+                        app's sign-in, shown only when it differs from the saved
+                        value and the tester hasn't dismissed it for now. */}
+                    {(() => {
+                      const found = step0?.suggestedLoginUrl?.trim()
+                      const dismissed = !!found && dismissedSuggestions.has(`${cred.id}::${found}`)
+                      if (!found || !shouldShowFoundSuggestion(step0, dismissed)) return null
+                      return (
+                        <div className="mt-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2.5 space-y-1.5">
+                          <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                            OttoTester found where sign-in actually starts
+                          </p>
+                          <p className="font-mono text-[11px] break-all">{displaySignInUrl(found!)}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Your saved address is different. This is the page OttoTester reached by following your app's sign-in.
+                          </p>
+                          <div className="flex items-center gap-3 pt-0.5">
+                            <Button size="sm" className="h-6 text-[11px] px-2.5" onPress={() => acceptFoundAddress(cred)}>
+                              Use the found address
+                            </Button>
+                            <Button
+                              variant="bare"
+                              type="button"
+                              className="text-[11px] text-muted-foreground underline hover:text-foreground"
+                              onPress={() => dismissSuggestion(cred.id, found)}
+                            >
+                              Keep mine
+                            </Button>
+                          </div>
+                        </div>
+                      )
+                    })()}
+                  </div>
+
+                </section>
+
+                {/* ── Login details ───────────────────────────────── */}
+                <section className="px-3 py-3 space-y-2 border-t border-border/40">
+                  {step0 ? (
+                    <>
+                      {/* Single-step credentials render the login fields
+                          inline — no nested "Step 1" card. The
+                          step framing returns only for the 2nd step on. */}
+                      <StepFieldGrid
+                        step={step0}
+                        onChange={updates => editDraft(cred.id, c => ({
+                          ...c,
+                          steps: c.steps.map((s, idx) => idx === 0 ? { ...s, ...updates } : s),
+                        }))}
+                      />
+                      <MissingFieldsWarning fields={missing} helperName={boundFixture?.name} location="here" />
+                    </>
+                  ) : null}
+
+                  {v.steps.slice(1).map((step, idx) => {
+                    const si = idx + 1
+                    return (
+                      <StepCard
+                        key={si}
+                        step={step}
+                        stepNumber={si + 1}
+                        canRemove={v.steps.length > 1}
+                        // Steps 2+ (a multi-page sign-in) keep the per-step
+                        // method picker; the first step's method is driven
+                        // by the sign-in picker above.
+                        showMethodDropdown
+                        missingRequiredFields={[]}
+                        onChange={updates => editDraft(cred.id, c => ({
+                          ...c,
+                          steps: c.steps.map((s, j) => j === si ? { ...s, ...updates } : s),
+                        }))}
+                        onRemove={() => editDraft(cred.id, c => ({
+                          ...c,
+                          steps: c.steps.filter((_, j) => j !== si),
+                        }))}
+                      />
+                    )
+                  })}
+
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onPress={() => editDraft(cred.id, c => ({ ...c, steps: [...c.steps, newStep(c.steps.length + 1)] }))}
+                    >
+                      <Plus className="h-3 w-3 mr-1" /> Add another step
+                    </Button>
+                    <Tooltip
+                      content="Add another login step if signing in requires more than one page."
+                      triggerLabel="When should I add another step?"
+                    >
+                      <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    </Tooltip>
+                  </div>
+                </section>
+
+                {/* ── Notes ───────────────────────────────────────── */}
+                <section className="px-3 py-3 space-y-2 border-t border-border/40">
+                  <SectionHeader>Notes</SectionHeader>
+                  <TextField
+                    aria-label="Notes"
+                    className="h-8 text-xs"
+                    value={step0?.notes || ''}
+                    placeholder="Anything OttoTester should know about this sign-in"
+                    onChange={text => editDraft(cred.id, c => ({
+                      ...c,
+                      steps: c.steps.length === 0
+                        ? [{ ...newStep(1), notes: text }]
+                        : c.steps.map((s, idx) => idx === 0 ? { ...s, notes: text } : s),
+                    }))}
+                  />
+                </section>
+
+                <div className="px-3 pb-3 pt-2 flex items-center justify-end gap-2 border-t border-border/40">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!dirty && !isNew}
+                    onPress={() => { if (isNew) discardNewCard(cred.id); else clearDraft(cred.id) }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    // Blocked while the bound sign-in helper is still
+                    // missing a required login detail — the inline
+                    // warning above names what's needed.
+                    disabled={!dirty || missing.length > 0}
+                    title={missing.length > 0 ? 'Add the required login details above before saving' : undefined}
+                    onPress={() => commitDraft(cred.id)}
+                  >
+                    Save
+                  </Button>
                 </div>
-              )}
-            </div>
+              </DisclosurePanel>
+            </Disclosure>
           )
         })}
       </div>
 
-      <Button variant="outline" size="sm" className="mt-3" onClick={addCredential}>
+      <Button variant="outline" size="sm" className="mt-3" onPress={addCredential}>
         <Plus className="h-3 w-3 mr-1" /> Add credential
       </Button>
     </div>
@@ -899,7 +903,7 @@ export function SignInMethodSection({ credentialId, step1Method, binding, detect
           onChange={onChange}
         />
         <div className="flex justify-end">
-          <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>Done</Button>
+          <Button variant="ghost" size="sm" onPress={() => setEditing(false)}>Done</Button>
         </div>
       </div>
     )
@@ -912,7 +916,7 @@ export function SignInMethodSection({ credentialId, step1Method, binding, detect
         {summary.hint && <p className="text-[11px] text-muted-foreground">{summary.hint}</p>}
       </div>
       {/* An action beside the summary: outlined, never plain text. */}
-      <Button variant="outline" size="sm" className="h-7 shrink-0" onClick={() => setEditing(true)}>Change</Button>
+      <Button variant="outline" size="sm" className="h-7 shrink-0" onPress={() => setEditing(true)}>Change</Button>
     </div>
   )
 }
@@ -1175,9 +1179,9 @@ function WhitespaceWarning({ value, fieldLabel, onTrim }: {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-amber-600">
       <span>This {fieldLabel} {where} with a {kind} — remove it if you didn't mean to include it.</span>
-      <button type="button" onClick={onTrim} className="underline font-medium hover:text-amber-700">
+      <Button variant="bare" type="button" onPress={onTrim} className="underline font-medium hover:text-amber-700">
         Remove the {kind} from the {fieldLabel}
-      </button>
+      </Button>
     </div>
   )
 }
@@ -1268,7 +1272,7 @@ export function StepCard({ step, stepNumber, canRemove, showMethodDropdown = tru
           size="icon-sm"
           title={canRemove ? 'Remove step' : 'A credential must have at least one step'}
           disabled={!canRemove}
-          onClick={onRemove}
+          onPress={onRemove}
         >
           <Trash2 className="h-3 w-3" />
         </Button>
@@ -1335,13 +1339,13 @@ function makeUniqueRole(base: string, existing: Credential[]): string {
 }
 
 /** Each role as its own label, in the card's title and under the Roles box.
- * A role is a tag, so the shared Chip, as a plain span. */
+ * A role is a tag, so the shared Chip with no press or link. */
 function RoleLabels({ roles }: { roles: string[] }) {
   return (
     <span className="flex flex-wrap gap-1 min-w-0">
       {roles.map(r => (
-        <Chip key={r} asChild className="bg-muted px-2 py-0.5 text-[11px] hover:bg-muted">
-          <span>{r}</span>
+        <Chip key={r} className="bg-muted px-2 py-0.5 text-[11px] hover:bg-muted">
+          {r}
         </Chip>
       ))}
     </span>

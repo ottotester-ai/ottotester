@@ -347,7 +347,7 @@ export function Onboarding() {
               </div>
               <Button
                 size="sm"
-                onClick={() => handleAcceptInvitation(inv)}
+                onPress={() => handleAcceptInvitation(inv)}
                 disabled={acceptingId !== null}
               >
                 {acceptingId === inv.id ? 'Accepting…' : 'Accept'}
@@ -384,7 +384,7 @@ export function Onboarding() {
                 {restoreGone ? (
                   <Button
                     className="w-full"
-                    onClick={() => void handleStartFresh()}
+                    onPress={() => void handleStartFresh()}
                     disabled={restoring}
                   >
                     {restoring ? 'Setting up…' : 'Create a new workspace'}
@@ -392,7 +392,7 @@ export function Onboarding() {
                 ) : (
                   <Button
                     className="w-full"
-                    onClick={() => void handleRestore()}
+                    onPress={() => void handleRestore()}
                     disabled={restoring}
                   >
                     {restoring ? 'Restoring…' : `Restore ${recover.orgName}`}
@@ -401,7 +401,7 @@ export function Onboarding() {
                 <Button
                   variant="ghost"
                   className="w-full"
-                  onClick={() => void handleLogout()}
+                  onPress={() => void handleLogout()}
                   disabled={restoring}
                 >
                   Log out
@@ -416,7 +416,7 @@ export function Onboarding() {
               <Button
                 size="sm"
                 className="mt-3"
-                onClick={() => void runResolve()}
+                onPress={() => void runResolve()}
                 disabled={provisioning}
               >
                 {provisioning ? 'Setting up…' : 'Try again'}

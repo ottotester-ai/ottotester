@@ -64,7 +64,7 @@ export function BillingGate({
               <Button
                 size="sm"
                 variant={copy.action.kind === 'primary' ? 'default' : 'outline'}
-                onClick={goToPlan}
+                onPress={goToPlan}
                 disabled={working}
                 data-testid="billing-gate-action"
               >
@@ -75,7 +75,7 @@ export function BillingGate({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={goToPlan}
+                onPress={goToPlan}
                 disabled={working}
                 data-testid="billing-gate-secondary"
               >

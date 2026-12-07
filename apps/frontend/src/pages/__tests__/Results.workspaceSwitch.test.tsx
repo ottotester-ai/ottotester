@@ -146,20 +146,24 @@ function switchTo(rerender: (ui: ReactElement) => void, ws: { ctx: Ctx }) {
   rerender(page())
 }
 
-const completedTab = () => screen.getByRole('button', { name: /^Completed/ })
+const completedTab = () => screen.getByRole('radio', { name: /^Completed/ })
 
 describe('Runs page after a workspace switch', () => {
   it('lists none of the old workspace\'s runs after switching to an empty one on the page', async () => {
     const { rerender } = render(page())
     expect(await screen.findByText('Checkout A')).toBeInTheDocument()
-    expect(completedTab()).toHaveTextContent('Completed (2)')
+    expect(completedTab().closest('label')).toHaveTextContent('Completed (2)')
+    // A run in the list is a toggle: pressed while it's the one shown.
+    const run = screen.getByText('Checkout A').closest('[aria-pressed]')!
+    fireEvent.click(run)
+    expect(run).toHaveAttribute('aria-pressed', 'true')
 
     switchTo(rerender, B)
 
     expect(await screen.findByText('No runs yet.')).toBeInTheDocument()
     expect(screen.queryByText('Checkout A')).not.toBeInTheDocument()
     expect(screen.queryByText('Login A')).not.toBeInTheDocument()
-    expect(completedTab()).toHaveTextContent(/^Completed$/)
+    expect(completedTab().closest('label')).toHaveTextContent(/^Completed$/)
   })
 
   it('ignores a slow answer for the old workspace that arrives after the switch', async () => {
@@ -179,7 +183,7 @@ describe('Runs page after a workspace switch', () => {
 
     expect(screen.getByText('No runs yet.')).toBeInTheDocument()
     expect(screen.queryByText('Checkout A')).not.toBeInTheDocument()
-    expect(completedTab()).toHaveTextContent(/^Completed$/)
+    expect(completedTab().closest('label')).toHaveTextContent(/^Completed$/)
   })
 
   it('lists the first workspace\'s runs again after switching back', async () => {
@@ -192,16 +196,20 @@ describe('Runs page after a workspace switch', () => {
     switchTo(rerender, A)
     expect(await screen.findByText('Checkout A')).toBeInTheDocument()
     expect(screen.getByText('Login A')).toBeInTheDocument()
-    expect(completedTab()).toHaveTextContent('Completed (2)')
+    expect(completedTab().closest('label')).toHaveTextContent('Completed (2)')
   })
 
   it('shows only the current workspace\'s schedules on the Scheduled tab', async () => {
     const { rerender } = render(page())
-    fireEvent.click(await screen.findByRole('button', { name: /^Scheduled/ }))
+    // Completed and Scheduled are one radio group; picking one shows it.
+    expect(screen.getByRole('radiogroup', { name: 'Show runs' })).toBeInTheDocument()
+    expect(completedTab()).toBeChecked()
+    fireEvent.click(await screen.findByRole('radio', { name: /^Scheduled/ }))
+    expect(screen.getByRole('radio', { name: /^Scheduled/ })).toBeChecked()
     expect(await screen.findByText('Nightly A')).toBeInTheDocument()
 
     switchTo(rerender, C)
-    fireEvent.click(await screen.findByRole('button', { name: /^Scheduled/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: /^Scheduled/ }))
 
     expect(await screen.findByText('Weekly C')).toBeInTheDocument()
     expect(screen.queryByText('Nightly A')).not.toBeInTheDocument()

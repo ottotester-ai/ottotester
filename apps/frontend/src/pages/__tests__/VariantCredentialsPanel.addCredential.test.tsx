@@ -46,9 +46,9 @@ function editor(props: Partial<EditorProps> & { onChange: EditorProps['onChange'
   )
 }
 
-/** The cards on screen, by their expand/collapse chevrons. */
+/** The cards on screen, by their show/hide chevrons. */
 function cardCount(): number {
-  return screen.queryAllByRole('button', { name: /^(expand|collapse)$/ }).length
+  return screen.queryAllByRole('button', { name: /^(Show|Hide) sign-in details for / }).length
 }
 
 function addCredential() {
@@ -110,7 +110,7 @@ describe('CredentialsEditor — Add credential', () => {
     addCredential()
 
     // The new card is the second one, and open.
-    fireEvent.click(screen.getByRole('button', { name: 'collapse' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Hide sign-in details for / }))
     expect(onChange).not.toHaveBeenCalled()
     expect(cardCount()).toBe(2)
     expect(screen.getByText('· unsaved')).toBeInTheDocument()
@@ -130,7 +130,7 @@ describe('CredentialsEditor — Add credential', () => {
       target: { value: 'reviewer' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'collapse' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Hide sign-in details for / }))
 
     expect(onChange).toHaveBeenCalledTimes(1)
     const saved = onChange.mock.calls[0][0] as EditorCredentials
@@ -145,7 +145,7 @@ describe('CredentialsEditor — Add credential', () => {
       target: { value: 'reviewer' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'collapse' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Hide sign-in details for / }))
 
     expect(onChange).toHaveBeenCalledTimes(1)
   })

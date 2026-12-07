@@ -103,7 +103,7 @@ export function AppAboutSection({ app, variants, scanningVariantId, onScan, onAd
         </h3>
         {/* Outlined, like Manage beside Integrations: an action beside a
             section's title is a button, never plain text. */}
-        <Button variant="outline" size="sm" className="h-7" onClick={() => setEditing((e) => !e)}>
+        <Button variant="outline" size="sm" className="h-7" onPress={() => setEditing((e) => !e)}>
           {editing ? 'Done' : 'Edit'}
         </Button>
       </div>
@@ -124,7 +124,7 @@ export function AppAboutSection({ app, variants, scanningVariantId, onScan, onAd
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-3 py-2.5 text-xs" data-testid="about-empty">
           <span>Not filled in yet. We fill this in when you scan a variant.</span>
           {variants === undefined ? null : variants[0] ? (
-            <Button size="sm" onClick={() => onScan(variants[0]!.id)} disabled={scanningVariantId !== null}>
+            <Button size="sm" onPress={() => onScan(variants[0]!.id)} disabled={scanningVariantId !== null}>
               {scanningVariantId === variants[0].id ? (
                 <Loader2 className="h-3 w-3 mr-1 animate-spin" />
               ) : (
@@ -133,7 +133,7 @@ export function AppAboutSection({ app, variants, scanningVariantId, onScan, onAd
               Scan {variants[0].name}
             </Button>
           ) : (
-            <Button size="sm" onClick={onAddVariant}>
+            <Button size="sm" onPress={onAddVariant}>
               <Plus className="h-3 w-3 mr-1" />
               Add variant
             </Button>

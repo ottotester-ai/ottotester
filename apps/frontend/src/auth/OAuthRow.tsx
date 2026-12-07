@@ -56,7 +56,7 @@ export function OAuthRow({ providers, onSelect, disabled }: OAuthRowProps) {
             key={id}
             variant="outline"
             type="button"
-            onClick={() => onSelect(id)}
+            onPress={() => onSelect(id)}
             disabled={disabled}
             aria-label={`Continue with ${label}`}
             className="w-full gap-1.5 px-2"

@@ -310,7 +310,7 @@ export default function TestDataBindingPending() {
       {error && <div className="my-4 text-sm text-destructive">{error}</div>}
 
       <div className="mt-6 flex items-center justify-between gap-3 border-t pt-4">
-        <Button variant="outline" onClick={handleDiscard} disabled={busy}>
+        <Button variant="outline" onPress={handleDiscard} disabled={busy}>
           Discard these changes
         </Button>
         <div className="flex items-center gap-2">
@@ -319,7 +319,7 @@ export default function TestDataBindingPending() {
               {unresolvedBlocking.length} must-fix change{unresolvedBlocking.length === 1 ? '' : 's'} left
             </span>
           )}
-          <Button onClick={handleApply} disabled={busy || unresolvedBlocking.length > 0}>
+          <Button onPress={handleApply} disabled={busy || unresolvedBlocking.length > 0}>
             Save changes
           </Button>
         </div>
