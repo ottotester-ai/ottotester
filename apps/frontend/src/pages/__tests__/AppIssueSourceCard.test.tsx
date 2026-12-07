@@ -470,7 +470,7 @@ describe('AppIssueSourceCard — review fixes', () => {
     expect(await screen.findByText('Advanced — edit as JQL')).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Issue-tracker connection'))
     const option = (await screen.findAllByRole('option')).find((o) => (o.textContent ?? '').startsWith('Other Tracker'))!
-    fireEvent.mouseDown(option.querySelector("button")!)
+    fireEvent.click(option)
     expect(await screen.findByText('Repositories')).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: /PROJ/ }))
     expect(await screen.findByLabelText('Which issues should be in play?')).toBeInTheDocument()
@@ -489,7 +489,7 @@ describe('AppIssueSourceCard — switching connections', () => {
     expect((await screen.findAllByText(/customfield_10020/)).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByLabelText('Issue-tracker connection'))
     const option = (await screen.findAllByRole('option')).find((o) => (o.textContent ?? '').startsWith('Other Tracker'))!
-    fireEvent.mouseDown(option.querySelector('button')!)
+    fireEvent.click(option)
     await waitFor(() => expect(screen.queryByText(/customfield_10020/)).toBeNull())
   })
 })
@@ -641,7 +641,7 @@ describe('AppIssueSourceCard — GitHub Issues', () => {
     fireEvent.click(screen.getByLabelText('Add a label'))
     fireEvent.change(await screen.findByPlaceholderText('Search labels…'), { target: { value: 'user' } })
     const option = (await screen.findAllByRole('option')).find((o) => (o.textContent ?? '').includes('user-story'))!
-    fireEvent.mouseDown(option.querySelector('button')!)
+    fireEvent.click(option)
     expect(await screen.findByRole('button', { name: 'Remove user-story' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove bug' }))
 

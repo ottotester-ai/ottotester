@@ -509,7 +509,7 @@ describe('AppIntegrationsPanel — the repository is picked once', () => {
     const picker = within(native).getByRole('combobox', { name: 'GitHub repository' })
     fireEvent.click(picker)
     // An option picks on mouse-down, before the search box loses focus.
-    fireEvent.mouseDown(within(await screen.findByRole('option', { name: 'acme/webapp' })).getByRole('button'))
+    fireEvent.click(await screen.findByRole('option', { name: 'acme/webapp' }))
     expect(picker).toHaveTextContent('acme/webapp')
     // An open dialog hides the page behind it from screen readers (React
     // Aria sets aria-hidden on everything outside it), so this looks there.

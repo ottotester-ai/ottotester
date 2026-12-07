@@ -157,7 +157,7 @@ describe('AuditPage — action / target-type Combobox suggestions', () => {
     // a clickable option in the listbox.
     await user.click(input)
     const listbox = await screen.findByRole('listbox')
-    const options = listbox.querySelectorAll('button[type="button"]')
+    const options = within(listbox).getAllByRole('option')
     // The Combobox caps at maxOptions (default 50); AUDIT_ACTION_KEYS
     // is currently well under that, so the count should match.
     expect(options.length).toBe(AUDIT_ACTION_KEYS.length)
@@ -174,7 +174,7 @@ describe('AuditPage — action / target-type Combobox suggestions', () => {
     await user.click(input)
     await user.type(input, 'CRED')
     const listbox = await screen.findByRole('listbox')
-    const values = Array.from(listbox.querySelectorAll('button[type="button"]')).map(
+    const values = Array.from(within(listbox).getAllByRole('option')).map(
       (o) => o.textContent,
     )
     // Only `credential.*` entries match.
@@ -188,14 +188,13 @@ describe('AuditPage — action / target-type Combobox suggestions', () => {
     const input = await screen.findByLabelText(/^Action$/i)
     await user.click(input)
     const listbox = await screen.findByRole('listbox')
-    const choice = Array.from(listbox.querySelectorAll('button[type="button"]')).find(
+    const choice = Array.from(within(listbox).getAllByRole('option')).find(
       (o) => o.textContent === 'org.created',
-    ) as HTMLButtonElement
+    ) as HTMLElement
     expect(choice).toBeTruthy()
-    // Use mouseDown to match the Combobox's selection handler.
     await user.click(choice)
     expect((input as HTMLInputElement).value).toBe('org.created')
-    expect(screen.queryByRole('listbox')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
   })
 
   it('Target type Combobox shows all catalog options on focus', async () => {
@@ -204,7 +203,7 @@ describe('AuditPage — action / target-type Combobox suggestions', () => {
     const input = await screen.findByLabelText(/Target type/i)
     await user.click(input)
     const listbox = await screen.findByRole('listbox')
-    const options = listbox.querySelectorAll('button[type="button"]')
+    const options = within(listbox).getAllByRole('option')
     expect(options.length).toBe(AUDIT_TARGET_TYPE_KEYS.length)
     const values = Array.from(options).map((o) => o.textContent)
     expect(values).toContain('org')

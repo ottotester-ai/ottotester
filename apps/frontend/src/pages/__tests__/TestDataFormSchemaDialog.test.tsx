@@ -173,7 +173,7 @@ describe('making Sets from form schemas', () => {
     await user.click(screen.getByRole('combobox', { name: 'How the page names each field' }))
     const option = within(screen.getByRole('listbox')).getByRole('option', { name: /Field path joined with --/ })
     expect(option.textContent).toContain('contact_person--first_name')
-    await user.click(within(option).getByRole('button'))
+    await user.click(option)
 
     await user.click(mainButton())
 

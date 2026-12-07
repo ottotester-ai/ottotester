@@ -1,58 +1,32 @@
 /**
- * Combobox — text input with a framework-styled dropdown of
- * filtered suggestions. Replaces the browser-native
- * `<input list="..."> + <datalist>` pattern whose dropdown is
- * rendered by the OS and ignores the app's design tokens.
+ * Combobox — a text box with a list of suggestions under it. Typing a
+ * value that isn't in `options` is allowed and sent through `onChange`:
+ * the suggestions help people find a value, they don't limit it. The
+ * audit page uses it so an investigator can filter on an action key the
+ * list doesn't know yet.
  *
- * Free-text by design: typing a value not in `options` is allowed
- * (and emitted via `onChange`). The suggestions are a discoverability
- * affordance, not a constraint — matches the original audit-page
- * intent where an investigator may want to filter on an unknown
- * action key (e.g. one added by a deploy ahead of the frontend
- * mirror's update).
+ * Built on React Aria Components (`ComboBox`, `Input`, `Popover`,
+ * `ListBox`), which give it the WAI-ARIA combobox pattern: the arrow keys
+ * move through the suggestions, Enter picks one, Escape closes the list,
+ * and a screen reader hears the list open and the highlighted option.
  *
  * Behavior:
- *   - Click the input → dropdown opens with all options.
- *   - Type → dropdown filters case-insensitively on substring match
- *     against each option.
- *   - Click an option → fills the input, closes the dropdown.
- *   - Click outside → closes without changing the value.
- *   - Escape → closes without changing the value.
- *   - Empty input → dropdown still opens (shows everything) so the
- *     user can browse the catalog.
- *
- * Accessibility (WAI-ARIA combobox pattern):
- *   - Input carries `role="combobox"`, `aria-autocomplete="list"`,
- *     `aria-expanded` (live), and `aria-controls` (id of the listbox)
- *     so screen readers see the input as a combobox tied to the
- *     suggestion popup.
- *   - Listbox carries `role="listbox"`; each option is a `<li
- *     role="option">` with `aria-selected` reflecting the current
- *     value match.
- *   - The `<button>` inside each `<li>` keeps the click + focus
- *     affordance; the role lives on the `<li>` so assistive tech
- *     enumerates a list-of-options, not a list-of-buttons.
- *
- * Anti-pattern this avoids: a popover library / cmdk dependency for
- * a small bounded-purpose widget. The codebase's existing Header
- * app/variant dropdown uses the same hand-rolled click-outside +
- * ref pattern; this stays consistent with that.
- *
- * Known gap: no arrow-key navigation between options yet. Mouse +
- * click-to-select works; keyboard users land in the input via Tab
- * and can type to filter. Add arrow-key + Enter when a screen-
- * reader-using operator needs more.
+ *   - Focus or click → the list opens (up to `maxOptions` suggestions).
+ *   - The list holds the suggestions that contain what is in the box, in
+ *     any case; an empty box shows them all.
+ *   - Picking a suggestion fills the box and closes the list.
+ *   - A click outside or Escape closes the list and keeps what is typed.
  */
+import { forwardRef, useContext, type InputHTMLAttributes } from 'react'
 import {
-  forwardRef,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type InputHTMLAttributes,
-} from 'react'
+  ComboBox as AriaComboBox,
+  ComboBoxStateContext,
+  Input as AriaInput,
+  ListBox,
+  ListBoxItem,
+  Popover,
+} from 'react-aria-components'
 import { cn } from '@/lib/utils'
-import { Input } from './input'
 
 export interface ComboboxProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'list'> {
@@ -70,104 +44,89 @@ export interface ComboboxProps
  * helpers) can drive the combobox like the other ui primitives
  * (`Input`, `Textarea`, `Select`). */
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
-  { value, onChange, options, maxOptions = 50, className, id, ...inputProps },
+  { value, onChange, options, maxOptions = 50, className, id, disabled, 'aria-label': ariaLabel, ...inputProps },
   ref,
 ) {
-  const [open, setOpen] = useState(false)
-  const wrapperRef = useRef<HTMLDivElement>(null)
-  const listboxId = useId()
-
-  // Close on outside click. Same pattern as the Header app/variant
-  // dropdown — keeps the visual library narrow (no popover dep).
-  useEffect(() => {
-    if (!open) return
-    function onMouseDown(e: MouseEvent) {
-      if (
-        wrapperRef.current &&
-        !wrapperRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onMouseDown)
-    return () => document.removeEventListener('mousedown', onMouseDown)
-  }, [open])
-
-  const trimmed = value.trim().toLowerCase()
-  const filtered = trimmed
-    ? options.filter((o) => o.toLowerCase().includes(trimmed))
-    : options
+  // The list narrows to the suggestions containing what is in the box.
+  const needle = value.trim().toLowerCase()
+  const filtered = needle ? options.filter((o) => o.toLowerCase().includes(needle)) : options
   const visible = filtered.slice(0, maxOptions)
-  const isExpanded = open && visible.length > 0
 
   return (
-    <div ref={wrapperRef} className={cn('relative', className)}>
-      <Input
+    <AriaComboBox
+      className={cn('relative', className)}
+      inputValue={value}
+      onInputChange={onChange}
+      // The suggestion the box holds, if any, so React Aria doesn't take a
+      // picked value showing in the box as new typing and reopen the list.
+      selectedKey={options.includes(value) ? value : null}
+      onSelectionChange={(key) => {
+        if (key != null) onChange(String(key))
+      }}
+      allowsCustomValue
+      allowsEmptyCollection={false}
+      menuTrigger="focus"
+      isDisabled={disabled}
+      aria-label={ariaLabel}
+      // Filtering is done above, so the list React Aria gets is final.
+      defaultFilter={() => true}
+    >
+      <SuggestionsInput
         {...inputProps}
         id={id}
         ref={ref}
-        // ARIA combobox pattern — see jsdoc. `aria-expanded` MUST be
-        // live (not just present); screen readers announce the
-        // suggestion-list state change off this attribute.
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={isExpanded}
-        aria-controls={isExpanded ? listboxId : undefined}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value)
-          if (!open) setOpen(true)
-        }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            setOpen(false)
-            e.currentTarget.blur()
-          }
-        }}
         autoComplete="off"
+        className={cn(
+          'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors placeholder:text-muted-foreground',
+          'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+        )}
       />
-      {isExpanded && (
-        <ul
-          id={listboxId}
-          role="listbox"
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover py-1 text-sm shadow-md"
-        >
-          {visible.map((opt) => {
-            const selected = opt === value
-            return (
-              <li key={opt} role="option" aria-selected={selected}>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  // `onMouseDown` fires BEFORE the input's blur, so
-                  // selecting an option doesn't race with the
-                  // close-on-outside-click handler.
-                  onMouseDown={(e) => {
-                    e.preventDefault()
-                    onChange(opt)
-                    setOpen(false)
-                  }}
-                  className={cn(
-                    'w-full text-left px-3 py-1.5 hover:bg-muted/60 focus:bg-muted/60 focus:outline-none font-mono text-xs',
-                    selected && 'bg-muted/40 font-semibold',
-                  )}
-                >
-                  {opt}
-                </button>
-              </li>
-            )
-          })}
-          {filtered.length > maxOptions && (
-            <li
-              className="px-3 py-1.5 text-[10px] text-muted-foreground border-t mt-1"
-              aria-hidden="true"
+      <Popover
+        placement="bottom start"
+        offset={4}
+        isNonModal
+        className="z-50 w-[var(--trigger-width)] rounded-md border bg-popover py-1 text-sm shadow-md outline-hidden"
+      >
+        <ListBox className="max-h-64 overflow-y-auto outline-hidden">
+          {visible.map((opt) => (
+            <ListBoxItem
+              key={opt}
+              id={opt}
+              textValue={opt}
+              className={({ isFocused, isSelected }) => cn(
+                'w-full cursor-default px-3 py-1.5 text-left font-mono text-xs outline-hidden',
+                (isFocused || isSelected) && 'bg-muted/60',
+                opt === value && 'font-semibold',
+              )}
             >
-              Showing first {maxOptions} of {filtered.length} matches — narrow your search to see more.
-            </li>
-          )}
-        </ul>
-      )}
-    </div>
+              {opt}
+            </ListBoxItem>
+          ))}
+        </ListBox>
+        {filtered.length > maxOptions && (
+          <p className="mt-1 border-t px-3 py-1.5 text-[10px] text-muted-foreground" aria-hidden="true">
+            Showing first {maxOptions} of {filtered.length} matches — narrow your search to see more.
+          </p>
+        )}
+      </Popover>
+    </AriaComboBox>
   )
 })
+
+/** The text box. A click on it opens the list even while it already has
+ * focus, such as after Escape closed the list. */
+const SuggestionsInput = forwardRef<HTMLInputElement, React.ComponentProps<typeof AriaInput>>(
+  function SuggestionsInput(props, ref) {
+    const state = useContext(ComboBoxStateContext)
+    return (
+      <AriaInput
+        {...props}
+        ref={ref}
+        onClick={(e) => {
+          props.onClick?.(e)
+          if (state && !state.isOpen) state.open(null, 'manual')
+        }}
+      />
+    )
+  },
+)

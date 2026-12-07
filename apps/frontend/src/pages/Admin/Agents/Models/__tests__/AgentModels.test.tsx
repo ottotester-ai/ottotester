@@ -37,6 +37,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
+import { waitForLayerFocus } from '@/__tests__/popupLayer'
 
 const apiState = vi.hoisted(() => ({
   get: vi.fn(),
@@ -289,8 +290,7 @@ async function openModelPicker(agent: string): Promise<HTMLElement> {
 }
 
 /** Pick an option by its visible label inside the currently-open
- * picker. Uses `onMouseDown` to match the SearchableSelect's
- * mousedown-not-click selection handler. */
+ * picker, with a click on the option. */
 function pickOption(listbox: HTMLElement, labelMatch: RegExp | string): void {
   const option = within(listbox)
     .getAllByRole('option')
@@ -299,9 +299,7 @@ function pickOption(listbox: HTMLElement, labelMatch: RegExp | string): void {
       return typeof labelMatch === 'string' ? txt.includes(labelMatch) : labelMatch.test(txt)
     })
   if (!option) throw new Error(`No option matching ${labelMatch} inside listbox`)
-  const button = option.querySelector('button') as HTMLButtonElement | null
-  if (!button) throw new Error(`Option matching ${labelMatch} has no button`)
-  fireEvent.mouseDown(button)
+  fireEvent.click(option)
 }
 
 describe('AgentModelsPage', () => {
@@ -836,17 +834,15 @@ describe('AgentModelsPage — searchable dropdown', () => {
   })
 
   it('arrow keys move the cursor and Enter selects the active option', async () => {
+    const user = userEvent.setup()
     renderPage()
     await screen.findByText('Agent models')
     await openModelPicker('planner')
-    const search = screen.getByPlaceholderText(/search models/i) as HTMLInputElement
-    // The cascade-clear sentinel is at index 0. The first ↓ moves to
-    // index 1 (the first real catalog option in alphabetical order:
-    // anthropic:claude-3-5-sonnet).
-    fireEvent.change(search, { target: { value: 'claude' } })
-    // Only the anthropic option survives the filter — first ↓ moves to it.
-    fireEvent.keyDown(search, { key: 'ArrowDown' })
-    fireEvent.keyDown(search, { key: 'Enter' })
+    // Keys go where focus is: the search box, once the picker has opened.
+    await waitForLayerFocus(() => screen.queryByRole('dialog'))
+    // Only the anthropic option survives the filter; ↓ lands on it.
+    await user.keyboard('claude')
+    await user.keyboard('{ArrowDown}{Enter}')
     // Enter commits → popover closes, trigger reflects the new value.
     await waitFor(() => {
       expect(screen.queryByRole('listbox')).toBeNull()
@@ -1716,7 +1712,8 @@ describe('AgentModelsPage — capability guidance', () => {
    * list that never contained their model. */
   async function openAllModels(agent: string): Promise<HTMLElement> {
     const listbox = await openModelPicker(agent)
-    const bar = listbox.parentElement as HTMLElement
+    // The chips sit with the list in the picker's popover.
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /All Models/i }))
     return await screen.findByRole('listbox')
   }
@@ -1779,7 +1776,7 @@ describe('AgentModelsPage — capability guidance', () => {
   it('offers a chip naming the agent whose row is being edited', async () => {
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     expect(within(bar).getByRole('button', { name: /Fits the Healer/i })).toBeInTheDocument()
 
     // Named per agent, not one generic "Compatible" chip — the picker is
@@ -1789,7 +1786,7 @@ describe('AgentModelsPage — capability guidance', () => {
     fireEvent.mouseDown(document.body)
     await waitFor(() => expect(screen.queryAllByRole('listbox')).toHaveLength(0))
     const plannerBox = await openModelPicker('planner')
-    const plannerBar = plannerBox.parentElement as HTMLElement
+    const plannerBar = plannerBox.closest('[role=dialog]') as HTMLElement
     expect(within(plannerBar).getByRole('button', { name: /Fits the Planner/i })).toBeInTheDocument()
   })
 
@@ -1798,7 +1795,7 @@ describe('AgentModelsPage — capability guidance', () => {
     // rather than styling, because that is what a screen reader announces.
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     expect(within(bar).getByRole('button', { name: /Otto Curated/i })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -1812,7 +1809,7 @@ describe('AgentModelsPage — capability guidance', () => {
   it('lists only CONFIRMED models under the chip — unknown is excluded, not condemned', async () => {
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /Fits the Healer/i }))
 
     await waitFor(() => {
@@ -1831,7 +1828,7 @@ describe('AgentModelsPage — capability guidance', () => {
     // Without this line a short list reads as "everything else is broken".
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /Fits the Healer/i }))
     await waitFor(() => {
       expect(bar.textContent ?? '').toMatch(/still available under All Models or by searching/i)
@@ -1841,7 +1838,7 @@ describe('AgentModelsPage — capability guidance', () => {
   it('keeps an unknown-capability model reachable under All Models', async () => {
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /Fits the Healer/i }))
     await waitFor(() => {
       expect(screen.getByRole('listbox').textContent ?? '').not.toContain('claude-3-5-sonnet')
@@ -1858,7 +1855,7 @@ describe('AgentModelsPage — capability guidance', () => {
     // the save-time warning has to exist: the chip is not a wall.
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /Fits the Healer/i }))
     const search = within(bar).getByRole('textbox')
     fireEvent.change(search, { target: { value: 'gpt-4o-mini' } })
@@ -1872,7 +1869,7 @@ describe('AgentModelsPage — capability guidance', () => {
     // render "can't" and "don't know" identically.
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /All Models/i }))
 
     await waitFor(() => {
@@ -1905,7 +1902,7 @@ describe('AgentModelsPage — capability guidance', () => {
     // no capability signal at all.
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /All Models/i }))
     await waitFor(() => {
       expect((screen.getByRole('listbox').textContent ?? '')).toMatch(/tool calling/i)
@@ -1915,7 +1912,7 @@ describe('AgentModelsPage — capability guidance', () => {
   it('shows context size in readable form, and nothing when unpublished', async () => {
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /All Models/i }))
     await waitFor(() => {
       const options = within(screen.getByRole('listbox')).getAllByRole('option')
@@ -1990,7 +1987,7 @@ describe('AgentModelsPage — capability guidance', () => {
     ])
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     fireEvent.click(within(bar).getByRole('button', { name: /Fits the Healer/i }))
     await waitFor(() => {
       // Still in the confirmed list: it meets every part of the healer's bar.
@@ -2185,7 +2182,7 @@ describe('AgentModelsPage — capability guidance', () => {
     apiState.get.mockResolvedValue(baseResponse())
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     expect(within(bar).queryByRole('button', { name: /Fits the Healer/i })).toBeNull()
     // And nothing warns, because nothing is required.
     fireEvent.click(within(bar).getByRole('button', { name: /All Models/i }))
@@ -2209,7 +2206,7 @@ describe('AgentModelsPage — capability guidance', () => {
     apiState.update.mockResolvedValue(baseResponse({ agentCapabilityRequirements: requiredOnly }))
     await renderLoaded()
     const listbox = await openModelPicker('healer')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     expect(within(bar).getByRole('button', { name: /Fits the Healer/i })).toBeInTheDocument()
     fireEvent.click(within(bar).getByRole('button', { name: /All Models/i }))
     pickOption(await screen.findByRole('listbox'), 'gpt-4o-mini')
