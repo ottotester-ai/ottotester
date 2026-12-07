@@ -219,9 +219,8 @@ export default function Preferences() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Model</Label>
               <Select
-                aria-label="Model"
+                label="Model"
                 options={MODEL_OPTIONS}
                 value={settings.openai.model}
                 onChange={(v) => updateOpenAI({ model: v })}
@@ -256,9 +255,8 @@ export default function Preferences() {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Browser</Label>
               <Select
-                aria-label="Browser"
+                label="Browser"
                 options={BROWSER_OPTIONS}
                 value={settings.browser.type}
                 onChange={(v) =>
@@ -365,9 +363,8 @@ export default function Preferences() {
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            <Label>Theme</Label>
             <Select
-              aria-label="Theme"
+              label="Theme"
               options={THEME_OPTIONS}
               value={settings.theme}
               onChange={(v) => updateSettings({ theme: v as 'light' | 'dark' | 'system' })}

@@ -636,8 +636,9 @@ function FilterBar({
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="filter-window">Time window</Label>
         <Select
+          label="Time window"
+          labelClassName="mb-1"
           id="filter-window"
           options={TIME_WINDOW_OPTIONS as unknown as Array<{ value: string; label: string }>}
           value={filter.window}

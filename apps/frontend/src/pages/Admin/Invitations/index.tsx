@@ -224,8 +224,9 @@ export function InvitationsPage() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="space-y-1">
-              <Label htmlFor="filter-status">Status</Label>
               <Select
+                label="Status"
+                labelClassName="mb-1"
                 id="filter-status"
                 value={status ?? ''}
                 onChange={(v) =>
@@ -235,8 +236,9 @@ export function InvitationsPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="filter-org">Organization</Label>
               <Select
+                label="Organization"
+                labelClassName="mb-1"
                 id="filter-org"
                 value={orgId}
                 onChange={(v) =>

@@ -1261,8 +1261,8 @@ function AddProviderDialog({
         <form onSubmit={(e) => void handleSubmit(e)}>
           <DialogBody className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="ci-provider">Provider</Label>
               <Select
+                label="Provider"
                 id="ci-provider"
                 options={PROVIDER_OPTIONS}
                 value={provider}

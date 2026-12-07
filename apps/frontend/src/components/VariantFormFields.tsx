@@ -130,9 +130,8 @@ export function VariantFormFields({
           />
         </div>
         <div className="space-y-2">
-          <Label>Environment</Label>
           <Select
-            aria-label="Environment"
+            label="Environment"
             options={ENVIRONMENT_OPTIONS}
             value={value.status}
             onChange={(v) => set('status', v as VariantStatus)}

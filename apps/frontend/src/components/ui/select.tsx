@@ -11,11 +11,17 @@
  *
  * `onChange` gets the picked value. Options with a `group` are drawn
  * under that group's header, in the order the groups first appear.
+ *
+ * Name it with `label`, the text shown above it: React Aria links the label
+ * to the button with an id it makes itself, so a screen reader hears the
+ * label on screen, and a screen shown twice can't clash. A drop-down with
+ * no visible label takes `aria-label` instead.
  */
 import * as React from 'react'
 import {
   Button as AriaButton,
   Header,
+  Label as AriaLabel,
   ListBox,
   ListBoxItem,
   ListBoxSection,
@@ -46,10 +52,14 @@ export interface SelectProps {
   /** Called with the picked option's value. */
   onChange: (value: string) => void
   options: readonly SelectOption[]
+  /** The visible label above the drop-down, which also names it. */
+  label?: React.ReactNode
+  /** Extra classes for the label, such as `text-xs` on a compact form. */
+  labelClassName?: string
   /** Shown while no option is picked. */
   placeholder?: string
   disabled?: boolean
-  /** Goes on the button, so a `Label htmlFor` can point at it. */
+  /** Goes on the button. */
   id?: string
   'aria-label'?: string
   'aria-labelledby'?: string
@@ -58,7 +68,7 @@ export interface SelectProps {
 }
 
 const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
-  ({ value, onChange, options, placeholder, disabled, id, className, ...aria }, ref) => {
+  ({ value, onChange, options, label, labelClassName, placeholder, disabled, id, className, ...aria }, ref) => {
     // Groups in the order they first appear; ungrouped options first.
     const sections = React.useMemo(() => {
       const out: { group: string | null; items: SelectOption[] }[] = []
@@ -74,19 +84,6 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       }
       return out
     }, [options])
-    // Screens name a drop-down with `<Label htmlFor={id}>`. React Aria names
-    // its button by an id list, which would leave that label out, so the
-    // label is found and added: a screen reader hears "Role, Member".
-    const [labelId, setLabelId] = React.useState<string | undefined>()
-    const fallbackLabelId = React.useId()
-    const named = !!(aria['aria-label'] || aria['aria-labelledby'])
-    React.useEffect(() => {
-      if (!id || named) return
-      const label = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(id)}"]`)
-      if (!label) return
-      if (!label.id) label.id = fallbackLabelId
-      setLabelId(label.id)
-    }, [id, named, fallbackLabelId])
     const disabledKeys = options.filter((o) => o.disabled).map((o) => optionKey(o.value))
     const selected = options.some((o) => o.value === value) ? optionKey(value) : null
 
@@ -114,9 +111,14 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
         isDisabled={disabled}
         placeholder={placeholder ?? ''}
         aria-label={aria['aria-label']}
-        aria-labelledby={aria['aria-labelledby'] ?? labelId}
+        aria-labelledby={aria['aria-labelledby']}
         className="relative"
       >
+        {label != null && (
+          <AriaLabel className={cn('mb-2 block text-sm font-medium leading-none', labelClassName)}>
+            {label}
+          </AriaLabel>
+        )}
         <AriaButton
           ref={ref}
           id={id}

@@ -133,9 +133,9 @@ const RUN_TYPE_OPTIONS = [
 function RunTypePicker({ filter, onChange }: Props) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted-foreground">Run type</label>
       <Select
-        aria-label="Run type"
+        label="Run type"
+        labelClassName="mb-1 font-normal text-xs text-muted-foreground"
         value={filter.runType ?? ''}
         options={RUN_TYPE_OPTIONS}
         onChange={v =>
@@ -160,9 +160,9 @@ const AGENT_OPTIONS = [
 function AgentPicker({ filter, onChange }: Props) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted-foreground">Agent</label>
       <Select
-        aria-label="Agent"
+        label="Agent"
+        labelClassName="mb-1 font-normal text-xs text-muted-foreground"
         value={filter.agent ?? ''}
         options={AGENT_OPTIONS}
         onChange={v => onChange({ ...filter, agent: v || undefined })}
@@ -205,9 +205,9 @@ function ModelPicker({ filter, onChange, scope = 'run' }: Props & { scope?: 'row
   ]
   return (
     <div className="flex flex-col gap-1" title={tip}>
-      <label className="text-xs text-muted-foreground">Model</label>
       <Select
-        aria-label="Model"
+        label="Model"
+        labelClassName="mb-1 font-normal text-xs text-muted-foreground"
         value={filter.modelSpec ?? ''}
         options={options}
         onChange={v => onChange({ ...filter, modelSpec: v || undefined })}
@@ -232,9 +232,9 @@ function OrgPicker({ filter, onChange }: Props) {
   ]
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted-foreground">Organization</label>
       <Select
-        aria-label="Organization"
+        label="Organization"
+        labelClassName="mb-1 font-normal text-xs text-muted-foreground"
         value={filter.orgId ?? ''}
         options={options}
         onChange={v => {
@@ -266,9 +266,9 @@ function WorkspacePicker({ filter, onChange }: Props) {
   ]
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted-foreground">Workspace</label>
       <Select
-        aria-label="Workspace"
+        label="Workspace"
+        labelClassName="mb-1 font-normal text-xs text-muted-foreground"
         value={filter.workspaceId ?? ''}
         options={options}
         onChange={v => {
@@ -300,9 +300,9 @@ function ApplicationPicker({ filter, onChange }: Props) {
   ]
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted-foreground">Application</label>
       <Select
-        aria-label="Application"
+        label="Application"
+        labelClassName="mb-1 font-normal text-xs text-muted-foreground"
         value={filter.applicationId ?? ''}
         options={options}
         onChange={v => {
@@ -330,9 +330,9 @@ function VariantPicker({ filter, onChange }: Props) {
   ]
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted-foreground">Variant</label>
       <Select
-        aria-label="Variant"
+        label="Variant"
+        labelClassName="mb-1 font-normal text-xs text-muted-foreground"
         value={filter.variantId ?? ''}
         options={options}
         onChange={v => {

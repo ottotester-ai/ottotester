@@ -330,8 +330,9 @@ export function UsersPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="users-provider">Provider</Label>
               <Select
+                label="Provider"
+                labelClassName="mb-1"
                 id="users-provider"
                 value={filterState.provider}
                 onChange={(v) => handleProviderChange(v)}
@@ -342,8 +343,9 @@ export function UsersPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="users-recency">Sign-in recency</Label>
               <Select
+                label="Sign-in recency"
+                labelClassName="mb-1"
                 id="users-recency"
                 value={filterState.recency}
                 onChange={(v) => handleRecencyChange(v)}

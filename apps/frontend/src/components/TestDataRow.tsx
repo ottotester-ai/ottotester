@@ -51,7 +51,7 @@ export function TestDataRow({ value, onChange, align = 'start', className = 'spa
       {/* The info button sits beside the label, not inside it: inside, the
           label would name the button as well as the dropdown. */}
       <div className="flex items-center gap-1.5">
-        <Label htmlFor={id} className="text-xs">Test data</Label>
+        <Label id={id} className="text-xs">Test data</Label>
         <Tooltip
           content="One row: each test runs once, with one row from its Set. All rows: each test runs once for every row."
           triggerLabel="What do the test data choices mean?"
@@ -60,8 +60,10 @@ export function TestDataRow({ value, onChange, align = 'start', className = 'spa
           <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
         </Tooltip>
       </div>
+      {/* Named by the label above, which can't move into `label`: the info
+          button beside it would then be part of the name. */}
       <Select
-        id={id}
+        aria-labelledby={id}
         options={OPTIONS}
         value={value}
         onChange={v => onChange(toTestDataChoice(v))}

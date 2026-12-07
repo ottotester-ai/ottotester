@@ -510,8 +510,9 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
           <div className="grid grid-cols-2 gap-4">
             {!oneTest && (
             <div className="space-y-2">
-              <Label className="text-xs" htmlFor="which-tests">Which tests</Label>
               <Select
+                label="Which tests"
+                labelClassName="text-xs"
                 id="which-tests"
                 options={[
                   { value: '__all__', label: 'All tests' },
@@ -585,32 +586,33 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
             <BetweenTestsPauseRow value={interTestDelaySec} onChange={setInterTestDelaySec} align="start" />
             <BetweenStepsPauseRow value={slowMotionMs} onChange={setSlowMotionMs} align="end" />
             <div className="space-y-2">
-              <Label className="text-xs">Trace capture</Label>
               <Select
-                aria-label="Trace capture"
+                label="Trace capture"
+                labelClassName="text-xs"
                 options={[{ value: 'off', label: 'Off' }, { value: 'on-failure', label: 'On failure' }, { value: 'always', label: 'Always' }]}
                 value={captureTrace} onChange={v => setCaptureTrace(v as any)} />
             </div>
             <div className="space-y-2">
               {/* Mirrors Trace capture row exactly. */}
-              <Label className="text-xs">Screenshot capture</Label>
               <Select
-                aria-label="Screenshot capture"
+                label="Screenshot capture"
+                labelClassName="text-xs"
                 options={[{ value: 'off', label: 'Off' }, { value: 'on-failure', label: 'On failure' }, { value: 'always', label: 'Always' }]}
                 value={captureScreenshot} onChange={v => setCaptureScreenshot(v as any)} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="replay-capture-video" className="text-xs">Video capture</Label>
               <Select
+                label="Video capture"
+                labelClassName="text-xs"
                 id="replay-capture-video"
                 options={[{ value: 'off', label: 'Off' }, { value: 'on-failure', label: 'On failure' }, { value: 'always', label: 'Always' }]}
                 value={captureVideo} onChange={v => setCaptureVideo(v as any)} />
             </div>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Log verbosity</Label>
             <Select
-              aria-label="Log verbosity"
+              label="Log verbosity"
+              labelClassName="mb-1 text-xs"
               options={[{ value: 'info', label: 'Info' }, { value: 'debug', label: 'Debug' }, { value: 'trace', label: 'Trace' }]}
               value={logLevel} onChange={v => setLogLevel(v as any)} />
           </div>

@@ -13,7 +13,7 @@
  */
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Button, Select, Label } from '@/components/ui'
+import { Button, Select } from '@/components/ui'
 import type { OrgWithRole, MemberWithUser } from '@/lib/api'
 import { orgsAPI } from '@/lib/api'
 import { authClient } from '@/auth/authClient'
@@ -138,8 +138,8 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="transfer-target">New owner</Label>
           <Select
+            label="New owner"
             id="transfer-target"
             value={transferTarget}
             onChange={(v) => setTransferTarget(v)}

@@ -376,9 +376,9 @@ export function ResumeTemplateDialog({
             <BetweenTestsPauseRow value={interTestDelaySec} onChange={setInterTestDelaySec} align="start" />
             <BetweenStepsPauseRow value={slowMotionMs} onChange={setSlowMotionMs} align="end" />
             <div className="space-y-2">
-              <Label className="text-xs">Trace capture</Label>
               <Select
-                aria-label="Trace capture"
+                label="Trace capture"
+                labelClassName="text-xs"
                 options={[
                   { value: 'off', label: 'Off' },
                   { value: 'on-failure', label: 'On failure (default)' },
@@ -389,8 +389,9 @@ export function ResumeTemplateDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="resume-capture-video" className="text-xs">Video capture</Label>
               <Select
+                label="Video capture"
+                labelClassName="text-xs"
                 id="resume-capture-video"
                 options={[
                   { value: 'off', label: 'Off' },
@@ -405,9 +406,9 @@ export function ResumeTemplateDialog({
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs">Activity log verbosity</Label>
             <Select
-              aria-label="Activity log verbosity"
+              label="Activity log verbosity"
+              labelClassName="mb-1 text-xs"
               options={[
                 { value: 'info', label: 'Info (default)' },
                 { value: 'debug', label: 'Debug' },

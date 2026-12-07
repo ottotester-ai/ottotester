@@ -514,8 +514,9 @@ function InviteMemberForm({
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="invite-role">Role</Label>
           <Select
+            label="Role"
+            labelClassName="mb-1"
             id="invite-role"
             value={role}
             onChange={(v) => setRole(v as OrgRole)}
