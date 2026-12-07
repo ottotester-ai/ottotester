@@ -38,7 +38,9 @@
  */
 import {
   cloneElement,
+  createContext,
   isValidElement,
+  useContext,
   useEffect,
   useId,
   useState,
@@ -105,7 +107,41 @@ interface TooltipProps {
  * enough that leaving for somewhere else still feels immediate. */
 const REACH_DELAY_MS = 200
 
-export function Tooltip({
+/** The look of every tip: a small card, wide rather than tall, so long
+ * lines wrap less. Shared with a tab's tip (`TabsTrigger`). */
+export const tipLook =
+  'z-50 px-3 py-2 rounded-md bg-popover text-popover-foreground text-xs leading-relaxed shadow-md border w-max max-w-md whitespace-normal pointer-events-none'
+
+/** True inside a tab row (`TabsList`). */
+export const TabRowContext = createContext(false)
+
+/** What a `Tooltip wrap` around a tab hands that tab to show. */
+export interface TabTip {
+  content: ReactNode
+  side: 'top' | 'bottom'
+  align: 'center' | 'start' | 'end'
+  className?: string
+}
+export const TabTipContext = createContext<TabTip | null>(null)
+
+export function Tooltip(props: TooltipProps) {
+  // A tab row keeps only its tabs: a wrapper element around a tab would be
+  // dropped, and the tab with it. So around a tab, `wrap` adds no element.
+  // It hands the tip to the tab, which shows it itself (`TabsTrigger`).
+  const inTabRow = useContext(TabRowContext)
+  if (props.wrap && inTabRow) {
+    const tip: TabTip = {
+      content: props.content,
+      side: props.side ?? 'bottom',
+      align: props.align ?? 'center',
+      className: props.className,
+    }
+    return <TabTipContext.Provider value={tip}>{props.children}</TabTipContext.Provider>
+  }
+  return <PlacedTooltip {...props} />
+}
+
+function PlacedTooltip({
   content,
   children,
   side = 'bottom',
@@ -257,16 +293,11 @@ export function Tooltip({
     align === 'center'
       ? `translateX(calc(-50% + ${shiftX}px))`
       : `translateX(${shiftX}px)`
-  // `max-w-md` (28rem) makes the popover wide rather than tall — long lines
-  // wrap less aggressively, which is easier to scan than a narrow vertical
-  // column of text.
-  const lookBase =
-    'z-50 px-3 py-2 rounded-md bg-popover text-popover-foreground text-xs leading-relaxed shadow-md border w-max max-w-md whitespace-normal pointer-events-none'
   // A tip with a link takes clicks, so the link works. A strip above or
   // below it covers the gap to the control, so the pointer crossing that
   // gap is still over the tip.
   const look = cn(
-    lookBase,
+    tipLook,
     (held || reachable) && 'pointer-events-auto',
     reachable && "before:absolute before:inset-x-0 before:h-2 before:content-['']",
     reachable && (side === 'top' ? 'before:-bottom-2' : 'before:-top-2'),

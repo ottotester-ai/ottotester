@@ -103,4 +103,14 @@ describe('Tabs, each inside a hover tip', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('About one')
     expect(one).toHaveAccessibleDescription('About one')
   })
+
+  it('keeps the tip out of the tab name, and Esc closes it', () => {
+    renderTipped()
+    const one = screen.getByRole('tab', { name: 'One' })
+    act(() => one.focus())
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('tablist')).not.toHaveTextContent('About one')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
 })
