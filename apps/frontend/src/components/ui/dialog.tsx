@@ -96,7 +96,14 @@ function DialogContent({ children, className, closeDisabled = false }: { childre
           aria-labelledby={context.titleId}
           // A screen's <form> around the body and footer joins the column,
           // so the body inside it still scrolls and the footer stays put.
-          className="relative flex min-h-0 flex-1 flex-col outline-hidden [&>form]:flex [&>form]:min-h-0 [&>form]:flex-1 [&>form]:flex-col"
+          className={cn(
+            'relative flex min-h-0 flex-1 flex-col outline-hidden [&>form]:flex [&>form]:min-h-0 [&>form]:flex-1 [&>form]:flex-col',
+            // On a short window the header and footer could take all the
+            // room and push the buttons out of the clipped panel. There,
+            // the whole dialog scrolls as one, and the body doesn't scroll
+            // on its own (see `SHORT_WINDOW_BODY`).
+            '[@media(max-height:30rem)]:overflow-y-auto',
+          )}
         >
           {children}
           <button
@@ -132,10 +139,15 @@ function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   )
 }
 
+/** On a window under 30rem tall the body takes its full height and lets
+ * the dialog around it scroll, so there is still one scroll area and the
+ * buttons can always be reached. */
+const SHORT_WINDOW_BODY = '[@media(max-height:30rem)]:flex-none [@media(max-height:30rem)]:overflow-visible'
+
 function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('flex-1 overflow-y-auto px-6 py-4', className)}
+      className={cn('flex-1 overflow-y-auto px-6 py-4', SHORT_WINDOW_BODY, className)}
       {...props}
     />
   )

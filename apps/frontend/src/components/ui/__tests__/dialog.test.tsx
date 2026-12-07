@@ -196,10 +196,13 @@ describe('Dialog with a toast showing', () => {
 })
 
 describe('Dialog scrolling', () => {
-  /** Every element in the dialog whose own classes or style let it scroll. */
+  /** Every element in the dialog whose own classes or style let it
+   * scroll on a normal window. A class under a media rule, such as the
+   * short-window fallback, isn't counted. */
   const scrollAreas = (root: HTMLElement) =>
     [root, ...root.querySelectorAll<HTMLElement>('*')].filter(
-      (el) => /\boverflow(-y)?-(auto|scroll)\b/.test(el.className) && el.style.overflow !== 'hidden',
+      (el) =>
+        [...el.classList].some((c) => /^overflow(-y)?-(auto|scroll)$/.test(c)) && el.style.overflow !== 'hidden',
     )
 
   it('has one scroll area, the body, even when a screen asks the panel to scroll', () => {
@@ -249,5 +252,29 @@ describe('Dialog with a form around its body and footer', () => {
     for (const rule of ['[&>form]:flex', '[&>form]:min-h-0', '[&>form]:flex-1', '[&>form]:flex-col']) {
       expect(dialog.classList).toContain(rule)
     }
+  })
+})
+
+describe('Dialog on a short window', () => {
+  // jsdom has no window height and applies no CSS, so this pins the
+  // rules; Chromium on a 375 by 200 window showed every footer button
+  // reachable. Under 30rem tall, the dialog scrolls as one and the body
+  // stops scrolling on its own, so there is still one scroll area.
+  it('lets the whole dialog scroll, and not the body, under 30rem tall', () => {
+    render(
+      <Dialog open onOpenChange={() => {}}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New application</DialogTitle>
+          </DialogHeader>
+          <DialogBody>Step one</DialogBody>
+          <DialogFooter>Next</DialogFooter>
+        </DialogContent>
+      </Dialog>,
+    )
+    expect(screen.getByRole('dialog').classList).toContain('[@media(max-height:30rem)]:overflow-y-auto')
+    const body = screen.getByText('Step one')
+    expect(body.classList).toContain('[@media(max-height:30rem)]:overflow-visible')
+    expect(body.classList).toContain('[@media(max-height:30rem)]:flex-none')
   })
 })
