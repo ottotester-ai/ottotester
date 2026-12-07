@@ -28,25 +28,7 @@
  * date beside it should say so rather than reading as abandoned.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Checkbox,
-  Chip,
-  DateField,
-  Input,
-  Label,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Chip, DateField, Input, Label, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select } from '@/components/ui'
 import {
   adminAppSettingsAPI,
   adminPricingAPI,
@@ -319,19 +301,15 @@ function FilterBuilder({
     <div className="rounded-md border border-dashed p-3 space-y-3" data-testid="filter-builder">
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <Label htmlFor="catalog-filter-field">Add a filter</Label>
-          <select
+          <Select
+            label="Add a filter"
+            labelClassName="mb-1"
             id="catalog-filter-field"
-            aria-label="Filter field"
-            className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+            className="w-auto px-2"
             value={field}
-            onChange={(e) => reset(e.target.value as FilterFieldId | '')}
-          >
-            <option value="">Choose a field…</option>
-            {FILTER_FIELDS.map(f => (
-              <option key={f} value={f}>{FIELD_LABELS[f]}</option>
-            ))}
-          </select>
+            onChange={(v) => reset(v as FilterFieldId | '')}
+            options={[{ value: '', label: 'Choose a field…' }, ...FILTER_FIELDS.map(f => ({ value: f, label: FIELD_LABELS[f] }))]}
+          />
         </div>
 
         {choices && (
@@ -356,40 +334,32 @@ function FilterBuilder({
 
         {field === 'context' && (
           <div className="flex items-end gap-2">
-            <select
+            <Select
               aria-label="Context direction"
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+              className="w-auto px-2"
               value={op}
-              onChange={(e) => setOp(e.target.value as 'atLeast' | 'atMost')}
-            >
-              <option value="atLeast">at least</option>
-              <option value="atMost">at most</option>
-            </select>
-            <select
+              onChange={(v) => setOp(v as 'atLeast' | 'atMost')}
+              options={[{ value: 'atLeast', label: 'at least' }, { value: 'atMost', label: 'at most' }]}
+            />
+            <Select
               aria-label="Context size"
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+              className="w-auto px-2"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            >
-              <option value="">Choose…</option>
-              {CONTEXT_CHOICES.map(c => (
-                <option key={c.value} value={c.value}>{c.label}</option>
-              ))}
-            </select>
+              onChange={(v) => setAmount(v)}
+              options={[{ value: '', label: 'Choose…' }, ...CONTEXT_CHOICES.map(c => ({ value: String(c.value), label: c.label }))]}
+            />
           </div>
         )}
 
         {isRate && (
           <div className="flex items-end gap-2">
-            <select
+            <Select
               aria-label="Rate direction"
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+              className="w-auto px-2"
               value={op}
-              onChange={(e) => setOp(e.target.value as 'atLeast' | 'atMost')}
-            >
-              <option value="atMost">at most</option>
-              <option value="atLeast">at least</option>
-            </select>
+              onChange={(v) => setOp(v as 'atLeast' | 'atMost')}
+              options={[{ value: 'atMost', label: 'at most' }, { value: 'atLeast', label: 'at least' }]}
+            />
             <Input
               aria-label="Rate value"
               type="number"
@@ -403,15 +373,13 @@ function FilterBuilder({
 
         {field === 'added' && (
           <div className="flex items-end gap-2">
-            <select
+            <Select
               aria-label="Date direction"
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+              className="w-auto px-2"
               value={dateOp}
-              onChange={(e) => setDateOp(e.target.value as 'after' | 'before')}
-            >
-              <option value="after">after</option>
-              <option value="before">before</option>
-            </select>
+              onChange={(v) => setDateOp(v as 'after' | 'before')}
+              options={[{ value: 'after', label: 'after' }, { value: 'before', label: 'before' }]}
+            />
             <DateField aria-label="Date" className="w-44" value={date} onChange={setDate} />
           </div>
         )}

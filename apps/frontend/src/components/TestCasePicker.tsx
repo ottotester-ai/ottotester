@@ -1,18 +1,6 @@
 import { useState, useMemo } from 'react'
 import { CheckCircle2, XCircle, Clock, Search } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogBody,
-  DialogFooter,
-  Button,
-  Input,
-  Checkbox,
-  Badge,
-  Chip,
-} from '@/components/ui'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter, Button, Input, Checkbox, Badge, Chip, Select } from '@/components/ui'
 import type { TestCase, ScriptHealthStatus } from '@/types'
 
 interface TestCasePickerProps {
@@ -207,16 +195,13 @@ export function TestCasePicker({ open, onOpenChange, testCases, onSelect }: Test
 
             {/* Category filter */}
             {categories.length > 0 && (
-              <select
+              <Select
+                aria-label="Category"
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-7 px-2 text-xs bg-muted rounded border-0 cursor-pointer hover:bg-muted/80"
-              >
-                <option value="">All categories</option>
-                {categories.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
+                onChange={(v) => setCategoryFilter(v)}
+                options={[{ value: '', label: 'All categories' }, ...categories.map(cat => ({ value: cat, label: cat }))]}
+                className="h-7 w-auto px-2 text-xs bg-muted rounded border-0 shadow-none cursor-pointer hover:bg-muted/80"
+              />
             )}
           </div>
 

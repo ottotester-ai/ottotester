@@ -14,6 +14,7 @@
  */
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { chooseOption } from '@/__tests__/chooseOption'
 
 const mockUpdateUser = vi.fn()
 const mockChangeEmail = vi.fn()
@@ -72,9 +73,7 @@ describe('AccountProfile', () => {
     render(<AccountProfile />)
 
     fireEvent.change(screen.getByLabelText(/name/i), { target: { value: 'New Name' } })
-    fireEvent.change(screen.getByLabelText(/timezone/i), {
-      target: { value: 'America/New_York' },
-    })
+    await chooseOption(screen.getByLabelText(/timezone/i), 'America/New_York')
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
 
     await waitFor(() => {

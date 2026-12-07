@@ -7,19 +7,7 @@
  * the parent navigates to the new prompt's detail page.
  */
 import { useEffect, useState } from 'react'
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-  Textarea,
-} from '@/components/ui'
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Textarea, Select } from '@/components/ui'
 import { adminPromptsAPI, ADMIN_PROMPT_TYPES, type AdminPromptType } from '@/lib/api'
 
 const TYPE_LABEL: Record<AdminPromptType, string> = {
@@ -111,19 +99,14 @@ export function NewPromptDialog({ open, onOpenChange, onCreated }: NewPromptDial
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="prompt-type">
-                Type <span className="text-destructive">*</span>
-              </Label>
-              <select
+              <Select
+                label={<>Type <span className="text-destructive">*</span></>}
+                labelClassName="mb-1"
                 id="prompt-type"
                 value={type}
-                onChange={(e) => setType(e.target.value as AdminPromptType)}
-                className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-sm"
-              >
-                {ADMIN_PROMPT_TYPES.map(t => (
-                  <option key={t} value={t}>{TYPE_LABEL[t]}</option>
-                ))}
-              </select>
+                onChange={(v) => setType(v as AdminPromptType)}
+                options={ADMIN_PROMPT_TYPES.map(t => ({ value: t, label: TYPE_LABEL[t] }))}
+              />
             </div>
           </div>
           <div className="space-y-1">

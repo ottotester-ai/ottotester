@@ -20,7 +20,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Bell, AlertCircle, ShieldCheck } from 'lucide-react'
-import { Button, Checkbox, Chip } from '@/components/ui'
+import { Button, Checkbox, Chip, Select } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { useEmailStatus } from '@/hooks/usePublicSettings'
 import {
@@ -518,22 +518,26 @@ function RunCompletedSettings({
 }) {
   return (
     <div className="mt-2 flex items-center gap-2 text-xs">
+      {/* Beside the drop-down, not above it, so it stays outside `label`. */}
       <label
+        id="run-completed-pdf-type-label"
         htmlFor="run-completed-pdf-type"
         className="text-muted-foreground"
       >
         PDF attached:
       </label>
-      <select
+      <Select
         id="run-completed-pdf-type"
+        aria-labelledby="run-completed-pdf-type-label"
         value={value === 'detailed' ? 'detailed' : 'summary'}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(v) => onChange(v)}
         disabled={disabled}
-        className="h-7 rounded-md border border-input bg-background px-2 text-xs"
-      >
-        <option value="summary">Summary (1 page, faster)</option>
-        <option value="detailed">Detailed (per-test, slower)</option>
-      </select>
+        options={[
+          { value: 'summary', label: 'Summary (1 page, faster)' },
+          { value: 'detailed', label: 'Detailed (per-test, slower)' },
+        ]}
+        className="h-7 w-auto px-2 text-xs shadow-none"
+      />
     </div>
   )
 }

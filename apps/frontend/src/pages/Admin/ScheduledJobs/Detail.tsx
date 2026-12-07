@@ -16,25 +16,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import {
-  Badge,
-  Chip,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui'
+import { Badge, Chip, Button, Card, CardContent, CardHeader, CardTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger, Select } from '@/components/ui'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { useToast } from '@/hooks/useToast'
 import { formatLocalDateTime, formatRelativeTime, isWebAddress } from '@/lib/utils'
@@ -485,17 +467,19 @@ function RunHistoryTab({
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2">
           <label className="text-xs text-muted-foreground">Filter:</label>
-          <select
+          <Select
+            aria-label="Show runs"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'all' | ScheduledJobRunRow['status'])}
-            className="rounded border bg-background text-xs px-2 py-1"
-          >
-            <option value="all">All runs</option>
-            <option value="succeeded">Succeeded</option>
-            <option value="failed">Failed</option>
-            <option value="timed-out">Timed out</option>
-            <option value="running">Running</option>
-          </select>
+            onChange={(v) => setStatusFilter(v as 'all' | ScheduledJobRunRow['status'])}
+            options={[
+              { value: 'all', label: 'All runs' },
+              { value: 'succeeded', label: 'Succeeded' },
+              { value: 'failed', label: 'Failed' },
+              { value: 'timed-out', label: 'Timed out' },
+              { value: 'running', label: 'Running' },
+            ]}
+            className="h-7 w-auto px-2 text-xs shadow-none"
+          />
         </div>
         {filtered.length === 0 ? (
           <p className="text-sm text-muted-foreground">No runs match this filter.</p>

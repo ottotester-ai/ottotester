@@ -21,7 +21,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
-import { DateField, Label, SearchableSelect } from '@/components/ui'
+import { DateField, Label, SearchableSelect, Select } from '@/components/ui'
 import { applicationsAPI } from '@/lib/api'
 import {
   isConditionComplete,
@@ -345,15 +345,13 @@ export function ScopeFilterBuilder({
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-sm">
             <span>Match</span>
-            <select
+            <Select
               value={match}
-              onChange={(e) => setModel({ mode: 'builder', match: e.target.value as 'all' | 'any', conditions })}
+              onChange={(v) => setModel({ mode: 'builder', match: v as 'all' | 'any', conditions })}
               aria-label="Match all or any"
-              className="rounded-md border border-border bg-background px-2 py-1 text-xs"
-            >
-              <option value="all">ALL</option>
-              <option value="any">ANY</option>
-            </select>
+              options={[{ value: 'all', label: 'ALL' }, { value: 'any', label: 'ANY' }]}
+              className="h-7 w-auto px-2 text-xs shadow-none"
+            />
             <span className="text-muted-foreground text-xs">of these conditions</span>
           </div>
 
@@ -415,26 +413,20 @@ function ConditionRow({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2">
-      <select
+      <Select
         value={condition.field}
-        onChange={(e) => onField(e.target.value)}
+        onChange={(v) => onField(v)}
         aria-label="Field"
-        className="rounded-md border border-border bg-background px-2 py-1 text-xs font-medium"
-      >
-        {translator.fields.map((f) => (
-          <option key={f.key} value={f.key}>{f.label}</option>
-        ))}
-      </select>
-      <select
+        options={translator.fields.map((f) => ({ value: f.key, label: f.label }))}
+        className="h-7 w-auto px-2 text-xs font-medium shadow-none"
+      />
+      <Select
         value={condition.op}
-        onChange={(e) => onOp(e.target.value as OperatorKey)}
+        onChange={(v) => onOp(v as OperatorKey)}
         aria-label="Comparison"
-        className="rounded-md border border-border bg-background px-2 py-1 text-xs"
-      >
-        {operatorsForField(fieldConfig(translator, condition.field)).map((o) => (
-          <option key={o.key} value={o.key}>{o.label}</option>
-        ))}
-      </select>
+        options={operatorsForField(fieldConfig(translator, condition.field)).map((o) => ({ value: o.key, label: o.label }))}
+        className="h-7 w-auto px-2 text-xs shadow-none"
+      />
       {valueEditor}
       <button
         type="button"
@@ -524,15 +516,14 @@ function SingleValueSelect({
   label: string
 }) {
   return (
-    <select
+    <Select
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(v) => onChange(v)}
       aria-label={label}
-      className="rounded-md border border-border bg-background px-2 py-1 text-xs"
-    >
-      <option value="">Pick one…</option>
-      {options.map((o) => <option key={o} value={o}>{o}</option>)}
-    </select>
+      placeholder="Pick one…"
+      options={options.map((o) => ({ value: o, label: o }))}
+      className="h-7 w-auto px-2 text-xs shadow-none"
+    />
   )
 }
 
@@ -710,10 +701,13 @@ function RelativeOrDateInput({ op, value, onChange }: { op: OperatorKey; value: 
           aria-label="Amount"
           className="w-16 rounded-md border border-border bg-background px-2 py-1 text-xs"
         />
-        <select value={unit} onChange={(e) => emit(n, e.target.value)} aria-label="Unit" className="rounded-md border border-border bg-background px-2 py-1 text-xs">
-          <option value="d">days</option>
-          <option value="w">weeks</option>
-        </select>
+        <Select
+          value={unit}
+          onChange={(v) => emit(n, v)}
+          aria-label="Unit"
+          options={[{ value: 'd', label: 'days' }, { value: 'w', label: 'weeks' }]}
+          className="h-7 w-auto px-2 text-xs shadow-none"
+        />
       </span>
     )
   }

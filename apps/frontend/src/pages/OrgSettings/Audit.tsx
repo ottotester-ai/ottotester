@@ -11,17 +11,7 @@
  * Slice 4; this slice ships the table + pagination + states.
  */
 import { useEffect, useState } from 'react'
-import {
-  Badge,
-  Button,
-  Input,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui'
+import { Badge, Button, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select } from '@/components/ui'
 import { AuditCategoryBadge } from '@/components/AuditCategoryBadge'
 import { categoryMetaByKey } from '@/lib/auditCategories'
 import { orgsAPI, type OrgAuditRow, type OrgWithRole } from '@/lib/api'
@@ -138,18 +128,13 @@ export function OrgAudit({ org }: { org: OrgWithRole }) {
             </button>
           ))}
         </div>
-        <select
+        <Select
           value={range}
-          onChange={(e) => applyFilter(() => setRange(e.target.value as RangeKey))}
-          className="h-8 rounded-md border border-border bg-background px-2 text-xs"
+          onChange={(v) => applyFilter(() => setRange(v as RangeKey))}
+          className="h-8 w-auto px-2 text-xs shadow-none"
           aria-label="Time range"
-        >
-          {RANGES.map((r) => (
-            <option key={r.key} value={r.key}>
-              {r.label}
-            </option>
-          ))}
-        </select>
+          options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
+        />
         <Input
           value={actorInput}
           onChange={(e) => setActorInput(e.target.value)}

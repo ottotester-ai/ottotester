@@ -15,6 +15,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { chooseOption } from '@/__tests__/chooseOption'
 
 const apiState = vi.hoisted(() => ({
   list: vi.fn(),
@@ -732,10 +733,10 @@ describe('PricingPage — rates read as numbers', () => {
 describe('PricingPage — additive filters', () => {
   /** Add one condition through the UI, the way an operator does. */
   async function addFilter(field: string, value: string): Promise<void> {
-    if (!screen.queryByLabelText(/^Filter field$/i)) {
+    if (!screen.queryByLabelText(/^Add a filter$/i)) {
       fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
     }
-    fireEvent.change(screen.getByLabelText(/^Filter field$/i), { target: { value: field } })
+    await chooseOption(screen.getByLabelText(/^Add a filter$/i), field)
     await waitFor(() => expect(screen.getByLabelText(value)).toBeInTheDocument())
     fireEvent.click(screen.getByLabelText(value))
     fireEvent.click(screen.getByRole('button', { name: /^Add filter$/i }))
@@ -1013,7 +1014,7 @@ describe('PricingPage — cost band toggles', () => {
     await screen.findByText('p:cheap')
 
     fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
-    fireEvent.change(screen.getByLabelText(/Add a filter/i), { target: { value: 'cost' } })
+    await chooseOption(screen.getByLabelText(/^Add a filter$/i), 'cost')
     const lowOption = await screen.findByLabelText(/^Low$/i)
     fireEvent.click(lowOption)
     fireEvent.click(await screen.findByLabelText(/^Medium$/i))
@@ -1033,7 +1034,7 @@ describe('PricingPage — cost band toggles', () => {
     await screen.findByText('p:cheap')
 
     fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
-    fireEvent.change(screen.getByLabelText(/Add a filter/i), { target: { value: 'cost' } })
+    await chooseOption(screen.getByLabelText(/^Add a filter$/i), 'cost')
     fireEvent.click(await screen.findByLabelText(/^Medium$/i))
     fireEvent.click(await screen.findByLabelText(/^Low$/i))
     fireEvent.click(screen.getByRole('button', { name: /^Add filter$/i }))
@@ -1383,7 +1384,7 @@ describe('PricingPage — preset highlight follows the click, not the chips', ()
     fireEvent.click(screen.getByRole('button', { name: /^Clear all$/i }))
     // Build exactly what the In use preset would write, by hand.
     fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
-    fireEvent.change(screen.getByLabelText(/^Filter field$/i), { target: { value: 'status' } })
+    await chooseOption(screen.getByLabelText(/^Add a filter$/i), 'status')
     fireEvent.click(await screen.findByLabelText('In use'))
     fireEvent.click(screen.getByRole('button', { name: /^Add filter$/i }))
     await waitFor(() => expect(screen.getByTestId('filter-chips').textContent).toMatch(/Status is In use/))
@@ -1407,7 +1408,7 @@ describe('PricingPage — preset highlight follows the click, not the chips', ()
     renderPage()
     await screen.findByText('x:fits')
     fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
-    fireEvent.change(screen.getByLabelText(/^Filter field$/i), { target: { value: 'shortlist' } })
+    await chooseOption(screen.getByLabelText(/^Add a filter$/i), 'shortlist')
     fireEvent.click(await screen.findByLabelText('Otto Curated'))
     fireEvent.click(await screen.findByLabelText('Frontier'))
     fireEvent.click(screen.getByRole('button', { name: /^Add filter$/i }))
@@ -1794,7 +1795,7 @@ describe('PricingPage — the Added filter', () => {
     renderPage()
     await screen.findByText('p:cheap')
     fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
-    fireEvent.change(screen.getByLabelText(/Add a filter/i), { target: { value: 'added' } })
+    await chooseOption(screen.getByLabelText(/^Add a filter$/i), 'added')
     const add = screen.getByRole('button', { name: /^Add filter$/i })
     expect(add).toBeDisabled()
     const date = screen.getAllByRole('group', { name: 'Date' })[0]!

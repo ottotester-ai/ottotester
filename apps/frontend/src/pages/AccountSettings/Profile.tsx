@@ -16,7 +16,7 @@
  * `/settings?tab=account.profile`.
  */
 import { useState, type FormEvent } from 'react'
-import { Button, Input, Label } from '@/components/ui'
+import { Button, Input, Label, Select } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { useIdentity } from '@/hooks/useIdentity'
 import { toUserMessage } from '@/lib/userMessage'
@@ -128,23 +128,17 @@ function NameAndTimezoneForm({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="account-timezone">Timezone</Label>
-        <select
+        <Select
+          label="Timezone"
           id="account-timezone"
           value={timezone}
-          onChange={(e) => setTimezone(e.target.value)}
+          onChange={(v) => setTimezone(v)}
           disabled={submitting}
-          className="w-full rounded border border-input bg-background px-3 py-2 text-sm"
-        >
-          {!TIMEZONES.includes(timezone) && (
-            <option value={timezone}>{timezone}</option>
-          )}
-          {TIMEZONES.map((tz) => (
-            <option key={tz} value={tz}>
-              {tz}
-            </option>
-          ))}
-        </select>
+          options={[
+            ...(TIMEZONES.includes(timezone) ? [] : [timezone]),
+            ...TIMEZONES,
+          ].map((tz) => ({ value: tz, label: tz }))}
+        />
         <p className="text-xs text-muted-foreground">
           Used to render timestamps on your account; defaults to your
           browser's detected timezone ({browserTimezone()}).

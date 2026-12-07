@@ -41,6 +41,7 @@ import {
 import { useAnalyticsScopeKey } from './scope'
 import { ChartShell } from './ChartShell'
 import { getDimensionDefinition } from './qualityCharts/dimensionDefinitions'
+import { Select } from '@/components/ui'
 
 interface Props { filter: BiFilter }
 
@@ -445,15 +446,13 @@ function DimensionPicker({
   onChange: (next: ModelComparisonDimension) => void
 }) {
   return (
-    <select
+    <Select
+      aria-label="Quality dimension"
       value={value}
-      onChange={e => onChange(e.target.value as ModelComparisonDimension)}
-      className="text-xs border rounded px-2 py-1 bg-background"
-    >
-      {dimensions.map(d => (
-        <option key={d} value={d}>{dimensionLabel(d)}</option>
-      ))}
-    </select>
+      onChange={v => onChange(v as ModelComparisonDimension)}
+      options={dimensions.map(d => ({ value: d, label: dimensionLabel(d) }))}
+      className="h-7 w-auto px-2 text-xs shadow-none"
+    />
   )
 }
 
