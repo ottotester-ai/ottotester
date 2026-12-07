@@ -24,6 +24,7 @@ import {
   FileText,
   FlaskConical,
 } from 'lucide-react'
+import { reasonIsForAFinishedRun } from '@ottotester/shared-types'
 import { Button, Card, CardContent, Chip } from '@/components/ui'
 import { CopyIconButton } from '@/components/CopyIconButton'
 import { DownloadPdfButton } from '@/components/DownloadPdfButton'
@@ -146,7 +147,11 @@ export default function RunDetail() {
           empty run. Reuses the established destructive-notice style. */}
       {runMetaQuery.data?.errorReason && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
-          <span className="font-semibold">This run didn't finish.</span>{' '}
+          {/* A connection limit reason belongs to a run that did finish,
+              and already says the run failed, so it stands alone. */}
+          {!reasonIsForAFinishedRun(runMetaQuery.data.errorReason) && (
+            <><span className="font-semibold">This run didn't finish.</span>{' '}</>
+          )}
           {runMetaQuery.data.errorReason}
         </div>
       )}

@@ -978,14 +978,18 @@ async function executeTestRun(
   // A run whose test code went over the connection limit fails, though
   // its tests passed: a test can catch the refused connection. The count
   // is the run's own, shared by every launch, the browser tool's included
-  // (`connectionsRefused`). Called where a run would end as completed, and
-  // before the run's user is released, which removes the count. A count
-  // that can't be read fails the run too: it may have gone over. The test
+  // (`connectionsRefused`, which stops the run's leftover processes first,
+  // so the count is final). Called where a run ends as completed or as
+  // failed to load its tests, and before the run's user is released,
+  // which removes the count. Over the limit, the limit's reason is the
+  // one saved, even on a run that failed to load. A count that can't be
+  // read fails a completed run too: it may have gone over. The test
   // results are kept as they ran. Such a run sends the run.failed alert,
   // with its reason, instead of run.completed.
   let connectionLimitFailed = false
   const failIfConnectionsRefused = async (): Promise<void> => {
-    if (progress.status !== 'completed') return
+    const alreadyFailed = progress.status === 'failed'
+    if (progress.status !== 'completed' && !alreadyFailed) return
     let reason: string
     try {
       const refused = await runUser.connectionsRefused()
@@ -993,6 +997,11 @@ async function executeTestRun(
       reason = CONNECTION_LIMIT_REASON
       log(progress, 'error', `${reason} Refused: ${refused}.`)
     } catch (err) {
+      // A run that already failed keeps its own reason.
+      if (alreadyFailed) {
+        log(progress, 'warn', `${CONNECTION_LIMIT_UNCHECKED_REASON} ${err instanceof Error ? err.message : String(err)}`)
+        return
+      }
       reason = CONNECTION_LIMIT_UNCHECKED_REASON
       log(progress, 'error', `${reason} ${err instanceof Error ? err.message : String(err)}`)
     }
@@ -3677,14 +3686,18 @@ async function executeTestRun(
       // prepared-vs-collected counts + the stderr excerpt. Reported THROUGH the
       // errorReporter abstraction (no vendor name in this layer). Best-effort —
       // a reporting failure must never change the run outcome.
-      progress.errorReason = loadFailure.operatorMessage
       log(progress, 'error', `Run could not execute its tests — ${loadFailure.logDetail}`)
       // Persist directly on the run (top-level field; the caller's terminal
       // `summary` write doesn't touch it) so it survives across every
       // run-dispatch path — same approach as the `ranPhases` and count stamps.
-      void runRepo.updateRunStatus(runningTest.id, { errorReason: loadFailure.operatorMessage }).catch((err) => {
-        log(progress, 'warn', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
-      })
+      // A run over the connection limit keeps the limit's reason; the load
+      // failure is still logged above and reported below.
+      if (!connectionLimitFailed) {
+        progress.errorReason = loadFailure.operatorMessage
+        void runRepo.updateRunStatus(runningTest.id, { errorReason: loadFailure.operatorMessage }).catch((err) => {
+          log(progress, 'warn', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
+        })
+      }
       try {
         getErrorReporter().captureException(
           new Error(`Playwright load failure: ${loadFailure.logDetail}`),

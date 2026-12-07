@@ -1,9 +1,11 @@
 /**
- * The run page's notice for a run that didn't finish: it shows the reason
- * saved on the run (`errorReason`), read from the server each time the
- * page loads. The case that matters here is the connection limit
+ * The run page's notice for a failed run: it shows the reason saved on the
+ * run (`errorReason`), read from the server each time the page loads. The
+ * case that matters here is the connection limit
  * (`TEST_CONNECTIONS_PER_SECOND`): a run over it fails with a fixed
  * reason even when its tests passed, and the page says so after a reload.
+ * That run did finish, so its reason stands alone, without the "didn't
+ * finish" lead other reasons get.
  * A run with no saved reason, such as one whose test met an ordinary
  * refused connection, shows no notice.
  */
@@ -11,6 +13,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { CONNECTION_LIMIT_REASON as LIMIT, CONNECTION_LIMIT_UNCHECKED_REASON as UNCHECKED } from '@ottotester/shared-types'
 
 const saved = vi.hoisted(() => ({ run: null as Record<string, unknown> | null }))
 
@@ -35,7 +38,6 @@ vi.mock('@/components/EmailPdfButton', () => ({ EmailPdfButton: () => null }))
 
 const { default: RunDetail } = await import('../RunDetail')
 
-const LIMIT = "This run's test code opened new connections faster than this server allows (TEST_CONNECTIONS_PER_SECOND), so the run failed. The test results below are kept as they ran."
 
 /** A fresh page load: a new cache, so the run is read from the server. */
 function load() {
@@ -54,7 +56,7 @@ function load() {
 
 const run = (over: Record<string, unknown>) => ({ _id: 'run-1', status: 'failed', results: [], ...over })
 
-describe("the run page's notice for a run that didn't finish", () => {
+describe("the run page's notice for a failed run", () => {
   beforeEach(() => { saved.run = null })
 
   it('shows the connection limit reason saved on the run, after a reload', async () => {
@@ -63,7 +65,21 @@ describe("the run page's notice for a run that didn't finish", () => {
     expect(await screen.findByText(LIMIT)).toBeTruthy()
     load()
     expect(await screen.findByText(LIMIT)).toBeTruthy()
-    expect(screen.getByText("This run didn't finish.")).toBeTruthy()
+    expect(screen.queryByText("This run didn't finish.")).toBeNull()
+  })
+
+  it("shows the reason for a count it couldn't read on its own too", async () => {
+    saved.run = run({ errorReason: UNCHECKED, summary: { total: 1, passed: 1, failed: 0, skipped: 0 } })
+    load()
+    expect(await screen.findByText(UNCHECKED)).toBeTruthy()
+    expect(screen.queryByText("This run didn't finish.")).toBeNull()
+  })
+
+  it("still leads any other reason with \"This run didn't finish.\"", async () => {
+    saved.run = run({ errorReason: 'The AI supplier never answered the planning call.' })
+    load()
+    expect(await screen.findByText("This run didn't finish.")).toBeTruthy()
+    expect(screen.getByText(/The AI supplier never answered/)).toBeTruthy()
   })
 
   it('shows nothing for a run with no saved reason, such as one whose test met an ordinary refused connection', async () => {

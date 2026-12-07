@@ -41,7 +41,7 @@ describe('a run over the connection limit', () => {
 
   it('fails the run with the fixed reason, saved on the run, and keeps the test results', () => {
     const body = helper()
-    expect(body).toContain("if (progress.status !== 'completed') return")
+    expect(body).toContain("if (progress.status !== 'completed' && !alreadyFailed) return")
     expect(body).toContain('const refused = await runUser.connectionsRefused()')
     expect(body).toContain('reason = CONNECTION_LIMIT_REASON')
     expect(body).toContain("progress.status = 'failed'")
@@ -54,9 +54,24 @@ describe('a run over the connection limit', () => {
     const body = helper()
     const caught = body.indexOf('} catch (err) {')
     expect(caught).toBeGreaterThan(body.indexOf('runUser.connectionsRefused()'))
-    expect(body.slice(caught, caught + 200)).toContain('reason = CONNECTION_LIMIT_UNCHECKED_REASON')
-    // No early return in the catch: it falls through to the failure below.
-    expect(body.slice(caught, body.indexOf("progress.status = 'failed'"))).not.toContain('return')
+    const handler = body.slice(caught, body.indexOf("progress.status = 'failed'"))
+    expect(handler).toContain('reason = CONNECTION_LIMIT_UNCHECKED_REASON')
+    // Its only early return is for a run that already failed, which keeps
+    // its own reason. A completed run falls through to the failure below.
+    expect([...handler.matchAll(/return/g)]).toHaveLength(1)
+    const kept = handler.indexOf('if (alreadyFailed) {')
+    expect(kept).toBeGreaterThan(0)
+    expect(handler.indexOf('return', kept)).toBeLessThan(handler.indexOf('reason = CONNECTION_LIMIT_UNCHECKED_REASON'))
+  })
+
+  it('saves the limit reason over a load failure, which is still logged', () => {
+    const block = orchestrator.slice(orchestrator.indexOf('    if (loadFailure) {'))
+    const logged = block.indexOf('Run could not execute its tests')
+    const guarded = block.indexOf('if (!connectionLimitFailed) {')
+    expect(logged).toBeGreaterThan(0)
+    expect(guarded).toBeGreaterThan(logged)
+    expect(block.indexOf('progress.errorReason = loadFailure.operatorMessage')).toBeGreaterThan(guarded)
+    expect(block.indexOf('getErrorReporter().captureException')).toBeGreaterThan(guarded)
   })
 
   it('sends run.failed with the reason, and never run.completed or a second run.failed', () => {

@@ -61,6 +61,10 @@ export {
 // alerts and the run's card share the one sentence for a failed setup step.
 export { runSummaryHasFailure, setupFailedSentence, generationFailedSentence, type RunSummaryFailures } from './runSummary.js'
 
+// The reasons saved on a run the connection limit failed: the server
+// saves them and the run page shows them without "didn't finish".
+export { CONNECTION_LIMIT_REASON, CONNECTION_LIMIT_UNCHECKED_REASON, reasonIsForAFinishedRun } from './runErrorReasons.js'
+
 // A list of names as a sentence says it, for the screens and the server's
 // block reasons alike.
 export { listInWords, secondsInWords } from './words.js'

@@ -122,13 +122,9 @@ export function testConnectionsPerSecond(env: NodeJS.ProcessEnv = process.env): 
   return n
 }
 
-/** The reason saved on a run whose test code went over the limit. Fixed,
- * so the run page always says the same thing. */
-export const CONNECTION_LIMIT_REASON = "This run's test code opened new connections faster than this server allows (TEST_CONNECTIONS_PER_SECOND), so the run failed. The test results below are kept as they ran."
-
-/** The reason saved when the run's count couldn't be read: the run may
- * have gone over, so it fails rather than pass unchecked. */
-export const CONNECTION_LIMIT_UNCHECKED_REASON = "This server couldn't check whether this run's test code stayed within its connection limit (TEST_CONNECTIONS_PER_SECOND), so the run failed. The test results below are kept as they ran."
+/** The reasons saved on a run the connection limit failed. The run page
+ * reads the same words, so they live in the shared package. */
+export { CONNECTION_LIMIT_REASON, CONNECTION_LIMIT_UNCHECKED_REASON } from '@ottotester/shared-types'
 
 /** On unless `TEST_ISOLATION_ENABLED` is exactly `false`. Anything else,
  * unset included, keeps it on: a typo must not turn the fence off. */
@@ -173,8 +169,11 @@ export interface RunUserLease {
    * call more than once. */
   release(): Promise<void>
   /** How many of the run's new connections the limit refused, across
-   * every launch so far (`TEST_CONNECTIONS_PER_SECOND`). 0 with no limit.
-   * Read before `release`, which removes the count. */
+   * every launch (`TEST_CONNECTIONS_PER_SECOND`). 0 with no limit. With
+   * a limit, it first stops every process of the run's id, so nothing
+   * left running can be refused after the count is read: call it once
+   * the run's tests are done. Read before `release`, which removes the
+   * count. */
   connectionsRefused(): Promise<number>
 }
 
@@ -222,7 +221,11 @@ export async function reserveRunUser(env: NodeJS.ProcessEnv = process.env): Prom
       })()
       return released
     },
-    connectionsRefused: () => (limitedRuns.has(uid) ? readRefusals(uid) : Promise.resolve(0)),
+    connectionsRefused: async () => {
+      if (!limitedRuns.has(uid)) return 0
+      if (!(await stopProcessesOf(user))) throw new Error(`some processes of test user id ${uid} wouldn't stop, so the count may not be final`)
+      return readRefusals(uid)
+    },
   }
 }
 

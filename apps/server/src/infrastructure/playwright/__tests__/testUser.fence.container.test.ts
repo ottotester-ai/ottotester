@@ -866,6 +866,25 @@ Promise.all(tries).then((r) => { process.stdout.write(JSON.stringify({ ok: r.fil
       expect(await runA.connectionsRefused()).toBe(LIMIT + again.refused)
     }, 120_000)
 
+    it('stops what the run left running before it reads the count, so the count is final', async () => {
+      process.env.TEST_ISOLATION_ENABLED = 'true'
+      const runUser = await lease()
+      await connect(runUser, LIMIT)
+      // Test code left behind, still opening connections after its run's
+      // tests are done.
+      const launch = await prepareTestLaunch(liveCheckout(), runUser)
+      const started = launch.wrap(process.execPath, ['-e', `setInterval(()=>{const s=require('node:net').connect(${port},'127.0.0.1');s.on('error',()=>{});s.on('connect',()=>s.destroy())},20)`])
+      const leftover = spawn(started.command, started.args, { env: { PATH: process.env.PATH, ...launch.env }, stdio: 'ignore' })
+      await new Promise((r) => setTimeout(r, 300))
+      const counted = await runUser.connectionsRefused()
+      expect(counted).toBeGreaterThan(0)
+      await new Promise((r) => setTimeout(r, 300))
+      expect(leftover.exitCode !== null || leftover.signalCode !== null).toBe(true)
+      expect(await runUser.connectionsRefused()).toBe(counted)
+      launch.release()
+      await runUser.release()
+    }, 60_000)
+
     it("removes a run's limit when the run ends", async () => {
       process.env.TEST_ISOLATION_ENABLED = 'true'
       const runUser = await lease()
