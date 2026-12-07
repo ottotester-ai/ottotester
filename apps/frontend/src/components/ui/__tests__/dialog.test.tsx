@@ -222,3 +222,32 @@ describe('Dialog scrolling', () => {
     expect(areas[0]).toHaveTextContent('Long content')
   })
 })
+
+describe('Dialog with a form around its body and footer', () => {
+  // jsdom applies no CSS, so this pins the rule rather than the layout,
+  // which the PR checked in Chromium: a <form> that is a direct child of
+  // the dialog joins its flex column. Without that, the body inside the
+  // form gets no height, never scrolls, and the clipped panel cuts off
+  // the footer (CandidateEditDialog, the typed ConfirmDialog).
+  it('makes the form a shrinking flex column, so the body inside still scrolls', () => {
+    render(
+      <Dialog open onOpenChange={() => {}}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add a test</DialogTitle>
+          </DialogHeader>
+          <form aria-label="Test form">
+            <DialogBody>Long content</DialogBody>
+            <DialogFooter>Save</DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>,
+    )
+    const dialog = screen.getByRole('dialog')
+    const form = screen.getByRole('form', { name: 'Test form' })
+    expect(form.parentElement).toBe(dialog)
+    for (const rule of ['[&>form]:flex', '[&>form]:min-h-0', '[&>form]:flex-1', '[&>form]:flex-col']) {
+      expect(dialog.classList).toContain(rule)
+    }
+  })
+})
