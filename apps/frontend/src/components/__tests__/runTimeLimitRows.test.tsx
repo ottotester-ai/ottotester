@@ -49,6 +49,20 @@ describe('TestTimeLimitRow', () => {
 })
 
 describe('CheckWaitRow', () => {
+  it('takes the default for a cleared field, 0 or a negative number, as before', () => {
+    const onChange = vi.fn()
+    render(<CheckWaitRow value={20} onChange={onChange} />)
+    const field = screen.getByLabelText('Wait for each check (sec)')
+    for (const typed of ['-1', '0', '']) {
+      fireEvent.change(field, { target: { value: typed } })
+      fireEvent.blur(field)
+      expect(onChange).toHaveBeenLastCalledWith(5)
+    }
+    fireEvent.change(field, { target: { value: '99' } })
+    fireEvent.blur(field)
+    expect(onChange).toHaveBeenLastCalledWith(60)
+  })
+
   it('is named for what it waits for, and its hover text gives the default with units', async () => {
     render(<CheckWaitRow value={5} onChange={vi.fn()} />)
     expect(screen.getByLabelText('Wait for each check (sec)')).toHaveValue('5')

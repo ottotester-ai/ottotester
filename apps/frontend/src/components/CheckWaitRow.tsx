@@ -53,8 +53,12 @@ export function CheckWaitRow({ value, onChange, align = 'start', className = 'sp
       placeholder={String(DEFAULT_CHECK_WAIT_SEC)}
       value={value}
       // The box reports when it is left or Enter is pressed, so the range
-      // applies then, as before; a cleared field takes the default.
-      onChange={n => onChange(Math.min(Math.max(Math.trunc(n ?? 0) || DEFAULT_CHECK_WAIT_SEC, 1), 60))}
+      // applies then, as before. A cleared field, 0 or a negative number
+      // takes the default, as on main.
+      onChange={n => {
+        const whole = Math.trunc(n ?? 0)
+        onChange(whole > 0 ? Math.min(whole, 60) : DEFAULT_CHECK_WAIT_SEC)
+      }}
       className="w-28"
     />
   )

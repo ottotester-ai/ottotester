@@ -8,6 +8,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 
+import { I18nProvider } from 'react-aria-components'
 import { NumberField } from '../numberField'
 
 function Host({ initial, step, onSpy }: { initial?: number; step?: number; onSpy?: (v: number | undefined) => void }) {
@@ -82,6 +83,20 @@ describe('NumberField', () => {
     await userEvent.type(box, '0.1')
     fireEvent.keyDown(box, { key: 'ArrowUp' })
     expect(spy).toHaveBeenLastCalledWith(0.11)
+  })
+
+  it('steps a number typed in the viewer\'s own digits, not the old value', async () => {
+    const spy = vi.fn()
+    render(
+      <I18nProvider locale="ar-EG">
+        <Host initial={1000} step={50} onSpy={spy} />
+      </I18nProvider>,
+    )
+    const box = screen.getByRole('textbox', { name: 'Retries' })
+    await userEvent.clear(box)
+    await userEvent.type(box, '٢٠٠٠')
+    fireEvent.keyDown(box, { key: 'ArrowUp' })
+    expect(spy).toHaveBeenLastCalledWith(2050)
   })
 
   it('keeps a large or negative value as typed: it has no limits', async () => {
