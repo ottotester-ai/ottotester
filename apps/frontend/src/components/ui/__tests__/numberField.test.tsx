@@ -125,6 +125,27 @@ describe('NumberField', () => {
     expect(box).toHaveValue('15.5')
   })
 
+  it('treats unfinished text as empty when the box is left, never putting the old number back', async () => {
+    const spy = vi.fn()
+    render(<Host initial={25} onSpy={spy} />)
+    const box = screen.getByRole('textbox', { name: 'Retries' })
+    await userEvent.clear(box)
+    await userEvent.type(box, '-')
+    await userEvent.tab()
+    expect(spy).toHaveBeenLastCalledWith(undefined)
+    expect(box).toHaveValue('')
+  })
+
+  it('does the same on Enter', async () => {
+    const spy = vi.fn()
+    render(<Host initial={25} onSpy={spy} />)
+    const box = screen.getByRole('textbox', { name: 'Retries' })
+    await userEvent.clear(box)
+    await userEvent.type(box, '.{Enter}')
+    expect(spy).toHaveBeenLastCalledWith(undefined)
+    expect(box).toHaveValue('')
+  })
+
   it('keeps a large or negative value as typed: it has no limits', async () => {
     const spy = vi.fn()
     render(<Host onSpy={spy} />)

@@ -6,6 +6,7 @@
  * (the API is not called without `audit.read`).
  */
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { it, expect, vi, beforeEach } from 'vitest'
 import type { OrgAuditPage, OrgAuditRow, OrgWithRole } from '@/lib/api'
 
@@ -111,4 +112,17 @@ it('shows each result as a soft status: green when it worked, red when it failed
   render(<OrgAudit org={ACME} />)
   expect(await screen.findByText('● OK')).toHaveClass('rounded-full', 'bg-green-100')
   expect(screen.getByText('● Fail')).toHaveClass('rounded-full', 'bg-red-100')
+})
+
+it('applies the actor filter on Enter, with the typed email trimmed', async () => {
+  apiState.getAuditLog.mockResolvedValue(page([]))
+  render(<OrgAudit org={ACME} />)
+  const box = await screen.findByRole('searchbox', { name: 'Filter by actor email' })
+  await userEvent.type(box, '  ada@example.com  {Enter}')
+  await waitFor(() =>
+    expect(apiState.getAuditLog).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ actor: 'ada@example.com' }),
+    ),
+  )
 })

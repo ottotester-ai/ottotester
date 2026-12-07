@@ -25,7 +25,7 @@
  * endpoints, because they are reachable without this screen.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription, Checkbox, Label, Badge, PasswordInput, TextField } from '@/components/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription, Checkbox, Badge, PasswordInput, TextField } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { orgsAPI, type OrgWithRole, type OrgSsoSettings } from '@/lib/api'
 import { toUserMessage } from '@/lib/userMessage'
@@ -399,16 +399,16 @@ export function OrgSingleSignOn({ org }: { org: OrgWithRole }) {
             </p>
           )}
           {settings?.workspaces.map((ws) => (
-            <div key={ws._id} className="flex items-center gap-3">
+            <div key={ws._id}>
               <Checkbox
                 id={`sso-ws-${ws._id}`}
+                labelClassName="gap-3 text-sm leading-none cursor-pointer"
                 checked={settings.defaultWorkspaceIds.includes(ws._id)}
                 disabled={!canEdit}
                 onCheckedChange={(v) => void handleWorkspacesChange(ws._id, v === true)}
-              />
-              <Label htmlFor={`sso-ws-${ws._id}`} className="font-normal cursor-pointer">
+              >
                 {ws.name}
-              </Label>
+              </Checkbox>
             </div>
           ))}
           <p className="text-xs text-muted-foreground">

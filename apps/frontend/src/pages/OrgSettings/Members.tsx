@@ -18,8 +18,6 @@ import { useNavigate } from 'react-router-dom'
 import { Check, Copy, Mail, X } from 'lucide-react'
 import {
   Button,
-  Input,
-  Label,
   Select,
   Table,
   TableHeader,
@@ -27,6 +25,7 @@ import {
   TableHead,
   TableRow,
   TableCell,
+  TextField,
 } from '@/components/ui'
 import type { OrgWithRole, MemberWithUser, OrgRole, PendingInvitation } from '@/lib/api'
 import { orgsAPI } from '@/lib/api'
@@ -356,11 +355,12 @@ function CopyLinkButton({ link, label = 'Copy link' }: { link: string; label?: s
   return (
     <>
       {failed && (
-        <Input
+        <TextField
           readOnly
           value={link}
           aria-label={`Link to copy by hand: ${label}`}
-          className="min-w-0 w-64 font-mono text-xs"
+          fieldClassName="min-w-0 w-64"
+          className="font-mono text-xs"
           autoFocus
           onFocus={(e) => e.currentTarget.select()}
         />
@@ -453,11 +453,12 @@ function InviteMemberForm({
           {created.email} and expires on {formatDate(created.expiresAt, tz)}.
         </p>
         <div className="flex items-center gap-2">
-          <Input
+          <TextField
             readOnly
             value={link}
             aria-label="Invitation link"
-            className="flex-1 min-w-0 font-mono text-xs"
+            fieldClassName="flex-1 min-w-0"
+            className="font-mono text-xs"
             onFocus={(e) => e.currentTarget.select()}
           />
           <CopyLinkButton link={link} />
@@ -500,19 +501,18 @@ function InviteMemberForm({
         </p>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div className="sm:col-span-2 space-y-1">
-          <Label htmlFor="invite-email">Email</Label>
-          <Input
-            id="invite-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="teammate@example.com"
-            disabled={submitting}
-            autoFocus
-            required
-          />
-        </div>
+        <TextField
+          id="invite-email"
+          label="Email"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          placeholder="teammate@example.com"
+          disabled={submitting}
+          autoFocus
+          required
+          fieldClassName="sm:col-span-2"
+        />
         <div className="space-y-1">
           <Select
             label="Role"

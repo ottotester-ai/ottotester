@@ -16,7 +16,7 @@
  * `/settings?tab=account.profile`.
  */
 import { useState, type FormEvent } from 'react'
-import { Button, Input, Label, SearchableSelect } from '@/components/ui'
+import { Button, Label, SearchableSelect, TextField } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { useIdentity } from '@/hooks/useIdentity'
 import { toUserMessage } from '@/lib/userMessage'
@@ -117,16 +117,14 @@ function NameAndTimezoneForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="account-name">Name</Label>
-        <Input
-          id="account-name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          disabled={submitting}
-        />
-      </div>
+      <TextField
+        id="account-name"
+        label="Name"
+        type="text"
+        value={name}
+        onChange={setName}
+        disabled={submitting}
+      />
       <div className="space-y-2">
         {/* About 400 timezones, so a list people search. */}
         <Label htmlFor="account-timezone">Timezone</Label>
@@ -224,7 +222,7 @@ function EmailChangeForm({
   return (
     <div className="space-y-3 border-t pt-6">
       <div>
-        <Label className="text-sm font-medium">Email</Label>
+        <span className="text-sm font-medium leading-none">Email</span>
         <p className="text-sm mt-1">
           {currentEmail}
           <span className="ml-2 text-xs text-muted-foreground">(current)</span>
@@ -238,17 +236,15 @@ function EmailChangeForm({
         </div>
       )}
       <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="space-y-2">
-          <Label htmlFor="new-email">New email</Label>
-          <Input
-            id="new-email"
-            type="email"
-            value={newEmail}
-            onChange={(e) => setNewEmail(e.target.value)}
-            placeholder="you@example.com"
-            disabled={submitting}
-          />
-        </div>
+        <TextField
+          id="new-email"
+          label="New email"
+          type="email"
+          value={newEmail}
+          onChange={setNewEmail}
+          placeholder="you@example.com"
+          disabled={submitting}
+        />
         {error && (
           <p className="text-sm text-destructive" role="alert">
             {error}

@@ -18,7 +18,7 @@
  * can't use. Mutation buttons only render when `canManage` is true.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Label, Card, CardContent } from '@/components/ui'
+import { Button, Label, Card, CardContent, TextField } from '@/components/ui'
 import type { OrgWithRole, Team, TeamMember, UserDisplayMap } from '@/lib/api'
 import { teamsAPI } from '@/lib/api'
 import { isUserResolved, userDisplayName, userDisplaySecondary } from '@/lib/userDisplay'
@@ -337,24 +337,20 @@ function CreateTeamForm({
 
   return (
     <form onSubmit={handleSubmit} className="rounded border p-4 space-y-3">
-      <div>
-        <Label htmlFor="team-name">Name</Label>
-        <Input
-          id="team-name"
-          placeholder="e.g. QA Pool"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </div>
-      <div>
-        <Label htmlFor="team-desc">Description (optional)</Label>
-        <Input
-          id="team-desc"
-          placeholder="What this team is for"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </div>
+      <TextField
+        id="team-name"
+        label="Name"
+        placeholder="e.g. QA Pool"
+        value={name}
+        onChange={setName}
+      />
+      <TextField
+        id="team-desc"
+        label="Description (optional)"
+        placeholder="What this team is for"
+        value={description}
+        onChange={setDescription}
+      />
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>Create</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>
@@ -409,22 +405,18 @@ function EditTeamForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <div>
-        <Label htmlFor={`team-${team._id}-name`}>Name</Label>
-        <Input
-          id={`team-${team._id}-name`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </div>
-      <div>
-        <Label htmlFor={`team-${team._id}-desc`}>Description</Label>
-        <Input
-          id={`team-${team._id}-desc`}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </div>
+      <TextField
+        id={`team-${team._id}-name`}
+        label="Name"
+        value={name}
+        onChange={setName}
+      />
+      <TextField
+        id={`team-${team._id}-desc`}
+        label="Description"
+        value={description}
+        onChange={setDescription}
+      />
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>Save</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>

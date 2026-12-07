@@ -12,7 +12,7 @@
  *
  * Reads via orgsAPI.getSettings (server get-or-creates the doc, so
  * the form always renders with populated values), writes via
- * updateRunBudgets. Form validates each value is a positive integer
+ * updateRunBudgets. Form validates each value is a whole number above 0
  * before submit; the server validates again.
  *
  * Each "Default N" is the server's `defaults`, what runs use when the
@@ -22,7 +22,7 @@
  * as if it were the defaults.
  */
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Label } from '@/components/ui'
+import { Button, NumberField } from '@/components/ui'
 import { orgsAPI, type OrgWithRole, type RunBudgets } from '@/lib/api'
 import { toUserMessage } from '@/lib/userMessage'
 import { useCanI } from '@/hooks/useCanI'
@@ -45,7 +45,21 @@ function toDraft(b: RunBudgets): DraftBudgets {
 // Regex match before Number() — `parseInt("1.9")` truncates to 1 and
 // `parseInt("1e2")` reads "1", so the admin would silently save a
 // budget different from what they typed. Require a clean digit string.
-function parseDraft(d: DraftBudgets): { ok: true; value: RunBudgets } | { ok: false; error: string } {
+/** Each budget's box. */
+const FIELD_IDS: Record<keyof DraftBudgets, string> = {
+  iterationsPerTestCase: 'run-budget-test-case',
+  iterationsPerScript: 'run-budget-script',
+  iterationsPerHeal: 'run-budget-heal',
+}
+
+/** Each budget's visible label, so an error names the box a person sees. */
+const FIELD_LABELS: Record<keyof DraftBudgets, string> = {
+  iterationsPerTestCase: PLANNER_STEPS_PER_TEST_LABEL,
+  iterationsPerScript: GENERATOR_STEPS_PER_SCRIPT_LABEL,
+  iterationsPerHeal: HEALER_STEPS_PER_HEAL_LABEL,
+}
+
+function parseDraft(d: DraftBudgets): { ok: true; value: RunBudgets } | { ok: false; field: keyof DraftBudgets; error: string } {
   const fields: Array<keyof DraftBudgets> = [
     'iterationsPerTestCase',
     'iterationsPerScript',
@@ -55,11 +69,11 @@ function parseDraft(d: DraftBudgets): { ok: true; value: RunBudgets } | { ok: fa
   for (const f of fields) {
     const raw = d[f].trim()
     if (!/^\d+$/.test(raw)) {
-      return { ok: false, error: `${f} must be a positive integer` }
+      return { ok: false, field: f, error: `${FIELD_LABELS[f]} must be a whole number above 0` }
     }
     const n = Number(raw)
     if (!Number.isInteger(n) || n <= 0) {
-      return { ok: false, error: `${f} must be a positive integer` }
+      return { ok: false, field: f, error: `${FIELD_LABELS[f]} must be a whole number above 0` }
     }
     out[f] = n
   }
@@ -86,6 +100,8 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** A box the save refused, and why. Shown under that box. */
+  const [fieldError, setFieldError] = useState<{ field: keyof DraftBudgets; message: string } | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   // The read was refused because this org's plan does not include Run
   // budgets. The tab is hidden then, so this is reached only if the plan
@@ -140,9 +156,11 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
     setError(null)
     const parsed = parseDraft(draft)
     if (!parsed.ok) {
-      setError(parsed.error)
+      setFieldError({ field: parsed.field, message: parsed.error })
+      document.getElementById(FIELD_IDS[parsed.field])?.focus()
       return
     }
+    setFieldError(null)
     setSubmitting(true)
     try {
       const updated = await orgsAPI.updateRunBudgets(org._id, parsed.value)
@@ -186,13 +204,16 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-md">
       <div className="space-y-2">
-        <Label htmlFor="run-budget-test-case">{PLANNER_STEPS_PER_TEST_LABEL}</Label>
-        <Input
+        <NumberField
+          label={PLANNER_STEPS_PER_TEST_LABEL}
           id="run-budget-test-case"
-          type="number"
-          min={1}
-          value={draft.iterationsPerTestCase}
-          onChange={e => setDraft(d => ({ ...d, iterationsPerTestCase: e.target.value }))}
+          // The draft holds the number as text; the save checks it.
+          value={draft.iterationsPerTestCase === '' ? undefined : Number(draft.iterationsPerTestCase)}
+          onChange={n => {
+            setDraft(d => ({ ...d, iterationsPerTestCase: n === undefined ? '' : String(n) }))
+            if (fieldError?.field === 'iterationsPerTestCase') setFieldError(null)
+          }}
+          errorMessage={fieldError?.field === 'iterationsPerTestCase' ? fieldError.message : undefined}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />
@@ -202,13 +223,16 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="run-budget-script">{GENERATOR_STEPS_PER_SCRIPT_LABEL}</Label>
-        <Input
+        <NumberField
+          label={GENERATOR_STEPS_PER_SCRIPT_LABEL}
           id="run-budget-script"
-          type="number"
-          min={1}
-          value={draft.iterationsPerScript}
-          onChange={e => setDraft(d => ({ ...d, iterationsPerScript: e.target.value }))}
+          // The draft holds the number as text; the save checks it.
+          value={draft.iterationsPerScript === '' ? undefined : Number(draft.iterationsPerScript)}
+          onChange={n => {
+            setDraft(d => ({ ...d, iterationsPerScript: n === undefined ? '' : String(n) }))
+            if (fieldError?.field === 'iterationsPerScript') setFieldError(null)
+          }}
+          errorMessage={fieldError?.field === 'iterationsPerScript' ? fieldError.message : undefined}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />
@@ -218,13 +242,16 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="run-budget-heal">{HEALER_STEPS_PER_HEAL_LABEL}</Label>
-        <Input
+        <NumberField
+          label={HEALER_STEPS_PER_HEAL_LABEL}
           id="run-budget-heal"
-          type="number"
-          min={1}
-          value={draft.iterationsPerHeal}
-          onChange={e => setDraft(d => ({ ...d, iterationsPerHeal: e.target.value }))}
+          // The draft holds the number as text; the save checks it.
+          value={draft.iterationsPerHeal === '' ? undefined : Number(draft.iterationsPerHeal)}
+          onChange={n => {
+            setDraft(d => ({ ...d, iterationsPerHeal: n === undefined ? '' : String(n) }))
+            if (fieldError?.field === 'iterationsPerHeal') setFieldError(null)
+          }}
+          errorMessage={fieldError?.field === 'iterationsPerHeal' ? fieldError.message : undefined}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />

@@ -2,7 +2,7 @@
  * Workspace Settings → General. Rename only for v1.
  */
 import { useState, type FormEvent } from 'react'
-import { Button, Input, Label } from '@/components/ui'
+import { Button, TextField } from '@/components/ui'
 import type { WorkspaceSummary } from '@/lib/api'
 import { workspacesAPI } from '@/lib/api'
 import { toUserMessage } from '@/lib/userMessage'
@@ -49,22 +49,16 @@ export function WorkspaceGeneral({ workspace }: { workspace: WorkspaceSummary })
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-md">
-      <div className="space-y-2">
-        <Label htmlFor="workspace-name">Workspace name</Label>
-        <Input
-          id="workspace-name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          disabled={!canEdit || submitting}
-          required
-        />
-        {!canEdit && (
-          <p className="text-xs text-muted-foreground">
-            Only owners and admins can rename this workspace.
-          </p>
-        )}
-      </div>
+      <TextField
+        id="workspace-name"
+        label="Workspace name"
+        type="text"
+        value={name}
+        onChange={setName}
+        disabled={!canEdit || submitting}
+        required
+        description={canEdit ? undefined : 'Only owners and admins can rename this workspace.'}
+      />
 
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       {savedAt && !error && (
