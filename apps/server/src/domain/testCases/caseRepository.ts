@@ -2260,7 +2260,7 @@ export class TestCaseRepository {
         if (app) await syncApplicationToMain(app, 'ui-edit: delete scripts (script delete)', 'ui-edit')
       } catch (err) {
         console.error(
-          `[caseRepository] syncApplicationToMain failed for app ${opts.applicationId} (script delete):`,
+          '[caseRepository] syncApplicationToMain failed for app %s (script delete):', opts.applicationId,
           err instanceof Error ? err.message : err,
         )
       }

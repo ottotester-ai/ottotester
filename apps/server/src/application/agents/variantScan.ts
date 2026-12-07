@@ -162,7 +162,7 @@ async function runClaimedScan(
     return { ok: true, result }
   } catch (cause) {
     const message = cause instanceof SsrfBlockedError ? SCAN_FAILURE.refusedAddress : SCAN_FAILURE.failed
-    console.error(`[variantScan] scan ${jobId} of variant ${variantId} failed:`, cause)
+    console.error('[variantScan] scan %s of variant %s failed:', jobId, variantId, cause)
     await variantRepo
       .finishScanJob(variantId, jobId, { state: 'failed', error: message })
       .catch(err => console.error(`[variantScan] could not record the failure of scan ${jobId}:`, err))

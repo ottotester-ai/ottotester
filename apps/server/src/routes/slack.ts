@@ -342,7 +342,7 @@ router.post(
           await joinChannel(token, channelId)
         } catch (joinErr) {
           console.info(
-            `[slack] add-time join for ${channelId} did not succeed`,
+            '[slack] add-time join for %s did not succeed', channelId,
             joinErr instanceof Error ? joinErr.message : joinErr,
           )
         }

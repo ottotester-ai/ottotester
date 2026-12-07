@@ -427,7 +427,7 @@ router.get('/:id/notification-overrides/resolved', async (req, res) => {
     res.json(resolved)
   } catch (err) {
     console.error(
-      `GET /variants/${req.params.id}/notification-overrides/resolved failed:`,
+      'GET /variants/%s/notification-overrides/resolved failed:', req.params.id,
       err,
     )
     res.status(500).json({ error: 'Failed to resolve notification overrides' })
@@ -505,7 +505,7 @@ router.patch(
         : 500
       const msg = err instanceof Error ? err.message : String(err)
       console.error(
-        `PATCH /variants/${req.params.id}/notification-overrides failed:`,
+        'PATCH /variants/%s/notification-overrides failed:', req.params.id,
         err,
       )
       return res.status(status).json({ error: msg })
@@ -548,7 +548,7 @@ router.delete('/:id', requireWorkspacePermission('variants.write'), async (req, 
       await slackChannelRoutingRules.cascadeVariantArchive(String(req.params.id))
     } catch (cascadeErr) {
       console.warn(
-        `[variants] slack routing rule cascade failed after archiving variant ${req.params.id}:`,
+        '[variants] slack routing rule cascade failed after archiving variant %s:', req.params.id,
         cascadeErr,
       )
     }

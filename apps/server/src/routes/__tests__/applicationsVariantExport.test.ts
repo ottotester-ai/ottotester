@@ -250,7 +250,7 @@ describe('POST /:id/variants/:variantId/tests.zip (Export Tests)', () => {
       await vi.waitFor(() => expect(audits.rows).toEqual([
         expect.objectContaining({ action: 'testCases.exported', targetId: 'var-1', result: 'failure', failureReason: 'git read failed' }),
       ]))
-      expect(errors.mock.calls.map((c) => String(c[0]))).toContain('POST /applications/app-1/variants/var-1/tests.zip zip stream error:')
+      expect(errors.mock.calls.map((c) => [c[0], c[1]])).toContainEqual(['%s zip stream error:', 'POST /applications/app-1/variants/var-1/tests.zip'])
     } finally {
       errors.mockRestore()
     }
