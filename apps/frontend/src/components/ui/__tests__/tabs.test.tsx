@@ -5,6 +5,7 @@
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../tabs'
 import { Tooltip } from '../tooltip'
 
@@ -69,6 +70,19 @@ describe('Tabs', () => {
   })
 })
 
+describe('Tabs, reached with the keyboard', () => {
+  it('lets Tab reach a panel with nothing focusable in it, and marks it', async () => {
+    const user = userEvent.setup()
+    renderTabs()
+    await user.tab()
+    expect(screen.getByRole('tab', { name: 'One' })).toHaveFocus()
+    await user.tab()
+    const panel = screen.getByRole('tabpanel', { name: 'One' })
+    expect(panel).toHaveFocus()
+    expect(panel).toHaveAttribute('data-focus-visible')
+  })
+})
+
 describe('Tabs, each inside a hover tip', () => {
   function renderTipped() {
     return render(
@@ -102,5 +116,25 @@ describe('Tabs, each inside a hover tip', () => {
     act(() => one.focus())
     expect(screen.getByRole('tooltip')).toHaveTextContent('About one')
     expect(one).toHaveAccessibleDescription('About one')
+  })
+
+  it('shows one tip at a time: a clicked tab\'s tip closes when the pointer moves on', async () => {
+    const user = userEvent.setup()
+    renderTipped()
+    await user.click(screen.getByRole('tab', { name: 'Two' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('About two')
+    await user.hover(screen.getByRole('tab', { name: 'One' }))
+    expect(screen.getAllByRole('tooltip')).toHaveLength(1)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('About one')
+  })
+
+  it('keeps the tip out of the tab name, and Esc closes it', () => {
+    renderTipped()
+    const one = screen.getByRole('tab', { name: 'One' })
+    act(() => one.focus())
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('tablist')).not.toHaveTextContent('About one')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })
