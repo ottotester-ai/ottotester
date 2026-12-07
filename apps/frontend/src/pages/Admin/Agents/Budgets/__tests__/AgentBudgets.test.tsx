@@ -362,3 +362,14 @@ describe('AgentBudgetsPage — what an empty run budget box uses', () => {
     expect(planner.line).toContain('Saved here')
   })
 })
+
+describe('AgentBudgetsPage — run budgets take whole numbers', () => {
+  it('refuses 2.5 with a plain message, saving nothing', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: /Save run budgets/i })
+    setNumber(document.getElementById('budget-iterationsPerHeal') as HTMLInputElement, '2.5')
+    await userEvent.click(screen.getByRole('button', { name: /Save run budgets/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('iterationsPerHeal must be a whole number above 0')
+    expect(apiState.update).not.toHaveBeenCalled()
+  })
+})

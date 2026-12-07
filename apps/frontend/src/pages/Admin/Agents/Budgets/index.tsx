@@ -153,9 +153,9 @@ function DefaultRunBudgetsSection({
   function parseField(raw: string, field: string): number | null | string {
     const trimmed = raw.trim()
     if (!trimmed) return null
-    if (!/^\d+$/.test(trimmed)) return `${field} must be a positive integer`
+    if (!/^\d+$/.test(trimmed)) return `${field} must be a whole number above 0`
     const n = Number(trimmed)
-    if (!Number.isInteger(n) || n <= 0) return `${field} must be a positive integer`
+    if (!Number.isInteger(n) || n <= 0) return `${field} must be a whole number above 0`
     return n
   }
 
