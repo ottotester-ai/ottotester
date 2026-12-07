@@ -274,13 +274,14 @@ export function setupStepFile(step: { file?: string; role?: string }): string {
  * `fixtures` is empty, no-op including the TOTP helper.
  *
  * Returns the count of spec files actually written (excludes the
- * TOTP helper and any pre-existing files).
+ * TOTP helper and any pre-existing files), and the ids of the setup steps
+ * whose file is now in the folder, written here or already there.
  */
 export async function materializeFixtureSpecs(
   runDir: string,
   fixtures: TestCaseRow[],
-): Promise<number> {
-  if (fixtures.length === 0) return 0
+): Promise<{ written: number; inFolder: string[] }> {
+  if (fixtures.length === 0) return { written: 0, inFolder: [] }
 
   // TOTP helper companion file — fixture specs that need MFA import
   // it via `import { generateTotp, assertCredentialEnv } from '../totp'`.
@@ -308,6 +309,7 @@ export async function materializeFixtureSpecs(
   const fixtureById = new Map(fixtures.map(f => [f._id, f]))
 
   let written = 0
+  const inFolder: string[] = []
   for (const ts of fixtureScripts) {
     // `setupStepFile` keeps the path under tests/_fixtures/, so a malicious
     // or buggy `testCase.file` can't escape the run dir.
@@ -316,9 +318,10 @@ export async function materializeFixtureSpecs(
     // Idempotent: don't overwrite a fresh write from this run's
     // generator. Only a plain file reached without a link counts: a link
     // there is replaced, never kept for Playwright to run through.
+    inFolder.push(ts.testCaseId)
     if (readSpecAt(runDir, filepath) !== null) continue
     writeSpecAt(runDir, filepath, ensureProvenanceHeader(ts.scriptCode, ts.testCaseId))
     written++
   }
-  return written
+  return { written, inFolder }
 }

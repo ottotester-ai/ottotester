@@ -31,6 +31,7 @@ import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { SignInPreflightBlock } from '@server/application/fixtures/signInPreflight.js'
 import type { ITestScript, FailingScriptRow } from '@server/domain/testScripts/scriptRepository.js'
 import { pickTestsWithChains } from '@server/domain/testCases/stateFixtureGraph.js'
+import { isSignInSetup } from './runArtifacts.js'
 
 /** Single source of truth for "what counts as incomplete on resume."
  * Exported so the orchestrator can reuse it for `totalIncomplete`
@@ -179,11 +180,13 @@ export function planResumePass(
  * folder, beside whatever generation wrote, so the execute step runs them.
  *
  * Only the spec files: the folder is already set up, and setting it up
- * again would undo generation's files. A sign-in step needs no file. Every
- * saved sign-in script is put in the folder before generation and runs
- * first as setup, but it still counts as a test to run, so a pass that
- * picked only one doesn't fall through to running every unfinished script
- * in the variant. Its script is still read, for its name.
+ * again would undo generation's files. A setup step needs no file: every
+ * saved one is put in the folder before generation
+ * (`materializeFixtureSpecs`), and `setupInFolder` is what that writer
+ * says it put there. A retried setup step counts as a script to run only
+ * when it is there, so a pass that picked only one doesn't fall through to
+ * running every unfinished script in the variant. Its script is still
+ * read, for its name.
  *
  * Returns, besides the manifest entries, each retried test's id by the
  * names its result can carry: its own name, and its saved script's name.
@@ -205,6 +208,7 @@ export async function writeResumeRetries(
   writeFiles: (scripts: ITestScript[], fileByTestCaseId: Map<string, string>) => Promise<{ byName: Map<string, string>; byKey: Map<string, string> }>,
   writePrerequisites: (testCaseIds: string[]) => Promise<{ byName: Map<string, string>; byKey: Map<string, string> }> =
     async () => ({ byName: new Map(), byKey: new Map() }),
+  setupInFolder: ReadonlySet<string> = new Set(),
 ): Promise<{
   scriptIdByName: Map<string, string>
   /** The same scripts by their results' key, as `writeFiles` and
@@ -214,6 +218,10 @@ export async function writeResumeRetries(
   scriptCount: number
   testsToCheck: TestCaseRow[]
   testCaseIdByName: Map<string, string>
+  /** The retried tests and setup steps the run step runs for their own
+   * sake: a test whose saved script was written, and a setup step whose
+   * file is in the folder. */
+  toRun: string[]
 }> {
   const retryTests = retryCases.filter(tc => tc.type !== 'fixture')
   const testIds = new Set(retryTests.map(tc => tc._id))
@@ -231,13 +239,16 @@ export async function writeResumeRetries(
   const testCaseIdByName = new Map<string, string>()
   for (const tc of retryCases) testCaseIdByName.set(tc.name, tc._id)
   for (const s of scripts) testCaseIdByName.set(s.name, s.testCaseId)
+  const setupToRun = retryCases.filter(tc => tc.type === 'fixture' && setupInFolder.has(tc._id))
+  // Through the same sign-in check every other replayed test gets.
+  const testsToCheck = retryTests.filter(tc => written.has(tc._id))
   return {
     scriptIdByName,
     scriptIdByKey,
-    scriptCount: testScripts.length + prerequisites.byName.size + (retryCases.length - retryTests.length),
-    // Through the same sign-in check every other replayed test gets.
-    testsToCheck: retryTests.filter(tc => written.has(tc._id)),
+    scriptCount: testScripts.length + prerequisites.byName.size + setupToRun.length,
+    testsToCheck,
     testCaseIdByName,
+    toRun: [...testsToCheck, ...setupToRun].map(tc => tc._id),
   }
 }
 
@@ -266,15 +277,15 @@ export function retriesThatFailed(
 
 /**
  * The tests a Resume can run once it has picked a batch to write: those
- * this pass aimed at (`targeted`: the batch, its planned retries and what
- * the generator wrote) that have a script in the run folder (`withScript`).
- * A test the saved-script reload brought in from outside the batch doesn't
- * count, since the reload reads the whole plan.
+ * this pass aimed at (`targeted`: the batch and its planned retries) that
+ * have a script in the run folder (`withScript`). A test from outside the
+ * batch doesn't count, whether the generator added it or the saved-script
+ * reload brought it back.
  *
  * A sign-in setup step is not a test. It runs for the tests that need it,
  * so on its own it proves nothing. It counts only when the run asked for it
  * by name (`askedFor`), as Run and Fix on that step does. A setup step that
- * makes data other tests need is a test like any other.
+ * makes data other tests need is a test like any other (`isSignInSetup`).
  *
  * `rowOf` gives a test's row. An id it doesn't know is taken as a test, so
  * a missing row never stops a run.
@@ -289,30 +300,20 @@ export function resumeTestsReadyToRun(
   return [...new Set(withScript)].filter(id => {
     if (!aimedAt.has(id)) return false
     const row = rowOf(id)
-    const signInStep = row?.type === 'fixture' && !row.stateId
-    return !signInStep || askedFor.has(id)
+    return !(row && isSignInSetup(row)) || askedFor.has(id)
   })
 }
 
 /**
- * The retried tests the run step runs for their own sake: a retried test
- * whose saved script was written (`testsToCheck` from `writeResumeRetries`),
- * and a retried sign-in step, whose script is already in the folder.
- */
-export function retriesToRun(retryCases: readonly TestCaseRow[], written: readonly TestCaseRow[]): string[] {
-  const withScript = new Set(written.map(tc => tc._id))
-  return retryCases.filter(tc => tc.type === 'fixture' || withScript.has(tc._id)).map(tc => tc._id)
-}
-
-/**
  * What a Resume pass aimed at, for `decideRunStep`: its batch and planned
- * retries, plus what the generator wrote (`written`). Undefined when the
- * batch is empty: such a pass tried to write nothing, so it runs its saved
- * scripts as a Resume that skips writing does.
+ * retries. A test the generator added from outside the batch doesn't
+ * count. Undefined when the batch is empty: such a pass tried to write
+ * nothing, so it runs its saved scripts as a Resume that skips writing
+ * does.
  */
-export function resumeTargets(pass: Pick<ResumePass, 'picked' | 'toRetry'>, written: readonly string[] = []): Set<string> | undefined {
+export function resumeTargets(pass: Pick<ResumePass, 'picked' | 'toRetry'>): Set<string> | undefined {
   if (pass.picked.length === 0) return undefined
-  return new Set([...pass.picked.map(tc => tc._id), ...pass.toRetry.map(tc => tc._id), ...written])
+  return new Set([...pass.picked, ...pass.toRetry].map(tc => tc._id))
 }
 
 /** What the run step does with the scripts it has. */
@@ -330,7 +331,7 @@ export type RunStepDecision =
  * - `withScript`: the tests and setup steps among them the run runs for
  *   their own sake.
  * - `targeted`: what a Resume that picked a batch aimed at (the batch, its
- *   planned retries and what the generator wrote; `resumeTargets`).
+ *   planned retries; `resumeTargets`).
  *   Undefined when no batch was picked or it was empty, such as a Resume
  *   that skips writing tests, or a replay.
  * - `askedFor`: the run's scope, the tests a Run and Fix names.

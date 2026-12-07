@@ -117,7 +117,7 @@ import { runMultiRowExecution } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
 import { reportFailuresToIssueTracker } from './issueReporter.js'
-import { isIncompleteForResume, selectResumeExecuteScripts, passOverTestsThatCannotSignIn, leaveOutCutOffTests, planResumePass, writeResumeRetries, retriesThatFailed, decideRunStep, retriesToRun, resumeTargets } from './resumeBatch.js'
+import { isIncompleteForResume, selectResumeExecuteScripts, passOverTestsThatCannotSignIn, leaveOutCutOffTests, planResumePass, writeResumeRetries, retriesThatFailed, decideRunStep, resumeTargets } from './resumeBatch.js'
 import { materializeRunMetrics } from '@server/application/bi/index.js'
 import { queueCallChargeLookups } from '@server/application/spend/callChargeLookup.js'
 import { collectRunRecords } from '@server/application/telemetry/collect.js'
@@ -1228,11 +1228,14 @@ async function executeTestRun(
     // Written into the folder after generation, and read again after the
     // health update to record a retry that still failed.
     let resumeRetryCases: TestCaseRow[] = []
-    // What a Resume that picked a batch aimed at: the batch, its planned
-    // retries, and what the generator wrote. The run step runs only when
+    // What a Resume that picked a batch aimed at: the batch and its planned
+    // retries. The run step runs only when
     // one of these is ready (`decideRunStep`). Unset when no batch was
     // picked, or it was empty, such as a Resume that skips writing tests.
     let resumeTargetedIds: Set<string> | undefined
+    // The setup steps whose saved file is in the run folder, as the setup
+    // writer reports it. A retried setup step counts only when it is here.
+    const setupInFolder = new Set<string>()
     // Each retried test's id by the names its result can carry
     // (`writeResumeRetries`).
     let resumeRetryIdByName = new Map<string, string>()
@@ -1790,8 +1793,9 @@ async function executeTestRun(
           // fresh runDir and needs hydrating before generation begins.
           // Shared with the replay path (writeScriptsToDisk).
           const materialized = await materializeFixtureSpecs(runDir, postPlanFixtures)
-          if (materialized > 0) {
-            log(progress, 'info', `Materialized ${materialized} pre-existing fixture spec(s) from Mongo`)
+          for (const id of materialized.inFolder) setupInFolder.add(id)
+          if (materialized.written > 0) {
+            log(progress, 'info', `Materialized ${materialized.written} pre-existing fixture spec(s) from Mongo`)
           }
         }
         await writeExploringConfig(isResumeMode ? [] : mcpTestCases.map(tc => tc._id))
@@ -1974,7 +1978,6 @@ async function executeTestRun(
             generationFailures = [...passedOverForSignIn, ...generatorResult.generationFailed]
             for (const id of generatorResult.setupBlockedTestCaseIds ?? []) leftOutOfExecuteIds.add(id)
             runTestCaseIds = [...generatorResult.writtenTestCaseIds ?? []]
-            for (const id of runTestCaseIds) resumeTargetedIds?.add(id)
             generatorAttemptsForVerify = generatorResult.generatorAttempts
 
             // AgentExecution row for the generator phase. Same
@@ -2165,9 +2168,9 @@ async function executeTestRun(
       // The tests picked for a retry: put their saved scripts in the folder
       // beside whatever generation wrote, so the execute step runs them.
       // Only the spec files. The folder is already set up, and setting it up
-      // again would undo generation's files. A sign-in step needs nothing
-      // here: every saved sign-in script was put in the folder before
-      // generation, and runs first as setup.
+      // again would undo generation's files. A setup step needs nothing
+      // here: every saved one was put in the folder before generation, and
+      // counts only when the setup writer says it is there (`setupInFolder`).
       if (resumeRetryCases.length > 0) {
         const retries = await writeResumeRetries(
           resumeRetryCases,
@@ -2180,13 +2183,14 @@ async function executeTestRun(
             const { written, writtenByKey } = await writePrerequisiteScripts(ids, runDir)
             return { byName: written, byKey: writtenByKey }
           },
+          setupInFolder,
         )
         for (const [name, id] of retries.scriptIdByName) replayScriptIdByName.set(name, id)
         for (const [key, id] of retries.scriptIdByKey) replayScriptIdByKey.set(key, id)
         resumeRetryIdByName = retries.testCaseIdByName
         scriptCount += retries.scriptCount
         executeTestCases = [...executeTestCases, ...retries.testsToCheck]
-        runTestCaseIds = [...runTestCaseIds, ...retriesToRun(resumeRetryCases, retries.testsToCheck)]
+        runTestCaseIds = [...runTestCaseIds, ...retries.toRun]
       }
 
       // Heal-only resume: load failing scripts, and, when the run heals,
