@@ -59,7 +59,7 @@ describe('the run step\'s config', () => {
   it('knows what each path runs for its own sake', () => {
     for (const set of [
       'runTestCaseIds = [...generatorResult.writtenTestCaseIds ?? []]',
-      'runTestCaseIds = [...runTestCaseIds, ...resumeRetryCases.map(tc => tc._id)]',
+      'runTestCaseIds = [...runTestCaseIds, ...retries.toRun]',
       'runTestCaseIds = healResult.testCaseIds',
       'runTestCaseIds = result.testCaseIds',
       'runTestCaseIds = suiteModeResult.testCaseIds',

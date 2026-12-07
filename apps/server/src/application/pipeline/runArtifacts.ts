@@ -496,7 +496,7 @@ export async function readRunChains(
 /** Whether a setup step signs in for the tests that need it, rather than
  * making data other tests require. An older one may have no role: it runs
  * for the tests that link to it or open the session it saves. */
-function isSignInSetup(step: { type?: string; stateId?: string }): boolean {
+export function isSignInSetup(step: { type?: string; stateId?: string }): boolean {
   return step.type === 'fixture' && !providesState(step)
 }
 
