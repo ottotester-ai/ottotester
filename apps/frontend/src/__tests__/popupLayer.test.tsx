@@ -56,4 +56,20 @@ describe('chooseOption', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(button).toHaveFocus()
   })
+
+  it('picks from the list it opened, and does not wait on another list already on the page', async () => {
+    render(
+      <>
+        <ul role="listbox" aria-label="Always shown">
+          <li role="option" aria-selected="false" data-key="admin">Admin elsewhere</li>
+        </ul>
+        <Held />
+      </>,
+    )
+    const button = screen.getByRole('button', { name: /Role/ })
+    await chooseOption(button, 'admin')
+    expect(selectedValue(button)).toBe('admin')
+    expect(screen.getByRole('listbox', { name: 'Always shown' })).toBeInTheDocument()
+    expect(button).toHaveFocus()
+  })
 })
