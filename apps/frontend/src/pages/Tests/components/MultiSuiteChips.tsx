@@ -208,27 +208,41 @@ export function MultiSuiteChips({
           </span>
         </Chip>
       ))}
-      <Menu
-        ariaLabel="Add to a suite"
-        triggerTitle={notMemberOf.length === 0 ? 'Already in every suite' : 'Add to a suite'}
-        triggerDisabled={busy || notMemberOf.length === 0}
-        trigger={
-          <>
-            <Plus className="h-3 w-3" />
-            {notMemberOf.length === 0 ? 'all suites' : 'add'}
-          </>
-        }
-        triggerClassName="inline-flex items-center gap-0.5 px-2 py-0.5 text-xs rounded-full border border-dashed border-border text-muted-foreground hover:text-primary hover:border-primary data-[disabled]:opacity-50"
-        placement="bottom start"
-        menuClassName="w-56 max-h-64 overflow-y-auto"
-        items={notMemberOf.map((s) => ({
-          key: s.id,
-          label: s.name,
-          trailing: <span className="text-[10px] text-muted-foreground">{s.testCaseIds.length} tests</span>,
-          disabled: busy,
-          onClick: () => void addToSuite(s),
-        }))}
-      />
+      {notMemberOf.length === 0 ? (
+        // A menu with no items draws nothing, so the full state draws its
+        // disabled button here, with the hover text saying why.
+        <button
+          type="button"
+          disabled
+          title="Already in every suite"
+          className="inline-flex items-center gap-0.5 px-2 py-0.5 text-xs rounded-full border border-dashed border-border text-muted-foreground disabled:opacity-50"
+        >
+          <Plus className="h-3 w-3" />
+          all suites
+        </button>
+      ) : (
+        <Menu
+          ariaLabel="Add to a suite"
+          triggerTitle="Add to a suite"
+          triggerDisabled={busy}
+          trigger={
+            <>
+              <Plus className="h-3 w-3" />
+              add
+            </>
+          }
+          triggerClassName="inline-flex items-center gap-0.5 px-2 py-0.5 text-xs rounded-full border border-dashed border-border text-muted-foreground hover:text-primary hover:border-primary data-[disabled]:opacity-50"
+          placement="bottom start"
+          menuClassName="w-56 max-h-64 overflow-y-auto"
+          items={notMemberOf.map((s) => ({
+            key: s.id,
+            label: s.name,
+            trailing: <span className="text-[10px] text-muted-foreground">{s.testCaseIds.length} tests</span>,
+            disabled: busy,
+            onClick: () => void addToSuite(s),
+          }))}
+        />
+      )}
     </div>
   )
 }

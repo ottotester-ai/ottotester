@@ -58,3 +58,18 @@ describe('MultiSuiteChips, compact', () => {
     await waitFor(() => expect(chip).toHaveFocus())
   })
 })
+
+describe('MultiSuiteChips, inline', () => {
+  it('opens a menu of the suites the test is not in', async () => {
+    render(<MultiSuiteChips allSuites={SUITES} testCaseId="tc-1" onChanged={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'add' }))
+    expect(await screen.findByRole('menuitem', { name: /Nightly/ })).toBeInTheDocument()
+  })
+
+  it('shows a disabled "all suites" button, saying why, when the test is in every suite', () => {
+    render(<MultiSuiteChips allSuites={[suite('s-1', 'Smoke', ['tc-1'])]} testCaseId="tc-1" onChanged={vi.fn()} />)
+    const full = screen.getByRole('button', { name: 'all suites' })
+    expect(full).toBeDisabled()
+    expect(full).toHaveAttribute('title', 'Already in every suite')
+  })
+})
