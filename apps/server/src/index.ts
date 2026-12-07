@@ -280,6 +280,7 @@ import {
 } from '@server/infrastructure/auth/superadminBootstrap.js'
 import { ensureUniqueEmailIndex } from '@server/infrastructure/auth/userRepository.js'
 import { toNodeHandler } from 'better-auth/node'
+import { passClientAddress, trustProxySetting } from '@server/infrastructure/web/clientAddress.js'
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider'
 import { entitlement, billingHandoffGapWarning } from '@server/application/entitlement/index.js'
 import { githubInstallCheckWarning } from '@server/infrastructure/github/githubAppConfig.js'
@@ -427,6 +428,17 @@ try {
 
 // Create Express app
 const app = express()
+// The proxies in front of this server (`TRUSTED_PROXIES`), so `req.ip` is
+// the caller's address and not the proxy's. Blank trusts no proxy: the
+// address is the connection's own, whatever headers say
+// (`infrastructure/web/clientAddress.ts`). A value that isn't a list of
+// addresses stops the server here.
+try {
+  app.set('trust proxy', trustProxySetting())
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err))
+  process.exit(1)
+}
 // The run-key routes alone on their own loopback port, for test code
 // behind the fence (`infrastructure/web/testRuntimePort.ts`). First, so no
 // other route ever answers there.
@@ -1805,7 +1817,9 @@ async function startServer() {
     app.get('/.well-known/oauth-authorization-server/api/auth', toNodeHandler(oauthProviderAuthServerMetadata(auth)))
     app.get('/api/auth/.well-known/openid-configuration', toNodeHandler(oauthProviderOpenIdConfigMetadata(auth)))
     const authRoute = '/api/auth/*splat'
-    app.all(authRoute, toNodeHandler(auth))
+    // The auth library reads the caller's address, for its sign-in rate
+    // limit and the session list, from a header set here from `req.ip`.
+    app.all(authRoute, passClientAddress, toNodeHandler(auth))
     console.log(`Better Auth mounted at ${authRoute}`)
 
     // Phase 2 migration: drop legacy collections that are incompatible with the new schema.

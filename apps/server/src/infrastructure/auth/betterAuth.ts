@@ -98,6 +98,11 @@ import { hashPassword } from 'better-auth/crypto'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { isPasswordCompromised } from '@server/infrastructure/auth/hibp.js'
 import { SSO_DOMAIN_RECORD_PREFIX } from '@ottotester/shared-types'
+import { CLIENT_ADDRESS_HEADER } from '@server/infrastructure/web/clientAddress.js'
+
+/** Where the auth library finds the caller's address: only the header
+ * set from `req.ip` on every auth request (`passClientAddress`). */
+export const AUTH_CLIENT_ADDRESS = { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] }
 
 /** Stable code surfaced via Better Auth's `{ error: { code, message } }`
  * response shape when the HIBP screen rejects a candidate password.
@@ -495,6 +500,10 @@ export function createBetterAuth(
     // single source of truth for user-table modeling.
     session: { modelName: 'sessions' },
     account: { modelName: 'accounts' },
+    // The caller's address, for the sign-in rate limit and the session
+    // list, read only from the header the server sets from `req.ip`
+    // (`infrastructure/web/clientAddress.ts`), never from one a caller sent.
+    advanced: { ipAddress: AUTH_CLIENT_ADDRESS },
     verification: { modelName: 'verifications' },
     emailAndPassword: {
       enabled: true,

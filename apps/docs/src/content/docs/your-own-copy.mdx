@@ -92,6 +92,23 @@ If other people's tests run on your copy, their traffic leaves from your address
 
 The firewall rule needs the container to have the `NET_ADMIN` capability. The Compose file the helper installs gives it. If the rule can't be put up, or OttoTester can't close its data folder to tests when it starts, it still starts but runs no tests, and its log says why. Never turn this off on a copy other people use.
 
+## Behind a proxy
+
+Sign-in is rate limited by the caller's address: a few tries every few seconds from one address. With nothing in front of OttoTester, that address is the connection's own, and there's nothing to set.
+
+If a proxy such as Caddy, nginx or Traefik sits in front, every connection comes from the proxy. Tell OttoTester the proxy's address with `TRUSTED_PROXIES`, and it reads each caller's own address from the `X-Forwarded-For` header the proxy adds. Without it, everyone looks like the proxy and shares one sign-in limit.
+
+1. Set up the proxy so it sends `X-Forwarded-For`.
+   - **Caddy:** `reverse_proxy` does this on its own.
+   - **Traefik:** a router does this on its own.
+   - **nginx:** add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` to the `location` that passes to OttoTester.
+2. Find the address OttoTester sees the proxy connect from. With `TRUSTED_PROXIES` still blank, sign in through the proxy and open **Settings > Account > Password & sessions**. Under **Active sessions**, your session shows that address.
+3. Set `TRUSTED_PROXIES` to it in `.env`, for example `TRUSTED_PROXIES=172.18.0.5`. A range works too, such as the Docker network the proxy runs on (`172.18.0.0/16`). List every proxy in a chain, separated by commas.
+   - **An IPv6 address** shows with its last four groups as zeros, for example `2001:0db8:0001:0002:0000:0000:0000:0000`. OttoTester counts sign-in tries by the first half of an IPv6 address, so that is all it keeps. Add `/64` to it to trust that range: `TRUSTED_PROXIES=2001:0db8:0001:0002:0000:0000:0000:0000/64`. Copied without `/64`, it names an address the proxy doesn't have, and the proxy stays untrusted. To trust only the proxy itself, use its full address from the proxy's network settings instead, for example from `docker network inspect`.
+4. Run `./ottotester stop` and `./ottotester start`, then sign in again. Your new session now shows your own address. If it still shows the proxy's, the address in step 3 doesn't match the one the proxy connects from.
+
+Trust only addresses you control. A trusted address can say any caller is anyone. Don't list a range that people outside your proxy can also connect from.
+
 ## Remove OttoTester
 
 ```bash

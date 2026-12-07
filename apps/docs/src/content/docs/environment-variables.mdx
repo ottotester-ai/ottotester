@@ -41,6 +41,7 @@ The model picker under Global Admin > AI Models > Assignments offers only models
 - **`RUN_CHECKOUT_DIR`** — where each run keeps its working folder while it runs. The Compose file puts it on a volume of its own, `/run-checkouts`, outside OttoTester's saved data, and it's left out of backups. Everything in it is removed when OttoTester starts.
 - **`MASTER_KEY`** — encrypts stored credentials. The server won't start without it. Back it up — if it's lost, every encrypted credential is unrecoverable.
 - **`BETTER_AUTH_SECRET`** / **`BETTER_AUTH_URL`** — session signing, and the URL the auth flow returns users to.
+- **`TRUSTED_PROXIES`** — the proxies in front of OttoTester, as addresses or ranges separated by commas (`10.0.0.5`, `172.16.0.0/12`, or `loopback`, `linklocal`, `uniquelocal`). OttoTester then reads the caller's address from the `X-Forwarded-For` header they set. The sign-in rate limit counts tries per address, and the session list shows it. Blank, the default, trusts no proxy: the address is the connection's own, and no header a caller sends changes it. Anything that isn't an address or range stops the server. [Behind a proxy](/your-own-copy/#behind-a-proxy) says what to set.
 - **`TERMS_URL`** / **`PRIVACY_URL`** — your own terms and privacy pages. When either is set, signup asks people to agree to it before they can create an account. Leave both blank to ask nothing. Each must be a full http or https address, or the server won't start.
 
 ## Email
