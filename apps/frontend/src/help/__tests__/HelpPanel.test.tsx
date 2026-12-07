@@ -8,6 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, act, cleanup, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { HelpPanel } from '../HelpPanel'
 
@@ -335,10 +336,37 @@ describe('HelpPanel', () => {
     // The component returns a portal, so the React render container
     // itself stays empty of help markup.
     expect(container.querySelector('[role="dialog"][aria-label="Help"]')).toBeNull()
-    // But the dialog IS in the document, attached directly under <body>.
+    // But the dialog IS in the document, drawn at the page level.
     const dialog = document.querySelector('[role="dialog"][aria-label="Help"]')
     expect(dialog).not.toBeNull()
-    expect(dialog?.parentElement).toBe(document.body)
+    // React Aria's Modal portals its backdrop to <body>, and the dialog sits
+    // inside it, outside the caller's tree.
+    expect(container.contains(dialog)).toBe(false)
+    expect(document.body.contains(dialog)).toBe(true)
+  })
+
+  it('moves focus into the panel when it opens, and keeps Tab inside it', async () => {
+    fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}))
+    render(
+      <>
+        <button type="button">outside</button>
+        <HelpPanel slug="variants" open={true} onOpenChange={() => {}} />
+      </>,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Help' })
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+    await userEvent.tab()
+    expect(dialog.contains(document.activeElement)).toBe(true)
+  })
+
+  it('closes on Escape', async () => {
+    fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}))
+    const onOpenChange = vi.fn()
+    render(<HelpPanel slug="variants" open={true} onOpenChange={onOpenChange} />)
+    const dialog = screen.getByRole('dialog', { name: 'Help' })
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+    await userEvent.keyboard('{Escape}')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it('cancels in-flight fetch state when closed before resolution', async () => {

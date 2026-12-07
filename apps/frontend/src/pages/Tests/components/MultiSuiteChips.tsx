@@ -21,10 +21,8 @@
  * decides how to display).
  */
 import { useMemo, useState } from 'react'
-import { Button as AriaButton, Dialog, DialogTrigger, Popover } from 'react-aria-components'
 import { ChevronDown, Plus, X } from 'lucide-react'
-import { Chip, DialogError, Menu } from '@/components/ui'
-import { useTitle } from '@/components/ui/useTitle'
+import { Chip, chipClassName, DialogError, Menu, PopoverPanel } from '@/components/ui'
 import { testSuitesAPI } from '@/lib/api'
 import type { TestSuite } from '@/types'
 
@@ -61,9 +59,6 @@ export function MultiSuiteChips({
   // from screen readers while it is open, so an error only there is never
   // read out.
   const [popupError, setPopupError] = useState<string | null>(null)
-  // React Aria's button drops a title, so the compact chip's hover text is
-  // set on it directly.
-  const chipTitle = useTitle<HTMLButtonElement>('Suites this test is in')
 
   const memberOf = useMemo(
     () => allSuites.filter((s) => s.testCaseIds.includes(testCaseId)),
@@ -120,15 +115,17 @@ export function MultiSuiteChips({
     // next to the chip, so the row-2 strip can scroll without clipping it,
     // and closes it on Escape or a press outside.
     return (
-      <DialogTrigger
-        isOpen={menuOpen}
+      <PopoverPanel
+        ariaLabel="Suites this test is in"
+        open={menuOpen}
         onOpenChange={(open) => {
           setMenuOpen(open)
           if (!open) setPopupError(null)
         }}
-      >
-        <Chip asChild>
-          <AriaButton ref={chipTitle}>
+        triggerTitle="Suites this test is in"
+        triggerClassName={chipClassName}
+        trigger={
+          <>
             <span className="text-muted-foreground font-normal">Suites</span>
             {memberOf.length === 0 ? (
               <span className="text-muted-foreground">none</span>
@@ -143,62 +140,60 @@ export function MultiSuiteChips({
               </>
             )}
             <ChevronDown className="h-3 w-3 shrink-0" />
-          </AriaButton>
-        </Chip>
-        <Popover placement="bottom end" offset={4} containerPadding={8} className="z-50 w-64 rounded-md border bg-popover shadow-lg p-2 outline-hidden">
-          <Dialog aria-label="Suites this test is in" className="outline-hidden">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">
-                In suites
-              </div>
-              {memberOf.length === 0 ? (
-                <div className="text-xs text-muted-foreground italic mb-1">Not in any suite yet</div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5 mb-1">
-                  {memberOf.map((s) => (
-                    <Chip key={s.id} asChild className="hover:bg-transparent">
-                      <span>
-                        {s.name}
-                        <button
-                          onClick={() => removeFromSuite(s)}
-                          disabled={busy}
-                          className="hover:text-destructive disabled:opacity-50"
-                          aria-label={`Remove from ${s.name}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    </Chip>
-                  ))}
-                </div>
-              )}
-              {notMemberOf.length > 0 && (
-                <>
-                  <div className="border-t my-1.5" />
-                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
-                    Add to a suite
-                  </div>
-                  <div className="max-h-48 overflow-y-auto">
-                    {notMemberOf.map((s) => (
-                      <button
-                        key={s.id}
-                        onClick={() => addToSuite(s)}
-                        disabled={busy}
-                        className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted/50 disabled:opacity-50 truncate"
-                        title={s.name}
-                      >
-                        {s.name}
-                        <span className="ml-2 text-[10px] text-muted-foreground">
-                          {s.testCaseIds.length} tests
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            <DialogError className="mt-2 text-xs">{popupError}</DialogError>
-          </Dialog>
-        </Popover>
-      </DialogTrigger>
+          </>
+        }
+        className="w-64 rounded-md p-2"
+      >
+        <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">
+          In suites
+        </div>
+        {memberOf.length === 0 ? (
+          <div className="text-xs text-muted-foreground italic mb-1">Not in any suite yet</div>
+        ) : (
+          <div className="flex flex-wrap gap-1.5 mb-1">
+            {memberOf.map((s) => (
+              <Chip key={s.id} asChild className="hover:bg-transparent">
+                <span>
+                  {s.name}
+                  <button
+                    onClick={() => removeFromSuite(s)}
+                    disabled={busy}
+                    className="hover:text-destructive disabled:opacity-50"
+                    aria-label={`Remove from ${s.name}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              </Chip>
+            ))}
+          </div>
+        )}
+        {notMemberOf.length > 0 && (
+          <>
+            <div className="border-t my-1.5" />
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+              Add to a suite
+            </div>
+            <div className="max-h-48 overflow-y-auto">
+              {notMemberOf.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => addToSuite(s)}
+                  disabled={busy}
+                  className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted/50 disabled:opacity-50 truncate"
+                  title={s.name}
+                >
+                  {s.name}
+                  <span className="ml-2 text-[10px] text-muted-foreground">
+                    {s.testCaseIds.length} tests
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      <DialogError className="mt-2 text-xs">{popupError}</DialogError>
+      </PopoverPanel>
     )
   }
 

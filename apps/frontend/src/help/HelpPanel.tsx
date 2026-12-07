@@ -1,8 +1,7 @@
 import * as React from 'react'
-import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import { X, ExternalLink } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Drawer, DrawerContent } from '@/components/ui'
 
 // Fallback splits on build mode so a production bundle never ships pointing at
 // localhost. Dev fallback keeps the dev-server origin so frontend devs who
@@ -222,8 +221,6 @@ interface HelpPanelProps {
 
 export function HelpPanel({ slug, open, onOpenChange }: HelpPanelProps) {
   const [state, setState] = React.useState<FetchState>({ status: 'idle' })
-  const closeButtonRef = React.useRef<HTMLButtonElement>(null)
-  const previouslyFocusedRef = React.useRef<Element | null>(null)
 
   React.useEffect(() => {
     if (!open) return
@@ -248,53 +245,15 @@ export function HelpPanel({ slug, open, onOpenChange }: HelpPanelProps) {
     }
   }, [open, slug])
 
-  // Modal focus management: capture the previously focused element on open,
-  // shift focus to the close button so keyboard users land somewhere inside
-  // the dialog, and restore on close. ESC closes. A full tab-trap is a
-  // follow-up.
-  React.useEffect(() => {
-    if (!open) return
-    previouslyFocusedRef.current = document.activeElement
-    closeButtonRef.current?.focus()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onOpenChange(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      const previous = previouslyFocusedRef.current
-      if (previous instanceof HTMLElement) previous.focus()
-    }
-  }, [open, onOpenChange])
-
-  if (!open) return null
-  // `createPortal` needs a real DOM node — bail in non-DOM environments
-  // (SSR / prerender) rather than throwing. The client-only SPA always
-  // has `document` at render time; this is a safety net, not a hot path.
-  if (typeof document === 'undefined') return null
-
-  // Portal to <body> so the modal escapes its mount point. Same fix as
-  // `Dialog` (see `components/ui/dialog.tsx`): `position: fixed`
-  // resolves against the nearest ancestor with a `transform`, `filter`,
-  // or `backdrop-filter` — not the viewport. HelpPanel is mounted
-  // inside the top `<header>`, which sets `backdrop-blur-sm`; without
-  // the portal the whole drawer clips to the 56px header strip and
-  // appears half-hidden. The dim overlay + the slide-in panel are both
-  // `position: fixed`, so both need to escape the header's containing
-  // block.
-  return createPortal(
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Help">
-      <div
-        className="fixed inset-0 bg-black/30 backdrop-blur-xs"
-        onClick={() => onOpenChange(false)}
-      />
-      <div
-        className={cn(
-          'fixed right-0 top-0 bottom-0 z-50 w-full max-w-md',
-          'flex flex-col bg-background border-l shadow-xl',
-          'animate-in slide-in-from-right',
-        )}
-      >
+  // The shared Drawer (React Aria's Modal and Dialog) moves focus into the
+  // panel, keeps Tab inside it, closes it on Escape or a press on the
+  // backdrop, gives focus back to what opened it, and hides the page from
+  // screen readers meanwhile. It draws at the page level, so the header's
+  // backdrop blur can't clip it.
+  return (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      {/* The help panel's own size and lighter backdrop, as before. */}
+      <DrawerContent ariaLabel="Help" className="sm:w-full max-w-md duration-150" overlayClassName="bg-black/30">
         <div className="flex items-start justify-between px-6 py-4 border-b shrink-0">
           <div className="min-w-0">
             <div className="text-xs uppercase tracking-wide text-muted-foreground">Help</div>
@@ -303,7 +262,8 @@ export function HelpPanel({ slug, open, onOpenChange }: HelpPanelProps) {
             )}
           </div>
           <button
-            ref={closeButtonRef}
+            // Focus lands on Close when the panel opens, as before.
+            autoFocus
             type="button"
             onClick={() => onOpenChange(false)}
             className="rounded-sm opacity-70 hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring"
@@ -351,8 +311,7 @@ export function HelpPanel({ slug, open, onOpenChange }: HelpPanelProps) {
             </a>
           </div>
         )}
-      </div>
-    </div>,
-    document.body,
+      </DrawerContent>
+    </Drawer>
   )
 }

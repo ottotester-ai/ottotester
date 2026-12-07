@@ -67,9 +67,11 @@ interface DrawerContentProps extends React.HTMLAttributes<HTMLDivElement> {
    * visually inside `DrawerHeader` when present, also wired as
    * `aria-label` on the panel for screen readers. */
   ariaLabel?: string
+  /** Classes for the dimmed backdrop behind the drawer. */
+  overlayClassName?: string
 }
 
-function DrawerContent({ children, className, ariaLabel, ...rest }: DrawerContentProps) {
+function DrawerContent({ children, className, ariaLabel, overlayClassName, ...rest }: DrawerContentProps) {
   const ctx = React.useContext(DrawerContext)
   if (!ctx) throw new Error('DrawerContent must be used within Drawer')
 
@@ -79,7 +81,7 @@ function DrawerContent({ children, className, ariaLabel, ...rest }: DrawerConten
       onOpenChange={ctx.onOpenChange}
       isDismissable
       isKeyboardDismissDisabled={!ctx.closeOnEscape}
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs animate-in fade-in-0"
+      className={cn('fixed inset-0 z-50 bg-black/40 backdrop-blur-xs animate-in fade-in-0', overlayClassName)}
     >
       <Modal
         className={cn(

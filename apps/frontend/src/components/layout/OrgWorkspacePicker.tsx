@@ -59,6 +59,7 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, Plus, X, Search } from 'lucide-react'
+import { PopoverPanel } from '@/components/ui'
 import {
   workspacesAPI,
   type WorkspaceSummary,
@@ -101,8 +102,6 @@ export function OrgWorkspacePicker({
   const [search, setSearch] = useState('')
   const [keyboardCursor, setKeyboardCursor] = useState<number>(0)
 
-  const rootRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   // Load workspaces once (and after creates). The list is small —
@@ -120,22 +119,16 @@ export function OrgWorkspacePicker({
     void refreshWorkspaces()
   }, [refreshWorkspaces])
 
-  // Click-outside closes. Resets search + create state so a re-open
-  // starts clean. Cursor resets to 0 to keep the keyboard contract
-  // predictable across opens.
-  useEffect(() => {
-    if (!open) return
-    function onClick(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false)
-        setCreatingInOrgId(null)
-        setSearch('')
-        setKeyboardCursor(0)
-      }
+  // Closing (Escape, a press outside, a pick) resets search and create
+  // state, so a re-open starts clean, and the keyboard cursor to the top.
+  function setOpenAndReset(next: boolean) {
+    setOpen(next)
+    if (!next) {
+      setCreatingInOrgId(null)
+      setSearch('')
+      setKeyboardCursor(0)
     }
-    document.addEventListener('mousedown', onClick)
-    return () => document.removeEventListener('mousedown', onClick)
-  }, [open])
+  }
 
   // Auto-focus the search input when the popover opens — makes
   // typing-to-filter feel like a mini command palette.
@@ -214,21 +207,11 @@ export function OrgWorkspacePicker({
   if (state.status !== 'ready') return null
 
   function handlePickWorkspace(workspaceId: string) {
-    setOpen(false)
-    setCreatingInOrgId(null)
-    setSearch('')
-    setKeyboardCursor(0)
+    setOpenAndReset(false)
     navigate(`/workspaces/${workspaceId}${DEFAULT_WORKSPACE_PAGE}`)
   }
 
   function handleKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      setOpen(false)
-      setSearch('')
-      setKeyboardCursor(0)
-      return
-    }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setKeyboardCursor((c) =>
@@ -261,49 +244,39 @@ export function OrgWorkspacePicker({
 
   // ── Trigger variants ───────────────────────────────────────────────
 
-  const triggerHeader = (
-    <button
-      type="button"
-      onClick={() => setOpen((prev) => !prev)}
-      className="flex items-center gap-1.5 h-8 px-3 text-sm font-medium bg-muted rounded-md hover:bg-muted/80 focus:outline-hidden focus:ring-2 focus:ring-ring"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-    >
-      <span>{orgLabel}</span>
-      <span className="text-muted-foreground">›</span>
-      <span>{wsLabel}</span>
-      <ChevronDown
-        className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${
-          open ? 'rotate-180' : ''
-        }`}
-      />
-    </button>
-  )
+  const triggerHeader = {
+    className: "group flex items-center gap-1.5 h-8 px-3 text-sm font-medium bg-muted rounded-md hover:bg-muted/80",
+    content: (
+      <>
+        <span>{orgLabel}</span>
+        <span className="text-muted-foreground">›</span>
+        <span>{wsLabel}</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 text-muted-foreground transition-transform group-aria-expanded:rotate-180`}
+        />
+      </>
+    ),
+  }
 
-  const triggerInline = (
-    <button
-      type="button"
-      onClick={() => setOpen((prev) => !prev)}
-      className="w-full flex items-center gap-3 px-4 py-3 text-sm bg-card border rounded-lg hover:border-primary/50 focus:outline-hidden focus:ring-2 focus:ring-ring text-left transition-colors"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-    >
-      <div className="flex-1 min-w-0">
-        <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-          Active context
+  const triggerInline = {
+    className: "group w-full flex items-center gap-3 px-4 py-3 text-sm bg-card border rounded-lg hover:border-primary/50 text-left transition-colors",
+    content: (
+      <>
+        <div className="flex-1 min-w-0">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            Active context
+          </div>
+          <div className="font-medium truncate mt-0.5">
+            {orgLabel} <span className="text-muted-foreground">›</span> {wsLabel}
+          </div>
         </div>
-        <div className="font-medium truncate mt-0.5">
-          {orgLabel} <span className="text-muted-foreground">›</span> {wsLabel}
-        </div>
-      </div>
-      <span className="text-xs text-muted-foreground shrink-0">Switch</span>
-      <ChevronDown
-        className={`h-4 w-4 text-muted-foreground transition-transform shrink-0 ${
-          open ? 'rotate-180' : ''
-        }`}
-      />
-    </button>
-  )
+        <span className="text-xs text-muted-foreground shrink-0">Switch</span>
+        <ChevronDown
+          className={`h-4 w-4 text-muted-foreground transition-transform shrink-0 group-aria-expanded:rotate-180`}
+        />
+      </>
+    ),
+  }
 
   // Header-tile — compact pill matching the height of the app/variant
   // dropdown it sits next to. 28×28 colored tile (initial-letter glyph
@@ -311,50 +284,37 @@ export function OrgWorkspacePicker({
   // workspace name + chevron. Tooltip carries the full `Org · Workspace`
   // string for tenant disambiguation when initials collide. Mounted to
   // the LEFT of the app/variant dropdown in the global header.
-  const triggerHeaderTile = (
-    <button
-      ref={triggerRef}
-      type="button"
-      onClick={() => setOpen((prev) => !prev)}
-      className="flex items-center gap-2 h-8 pl-1 pr-2.5 text-sm bg-muted rounded-md hover:bg-muted/80 focus:outline-hidden focus:ring-2 focus:ring-ring min-w-0"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      title={`${orgLabel} · ${wsLabel}`}
-    >
-      <div
-        className={`w-7 h-7 rounded flex items-center justify-center text-white font-bold text-xs border shrink-0 ${tile.gradient} ${tile.border}`}
-        aria-hidden="true"
-      >
-        {initial}
-      </div>
-      {/* `max-w-[140px]` already capped this label on wide screens, but
-          a cap is not the same as being able to shrink: at 375px 140px is still
-          too much to insist on. `min-w-0` lets it give as well, so the same one
-          rule covers both cases instead of a second, different one for mobile.
-          The full value stays in the button's `title` above. */}
-      <span className="font-medium truncate max-w-[140px] min-w-0">{wsLabel}</span>
-      <ChevronDown
-        className={`h-3.5 w-3.5 text-muted-foreground transition-transform shrink-0 ${
-          open ? 'rotate-180' : ''
-        }`}
-      />
-    </button>
-  )
+  const triggerHeaderTile = {
+    className: "group flex items-center gap-2 h-8 pl-1 pr-2.5 text-sm bg-muted rounded-md hover:bg-muted/80 min-w-0",
+    title: `${orgLabel} · ${wsLabel}`,
+    content: (
+      <>
+        <div
+          className={`w-7 h-7 rounded flex items-center justify-center text-white font-bold text-xs border shrink-0 ${tile.gradient} ${tile.border}`}
+          aria-hidden="true"
+        >
+          {initial}
+        </div>
+        {/* `max-w-[140px]` already capped this label on wide screens, but
+            a cap is not the same as being able to shrink: at 375px 140px is still
+            too much to insist on. `min-w-0` lets it give as well, so the same one
+            rule covers both cases instead of a second, different one for mobile.
+            The full value stays in the button's `title` above. */}
+        <span className="font-medium truncate max-w-[140px] min-w-0">{wsLabel}</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 text-muted-foreground transition-transform shrink-0 group-aria-expanded:rotate-180`}
+        />
+      </>
+    ),
+  }
 
   // ── Popover body ───────────────────────────────────────────────────
   //
-  // All three variants (inline / header-tile / header) anchor the
-  // popover below the trigger in-place. None of the host containers
-  // (Settings page, header bar) horizontally clip, so no portal is
-  // needed — the popover sits as an absolutely-positioned child of
-  // the trigger's nearest positioned ancestor (the `relative` wrapper
-  // around the trigger).
+  // All three variants (inline / header-tile / header) open the same
+  // panel below the trigger.
 
-  const popoverBody = !open ? null : (
-    <div
-      className="absolute top-full left-0 mt-2 bg-popover border rounded-lg shadow-lg z-50 overflow-hidden w-[360px]"
-      onKeyDown={handleKeyDown}
-    >
+  const popoverBody = (
+    <div onKeyDown={handleKeyDown}>
       {/* Single-org users get a small read-only "in <Org>" cue so
           tenant context stays visible even though there's no org
           column. Multi-org users skip this — the section headers
@@ -427,11 +387,23 @@ export function OrgWorkspacePicker({
       ? triggerHeaderTile
       : triggerHeader
 
+  // React Aria's popover draws the panel at the page level under the
+  // button, moves focus into it (to the search box), and closes it on
+  // Escape or a press outside, with focus back on the button.
   return (
-    <div className="relative" ref={rootRef}>
-      {trigger}
+    <PopoverPanel
+      ariaLabel="Switch workspace"
+      open={open}
+      onOpenChange={setOpenAndReset}
+      placement="bottom start"
+      offset={8}
+      trigger={trigger.content}
+      triggerClassName={trigger.className}
+      triggerTitle={'title' in trigger ? (trigger.title as string) : undefined}
+      className="overflow-hidden w-[360px]"
+    >
       {popoverBody}
-    </div>
+    </PopoverPanel>
   )
 }
 
