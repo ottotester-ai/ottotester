@@ -112,8 +112,9 @@ OTTO_TOKEN=<your token> pnpm demo
 ```
 
 When the run finishes you have a real Playwright spec on disk and a result you
-can open. That spec is the point: it is yours, it is readable, and it runs
-under plain `npx playwright test` with no OttoTester in the loop.
+can open. The tests are yours: you can read and change them, and you can export
+them. And hopefully soon, you will be able to run them as well using
+`npx playwright test`.
 
 `pnpm demo` creates two run templates. The generation one plans, writes and
 runs tests from nothing. The second, "seeded generate-only", rewrites tests for
