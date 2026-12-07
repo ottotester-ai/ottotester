@@ -18,7 +18,7 @@
  * the same rule as the number on the button.
  */
 import { Info } from 'lucide-react'
-import { Tooltip } from '@/components/ui'
+import { Tooltip, ToggleButton } from '@/components/ui'
 
 /** One supplier on the "Needs a key" line, and how many models wait on it. */
 export interface SupplierWait {
@@ -49,10 +49,9 @@ export function AvailabilityToggle({ hiding, hiddenCount, needsKey, notConnected
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2" data-testid="availability-toggle">
         <span className="text-sm">Available models</span>
-        <button
-          type="button"
-          aria-pressed={hiding}
-          onClick={() => onToggle(!hiding)}
+        <ToggleButton
+          pressed={hiding}
+          onPressedChange={onToggle}
           className={[
             'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
             hiding
@@ -62,7 +61,7 @@ export function AvailabilityToggle({ hiding, hiddenCount, needsKey, notConnected
         >
           <span>Hide models you can't use</span>
           <span className="font-normal tabular-nums opacity-75">{hiddenCount}</span>
-        </button>
+        </ToggleButton>
         <Tooltip
           triggerLabel="About models you can't use"
           content={

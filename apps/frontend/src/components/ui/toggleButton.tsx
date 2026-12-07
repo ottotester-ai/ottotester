@@ -14,7 +14,11 @@
  *   lands on the picked one, the arrow keys move and pick, and Tab leaves.
  *   Style the picked one with `data-[selected]:`, as on a lone button.
  * - `selectionMode="multiple"`: any number at once, such as filters. Each
- *   button keeps `aria-pressed`.
+ *   button keeps `aria-pressed`. `onChange` keeps the order of `value`,
+ *   with a newly pressed one at the end.
+ *
+ * Focus shows as an outline, which a screen's picked style can't cover.
+ * Where a parent clips what's outside the button, pass `insetFocus`.
  */
 import * as React from 'react'
 import {
@@ -45,21 +49,43 @@ export interface ToggleButtonProps {
   id?: string
   'aria-label'?: string
   'aria-describedby'?: string
+  /** Marks the current item in a list, such as the live version. */
+  'aria-current'?: 'true' | 'page' | 'step' | 'location' | 'date' | 'time' | boolean
   /** For a lone button that stays focusable, and shows its hover text,
    * but can't be pressed. */
   'aria-disabled'?: boolean
   'data-testid'?: string
+  /** Draw focus inside the button, for a parent that clips what's outside. */
+  insetFocus?: boolean
 }
 
 /** Set inside a one-at-a-time group, whose buttons are radio choices. */
 const SingleRowContext = React.createContext(false)
 
-const FOCUS_RING = 'outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring'
+// Focus is an outline, not a ring: a screen's own ring or shadow for the
+// picked state can't cover it, so a picked button still shows focus. It sits
+// 2px outside the button, or 2px inside with `insetFocus`, where a parent
+// clips what's outside (a segmented row with overflow-hidden, a scrolling list).
+// Inside, it takes the text color: the ring color is the same purple as a
+// picked button's fill, and would vanish on it.
+const FOCUS_OUTLINE = 'outline-hidden data-[focus-visible]:outline-solid data-[focus-visible]:outline-2'
+const focusClass = (inset: boolean) =>
+  cn(
+    FOCUS_OUTLINE,
+    inset
+      ? 'data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-foreground'
+      : 'data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-ring'
+  )
+
+/** Set by a group whose buttons draw focus inside themselves. */
+const InsetFocusContext = React.createContext(false)
 
 // The ref is the button, or in a one-at-a-time group the choice's label.
 export const ToggleButton = React.forwardRef<HTMLElement, ToggleButtonProps>(
-  ({ pressed, onPressedChange, value, children, disabled, className, style, title, preventFocusOnPress, ...rest }, ref) => {
+  ({ pressed, onPressedChange, value, children, disabled, className, style, title, preventFocusOnPress, insetFocus, ...rest }, ref) => {
     const inSingleRow = React.useContext(SingleRowContext)
+    const insetFromGroup = React.useContext(InsetFocusContext)
+    const focus = focusClass(insetFocus ?? insetFromGroup)
     const titled = useTitle<HTMLElement>(title)
     React.useImperativeHandle(ref, () => titled.current as HTMLElement)
     if (inSingleRow && value !== undefined) {
@@ -72,7 +98,7 @@ export const ToggleButton = React.forwardRef<HTMLElement, ToggleButtonProps>(
           aria-describedby={rest['aria-describedby']}
           data-testid={rest['data-testid']}
           style={style}
-          className={cn('cursor-default', FOCUS_RING, className)}
+          className={cn('cursor-default', focus, className)}
         >
           {children}
         </AriaRadio>
@@ -89,9 +115,10 @@ export const ToggleButton = React.forwardRef<HTMLElement, ToggleButtonProps>(
         aria-label={rest['aria-label']}
         aria-describedby={rest['aria-describedby']}
         aria-disabled={rest['aria-disabled'] || undefined}
+        aria-current={rest['aria-current']}
         data-testid={rest['data-testid']}
         style={style}
-        className={cn(FOCUS_RING, className)}
+        className={cn(focus, className)}
       >
         {children}
       </AriaToggleButton>
@@ -106,6 +133,8 @@ type GroupBase = {
   className?: string
   'aria-label'?: string
   'aria-labelledby'?: string
+  /** Its buttons draw focus inside themselves; see `insetFocus`. */
+  insetFocus?: boolean
 }
 
 export type ToggleButtonGroupProps = GroupBase &
@@ -115,7 +144,8 @@ export type ToggleButtonGroupProps = GroupBase &
   )
 
 export function ToggleButtonGroup(props: ToggleButtonGroupProps) {
-  const { children, disabled, className } = props
+  const { disabled, className } = props
+  const children = <InsetFocusContext.Provider value={props.insetFocus ?? false}>{props.children}</InsetFocusContext.Provider>
   if (props.selectionMode === 'single') {
     const onChange = props.onChange
     return (
@@ -132,12 +162,16 @@ export function ToggleButtonGroup(props: ToggleButtonGroupProps) {
       </AriaRadioGroup>
     )
   }
-  const onChange = props.onChange
+  const { onChange, value } = props
   return (
     <AriaToggleButtonGroup
       selectionMode="multiple"
       selectedKeys={props.value}
-      onSelectionChange={(keys: Set<Key>) => onChange([...keys].map(String))}
+      // Keeps the order the screen gave, with a newly pressed one at the end.
+      onSelectionChange={(keys: Set<Key>) => {
+        const next = [...keys].map(String)
+        onChange([...value.filter((v) => next.includes(v)), ...next.filter((v) => !value.includes(v))])
+      }}
       isDisabled={disabled}
       aria-label={props['aria-label']}
       aria-labelledby={props['aria-labelledby']}

@@ -16,7 +16,7 @@
  * *safe* appear in none of them.
  */
 import { Info } from 'lucide-react'
-import { Tooltip } from '@/components/ui'
+import { Tooltip, ToggleButton } from '@/components/ui'
 
 /** The designated countries, spelled for an operator. Named individually
  * rather than as "foreign adversaries" alone so the tooltip answers the
@@ -61,10 +61,9 @@ export function OriginToggle({ active, hiddenCount, onToggle, policyActive }: Or
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="origin-toggle">
       <span className="text-sm">Country of origin</span>
-      <button
-        type="button"
-        aria-pressed={active}
-        onClick={() => onToggle(!active)}
+      <ToggleButton
+        pressed={active}
+        onPressedChange={onToggle}
         className={[
           'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
           active
@@ -74,7 +73,7 @@ export function OriginToggle({ active, hiddenCount, onToggle, policyActive }: Or
       >
         <span>Hide excluded</span>
         <span className="font-normal tabular-nums opacity-75">{hiddenCount}</span>
-      </button>
+      </ToggleButton>
       <ExcludedCountriesTooltip stored />
     </div>
   )

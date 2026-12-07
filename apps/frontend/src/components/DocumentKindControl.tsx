@@ -77,6 +77,7 @@ export function DocumentKindControl({
             <ToggleButton
               key={kind}
               pressed={kind === selected}
+              insetFocus
               onPressedChange={() => onPick(kind)}
               disabled={busy}
               title={DOCUMENT_KIND_HINT[kind]}

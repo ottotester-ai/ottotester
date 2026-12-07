@@ -27,7 +27,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react'
-import { Button, Badge } from '@/components/ui'
+import { Button, Badge, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import { DownloadPdfButton } from '@/components/DownloadPdfButton'
 import { EmailPdfButton } from '@/components/EmailPdfButton'
 import { reportUrl, runTitle } from '@/lib/api'
@@ -244,30 +244,31 @@ export default function RunReport() {
           )}
         </div>
         {rowReports && (
-          <div className="mt-3 flex items-center gap-2 flex-wrap" role="group" aria-label="Data row">
-            <span className="text-[13px] font-semibold mr-0.5">Data row</span>
+          <ToggleButtonGroup
+            selectionMode="single"
+            aria-labelledby="data-row-label"
+            value={String(pickedRow)}
+            onChange={(v) => setPickedRow(Number(v))}
+            className="mt-3 flex items-center gap-2 flex-wrap"
+          >
+            <span id="data-row-label" className="text-[13px] font-semibold mr-0.5">Data row</span>
             {rowReports.map(({ row, failed }) => {
-              const picked = row === pickedRow
               return (
-                <button
+                <ToggleButton
                   key={row}
-                  type="button"
-                  aria-pressed={picked}
+                  value={String(row)}
                   aria-label={failed > 0 ? `Row ${row}, ${failed} failed` : `Row ${row}`}
-                  onClick={() => setPickedRow(row)}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px] whitespace-nowrap bg-background ${
-                    picked ? 'border-primary ring-1 ring-inset ring-primary bg-primary/10 font-semibold' : 'border-border hover:bg-muted'
-                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px] whitespace-nowrap bg-background border-border hover:bg-muted data-[selected]:border-primary data-[selected]:ring-1 data-[selected]:ring-inset data-[selected]:ring-primary data-[selected]:bg-primary/10 data-[selected]:font-semibold data-[selected]:hover:bg-primary/10"
                 >
                   {failed > 0
                     ? <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
                     : <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />}
                   Row {row}
                   {failed > 0 && <small className="text-[11.5px] font-medium text-destructive">{failed} failed</small>}
-                </button>
+                </ToggleButton>
               )
             })}
-          </div>
+          </ToggleButtonGroup>
         )}
       </div>
       <iframe

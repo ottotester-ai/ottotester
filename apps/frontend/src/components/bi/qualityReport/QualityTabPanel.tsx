@@ -6,6 +6,7 @@
  * left/right pair, only the labels differ. One component, four tabs.
  */
 import { useState, type ReactNode } from 'react'
+import { ToggleButton, ToggleButtonGroup } from '@/components/ui'
 
 type View = 'charts' | 'table'
 
@@ -25,42 +26,22 @@ export function QualityTabPanel({
   const [view, setView] = useState<View>('charts')
   return (
     <div>
-      <div className="mb-3 inline-flex overflow-hidden rounded-lg border border-input">
-        <ToggleButton label={chartsLabel} active={view === 'charts'} onClick={() => setView('charts')} />
-        <ToggleButton
-          label={tableLabel}
-          active={view === 'table'}
-          onClick={() => setView('table')}
-          leftBorder
-        />
-      </div>
+      <ToggleButtonGroup
+        selectionMode="single"
+        aria-label="View"
+        value={view}
+        onChange={(v) => setView(v as View)}
+        insetFocus
+        className="mb-3 inline-flex overflow-hidden rounded-lg border border-input"
+      >
+        <ToggleButton value="charts" className={VIEW_CHOICE}>{chartsLabel}</ToggleButton>
+        <ToggleButton value="table" className={`border-l border-input ${VIEW_CHOICE}`}>{tableLabel}</ToggleButton>
+      </ToggleButtonGroup>
       {view === 'charts' ? renderCharts() : renderTable()}
     </div>
   )
 }
 
-function ToggleButton({
-  label,
-  active,
-  onClick,
-  leftBorder,
-}: {
-  label: string
-  active: boolean
-  onClick: () => void
-  leftBorder?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`px-3.5 py-1.5 text-xs ${leftBorder ? 'border-l border-input' : ''} ${
-        active
-          ? 'bg-primary font-semibold text-primary-foreground'
-          : 'bg-card text-muted-foreground hover:text-foreground'
-      }`}
-    >
-      {label}
-    </button>
-  )
-}
+/** One of the two views; the picked one is filled. */
+const VIEW_CHOICE =
+  'px-3.5 py-1.5 text-xs bg-card text-muted-foreground hover:text-foreground data-[selected]:bg-primary data-[selected]:font-semibold data-[selected]:text-primary-foreground data-[selected]:hover:text-primary-foreground'

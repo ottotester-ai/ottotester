@@ -7,6 +7,7 @@
  * page owns the list; this only reports clicks.
  */
 import type { CatalogPreset, CatalogPresetId } from './presetDefinitions'
+import { ToggleButton } from '@/components/ui'
 
 export interface CatalogPresetsProps {
   presets: readonly CatalogPreset[]
@@ -25,12 +26,11 @@ export function CatalogPresets({ presets, activeId, counts, onPick }: CatalogPre
       {presets.map(p => {
         const on = p.id === activeId
         return (
-          <button
+          <ToggleButton
             key={p.id}
-            type="button"
-            aria-pressed={on}
+            pressed={on}
             title={on ? `${p.hint} Click again to clear.` : p.hint}
-            onClick={() => onPick(p)}
+            onPressedChange={() => onPick(p)}
             className={[
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
               on
@@ -40,7 +40,7 @@ export function CatalogPresets({ presets, activeId, counts, onPick }: CatalogPre
           >
             <span>{p.label}</span>
             <span className="font-normal tabular-nums opacity-75">{counts[p.id] ?? 0}</span>
-          </button>
+          </ToggleButton>
         )
       })}
     </div>

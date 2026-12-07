@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Loader2, Check, Plus, RefreshCw, Search, Ticket } from 'lucide-react'
-import { Button, Input, Label, Badge, badgeVariants, SearchableSelect, Select, Switch, Checkbox } from '@/components/ui'
+import { Button, Input, Label, Badge, badgeVariants, SearchableSelect, Select, Switch, Checkbox, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 import {
   applicationsAPI,
   type AppIssueTrackerConnection,
@@ -621,24 +621,32 @@ export function AppIssueSourceCard({
 
           {/* Projects */}
           <div className="space-y-1.5">
-            <Label>{words.Projects}</Label>
+            <Label id="issue-projects-label">{words.Projects}</Label>
             {projects === null ? (
               <div className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Loading {words.projects}…</div>
             ) : projects.length === 0 ? (
               <p className="text-xs text-muted-foreground">No {words.projects} are visible with this connection.</p>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <ToggleButtonGroup
+                selectionMode="multiple"
+                aria-labelledby="issue-projects-label"
+                value={projectKeys}
+                onChange={(keys) => {
+                  // One key changes per press; toggleProject keeps the rest.
+                  const changed = keys.find((k) => !projectKeys.includes(k)) ?? projectKeys.find((k) => !keys.includes(k))
+                  if (changed) toggleProject(changed)
+                }}
+                className="flex flex-wrap gap-2"
+              >
                 {projects.map((p) => {
                   const on = projectKeys.includes(p.key)
                   return (
-                    <button
-                      type="button"
+                    <ToggleButton
                       key={p.key}
-                      onClick={() => toggleProject(p.key)}
+                      value={p.key}
                       // Unselected reads as "add this": a plus and a dashed
                       // border, so it can't be taken for a picked one.
                       className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${on ? 'border-primary bg-primary/10 text-foreground' : 'border-dashed border-border text-muted-foreground hover:bg-muted'}`}
-                      aria-pressed={on}
                     >
                       {on ? <Check className="h-3 w-3" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}
                       {/* A key that is the project's id (a repository's
@@ -652,10 +660,10 @@ export function AppIssueSourceCard({
                           <span className="text-muted-foreground">{p.name}</span>
                         </>
                       )}
-                    </button>
+                    </ToggleButton>
                   )
                 })}
-              </div>
+              </ToggleButtonGroup>
             )}
             <p className="text-xs text-muted-foreground">Pick one or more. Issues from all of them show together.</p>
           </div>
@@ -683,7 +691,7 @@ export function AppIssueSourceCard({
                   {types.map((t) => (
                     <div key={t.id} className="flex items-center gap-3 text-sm">
                       <span className="flex-1 truncate">{t.name}</span>
-                      <ClassPicker value={classification[t.id] ?? 'ignore'} onChange={(c) => setClassification((prev) => ({ ...prev, [t.id]: c }))} />
+                      <ClassPicker ariaLabel={`How ${t.name} is sorted`} value={classification[t.id] ?? 'ignore'} onChange={(c) => setClassification((prev) => ({ ...prev, [t.id]: c }))} />
                     </div>
                   ))}
                 </div>
@@ -808,8 +816,10 @@ function ConnectionLogo({ descriptor }: { descriptor: IssueTrackerProviderDescri
 
 // ── 3-way classification picker ────────────────────────────────────────────
 function ClassPicker({
-  value, onChange, withIgnore = true,
+  value, onChange, withIgnore = true, ariaLabel,
 }: {
+  /** Names the row of choices, such as "How Story is sorted". */
+  ariaLabel: string
   value: Cls
   onChange: (c: Cls) => void
   /** A label row has no Ignore: leaving a label out is the same thing. */
@@ -821,19 +831,24 @@ function ClassPicker({
     ...(withIgnore ? [{ v: 'ignore' as const, label: 'Ignore' }] : []),
   ]
   return (
-    <div className="inline-flex rounded-md border border-border overflow-hidden">
+    <ToggleButtonGroup
+      selectionMode="single"
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(v) => onChange(v as Cls)}
+      insetFocus
+      className="inline-flex rounded-md border border-border overflow-hidden"
+    >
       {opts.map((o) => (
-        <button
-          type="button"
+        <ToggleButton
           key={o.v}
-          onClick={() => onChange(o.v)}
-          className={`px-2.5 py-1 text-xs ${value === o.v ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
-          aria-pressed={value === o.v}
+          value={o.v}
+          className="px-2.5 py-1 text-xs bg-background text-muted-foreground hover:bg-muted data-[selected]:bg-primary data-[selected]:text-primary-foreground"
         >
           {o.label}
-        </button>
+        </ToggleButton>
       ))}
-    </div>
+    </ToggleButtonGroup>
   )
 }
 
@@ -880,7 +895,7 @@ function LabelMapping({
               />
               {name}
             </span>
-            <ClassPicker value={classification[id]!} onChange={(c) => set(id, c)} withIgnore={false} />
+            <ClassPicker ariaLabel={`How ${name} is sorted`} value={classification[id]!} onChange={(c) => set(id, c)} withIgnore={false} />
             <button
               type="button"
               onClick={() => set(id, 'ignore')}

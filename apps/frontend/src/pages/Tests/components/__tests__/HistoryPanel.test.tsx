@@ -84,7 +84,7 @@ describe('HistoryPanel', () => {
     render(<HistoryPanel testCaseId="tc-1" selectedSha={null} onSelect={() => {}} onClose={() => {}} />)
     await waitFor(() => expect(screen.getByText('manual tighten')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: /^Healer$/ }))
+    await user.click(screen.getByRole('radio', { name: /^Healer$/ }))
     expect(screen.queryByText('manual tighten')).not.toBeInTheDocument()
     expect(screen.queryByText('generator: initial')).not.toBeInTheDocument()
     expect(screen.getByText('healer: stabilize after run #4f2')).toBeInTheDocument()
@@ -96,7 +96,7 @@ describe('HistoryPanel', () => {
     render(<HistoryPanel testCaseId="tc-1" selectedSha={null} onSelect={() => {}} onClose={() => {}} />)
     await waitFor(() => expect(screen.getByText('manual tighten')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: /^Manual$/ }))
+    await user.click(screen.getByRole('radio', { name: /^Manual$/ }))
     expect(screen.getByText('manual tighten')).toBeInTheDocument()
     expect(screen.getByText('ui-edit: legacy')).toBeInTheDocument()
     expect(screen.queryByText('healer: stabilize after run #4f2')).not.toBeInTheDocument()

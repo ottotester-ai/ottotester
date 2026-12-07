@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { testCasesAPI, type CommitPhase, type TestCaseHistoryEntry } from '@/lib/api'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { calendarDateInZone } from '@/lib/utils'
+import { ToggleButton, ToggleButtonGroup } from '@/components/ui'
 
 const PHASE_LABEL: Record<CommitPhase, string> = {
   planner: 'Planner',
@@ -134,26 +135,25 @@ export function HistoryPanel({ testCaseId, selectedSha, onSelect, onClose, onRes
         </button>
       </div>
 
-      <div className="flex-none flex flex-wrap gap-1 px-3 py-2 border-b" role="group" aria-label="Filter history by author">
+      <ToggleButtonGroup
+        selectionMode="single"
+        aria-label="Filter history by author"
+        value={activeChip}
+        onChange={(v) => setActiveChip(v as typeof activeChip)}
+        className="flex-none flex flex-wrap gap-1 px-3 py-2 border-b"
+      >
         {CHIPS.map((chip) => {
-          const active = activeChip === chip
           return (
-            <button
+            <ToggleButton
               key={chip}
-              type="button"
-              onClick={() => setActiveChip(chip)}
-              aria-pressed={active}
-              className={`text-[10px] px-2 py-0.5 rounded-full border ${
-                active
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-background border-border text-muted-foreground hover:text-foreground'
-              }`}
+              value={chip}
+              className="text-[10px] px-2 py-0.5 rounded-full border bg-background border-border text-muted-foreground hover:text-foreground data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:border-primary data-[selected]:hover:text-primary-foreground"
             >
               {chip === 'all' ? 'All' : PHASE_LABEL[chip as CommitPhase] ?? chip}
-            </button>
+            </ToggleButton>
           )
         })}
-      </div>
+      </ToggleButtonGroup>
 
       <div className="flex-1 min-h-0 overflow-y-auto">
         {loading && (
@@ -181,10 +181,10 @@ export function HistoryPanel({ testCaseId, selectedSha, onSelect, onClose, onRes
             const canRestore = !isCurrent && onRestore != null && currentSha != null
             return (
               <li key={entry.fullSha} className="relative group">
-                <button
-                  type="button"
-                  onClick={() => onSelect(isSelected ? null : entry.fullSha)}
-                  aria-pressed={isSelected}
+                <ToggleButton
+                  pressed={isSelected}
+                  insetFocus
+                  onPressedChange={() => onSelect(isSelected ? null : entry.fullSha)}
                   aria-current={isCurrent ? 'true' : undefined}
                   className={`w-full text-left px-2 py-2 rounded-md border-2 ${
                     isSelected
@@ -214,7 +214,7 @@ export function HistoryPanel({ testCaseId, selectedSha, onSelect, onClose, onRes
                       </span>
                     )}
                   </div>
-                </button>
+                </ToggleButton>
                 {entry.copyId && entry.copyUndoable && onUndoCopy && (
                   // Always shown rather than on hover: it undoes the whole
                   // copy, every test it changed, not this one version.
