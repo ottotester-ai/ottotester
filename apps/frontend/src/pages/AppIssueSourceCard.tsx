@@ -1204,11 +1204,15 @@ function QuickFilterSelect<V extends string>({
   value,
   onChange,
   options,
+  minWidth,
 }: {
   label: string
   value: V
   onChange: (value: V) => void
   options: Array<[V, string]>
+  /** A min-width class that fits the longest option, so the pill keeps
+   * one width whichever option is picked and nothing beside it moves. */
+  minWidth: string
 }) {
   return (
     <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs focus-within:ring-1 focus-within:ring-ring">
@@ -1218,7 +1222,7 @@ function QuickFilterSelect<V extends string>({
         onChange={(v) => onChange(v as V)}
         aria-label={label}
         options={options.map(([v, text]) => ({ value: v, label: text }))}
-        className="h-auto w-auto gap-1 border-0 bg-transparent p-0 text-xs text-foreground shadow-none"
+        className={cn('h-auto w-auto gap-1 border-0 bg-transparent p-0 text-xs text-foreground shadow-none', minWidth)}
       />
     </div>
   )
@@ -1582,12 +1586,14 @@ export function IssueSourceBrowser({
             value={sortedAs}
             onChange={setSortedAs}
             options={[['', 'All'], ['requirement', 'Requirements'], ['defect', 'Defects']]}
+            minWidth="min-w-[6.5rem]"
           />
           <QuickFilterSelect
             label="Status"
             value={issueState}
             onChange={setIssueState}
             options={[['', 'All'], ['open', 'Open'], ['closed', 'Closed']]}
+            minWidth="min-w-[4rem]"
           />
         </div>
       </div>
