@@ -56,6 +56,7 @@ import {
   TabsContent,
   RadioGroup,
   Radio,
+  TextField,
 } from '@/components/ui'
 import { CopyIconButton } from '@/components/CopyIconButton'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -359,24 +360,17 @@ export function VariantPipelineIntegrationDrawer({
                   </RadioGroup>
 
                   {urlStrategy === 'hardcoded' && (
-                    <div className="mt-2 space-y-1">
-                      <Label htmlFor="pipeline-hardcoded-url">
-                        Hardcoded URL
-                      </Label>
-                      <input
-                        id="pipeline-hardcoded-url"
-                        type="text"
-                        value={hardcodedUrl}
-                        onChange={(e) => setHardcodedUrl(e.target.value)}
-                        placeholder="https://staging.example.com"
-                        className="w-full px-3 py-1.5 text-sm font-mono border border-input rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-                        data-testid="drawer-pipeline-hardcoded-url-input"
-                      />
-                      <p className="text-[11px] text-muted-foreground">
-                        Folded into the snippet literally. Change it any time —
-                        the snippet updates as you type.
-                      </p>
-                    </div>
+                    <TextField
+                      id="pipeline-hardcoded-url"
+                      label="Hardcoded URL"
+                      fieldClassName="mt-2"
+                      value={hardcodedUrl}
+                      onChange={setHardcodedUrl}
+                      placeholder="https://staging.example.com"
+                      className="h-auto py-1.5 font-mono bg-background"
+                      data-testid="drawer-pipeline-hardcoded-url-input"
+                      description="Folded into the snippet literally. Change it any time — the snippet updates as you type."
+                    />
                   )}
                 </div>
               </div>

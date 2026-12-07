@@ -13,7 +13,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Tag, Pencil, Plus, X } from 'lucide-react'
-import { Button, Chip, Input, Card, CardContent } from '@/components/ui'
+import { Button, Chip, TextField, Card, CardContent } from '@/components/ui'
 import { testRunsAPI } from '@/lib/api'
 import { toUserMessage } from '@/lib/userMessage'
 
@@ -123,16 +123,20 @@ export function RunTagsEditor({ runId, tags }: RunTagsEditorProps) {
             </p>
             {rows.map((row, idx) => (
               <div key={idx} className="flex items-center gap-2">
-                <Input
+                <TextField
+                  aria-label={`Tag ${idx + 1} key`}
                   value={row.key}
-                  onChange={e => updateRow(idx, { key: e.target.value })}
+                  onChange={v => updateRow(idx, { key: v })}
                   placeholder="key (e.g. release)"
+                  fieldClassName="flex-1 min-w-0"
                   className="font-mono text-xs"
                 />
-                <Input
+                <TextField
+                  aria-label={`Tag ${idx + 1} value`}
                   value={row.value}
-                  onChange={e => updateRow(idx, { value: e.target.value })}
+                  onChange={v => updateRow(idx, { value: v })}
                   placeholder="value (e.g. v2.3.0)"
+                  fieldClassName="flex-1 min-w-0"
                   className="font-mono text-xs"
                 />
                 <Button

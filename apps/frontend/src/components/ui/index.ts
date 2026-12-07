@@ -35,7 +35,7 @@ export type { ToggleButtonProps, ToggleButtonGroupProps } from './toggleButton'
 export { Select } from './select'
 export type { SelectOption, SelectProps } from './select'
 export { Combobox } from './combobox'
-export type { ComboboxProps } from './combobox'
+export type { ComboboxOption, ComboboxProps } from './combobox'
 export { SearchableSelect, soleMatch } from './searchableSelect'
 export type { SearchableSelectOption, SearchableSelectProps, SearchableSelectFacet } from './searchableSelect'
 export {

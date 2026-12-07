@@ -410,7 +410,7 @@ function IntegrationCards({ data }: { data: AppIntegrationsResponse }) {
         badge={slackStatus(data)}
       >
         <div className="space-y-1 mb-3">
-          <Label>Connection</Label>
+          <span className="text-sm font-medium leading-none">Connection</span>
           <div className="flex items-center gap-2 text-sm">
             <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-[#4a154b] text-white">
               <MessageSquare className="h-[11px] w-[11px]" aria-hidden="true" />
@@ -473,7 +473,7 @@ function IntegrationCards({ data }: { data: AppIntegrationsResponse }) {
               </div>
 
               <div className="space-y-1">
-                <Label>Notify on</Label>
+                <span className="text-sm font-medium leading-none">Notify on</span>
                 <ul className="space-y-1.5">
                   {APP_SLACK_EVENT_SUBSCRIPTIONS.map((ev) => {
                     const checked = (

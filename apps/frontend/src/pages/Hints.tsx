@@ -5,7 +5,6 @@ import { Plus, Trash2, Pencil, RotateCcw, BookOpen, Info } from 'lucide-react'
 import {
   Button,
   EmptyState,
-  Label,
   Badge,
   Chip,
   Select,
@@ -464,7 +463,7 @@ export default function HintsPage() {
                 {/* Pattern */}
                 {selected.pattern && (
                   <div>
-                    <Label className="text-xs text-muted-foreground">Pattern</Label>
+                    <span className="text-xs font-medium leading-none text-muted-foreground">Pattern</span>
                     <p className="text-sm mt-1 leading-relaxed">{selected.pattern}</p>
                   </div>
                 )}
@@ -472,7 +471,7 @@ export default function HintsPage() {
                 {/* Antipattern */}
                 {selected.antipattern && (
                   <div>
-                    <Label className="text-xs text-muted-foreground">Antipattern</Label>
+                    <span className="text-xs font-medium leading-none text-muted-foreground">Antipattern</span>
                     <p className="text-sm mt-1 leading-relaxed text-red-400">{selected.antipattern}</p>
                   </div>
                 )}
@@ -482,13 +481,13 @@ export default function HintsPage() {
                   <div className="grid grid-cols-2 gap-4">
                     {selected.selector && (
                       <div>
-                        <Label className="text-xs text-muted-foreground">Selector</Label>
+                        <span className="text-xs font-medium leading-none text-muted-foreground">Selector</span>
                         <code className="text-xs px-1.5 py-0.5 bg-muted rounded block mt-1 break-all">{selected.selector}</code>
                       </div>
                     )}
                     {selected.element && (
                       <div>
-                        <Label className="text-xs text-muted-foreground">Element</Label>
+                        <span className="text-xs font-medium leading-none text-muted-foreground">Element</span>
                         <p className="text-sm mt-1">{selected.element}</p>
                       </div>
                     )}
@@ -508,7 +507,7 @@ export default function HintsPage() {
                     the hint hasn't been injected into a generation yet (or
                     predates measurement). */}
                 <div>
-                  <Label className="text-xs text-muted-foreground">Generation track record</Label>
+                  <span className="text-xs font-medium leading-none text-muted-foreground">Generation track record</span>
                   <div className="grid grid-cols-4 gap-2 mt-2">
                     <EfficacyStat
                       value={selected.injectedCountGenerator || 0}
@@ -551,7 +550,7 @@ export default function HintsPage() {
                 </div>
 
                 <div>
-                  <Label className="text-xs text-muted-foreground">Heal track record</Label>
+                  <span className="text-xs font-medium leading-none text-muted-foreground">Heal track record</span>
 
                   {/* Funnel: heal-injected → adopted → effective / failed.
                       Heal-scoped: adoption is judged on the heal
@@ -635,7 +634,7 @@ export default function HintsPage() {
                     the note limit is routine, not a fault. */}
                 {!selected.active && (
                   <div className="p-3 rounded-lg bg-muted/50 border">
-                    <Label className="text-xs text-muted-foreground">Why it was turned off</Label>
+                    <span className="text-xs font-medium leading-none text-muted-foreground">Why it was turned off</span>
                     <p className="text-xs mt-1">
                       {selected.deactivationReason
                         ?? 'Unknown. This note was turned off before OttoTester started recording reasons.'}

@@ -68,6 +68,7 @@ export interface NumberFieldProps {
   'aria-labelledby'?: string
   'aria-describedby'?: string
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void
+  onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void
   title?: string
   'data-testid'?: string
@@ -111,6 +112,7 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
       'aria-labelledby': ariaLabelledby,
       'aria-describedby': ariaDescribedby,
       onBlur,
+      onFocus,
       onKeyDown,
       title,
       'data-testid': testId,
@@ -208,6 +210,7 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
           title={title}
           data-testid={testId}
           onBlur={handleBlur}
+          onFocus={onFocus}
           onKeyDownCapture={step === undefined ? undefined : stepByKey}
           onChange={handleChange}
           onKeyDown={handleKeyDown}

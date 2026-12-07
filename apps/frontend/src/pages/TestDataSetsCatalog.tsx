@@ -22,7 +22,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Plus,
-  Search,
   Trash2,
   Lock,
   Database,
@@ -33,7 +32,8 @@ import {
 import {
   Badge,
   Button,
-  Input,
+  SearchField,
+  TextField,
   Chip,
   Card,
   EmptyState,
@@ -277,15 +277,14 @@ export default function TestDataSetsCatalog() {
 
       <Card className="p-4 mb-4">
         <div className="flex items-center gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              placeholder="Search by Set name or column"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="pl-8"
-            />
-          </div>
+          <SearchField
+            placeholder="Search by Set name or column"
+            aria-label="Search by Set name or column"
+            value={query}
+            onChange={setQuery}
+            className="flex-1 max-w-md"
+            inputClassName="h-9 text-sm"
+          />
           <div className="flex items-center gap-1">
             <span className="text-xs text-muted-foreground" aria-hidden>Sort:</span>
             <Select
@@ -366,20 +365,23 @@ export default function TestDataSetsCatalog() {
             <DialogTitle>New Test Data Set</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <label className="block text-sm font-medium mb-1">Set name</label>
-            <Input
+            <TextField
+              label="Set name"
+              labelClassName="block leading-normal mb-1"
               autoFocus
               value={newName}
-              onChange={(e) => setNewName(e.target.value)}
+              onChange={setNewName}
               placeholder="Customers"
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleCreate()
               }}
+              description={
+                <>
+                  You'll add columns and rows in the next step. The system column
+                  {' '}<code>$CONSUMED</code>{' '} is added automatically.
+                </>
+              }
             />
-            <p className="text-xs text-muted-foreground mt-2">
-              You'll add columns and rows in the next step. The system column
-              {' '}<code>$CONSUMED</code>{' '} is added automatically.
-            </p>
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setNewOpen(false); setNewName('') }} disabled={creating}>
@@ -554,14 +556,13 @@ function ImportTestDataDialog({
                   </div>
                 )}
               </div>
-              <label htmlFor="import-test-data-confirm" className="block text-sm mt-3 mb-1">
-                Type <b>{source.name}</b> to import
-              </label>
-              <Input
+              <TextField
                 id="import-test-data-confirm"
+                label={<>Type <b>{source.name}</b> to import</>}
+                labelClassName="block font-normal leading-normal mt-3 mb-1"
                 autoComplete="off"
                 value={typed}
-                onChange={(e) => setTyped(e.target.value)}
+                onChange={setTyped}
                 onKeyDown={(e) => { if (e.key === 'Enter') void handleImport() }}
               />
             </>
