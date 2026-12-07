@@ -65,7 +65,7 @@ function UnavailableReason({
   const keySetting = suppliers.find(s => s.supplier === supplierId)?.keySetting
   const label = unavailableReasonLabel(reason, supplierId, name)
   return (
-    <Tooltip triggerLabel={label} align="end" portal content={unavailableReasonHint(reason, supplierId, name, keySetting)}>
+    <Tooltip triggerLabel={label} align="end" content={unavailableReasonHint(reason, supplierId, name, keySetting)}>
       <span className="text-xs text-foreground/80 whitespace-nowrap underline decoration-dotted decoration-muted-foreground underline-offset-4 cursor-help">
         {label}
       </span>
@@ -92,7 +92,6 @@ export function AssignToMenu({ row, settings, suppliers }: AssignToMenuProps) {
             triggerLabel="Assign to"
             ariaLabel={`Assign ${spec} to an agent`}
             width="wide"
-            portal
             heading={`Use ${spec} for…`}
             footer="Opens Assignments with this model filled in for that agent. Nothing changes until you press Save agent models."
             items={agents.map(a => {

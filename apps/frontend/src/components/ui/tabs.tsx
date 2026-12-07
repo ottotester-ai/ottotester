@@ -8,18 +8,16 @@
  * selected tab is in the Tab-key order; the arrow keys, Home and End move
  * between tabs and open the one they land on.
  */
-import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useContext, useId, useRef, type ReactNode } from 'react'
 import {
   Tab as AriaTab,
   TabList as AriaTabList,
   TabPanel as AriaTabPanel,
   Tabs as AriaTabs,
-  Tooltip as AriaTooltip,
-  TooltipTriggerStateContext,
   type Key,
 } from 'react-aria-components'
 import { cn } from '@/lib/utils'
-import { TabRowContext, TabTipContext, tipLook, type TabTip } from './tooltip'
+import { TabRowContext, TabTipContext, TipPopup, useTipOpen } from './tooltip'
 
 interface TabsProps {
   defaultValue: string
@@ -76,14 +74,7 @@ export function TabsTrigger({
   // arriving opens the tip, and the pointer or focus leaving closes it. So
   // a clicked tab's tip closes once the pointer moves on, and only one tab
   // shows its tip at a time.
-  const [open, setOpen] = useState(false)
-  const shown = tip !== null && tip.content != null && open
-  useEffect(() => {
-    if (!shown) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [shown])
+  const [shown, setOpen] = useTipOpen((open) => open && tip !== null && tip.content != null)
 
   return (
     <AriaTab
@@ -104,30 +95,19 @@ export function TabsTrigger({
       {children}
       {tip && (
         // Drawn at the page level, so it is not part of the tab's name.
-        // React Aria's tooltip reads its open state from this context even
-        // when told `isOpen` directly, so it is given here too.
-        <TooltipTriggerStateContext.Provider
-          value={{ isOpen: shown, open: () => {}, close: () => setOpen(false), shouldSkipAnimation: false }}
-        >
-        <AriaTooltip
+        <TipPopup
           triggerRef={ref}
-          isOpen={shown}
-          placement={tipPlacement(tip)}
-          offset={6}
-          className={cn(tipLook, tip.className)}
-        >
-          <span id={tipId}>{tip.content}</span>
-        </AriaTooltip>
-        </TooltipTriggerStateContext.Provider>
+          open={shown}
+          onClose={() => setOpen(false)}
+          id={tipId}
+          content={tip.content}
+          side={tip.side}
+          align={tip.align}
+          className={tip.className}
+        />
       )}
     </AriaTab>
   )
-}
-
-/** Where a tab's tip opens: below or above, lined up with the tab's start,
- * center or end. It moves to the other side when there is no room. */
-function tipPlacement(tip: TabTip) {
-  return tip.align === 'center' ? tip.side : (`${tip.side} ${tip.align}` as const)
 }
 
 export function TabsContent({

@@ -129,9 +129,9 @@ export function ProposedSources({
       embedded
       moreActions={
         <>
-        {/* Reachable and held open on a press only while its tip carries a
-            link. A tip without one (loading failed, or linked, where a press
-            opens the list) behaves as a plain tip. */}
+        {/* While its tip carries a link, a press opens the tip in a popover
+            where the link can be clicked. A tip without one (loading failed,
+            or linked, where a press opens the list) behaves as a plain tip. */}
         <Tooltip wrap align="start" holdOnPress={tipHasLink} content={tip}>
           <Button
             variant="outline"

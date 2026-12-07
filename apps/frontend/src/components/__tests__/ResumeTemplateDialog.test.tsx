@@ -312,7 +312,8 @@ describe('ResumeTemplateDialog — Save settings', () => {
     // changed anything, so there is nothing to keep.
     existingDialog({ maxTestCases: 8 }, { launch: vi.fn() })
     await screen.findByText('Capped at 5.')
-    expect(inputBy('Max test cases').value).toBe('5')
+    // The note and the trimmed value can land a render apart.
+    await waitFor(() => expect(inputBy('Max test cases').value).toBe('5'))
     expect(screen.queryByRole('checkbox', { name: 'Save settings' })).toBeNull()
   })
 })

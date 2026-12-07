@@ -11,7 +11,8 @@
  *   - ConnectedBadge / DisconnectedBadge render the expected text
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ProviderBlock, ConnectedBadge, DisconnectedBadge, OwnerAvatar } from '../ProviderBlock'
 
 afterEach(() => cleanup())
@@ -48,24 +49,27 @@ describe('ProviderBlock', () => {
     expect(screen.getByRole('menuitem', { name: 'Disconnect' })).toBeInTheDocument()
   })
 
-  it('closes the menu when Escape is pressed', () => {
+  // Escape is pressed where focus is (the open menu takes it), and the
+  // outside click is a real click, as a person makes them.
+  it('closes the menu when Escape is pressed', async () => {
     render(<ProviderBlock {...BASIC_PROPS} />)
-    fireEvent.click(screen.getByRole('button', { name: /^More actions for /}))
+    await userEvent.click(screen.getByRole('button', { name: /^More actions for /}))
     expect(screen.getByRole('menu')).toBeInTheDocument()
-    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.getByRole('menu').contains(document.activeElement)).toBe(true))
+    await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('closes the menu when clicking outside the menu container', () => {
+  it('closes the menu when clicking outside the menu container', async () => {
     render(
       <div>
         <ProviderBlock {...BASIC_PROPS} />
         <button data-testid="outside">Outside</button>
       </div>,
     )
-    fireEvent.click(screen.getByRole('button', { name: /^More actions for /}))
+    await userEvent.click(screen.getByRole('button', { name: /^More actions for /}))
     expect(screen.getByRole('menu')).toBeInTheDocument()
-    fireEvent.mouseDown(screen.getByTestId('outside'))
+    await userEvent.click(screen.getByTestId('outside'))
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 

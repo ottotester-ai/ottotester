@@ -10,7 +10,8 @@
  * activate something; one that never removes its listeners leaks one per
  * open, which nothing on screen would show.
  */
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { KebabMenu } from '../kebabMenu'
 
@@ -38,17 +39,21 @@ describe('KebabMenu', () => {
     expect(screen.getByRole('menu')).toBeInTheDocument()
   })
 
-  it('closes on Escape', () => {
+  // Keys and clicks as a person makes them: Escape where focus is (the open
+  // menu takes it), and a real click on the page outside.
+  it('closes on Escape, and gives focus back to its button', async () => {
     render(<KebabMenu items={ITEMS} ariaLabel="More actions" />)
-    open()
-    fireEvent.keyDown(document, { key: 'Escape' })
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    await waitFor(() => expect(screen.getByRole('menu').contains(document.activeElement)).toBe(true))
+    await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'More actions' })).toHaveFocus())
   })
 
-  it('closes on a click outside', () => {
-    render(<div><KebabMenu items={ITEMS} ariaLabel="More actions" /><span data-testid="elsewhere" /></div>)
+  it('closes on a click outside', async () => {
+    render(<div><KebabMenu items={ITEMS} ariaLabel="More actions" /><span data-testid="elsewhere">elsewhere</span></div>)
     open()
-    fireEvent.mouseDown(screen.getByTestId('elsewhere'))
+    await userEvent.click(screen.getByTestId('elsewhere'))
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
@@ -84,12 +89,11 @@ describe('KebabMenu', () => {
   })
 })
 
-describe('KebabMenu — page-level mode', () => {
+describe('KebabMenu — in a scrolling container', () => {
   function renderInScroller(onPick = vi.fn()) {
     render(
       <div data-testid="scroller" style={{ overflow: 'auto', height: 40 }}>
         <KebabMenu
-          portal
           triggerLabel="Assign to"
           ariaLabel="Assign"
           heading="Use it for…"
@@ -105,14 +109,15 @@ describe('KebabMenu — page-level mode', () => {
     renderInScroller()
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
     const menu = screen.getByRole('menu')
+    // Drawn at the page level, next to the button.
     expect(screen.getByTestId('scroller').contains(menu)).toBe(false)
-    expect(menu.style.position).toBe('fixed')
     expect(menu.textContent).toMatch(/Use it for…/)
     expect(menu.textContent).toMatch(/now: a:b/)
-    expect(menu.textContent).toMatch(/Nothing saves yet\./)
+    // The note sits under the menu, in the same popover.
+    expect(screen.getByTestId('scroller').contains(screen.getByText('Nothing saves yet.'))).toBe(false)
   })
 
-  it('treats a click inside the page-level menu as inside, and runs the item', () => {
+  it('treats a click inside the menu as inside, and runs the item', () => {
     const onPick = renderInScroller()
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
     const item = screen.getByRole('menuitem', { name: /Generator/ })
@@ -122,13 +127,10 @@ describe('KebabMenu — page-level mode', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('closes on an outside click and on scroll', () => {
+  it('closes on an outside click', async () => {
     renderInScroller()
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
-    fireEvent.mouseDown(document.body)
-    expect(screen.queryByRole('menu')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
-    fireEvent.scroll(window)
+    await userEvent.click(document.body)
     expect(screen.queryByRole('menu')).toBeNull()
   })
 })

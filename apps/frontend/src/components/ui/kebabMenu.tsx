@@ -12,13 +12,20 @@
  * Nothing about what the items DO — the caller passes those, because that
  * is the only part that differs between four callers.
  *
- * **Dismissal is the fiddly part.** A menu that closes on outside click but
- * not on Escape traps a keyboard user; one that closes on either but does
- * not clean up its listeners leaks one per open. Both are handled once
- * here rather than four times.
+ * **Dismissal** (Escape, a click outside, focus going back to the button)
+ * is React Aria's, so it works the same for every caller.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useId, type ReactNode } from 'react'
+import {
+  Button as AriaButton,
+  Header,
+  Menu,
+  MenuItem,
+  MenuSection,
+  MenuTrigger,
+  Popover,
+  Separator,
+} from 'react-aria-components'
 import { MoreHorizontal, MoreVertical } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -62,14 +69,15 @@ export interface KebabMenuProps {
   heading?: string
   /** Optional muted note at the bottom of the open menu. */
   footer?: string
-  /** Render the open menu at the page level, pinned to the button, instead of
-   * inside it. Needed wherever the button sits in a scrolling container (a
-   * table cell): there the menu would otherwise be cut off at the container's
-   * edge. It opens upward when there is no room below. Same approach as the
-   * suites menu in `MultiSuiteChips`. */
-  portal?: boolean
 }
 
+/**
+ * Built on React Aria Components (`MenuTrigger`, `Menu`, `Popover`). The
+ * open menu is drawn at the page level next to its button, so a scrolling
+ * container (a table cell) never cuts it off, and it opens upward when there
+ * is no room below. React Aria handles the arrow keys, typing to jump to an
+ * item, Escape, a click outside, and giving focus back to the button.
+ */
 export function KebabMenu({
   items,
   ariaLabel,
@@ -80,152 +88,100 @@ export function KebabMenu({
   triggerDisabled = false,
   heading,
   footer,
-  portal = false,
 }: KebabMenuProps) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  /** Where the page-level menu sits, measured from the button. */
-  const [place, setPlace] = useState<{ top: number; right: number } | null>(null)
-
-  // Measure after the menu renders, so its own height decides whether it fits
-  // below the button or has to open above it. Kept inside the viewport.
-  useLayoutEffect(() => {
-    if (!portal || !open) { setPlace(null); return }
-    const btn = triggerRef.current?.getBoundingClientRect()
-    if (!btn) return
-    const height = menuRef.current?.offsetHeight ?? 0
-    const below = btn.bottom + 4
-    const top = below + height > window.innerHeight - 8 && btn.top - 4 - height >= 8
-      ? btn.top - 4 - height
-      : below
-    setPlace({ top, right: Math.max(8, window.innerWidth - btn.right) })
-  }, [portal, open])
-
-  // A page-level menu does not move with the page, so close it on scroll or
-  // resize rather than leave it pointing at the wrong row.
-  useEffect(() => {
-    if (!portal || !open) return
-    const close = () => setOpen(false)
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('resize', close)
-    return () => {
-      window.removeEventListener('scroll', close, true)
-      window.removeEventListener('resize', close)
-    }
-  }, [portal, open])
-
-  // Close on a click outside the container or on Escape. Escape matters
-  // for a keyboard user, who otherwise has no way out but to activate
-  // something. Listeners are attached only while open and removed on
-  // close, so repeated opening does not accumulate them.
-  useEffect(() => {
-    if (!open) return
-    function handleOutside(e: MouseEvent) {
-      const target = e.target as Node
-      // The page-level menu is outside `ref`, so a click in it is not outside.
-      if (menuRef.current?.contains(target)) return
-      if (ref.current && !ref.current.contains(target)) setOpen(false)
-    }
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [open])
-
+  const footerId = useId()
   if (items.length === 0) return null
   const Dots = orientation === 'vertical' ? MoreVertical : MoreHorizontal
+  const byKey = new Map(items.map((item) => [item.key, item]))
+  const disabledKeys = items.filter((item) => item.disabled).map((item) => item.key)
+
+  const itemRow = (item: KebabMenuItem) => (
+    <MenuItem
+      key={item.key}
+      id={item.key}
+      textValue={item.label}
+      className={({ isFocused, isDisabled }) => cn(
+        'w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded transition-colors cursor-default outline-hidden',
+        isDisabled && 'opacity-50 cursor-not-allowed',
+        item.danger ? 'text-destructive' : 'text-foreground',
+        isFocused && !isDisabled && (item.danger ? 'bg-destructive/10' : 'bg-muted'),
+      )}
+    >
+      {item.icon && (
+        <span className={cn(
+          'w-4 h-4 flex items-center justify-center flex-shrink-0',
+          item.danger ? 'text-destructive' : 'text-muted-foreground',
+        )}>
+          {item.icon}
+        </span>
+      )}
+      {item.detail || item.trailing ? (
+        <span className="flex flex-1 items-center justify-between gap-2 text-left">
+          <span className="flex flex-col">
+            <span>{item.label}</span>
+            {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
+          </span>
+          {item.trailing && <span className="text-xs whitespace-nowrap">{item.trailing}</span>}
+        </span>
+      ) : (
+        <span>{item.label}</span>
+      )}
+    </MenuItem>
+  )
 
   return (
-    <div ref={ref} className="relative">
-      <button
-        ref={triggerRef}
-        type="button"
+    <MenuTrigger>
+      <AriaButton
         aria-label={ariaLabel}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        disabled={triggerDisabled}
-        onClick={() => setOpen(v => !v)}
-        className={cn(
+        isDisabled={triggerDisabled}
+        className={({ isPressed }) => cn(
+          'outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring',
           triggerLabel
-            ? 'h-7 px-2.5 inline-flex items-center gap-1 rounded border text-xs font-semibold whitespace-nowrap transition-colors border-border hover:bg-muted disabled:opacity-45 disabled:cursor-not-allowed'
+            ? 'h-7 px-2.5 inline-flex items-center gap-1 rounded border text-xs font-semibold whitespace-nowrap transition-colors border-border hover:bg-muted data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed'
             : 'w-7 h-7 flex items-center justify-center rounded border text-muted-foreground transition-colors',
-          !triggerLabel && (open ? 'bg-background border-border' : 'border-transparent hover:bg-background hover:border-border'),
+          !triggerLabel && (isPressed ? 'bg-background border-border' : 'border-transparent hover:bg-background hover:border-border'),
           className,
         )}
       >
         {triggerLabel ? <>{triggerLabel} <span aria-hidden>▾</span></> : <Dots className="h-4 w-4" />}
-      </button>
-
-      {open && (() => {
-        const menu = (
-        <div
-          ref={menuRef}
-          role="menu"
-          style={portal ? { position: 'fixed', top: place?.top ?? -9999, right: place?.right ?? 0 } : undefined}
-          className={cn(
-            portal
-              ? 'z-50 rounded-md border border-border bg-background shadow-md py-1'
-              : 'absolute right-0 top-[calc(100%+4px)] z-10 rounded-md border border-border bg-background shadow-md py-1',
-            width === 'narrow' ? 'min-w-[160px]' : width === 'wide' ? 'w-[320px]' : 'min-w-[220px]',
-          )}
+      </AriaButton>
+      <Popover
+        placement="bottom end"
+        offset={4}
+        containerPadding={8}
+        className={cn(
+          'z-50 rounded-md border border-border bg-background shadow-md py-1 outline-hidden',
+          width === 'narrow' ? 'min-w-[160px]' : width === 'wide' ? 'w-[320px]' : 'min-w-[220px]',
+        )}
+      >
+        <Menu
+          aria-label={heading ?? ariaLabel}
+          // A menu holds only its items, so the note sits under it and is
+          // tied to it as its description, for a screen reader.
+          aria-describedby={footer ? footerId : undefined}
+          disabledKeys={disabledKeys}
+          onAction={(key) => byKey.get(String(key))?.onClick()}
+          className="outline-hidden"
         >
-          {heading && <div className="px-3 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{heading}</div>}
-          {items.map(item => (
-            <div key={item.key}>
-              {item.separator && <div className="my-1 h-px bg-border" role="separator" />}
-              <button
-                type="button"
-                role="menuitem"
-                disabled={item.disabled}
-                onClick={() => {
-                  // Close first: the handler may open a dialog, and a menu
-                  // still on screen behind it reads as two things at once.
-                  setOpen(false)
-                  item.onClick()
-                }}
-                className={cn(
-                  'w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded transition-colors',
-                  'disabled:opacity-50 disabled:cursor-not-allowed',
-                  item.danger ? 'text-destructive hover:bg-destructive/10' : 'text-foreground hover:bg-muted',
-                )}
-              >
-                {item.icon && (
-                  <span className={cn(
-                    'w-4 h-4 flex items-center justify-center flex-shrink-0',
-                    item.danger ? 'text-destructive' : 'text-muted-foreground',
-                  )}>
-                    {item.icon}
-                  </span>
-                )}
-                {item.detail || item.trailing ? (
-                  <span className="flex flex-1 items-center justify-between gap-2 text-left">
-                    <span className="flex flex-col">
-                      <span>{item.label}</span>
-                      {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
-                    </span>
-                    {item.trailing && <span className="text-xs whitespace-nowrap">{item.trailing}</span>}
-                  </span>
-                ) : (
-                  <span>{item.label}</span>
-                )}
-              </button>
-            </div>
-          ))}
-          {footer && (
-            <div className="mt-1 border-t border-border px-3 pt-2 pb-1 text-xs text-muted-foreground whitespace-normal">{footer}</div>
+          {heading ? (
+            <MenuSection>
+              <Header className="px-3 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{heading}</Header>
+              {items.map((item) => [
+                item.separator ? <Separator key={`${item.key}-sep`} className="my-1 h-px bg-border" /> : null,
+                itemRow(item),
+              ])}
+            </MenuSection>
+          ) : (
+            items.map((item) => [
+              item.separator ? <Separator key={`${item.key}-sep`} className="my-1 h-px bg-border" /> : null,
+              itemRow(item),
+            ])
           )}
-        </div>
-        )
-        // `createPortal` needs a real document; fall back to in place without one.
-        return portal && typeof document !== 'undefined' ? createPortal(menu, document.body) : menu
-      })()}
-    </div>
+        </Menu>
+        {footer && (
+          <div id={footerId} className="mt-1 border-t border-border px-3 pt-2 pb-1 text-xs text-muted-foreground whitespace-normal">{footer}</div>
+        )}
+      </Popover>
+    </MenuTrigger>
   )
 }
