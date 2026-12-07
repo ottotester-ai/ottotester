@@ -258,8 +258,10 @@ export default function TestDataBindingDetail() {
               aria-labelledby="reuse-choice-heading"
               listClassName="sm:flex-row gap-3"
               value={consumption}
+              // Not disabled while saving: that would drop the focus of someone
+              // picking with the arrow keys. chooseReuse ignores a pick until
+              // the save before it is done.
               onChange={(v) => void chooseReuse(v as DataBindingConsumption)}
-              disabled={saving}
             >
               <ReuseChoice
                 value="single-use"

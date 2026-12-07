@@ -698,9 +698,14 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
                       <Radio value={opt.value} className="rounded">
                         <span>{opt.label}</span>
                       </Radio>
-                      <Tooltip content={opt.tip} triggerLabel={`What "${opt.label}" means`}>
-                        <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      </Tooltip>
+                      {/* The group moves the pick on arrow keys, and this tip's
+                          button sits inside the group, so its arrow keys stop
+                          here and don't change the answer. */}
+                      <span className="inline-flex" onKeyDown={(e) => { if (e.key.startsWith('Arrow')) e.stopPropagation() }}>
+                        <Tooltip content={opt.tip} triggerLabel={`What "${opt.label}" means`}>
+                          <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        </Tooltip>
+                      </span>
                     </div>
                   )
                 })}
