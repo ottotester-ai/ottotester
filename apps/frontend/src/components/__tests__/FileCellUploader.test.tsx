@@ -13,8 +13,9 @@
  * `onUpload` resolving asynchronously. We control that with a
  * resolve-later promise factory.
  */
+import { dragFilesOver, dragOut, dropFiles } from '@/__tests__/dropFiles'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { FileCellUploader, humanizeBytes, formatRejectionHeadline, DEFAULT_MAX_BYTES } from '../FileCellUploader'
@@ -278,12 +279,7 @@ describe('FileCellUploader — drag and drop', () => {
     const zone = screen.getByTestId('file-cell-empty')
     const dropped = new File(['hello'], 'd.pdf', { type: 'application/pdf' })
 
-    fireEvent.drop(zone, {
-      dataTransfer: {
-        files: [dropped],
-        types: ['Files'],
-      },
-    })
+    await dropFiles(zone, [dropped])
 
     await waitFor(() => {
       expect(onUpload).toHaveBeenCalled()
@@ -295,27 +291,23 @@ describe('FileCellUploader — drag and drop', () => {
     })
   })
 
-  it('toggles the drag-over visual state', () => {
+  it('marks the area while a file is dragged over it', async () => {
     render(<FileCellUploader onUpload={vi.fn()} />)
     const zone = screen.getByTestId('file-cell-empty')
-    fireEvent.dragOver(zone)
-    // Tailwind's `border-primary` class is the drag-over signal in
-    // the empty state; assert on the className transition.
-    expect(zone.className).toMatch(/border-primary/)
-    fireEvent.dragLeave(zone)
-    expect(zone.className).not.toMatch(/border-primary/)
+    // React Aria marks the drop target, and the area's
+    // `data-[drop-target]:border-primary` class draws it.
+    await dragFilesOver(zone, [new File(['x'], 'x.pdf', { type: 'application/pdf' })])
+    expect(zone).toHaveAttribute('data-drop-target')
+    expect(zone.className).toMatch(/data-\[drop-target\]:border-primary/)
+    await dragOut(zone)
+    expect(zone).not.toHaveAttribute('data-drop-target')
   })
 
-  it('does not start an upload when disabled', () => {
+  it('does not start an upload when disabled', async () => {
     const onUpload = vi.fn()
     render(<FileCellUploader onUpload={onUpload} disabled />)
     const zone = screen.getByTestId('file-cell-empty')
-    fireEvent.drop(zone, {
-      dataTransfer: {
-        files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })],
-        types: ['Files'],
-      },
-    })
+    await dropFiles(zone, [new File(['x'], 'x.pdf', { type: 'application/pdf' })])
     expect(onUpload).not.toHaveBeenCalled()
   })
 
@@ -326,15 +318,10 @@ describe('FileCellUploader — drag and drop', () => {
     const onUpload = vi.fn()
     render(<FileCellUploader onUpload={onUpload} />)
     const zone = screen.getByTestId('file-cell-empty')
-    fireEvent.drop(zone, {
-      dataTransfer: {
-        files: [
+    await dropFiles(zone, [
           new File(['a'], 'a.pdf', { type: 'application/pdf' }),
           new File(['b'], 'b.pdf', { type: 'application/pdf' }),
-        ],
-        types: ['Files'],
-      },
-    })
+        ])
     expect(onUpload).not.toHaveBeenCalled()
     await waitFor(() => {
       expect(screen.getByText(/Drop one file at a time/i)).toBeInTheDocument()

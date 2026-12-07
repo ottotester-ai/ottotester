@@ -6,9 +6,9 @@
  * Shared by the dialogs that take a file: a form's JSON Schema on the Data
  * Sets tab, and a zip of tests on the Tests page's Import Tests.
  */
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Upload } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { DropZone, FileTrigger } from '@/components/ui'
 
 export interface FileDropAreaProps {
   multiple: boolean
@@ -22,42 +22,29 @@ export interface FileDropAreaProps {
   onFiles: (files: File[]) => void
 }
 
+/**
+ * A `DropZone` holding one big `FileTrigger`: a click anywhere in the area
+ * opens the picker, as before, and now Tab and Enter do too.
+ */
 export function FileDropArea({ multiple, accept, title, linkText, detail, onFiles }: FileDropAreaProps) {
-  const [over, setOver] = useState(false)
   return (
-    <label
-      className={cn(
-        'block border-2 border-dashed rounded p-6 text-center text-sm cursor-pointer hover:bg-muted/30 transition',
-        over && 'bg-muted/30',
-      )}
-      onDragOver={(e) => {
-        e.preventDefault()
-        setOver(true)
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault()
-        setOver(false)
-        onFiles(Array.from(e.dataTransfer.files))
-      }}
+    <DropZone
+      aria-label={`${title} ${linkText}`}
+      onFiles={onFiles}
+      className="block rounded border-2 border-dashed text-sm transition data-[drop-target]:bg-muted/30"
     >
-      <Upload className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
-      <div className="font-medium">
-        {title} <span className="text-primary">{linkText}</span>
-      </div>
-      {detail && <div className="text-xs text-muted-foreground mt-1">{detail}</div>}
-      <input
-        type="file"
+      <FileTrigger
         accept={accept}
         multiple={multiple}
-        className="hidden"
-        onChange={(e) => {
-          const picked = Array.from(e.target.files ?? [])
-          // Cleared so choosing the same file again still reads it.
-          e.target.value = ''
-          onFiles(picked)
-        }}
-      />
-    </label>
+        onFiles={onFiles}
+        className="block w-full cursor-pointer rounded p-6 text-center hover:bg-muted/30"
+      >
+        <Upload className="h-6 w-6 mx-auto mb-2 text-muted-foreground" aria-hidden />
+        <div className="font-medium">
+          {title} <span className="text-primary">{linkText}</span>
+        </div>
+        {detail && <div className="text-xs text-muted-foreground mt-1">{detail}</div>}
+      </FileTrigger>
+    </DropZone>
   )
 }

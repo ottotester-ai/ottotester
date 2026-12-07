@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Save, RotateCcw, Eye, EyeOff, CheckCircle2, XCircle, Info } from 'lucide-react'
+import { Save, RotateCcw, CheckCircle2, XCircle, Info } from 'lucide-react'
 import {
   Card,
   CardContent,
@@ -7,9 +7,10 @@ import {
   CardTitle,
   CardDescription,
   Button,
-  Input,
-  Label,
   Checkbox,
+  NumberField,
+  PasswordInput,
+  Slider,
   Select,
   Badge,
   RadioGroup,
@@ -44,7 +45,6 @@ const THEME_OPTIONS = [
 // route now hosts the new tabbed WorkspaceSettings UI.
 export default function Preferences() {
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [showApiKey, setShowApiKey] = useState(false)
   const [apiKeyStatus, setApiKeyStatus] = useState<'idle' | 'testing' | 'valid' | 'invalid'>('idle')
   const [hasChanges, setHasChanges] = useState(false)
   // Reset-confirmation dialog — replaces native window.confirm() so
@@ -158,7 +158,7 @@ export default function Preferences() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Label>API Key</Label>
+              <span id="api-key-label" className="text-sm font-medium leading-none">API Key</span>
               {isApiKeyFromEnv && (
                 <Badge variant="statusOff">From .env</Badge>
               )}
@@ -177,26 +177,19 @@ export default function Preferences() {
               </div>
             )}
             <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Input
-                  type={showApiKey ? 'text' : 'password'}
-                  value={settings.openai.apiKey ?? ''}
-                  onChange={(e) => {
-                    updateOpenAI({ apiKey: e.target.value || undefined })
-                    setApiKeyStatus('idle')
-                  }}
-                  placeholder="sk-..."
-                  disabled={isApiKeyFromEnv}
-                  className={isApiKeyFromEnv ? 'bg-muted' : ''}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
+              <PasswordInput
+                aria-labelledby="api-key-label"
+                revealLabel="API key"
+                fieldClassName="flex-1"
+                value={settings.openai.apiKey ?? ''}
+                onChange={(text) => {
+                  updateOpenAI({ apiKey: text || undefined })
+                  setApiKeyStatus('idle')
+                }}
+                placeholder="sk-..."
+                disabled={isApiKeyFromEnv}
+                className={isApiKeyFromEnv ? 'bg-muted' : ''}
+              />
               <Button
                 variant="outline"
                 onClick={testApiKey}
@@ -229,14 +222,13 @@ export default function Preferences() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Temperature ({settings.openai.temperature})</Label>
-              <Input
-                type="range"
-                min="0"
-                max="1"
-                step="0.1"
+              <Slider
+                label={`Temperature (${settings.openai.temperature})`}
+                minValue={0}
+                maxValue={1}
+                step={0.1}
                 value={settings.openai.temperature}
-                onChange={(e) => updateOpenAI({ temperature: parseFloat(e.target.value) })}
+                onChange={(temperature) => updateOpenAI({ temperature })}
               />
               <p className="text-xs text-muted-foreground">
                 Lower = more deterministic, Higher = more creative
@@ -283,42 +275,32 @@ export default function Preferences() {
           </div>
 
           <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label>Viewport Width</Label>
-              <Input
-                type="number"
-                placeholder="1920"
-                value={settings.browser.viewportWidth ?? ''}
-                onChange={(e) => {
-                  const n = parseInt(e.target.value, 10)
-                  updateBrowser({ viewportWidth: isNaN(n) ? undefined : n })
-                }}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Viewport Height</Label>
-              <Input
-                type="number"
-                placeholder="1080"
-                value={settings.browser.viewportHeight ?? ''}
-                onChange={(e) => {
-                  const n = parseInt(e.target.value, 10)
-                  updateBrowser({ viewportHeight: isNaN(n) ? undefined : n })
-                }}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Timeout (ms)</Label>
-              <Input
-                type="number"
-                value={settings.browser.timeout}
-                onChange={(e) => updateBrowser({ timeout: parseInt(e.target.value) || 30000 })}
-              />
-            </div>
+            {/* Whole numbers, as parseInt kept them. */}
+            <NumberField
+              label="Viewport Width"
+              placeholder="1920"
+              formatOptions={{ maximumFractionDigits: 0 }}
+              value={settings.browser.viewportWidth}
+              onChange={(n) => updateBrowser({ viewportWidth: n })}
+            />
+            <NumberField
+              label="Viewport Height"
+              placeholder="1080"
+              formatOptions={{ maximumFractionDigits: 0 }}
+              value={settings.browser.viewportHeight}
+              onChange={(n) => updateBrowser({ viewportHeight: n })}
+            />
+            <NumberField
+              label="Timeout (ms)"
+              formatOptions={{ maximumFractionDigits: 0 }}
+              value={settings.browser.timeout}
+              // Empty or 0 falls back to 30 seconds, as before.
+              onChange={(n) => updateBrowser({ timeout: n || 30000 })}
+            />
           </div>
 
           <div className="space-y-2">
-            <Label>Options</Label>
+            <span className="text-sm font-medium leading-none">Options</span>
             <div className="space-y-2">
               <Checkbox labelClassName="flex items-center gap-2"
                   checked={settings.browser.screenshotOnFailure}

@@ -27,7 +27,7 @@
  * trusts the preview, so everything here is what the tester sees, not
  * what gets saved.
  */
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FileDropArea } from '@/components/FileDropArea'
 import {
   Badge,
@@ -42,6 +42,8 @@ import {
   DialogFooter,
   SearchableSelect,
   type SearchableSelectOption,
+  DropZone,
+  FileTrigger,
 } from '@/components/ui'
 import {
   testDataSetsAPI,
@@ -640,13 +642,10 @@ function ImportDialog({ open, onOpenChange, variantId, applicationId, variantNam
               onFiles={(picked) => void addFiles(picked)}
             />
           ) : (
-            <div
-              className="grid gap-2"
-              onDragOver={(e: DragEvent) => e.preventDefault()}
-              onDrop={(e: DragEvent) => {
-                e.preventDefault()
-                void addFiles(Array.from(e.dataTransfer.files))
-              }}
+            <DropZone
+              aria-label="Drop more JSON Schema files here"
+              className="grid gap-2 rounded"
+              onFiles={(picked) => void addFiles(picked)}
             >
               {entries.map((entry) => {
                 if (entry.kind === 'refused') {
@@ -671,21 +670,15 @@ function ImportDialog({ open, onOpenChange, variantId, applicationId, variantNam
                 )
               })}
               {reading && <p className="text-xs text-muted-foreground">Reading the files…</p>}
-              <label className="text-xs text-primary cursor-pointer hover:underline w-fit">
+              <FileTrigger
+                accept=".json,application/json"
+                multiple
+                className="text-xs text-primary cursor-pointer hover:underline w-fit"
+                onFiles={(picked) => void addFiles(picked)}
+              >
                 Add more files
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => {
-                    const picked = Array.from(e.target.files ?? [])
-                    e.target.value = ''
-                    void addFiles(picked)
-                  }}
-                />
-              </label>
-            </div>
+              </FileTrigger>
+            </DropZone>
           )}
 
           {error && <p className="text-sm text-destructive">{error}</p>}
