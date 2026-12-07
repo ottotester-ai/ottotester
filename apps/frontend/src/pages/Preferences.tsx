@@ -327,27 +327,21 @@ export default function Preferences() {
           <div className="space-y-2">
             <Label>Options</Label>
             <div className="space-y-2">
-              <label className="flex items-center gap-2">
-                <Checkbox
+              <Checkbox labelClassName="flex items-center gap-2"
                   checked={settings.browser.screenshotOnFailure}
-                  onCheckedChange={(checked) => updateBrowser({ screenshotOnFailure: checked })}
-                />
+                  onCheckedChange={(checked) => updateBrowser({ screenshotOnFailure: checked })}>
                 <span className="text-sm">Capture screenshots on failure</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <Checkbox
+              </Checkbox>
+              <Checkbox labelClassName="flex items-center gap-2"
                   checked={settings.browser.recordVideo}
-                  onCheckedChange={(checked) => updateBrowser({ recordVideo: checked })}
-                />
+                  onCheckedChange={(checked) => updateBrowser({ recordVideo: checked })}>
                 <span className="text-sm">Record video of test runs</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <Checkbox
+              </Checkbox>
+              <Checkbox labelClassName="flex items-center gap-2"
                   checked={settings.browser.slowMotion}
-                  onCheckedChange={(checked) => updateBrowser({ slowMotion: checked })}
-                />
+                  onCheckedChange={(checked) => updateBrowser({ slowMotion: checked })}>
                 <span className="text-sm">Slow motion mode (500ms delay between actions)</span>
-              </label>
+              </Checkbox>
             </div>
           </div>
         </CardContent>

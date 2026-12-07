@@ -30,6 +30,7 @@ export interface CheckboxProps {
   children?: React.ReactNode
   /** Classes for the label that holds the box and its text. */
   labelClassName?: string
+  /** Hover text, on the box and on its text. */
   title?: string
   'data-testid'?: string
 }
@@ -68,7 +69,9 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             >
               {isIndeterminate ? <Minus className="h-3 w-3" /> : isSelected && <Check className="h-3 w-3" />}
             </div>
-            {children}
+            {/* React Aria's label takes no title, so the hover text sits on the
+                box and on the text beside it. */}
+            {title && children != null ? <span title={title}>{children}</span> : children}
           </>
         )}
       </AriaCheckbox>
