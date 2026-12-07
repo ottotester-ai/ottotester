@@ -5,6 +5,7 @@
  */
 import * as React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 
 import { PasswordInput } from '../passwordInput'
@@ -52,7 +53,7 @@ describe('PasswordInput', () => {
     expect(input.minLength).toBe(8)
     expect(input.getAttribute('autocomplete')).toBe('new-password')
     fireEvent.change(input, { target: { value: 'secret' } })
-    expect(onChange).toHaveBeenCalled()
+    expect(onChange).toHaveBeenCalledWith('secret')
   })
 
   it('disables the reveal toggle when the input is disabled', () => {
@@ -69,19 +70,23 @@ describe('PasswordInput', () => {
     expect(screen.getByRole('button', { name: 'Hide password' }).getAttribute('title')).toBe('Hide password')
   })
 
-  it('toggles via Enter on the reveal button while focused (keyboard accessible)', () => {
+  it('toggles from the keyboard: Tab to the button, then Enter', async () => {
+    const user = userEvent.setup()
     render(<PasswordInput aria-label="Password" />)
     const input = screen.getByLabelText('Password') as HTMLInputElement
-    const toggle = screen.getByRole('button', { name: 'Show password' })
-    expect(input.type).toBe('password')
-    // Native <button> handles Enter/Space → click; jsdom doesn't fire
-    // the synthetic click for keydown alone, so we assert the
-    // affordance is a real button (focusable, type=button) and that
-    // a click — what Enter dispatches in the browser — flips state.
-    expect(toggle.tagName).toBe('BUTTON')
-    expect(toggle.getAttribute('type')).toBe('button')
-    fireEvent.click(toggle)
+    await user.click(input)
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show password' }))
+    await user.keyboard('{Enter}')
     expect(input.type).toBe('text')
+    await user.keyboard(' ')
+    expect(input.type).toBe('password')
+  })
+
+  it('takes a visible label and a label-row link', () => {
+    render(<PasswordInput label="Password" labelEnd={<a href="/reset">Forgot?</a>} value="" onChange={() => {}} />)
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('link', { name: 'Forgot?' })).toBeInTheDocument()
   })
 
   describe('reMaskOnBlur', () => {
@@ -148,6 +153,21 @@ describe('PasswordInput', () => {
       expect(input.type).toBe('password')
     })
 
+    it('re-masks when focus moves to a link in its own help text', () => {
+      render(
+        <PasswordInput
+          aria-label="Password"
+          reMaskOnBlur
+          description={<a href="/help">How to make one</a>}
+        />,
+      )
+      const input = screen.getByLabelText('Password') as HTMLInputElement
+      fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
+      expect(input.type).toBe('text')
+      fireEvent.blur(input, { relatedTarget: screen.getByRole('link', { name: 'How to make one' }) })
+      expect(input.type).toBe('password')
+    })
+
     it('forwards a caller-supplied onBlur even when re-masking fires', () => {
       const onBlur = vi.fn()
       render(
@@ -175,7 +195,7 @@ describe('PasswordInput', () => {
               aria-label="Password"
               reMaskOnBlur
               value={v}
-              onChange={(e) => setV(e.target.value)}
+              onChange={setV}
             />
             <button type="button">other</button>
             <output data-testid="echo">{v}</output>

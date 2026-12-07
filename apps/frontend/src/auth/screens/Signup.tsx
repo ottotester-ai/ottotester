@@ -16,7 +16,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2, MailCheck, ShieldCheck } from 'lucide-react'
 
-import { Button, Input, Label, PasswordInput, Checkbox } from '@/components/ui'
+import { Button, PasswordInput, Checkbox, TextField } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { AuthLayout } from '@/auth/AuthLayout'
 import { OAuthRow, type OAuthProvider } from '@/auth/OAuthRow'
@@ -218,45 +218,39 @@ export function Signup() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-3" aria-label="Sign up form">
-        <div className="space-y-1.5">
-          <Label htmlFor="name">Name</Label>
-          <Input
-            id="name"
-            type="text"
-            autoComplete="name"
-            autoFocus
-            required
-            placeholder="How should we address you?"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
+        <TextField
+          label="Name"
+          id="name"
+          type="text"
+          autoComplete="name"
+          autoFocus
+          required
+          placeholder="How should we address you?"
+          value={name}
+          onChange={setName}
+        />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            placeholder="you@company.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
+        <TextField
+          label="Email"
+          id="email"
+          type="email"
+          autoComplete="email"
+          required
+          placeholder="you@company.com"
+          value={email}
+          onChange={setEmail}
+        />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
-          <PasswordInput
-            id="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">At least 8 characters.</p>
-        </div>
+        <PasswordInput
+          label="Password"
+          id="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          value={password}
+          onChange={setPassword}
+          description="At least 8 characters."
+        />
 
         {error && (
           <p role="alert" className="text-sm text-destructive">

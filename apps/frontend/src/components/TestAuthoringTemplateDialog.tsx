@@ -561,7 +561,7 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
                     type="button"
                     // Prevent the button from taking focus on click so a
                     // keyboard user stays in the textarea and can keep typing
-                    // after clearing (matches SearchInput's clear affordance).
+                    // after clearing (matches SearchField's clear X).
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => setAiInstructions('')}
                     className="ml-auto text-xs font-medium text-primary hover:underline"

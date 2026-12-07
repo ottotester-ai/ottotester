@@ -297,35 +297,29 @@ export function ImportTestsDialog({
             )}
 
             {file && !preview && !refusal && (
-              <div className="space-y-1">
-                <Label htmlFor="import-passphrase">Passphrase</Label>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <PasswordInput
-                      id="import-passphrase"
-                      value={passphrase}
-                      onChange={(e) => {
-                        setPassphrase(e.target.value)
-                        setWrongPassphrase(false)
-                      }}
-                      autoComplete="off"
-                      revealLabel="passphrase"
-                      aria-invalid={wrongPassphrase || undefined}
-                      aria-describedby={wrongPassphrase ? 'import-passphrase-error' : undefined}
-                      className={wrongPassphrase ? 'border-destructive' : undefined}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') void unlock()
-                      }}
-                      autoFocus
-                    />
-                  </div>
-                  <Button variant="outline" onClick={() => void unlock()} disabled={passphrase === '' || unlocking}>
-                    {unlocking ? 'Unlocking…' : 'Unlock'}
-                  </Button>
-                </div>
-                {wrongPassphrase && (
-                  <p id="import-passphrase-error" className="text-xs text-destructive">Wrong passphrase.</p>
-                )}
+              <div className="flex items-start gap-2">
+                <PasswordInput
+                  label="Passphrase"
+                  id="import-passphrase"
+                  fieldClassName="flex-1"
+                  value={passphrase}
+                  onChange={(v) => {
+                    setPassphrase(v)
+                    setWrongPassphrase(false)
+                  }}
+                  autoComplete="off"
+                  revealLabel="passphrase"
+                  errorMessage={wrongPassphrase ? 'Wrong passphrase.' : undefined}
+                  className={wrongPassphrase ? 'border-destructive' : undefined}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void unlock()
+                  }}
+                  autoFocus
+                />
+                {/* Lines up with the box: the label line above it is 24px. */}
+                <Button variant="outline" className="mt-6" onClick={() => void unlock()} disabled={passphrase === '' || unlocking}>
+                  {unlocking ? 'Unlocking…' : 'Unlock'}
+                </Button>
               </div>
             )}
 

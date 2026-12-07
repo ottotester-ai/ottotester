@@ -23,10 +23,9 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Input,
   Label,
   PasswordInput,
-  Textarea,
+  TextField,
   RadioGroup,
   Radio,
 } from '@/components/ui'
@@ -293,10 +292,17 @@ function SettingField({
   onChange: (patch: Partial<FieldDraft>) => void
 }) {
   const id = `${toolId}-${field.name}`
-  const label = (
-    <Label htmlFor={id} className="flex items-center gap-1.5">
+  const boxLabel = (
+    <>
       {field.label}
       {!field.required && <span className="font-normal text-muted-foreground">(optional)</span>}
+    </>
+  )
+  const boxLabelClass = 'flex items-center gap-1.5'
+  // A saved secret has no box; this names the line that says it is saved.
+  const label = (
+    <Label htmlFor={id} className={boxLabelClass}>
+      {boxLabel}
     </Label>
   )
   const provenance = field.secret ? (
@@ -311,15 +317,16 @@ function SettingField({
   if (!field.secret) {
     return (
       <div className="space-y-1.5">
-        {label}
-        <Input
+        <TextField
+          label={boxLabel}
+          labelClassName={boxLabelClass}
           id={id}
           value={draft.text}
           placeholder={field.fileValue ?? ''}
-          onChange={(e) => onChange({ text: e.target.value })}
+          onChange={(v) => onChange({ text: v })}
           disabled={disabled}
+          description={field.help}
         />
-        {help}
         {provenance}
       </div>
     )
@@ -373,30 +380,35 @@ function SettingField({
         : 'Paste a key'
   return (
     <div className="space-y-1.5">
-      {label}
       {field.headers ? (
-        <Textarea
+        <TextField
+          multiline
+          label={boxLabel}
+          labelClassName={boxLabelClass}
           id={id}
           value={draft.text}
           placeholder={placeholder}
-          onChange={(e) => onChange({ text: e.target.value })}
+          onChange={(v) => onChange({ text: v })}
           disabled={disabled}
           className="font-mono text-[13px]"
           autoComplete="off"
+          description={field.help}
         />
       ) : (
         <PasswordInput
+          label={boxLabel}
+          labelClassName={boxLabelClass}
           id={id}
           value={draft.text}
           placeholder={placeholder}
           revealLabel={field.label.toLowerCase()}
           reMaskOnBlur
-          onChange={(e) => onChange({ text: e.target.value })}
+          onChange={(v) => onChange({ text: v })}
           disabled={disabled}
           autoComplete="off"
+          description={field.help}
         />
       )}
-      {help}
       {provenance}
     </div>
   )

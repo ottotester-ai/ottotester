@@ -1,22 +1,19 @@
 /**
- * SearchInput — clearable affordance.
- *
- * SearchInput is the compact magnifier-prefixed input used by the
- * Tests sidebar, Test Data, Hints, Candidates section, NewSuiteDialog,
- * and SuiteDetail. The clearable behavior is on by default for this
- * component because every consumer is literally a search field.
+ * SearchField — the compact search box with its clear X, used by the
+ * Tests sidebar, Hints, the Candidates section, NewSuiteDialog,
+ * CopyTestsDialog and SuiteDetail.
  */
 import { useState } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 
-import { SearchInput } from '../SearchInput'
+import { SearchField } from '../searchField'
 
 function Host({ initial = '', onChangeSpy }: { initial?: string; onChangeSpy?: (v: string) => void }) {
   const [v, setV] = useState(initial)
   return (
-    <SearchInput
+    <SearchField
       value={v}
       onChange={(next) => {
         setV(next)
@@ -27,7 +24,7 @@ function Host({ initial = '', onChangeSpy }: { initial?: string; onChangeSpy?: (
   )
 }
 
-describe('SearchInput — clearable', () => {
+describe('SearchField', () => {
   it('renders the X when non-empty', () => {
     render(<Host initial="abc" />)
     expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument()
@@ -73,10 +70,20 @@ describe('SearchInput — clearable', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('clearable can be opted out', () => {
-    render(
-      <SearchInput value="something" onChange={() => {}} clearable={false} placeholder="Search…" />,
-    )
-    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
+  it('is named by its placeholder when it has no label', () => {
+    render(<Host />)
+    expect(screen.getByRole('searchbox', { name: 'Search…' })).toBeInTheDocument()
+  })
+
+  it('takes a visible label as its name', () => {
+    render(<SearchField label="Find a test" value="" onChange={() => {}} />)
+    expect(screen.getByRole('searchbox', { name: 'Find a test' })).toBeInTheDocument()
+  })
+
+  it('Enter calls onSubmit with the text', () => {
+    const onSubmit = vi.fn()
+    render(<SearchField value="login" onChange={() => {}} onSubmit={onSubmit} />)
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' })
+    expect(onSubmit).toHaveBeenCalledWith('login')
   })
 })

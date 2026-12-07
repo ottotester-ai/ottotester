@@ -17,7 +17,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 
-import { Button, Label, PasswordInput } from '@/components/ui'
+import { Button, PasswordInput } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { AuthLayout } from '@/auth/AuthLayout'
 
@@ -69,19 +69,17 @@ export function ConfirmPasswordReset() {
       subtitle="Pick something memorable. At least 8 characters."
     >
       <form onSubmit={handleSubmit} className="space-y-3" aria-label="Confirm password reset form">
-        <div className="space-y-1.5">
-          <Label htmlFor="password">New password</Label>
-          <PasswordInput
-            id="password"
-            autoComplete="new-password"
-            autoFocus
-            required
-            minLength={8}
-            revealLabel="new password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
+        <PasswordInput
+          label="New password"
+          id="password"
+          autoComplete="new-password"
+          autoFocus
+          required
+          minLength={8}
+          revealLabel="new password"
+          value={password}
+          onChange={setPassword}
+        />
 
         {error && (
           <p role="alert" className="text-sm text-destructive">

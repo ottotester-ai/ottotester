@@ -86,8 +86,8 @@ describe('NewSuiteDialog', () => {
     mockCreate.mockResolvedValueOnce({ id: 'new-suite-1', name: 'Smoke' })
     const { onCreated } = renderDialog()
 
-    await user.type(screen.getByLabelText('Suite name'), 'Smoke')
-    await user.type(screen.getByLabelText('Suite description'), 'Critical paths')
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Smoke')
+    await user.type(screen.getByRole('textbox', { name: 'Description' }), 'Critical paths')
 
     // Batch is default; tick two members
     await user.click(screen.getByRole('checkbox', { name: /customer\.create/ }))
@@ -116,7 +116,7 @@ describe('NewSuiteDialog', () => {
     mockCreate.mockResolvedValueOnce({ id: 'new-suite-2', name: 'Customer Workflow' })
     renderDialog()
 
-    await user.type(screen.getByLabelText('Suite name'), 'Customer Workflow')
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Customer Workflow')
     await user.click(screen.getByLabelText('Workflow'))
 
     // Open the picker, add two tests
@@ -150,7 +150,7 @@ describe('NewSuiteDialog', () => {
     mockCreate.mockResolvedValueOnce({ id: 'new-suite-3', name: 'unlabeled' })
     renderDialog()
 
-    await user.type(screen.getByLabelText('Suite name'), 'unlabeled')
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'unlabeled')
     await user.click(screen.getByLabelText('Workflow'))
     await user.click(screen.getByRole('button', { name: /\+ Add Tests/ }))
     await user.click(screen.getByRole('button', { name: /customer\.search/ }))
@@ -170,14 +170,14 @@ describe('NewSuiteDialog', () => {
     renderDialog()
     const save = screen.getByRole('button', { name: /Save Suite/ })
     expect(save).toBeDisabled()
-    await user.type(screen.getByLabelText('Suite name'), 'x')
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'x')
     expect(save).not.toBeDisabled()
   })
 
   it('Cancel closes without calling the API', async () => {
     const user = userEvent.setup()
     const { onOpenChange, onCreated } = renderDialog()
-    await user.type(screen.getByLabelText('Suite name'), 'discarded')
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'discarded')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(mockCreate).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenCalledWith(false)

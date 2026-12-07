@@ -19,7 +19,7 @@
  */
 import { useEffect, useState, type FormEvent } from 'react'
 import { Monitor, Loader2 } from 'lucide-react'
-import { Button, Label, PasswordInput } from '@/components/ui'
+import { Button, PasswordInput } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { toUserMessage } from '@/lib/userMessage'
 import { useConfirm } from '@/hooks/useConfirm'
@@ -143,48 +143,45 @@ function ChangePasswordSection() {
         </p>
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="current-password">Current password</Label>
-          <PasswordInput
-            key={`current-${changedAt ?? 'init'}`}
-            id="current-password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            autoComplete="current-password"
-            revealLabel="current password"
-            required
-            disabled={submitting}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="new-password">New password</Label>
-          <PasswordInput
-            key={`new-${changedAt ?? 'init'}`}
-            id="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            autoComplete="new-password"
-            revealLabel="new password"
-            minLength={MIN_PASSWORD_LENGTH}
-            maxLength={MAX_PASSWORD_LENGTH}
-            required
-            disabled={submitting}
-            aria-describedby="new-password-rules"
-          />
-          {/* Surface the rules up front so the user sets a password
-              that'll pass on the first try. NIST SP 800-63B §5.1.1.2
-              — length floor, NO composition rules (these don't
-              improve security and frustrate users into worse choices
-              per Florencio/Herley + Komanduri), NO mandatory
-              rotation. Full rationale in
-              docs/adrs/README.md#0011-password-policy. */}
-          <p id="new-password-rules" className="text-xs text-muted-foreground">
-            {MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} characters. No
-            composition rules. Passwords don't expire. We check against
-            known-breach lists (k-anonymity, no full password ever
-            leaves this server) and reject any that appear in them.
-          </p>
-        </div>
+        <PasswordInput
+          key={`current-${changedAt ?? 'init'}`}
+          label="Current password"
+          id="current-password"
+          value={currentPassword}
+          onChange={setCurrentPassword}
+          autoComplete="current-password"
+          revealLabel="current password"
+          required
+          disabled={submitting}
+        />
+        {/* Surface the rules up front so the user sets a password
+            that'll pass on the first try. NIST SP 800-63B §5.1.1.2
+            — length floor, NO composition rules (these don't
+            improve security and frustrate users into worse choices
+            per Florencio/Herley + Komanduri), NO mandatory
+            rotation. Full rationale in
+            docs/adrs/README.md#0011-password-policy. */}
+        <PasswordInput
+          key={`new-${changedAt ?? 'init'}`}
+          label="New password"
+          id="new-password"
+          value={newPassword}
+          onChange={setNewPassword}
+          autoComplete="new-password"
+          revealLabel="new password"
+          minLength={MIN_PASSWORD_LENGTH}
+          maxLength={MAX_PASSWORD_LENGTH}
+          required
+          disabled={submitting}
+          description={
+            <>
+              {MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} characters. No
+              composition rules. Passwords don't expire. We check against
+              known-breach lists (k-anonymity, no full password ever
+              leaves this server) and reject any that appear in them.
+            </>
+          }
+        />
         {error && (
           <p className="text-sm text-destructive" role="alert">
             {error}

@@ -20,7 +20,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
   PasswordInput,
 } from '@/components/ui'
 
@@ -67,48 +66,31 @@ export function ExportTestsDialog({ open, onOpenChange, variantName, exporting, 
           <DialogDescription>Download everything for {variantName} as a locked zip.</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
-          <div className="space-y-1">
-            <Label htmlFor="export-passphrase">Passphrase</Label>
-            <PasswordInput
-              id="export-passphrase"
-              value={passphrase}
-              onChange={(e) => setPassphrase(e.target.value)}
-              autoComplete="new-password"
-              revealLabel="passphrase"
-              aria-invalid={tooShort || undefined}
-              aria-describedby={tooShort ? 'export-passphrase-error' : undefined}
-              className={tooShort ? 'border-destructive' : undefined}
-              autoFocus
-            />
-            {tooShort && (
-              <p id="export-passphrase-error" className="text-xs text-destructive">
-                Use at least {MIN_PASSPHRASE_LENGTH} characters.
-              </p>
-            )}
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="export-passphrase-confirm">Confirm passphrase</Label>
-            <PasswordInput
-              id="export-passphrase-confirm"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="new-password"
-              revealLabel="passphrase confirmation"
-              aria-invalid={mismatch || undefined}
-              aria-describedby={mismatch ? 'export-passphrase-confirm-error' : 'export-passphrase-help'}
-              className={mismatch ? 'border-destructive' : undefined}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleExport()
-              }}
-            />
-            {mismatch ? (
-              <p id="export-passphrase-confirm-error" className="text-xs text-destructive">Doesn't match.</p>
-            ) : (
-              <p id="export-passphrase-help" className="text-xs text-muted-foreground">
-                Anyone opening the zip needs it. It can't be recovered.
-              </p>
-            )}
-          </div>
+          <PasswordInput
+            label="Passphrase"
+            id="export-passphrase"
+            value={passphrase}
+            onChange={setPassphrase}
+            autoComplete="new-password"
+            revealLabel="passphrase"
+            errorMessage={tooShort ? `Use at least ${MIN_PASSPHRASE_LENGTH} characters.` : undefined}
+            className={tooShort ? 'border-destructive' : undefined}
+            autoFocus
+          />
+          <PasswordInput
+            label="Confirm passphrase"
+            id="export-passphrase-confirm"
+            value={confirm}
+            onChange={setConfirm}
+            autoComplete="new-password"
+            revealLabel="passphrase confirmation"
+            description={mismatch ? undefined : "Anyone opening the zip needs it. It can't be recovered."}
+            errorMessage={mismatch ? "Doesn't match." : undefined}
+            className={mismatch ? 'border-destructive' : undefined}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleExport()
+            }}
+          />
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={exporting}>

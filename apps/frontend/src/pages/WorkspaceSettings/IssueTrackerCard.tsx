@@ -48,8 +48,8 @@ import {
   Badge,
   Button,
   Chip,
-  Input,
-  Label,
+  PasswordInput,
+  TextField,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -822,21 +822,21 @@ function TokenConnectForm({
         A token belongs to one person. It stops working if they leave or the token expires.
         {installSlot ? ` Only the ${descriptor.displayName} App can ${lowerFirst(installSlot.installOnlyAbility)}.` : ''}
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={id}>{field.label}</Label>
-        <Input
-          id={id}
-          type="password"
-          autoComplete="new-password"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          disabled={submitting}
-        />
-        <p className="text-[11px] text-muted-foreground">
-          Make a fine-grained token on {descriptor.displayName} with <strong>Issues: read and write</strong> access on the repositories you
-          want, or a classic token with the <strong>repo</strong> scope. Some orgs need an owner to approve it.
-        </p>
-      </div>
+      <PasswordInput
+        label={field.label}
+        revealLabel={field.label.toLowerCase()}
+        id={id}
+        autoComplete="new-password"
+        value={value}
+        onChange={setValue}
+        disabled={submitting}
+        description={
+          <>
+            Make a fine-grained token on {descriptor.displayName} with <strong>Issues: read and write</strong> access on the repositories you
+            want, or a classic token with the <strong>repo</strong> scope. Some orgs need an owner to approve it.
+          </>
+        }
+      />
       {refusal && <ValidationResultBanner result={refusal} />}
       <button
         type="submit"
@@ -904,19 +904,18 @@ function CredentialFields({
     <div className="space-y-3">
       {fields.map((field) => {
         const id = `${idPrefix}-${field.key}`
-        return (
-          <div key={field.key} className="space-y-1.5">
-            <Label htmlFor={id}>{field.label}</Label>
-            <Input
-              id={id}
-              type={field.secret ? 'password' : 'text'}
-              autoComplete={field.secret ? 'new-password' : 'off'}
-              value={values[field.key] ?? ''}
-              placeholder={placeholders?.[field.key]}
-              onChange={(e) => onChange(field.key, e.target.value)}
-              disabled={disabled}
-            />
-          </div>
+        const common = {
+          label: field.label,
+          id,
+          value: values[field.key] ?? '',
+          placeholder: placeholders?.[field.key],
+          onChange: (v: string) => onChange(field.key, v),
+          disabled,
+        }
+        return field.secret ? (
+          <PasswordInput key={field.key} {...common} revealLabel={field.label.toLowerCase()} autoComplete="new-password" />
+        ) : (
+          <TextField key={field.key} {...common} type="text" autoComplete="off" />
         )
       })}
     </div>

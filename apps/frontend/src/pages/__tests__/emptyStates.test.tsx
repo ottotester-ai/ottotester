@@ -187,9 +187,6 @@ vi.mock('@/hooks/useAsyncAction', () => ({
     inFlight: false,
   }),
 }))
-vi.mock('@/components/SearchInput', () => ({
-  SearchInput: () => null,
-}))
 
 describe('Hints page — empty-state copy', () => {
   it('shows the "Pick an app and variant" empty state when no variant is selected', () => {

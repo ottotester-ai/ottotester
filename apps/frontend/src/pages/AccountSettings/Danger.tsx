@@ -35,8 +35,8 @@ import {
   DialogFooter,
   DialogTitle,
   DialogDescription,
-  Input,
-  Label,
+  PasswordInput,
+  TextField,
 } from '@/components/ui'
 import { accountAPI, type AccountDeleteResult } from '@/lib/api'
 import { useIdentity } from '@/hooks/useIdentity'
@@ -199,32 +199,27 @@ export function AccountDanger() {
           </DialogHeader>
           <DialogBody>
             <div className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="confirm-email">Type your email to confirm</Label>
-                <Input
-                  id="confirm-email"
-                  value={typedEmail}
-                  onChange={(e) => setTypedEmail(e.target.value)}
-                  autoComplete="off"
-                  aria-describedby={showEmailMismatch ? 'confirm-email-hint' : undefined}
-                />
-                {showEmailMismatch && (
-                  // Says only that it doesn't match — never what would.
-                  <p id="confirm-email-hint" className="text-xs text-muted-foreground">
-                    That doesn't match the email address on this account.
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="confirm-password">Confirm your password</Label>
-                <Input
-                  id="confirm-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                />
-              </div>
+              <TextField
+                label="Type your email to confirm"
+                id="confirm-email"
+                value={typedEmail}
+                onChange={setTypedEmail}
+                autoComplete="off"
+                // Says only that it doesn't match — never what would.
+                description={
+                  showEmailMismatch
+                    ? "That doesn't match the email address on this account."
+                    : undefined
+                }
+              />
+              <PasswordInput
+                label="Confirm your password"
+                revealLabel="password"
+                id="confirm-password"
+                value={password}
+                onChange={setPassword}
+                autoComplete="current-password"
+              />
               {dialogError && (
                 <p className="text-sm text-destructive" role="alert">
                   {dialogError}

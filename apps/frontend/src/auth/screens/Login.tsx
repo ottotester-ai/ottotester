@@ -19,7 +19,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Mail } from 'lucide-react'
 
-import { Button, Checkbox, Input, Label, PasswordInput } from '@/components/ui'
+import { Button, Checkbox, Label, PasswordInput, TextField } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { AuthLayout } from '@/auth/AuthLayout'
 import { OAuthRow, type OAuthProvider } from '@/auth/OAuthRow'
@@ -199,19 +199,17 @@ export function Login() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-3" aria-label="Sign in form">
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            required
-            placeholder="you@company.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
+        <TextField
+          label="Email"
+          id="email"
+          type="email"
+          autoComplete="email"
+          autoFocus
+          required
+          placeholder="you@company.com"
+          value={email}
+          onChange={setEmail}
+        />
 
         {sso && (
           <div className="space-y-2 rounded-md border bg-muted/40 p-3">
@@ -239,21 +237,19 @@ export function Login() {
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
-            <Link to="/auth/reset" className="text-xs text-primary hover:underline">
+        <PasswordInput
+          label="Password"
+          labelEnd={
+            <Link to="/auth/reset" className="ml-auto text-xs text-primary hover:underline">
               Forgot?
             </Link>
-          </div>
-          <PasswordInput
-            id="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
+          }
+          id="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={setPassword}
+        />
 
         <div className="flex items-center gap-2 py-1">
           <Checkbox
