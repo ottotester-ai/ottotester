@@ -97,7 +97,7 @@ describe('PersonPicker', () => {
   it('emits the user id when someone is picked, never showing it', async () => {
     render(<Harness />)
     await openPicker()
-    fireEvent.mouseDown(screen.getByText('Ada Lovelace'))
+    fireEvent.click(screen.getByText('Ada Lovelace'))
     await waitFor(() => expect(screen.getByTestId('picked').textContent).toBe('u-ada'))
     // The value handed to the caller is the id, but the control itself
     // shows the person — the admin never sees or handles an id.
@@ -121,14 +121,14 @@ describe('PersonPicker', () => {
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(screen.getByText(/Already has access/)).toBeInTheDocument()
 
-    fireEvent.mouseDown(screen.getByText('Ada Lovelace'))
+    fireEvent.click(screen.getByText('Ada Lovelace'))
     expect(screen.getByTestId('picked').textContent).toBe('')
   })
 
   it('still allows picking someone who is not already a member', async () => {
     render(<Harness alreadyHasIds={['u-ada']} />)
     await openPicker()
-    fireEvent.mouseDown(screen.getByText('Charles Babbage'))
+    fireEvent.click(screen.getByText('Charles Babbage'))
     await waitFor(() => expect(screen.getByTestId('picked').textContent).toBe('u-charles'))
   })
 

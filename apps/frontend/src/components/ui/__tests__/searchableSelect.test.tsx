@@ -11,8 +11,8 @@
  *   - Group headers render and survive the filter when any option
  *     under them matches; a header with zero surviving children
  *     drops out.
- *   - ↑/↓ moves the cursor with wraparound; Enter commits the active
- *     option and closes; Esc closes without committing.
+ *   - ↑/↓ moves the highlight; Enter commits the highlighted option and
+ *     closes; Esc closes without committing.
  *   - "No matches" appears when the filter empties the list.
  *   - An ungrouped option (no `group` field) renders above the
  *     grouped options without a header — the orphan-row case on the
@@ -21,6 +21,8 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, it, expect } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { closeLayerWithEscape, waitForLayerFocus } from '@/__tests__/popupLayer'
 import { SearchableSelect, soleMatch, type SearchableSelectOption } from '../searchableSelect'
 
 function Harness({
@@ -56,6 +58,14 @@ function Harness({
       <div data-testid="current-value">{v}</div>
     </div>
   )
+}
+
+/** Open the picker with a real click, and wait for the search box inside
+ * its popover to have focus. Returns the list. */
+async function openPicker(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await user.click(screen.getByLabelText('test picker'))
+  await waitForLayerFocus(() => screen.queryByRole('dialog'))
+  return screen.getByRole('listbox')
 }
 
 const PROVIDER_OPTIONS: readonly SearchableSelectOption[] = [
@@ -123,14 +133,13 @@ describe('SearchableSelect', () => {
   })
 
   it('↑/↓ moves the cursor and Enter commits', async () => {
+    const user = userEvent.setup()
     render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
-    fireEvent.click(screen.getByLabelText('test picker'))
-    const search = await screen.findByPlaceholderText('Search…')
+    await openPicker(user)
     // Filter to a stable single-result set so the keyboard cursor is
     // unambiguous.
-    fireEvent.change(search, { target: { value: 'sonnet' } })
-    fireEvent.keyDown(search, { key: 'ArrowDown' })
-    fireEvent.keyDown(search, { key: 'Enter' })
+    await user.keyboard('sonnet')
+    await user.keyboard('{ArrowDown}{Enter}')
     await waitFor(() => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
@@ -140,11 +149,10 @@ describe('SearchableSelect', () => {
   })
 
   it('Esc closes without committing', async () => {
+    const user = userEvent.setup()
     render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} initialValue="openai:gpt-4o" />)
-    fireEvent.click(screen.getByLabelText('test picker'))
-    const search = await screen.findByPlaceholderText('Search…')
-    fireEvent.keyDown(search, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    await openPicker(user)
+    await closeLayerWithEscape(() => screen.queryByRole('dialog'))
     expect(screen.getByTestId('current-value').textContent).toBe('openai:gpt-4o')
   })
 
@@ -178,16 +186,14 @@ describe('SearchableSelect', () => {
   })
 
   it('clicking an option commits and closes the popover', async () => {
+    const user = userEvent.setup()
     render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
-    fireEvent.click(screen.getByLabelText('test picker'))
-    const listbox = await screen.findByRole('listbox')
+    const listbox = await openPicker(user)
     const option = within(listbox)
       .getAllByRole('option')
       .find((o) => (o.textContent ?? '').includes('google:gemini-2.0-flash'))
     expect(option).toBeDefined()
-    // The combobox uses mouseDown (not click) so option selection
-    // doesn't race the input's blur — assert via the same event.
-    fireEvent.mouseDown(option!.querySelector('button')!)
+    await user.click(option!)
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
     expect(screen.getByTestId('current-value').textContent).toBe(
       'google:gemini-2.0-flash',
@@ -312,7 +318,7 @@ describe('SearchableSelect — facets', () => {
 
   it('renders an option\'s trailing adornment in its row', async () => {
     // The trailing slot is how the model picker shows each option's cost pill
-    // while browsing. Generic here — any node, right of the label.
+    // while browsing. Generic here — any node, under the label.
     const options: readonly SearchableSelectOption[] = [
       { value: 'a', label: 'model-a', trailing: <span>badge-a</span> },
       { value: 'b', label: 'model-b' }, // no trailing → nothing extra
@@ -320,10 +326,10 @@ describe('SearchableSelect — facets', () => {
     render(<Harness options={options} />)
     fireEvent.click(screen.getByLabelText('test picker'))
     const listbox = await screen.findByRole('listbox')
-    const rowA = within(listbox).getByText('model-a').closest('button')!
+    const rowA = within(listbox).getByRole('option', { name: /model-a/ })
     expect(within(rowA).getByText('badge-a')).toBeInTheDocument()
     // The option with no trailing carries no extra adornment.
-    const rowB = within(listbox).getByText('model-b').closest('button')!
+    const rowB = within(listbox).getByRole('option', { name: /model-b/ })
     expect(within(rowB).queryByText('badge-a')).not.toBeInTheDocument()
   })
 })
@@ -344,13 +350,13 @@ describe('SearchableSelect — disabled options', () => {
   ]
 
   it('renders a disabled option but refuses to commit it on click', async () => {
+    const user = userEvent.setup()
     render(<Harness options={WITH_DISABLED} />)
-    fireEvent.click(screen.getByLabelText('test picker'))
-    await screen.findByPlaceholderText('Search…')
+    await openPicker(user)
 
     const blocked = screen.getByText('Blocked Person')
     expect(blocked).toBeInTheDocument()
-    fireEvent.mouseDown(blocked)
+    await user.click(blocked)
     // Still nothing selected — the click was refused, not committed.
     expect(screen.getByTestId('current-value').textContent).toBe('')
   })
@@ -366,14 +372,13 @@ describe('SearchableSelect — disabled options', () => {
   })
 
   it('skips the disabled option when arrowing, so Enter can never commit it', async () => {
+    const user = userEvent.setup()
     render(<Harness options={WITH_DISABLED} />)
-    fireEvent.click(screen.getByLabelText('test picker'))
-    const search = await screen.findByPlaceholderText('Search…')
+    await openPicker(user)
 
-    // Cursor starts on the first selectable option (Ada). One ArrowDown
-    // must land on Charles, jumping over the disabled row between them.
-    fireEvent.keyDown(search, { key: 'ArrowDown' })
-    fireEvent.keyDown(search, { key: 'Enter' })
+    // The first ArrowDown lands on Ada; the next must land on Charles,
+    // jumping over the disabled row between them.
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
     expect(screen.getByTestId('current-value').textContent).toBe('c')
   })
 })
@@ -458,40 +463,46 @@ describe('SearchableSelect — picking a sole match without Enter', () => {
     )
   }
 
-  async function typeText(text: string): Promise<void> {
-    fireEvent.click(screen.getByLabelText('test picker'))
-    fireEvent.change(await screen.findByPlaceholderText('Search…'), { target: { value: text } })
+  async function typeText(user: ReturnType<typeof userEvent.setup>, text: string): Promise<void> {
+    await openPicker(user)
+    await user.keyboard(text)
   }
+  /** A click on the page outside the open list. */
+  const clickOutside = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole('button', { name: 'outside', hidden: true }))
 
   it('picks the one option the text names when the list is left by a click outside', async () => {
+    const user = userEvent.setup()
     const left: Array<[string, number]> = []
     render(<SoleHarness onLeft={(t, c) => left.push([t, c])} />)
-    await typeText('haiku')
+    await typeText(user, 'haiku')
     expect(screen.getByTestId('search-hint')).toHaveTextContent('names anthropic:claude-3-5-haiku')
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'outside' }))
+    await clickOutside(user)
     expect(screen.getByTestId('current-value')).toHaveTextContent('anthropic:claude-3-5-haiku')
     expect(left).toEqual([['haiku', 1]])
   })
 
   it('lets a full name win over the longer names that contain it', async () => {
+    const user = userEvent.setup()
     render(<SoleHarness />)
-    await typeText('OPENAI:GPT-4O')
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'outside' }))
+    await typeText(user, 'OPENAI:GPT-4O')
+    await clickOutside(user)
     expect(screen.getByTestId('current-value')).toHaveTextContent(/^openai:gpt-4o$/)
   })
 
   it('picks nothing and reports the count when the text matches several or none', async () => {
+    const user = userEvent.setup()
     const left: Array<[string, number]> = []
     render(<SoleHarness onLeft={(t, c) => left.push([t, c])} />)
-    await typeText('claude')
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'outside' }))
-    await typeText('zzz')
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'outside' }))
+    await typeText(user, 'claude')
+    await clickOutside(user)
+    await typeText(user, 'zzz')
+    await clickOutside(user)
     expect(screen.getByTestId('current-value')).toHaveTextContent(/^$/)
     expect(left).toEqual([['claude', 2], ['zzz', 0]])
   })
 
-  it('picks when focus leaves the whole picker, and not when it moves to a facet chip', async () => {
+  it('picks when Tab leaves the whole picker, and not when it moves to a facet chip', async () => {
     function FacetHarness() {
       const [v, setV] = useState('')
       return (
@@ -510,48 +521,130 @@ describe('SearchableSelect — picking a sole match without Enter', () => {
         </div>
       )
     }
+    const user = userEvent.setup()
     render(<FacetHarness />)
-    fireEvent.click(screen.getByLabelText('test picker'))
-    const search = await screen.findByPlaceholderText('Search…')
-    fireEvent.change(search, { target: { value: 'haiku' } })
+    await openPicker(user)
+    await user.keyboard('haiku')
     // Tab onto a facet chip: still inside the picker, nothing picked.
-    const chip = screen.getByRole('button', { name: /Everything/ })
-    fireEvent.blur(search, { relatedTarget: chip })
+    await user.tab()
+    expect(screen.getByRole('button', { name: /Everything/ })).toHaveFocus()
     expect(screen.getByTestId('current-value')).toHaveTextContent(/^$/)
-    // On past the chips, out of the picker: that is leaving.
-    fireEvent.blur(chip, { relatedTarget: screen.getByRole('button', { name: 'outside' }) })
+    // On past the last chip, out of the picker: that is leaving.
+    await user.tab()
+    await user.tab()
+    expect(screen.queryByRole('listbox')).toBeNull()
     expect(screen.getByTestId('current-value')).toHaveTextContent('anthropic:claude-3-5-haiku')
   })
 
   it('does not pick again from the typing after an option is clicked', async () => {
+    const user = userEvent.setup()
     render(<SoleHarness />)
-    await typeText('gpt-4o')
+    await typeText(user, 'gpt-4o')
     const listbox = screen.getByRole('listbox')
     const mini = within(listbox).getAllByRole('option').find((o) => (o.textContent ?? '').includes('gpt-4o-mini'))!
-    fireEvent.mouseDown(within(mini).getByRole('button'))
-    // The list is gone; focus then leaving the picker must not pick again.
-    fireEvent.blur(screen.getByLabelText('test picker'), { relatedTarget: screen.getByRole('button', { name: 'outside' }) })
+    await user.click(mini)
+    // The list is gone; a click elsewhere then must not pick again.
+    await clickOutside(user)
     expect(screen.getByTestId('current-value')).toHaveTextContent('openai:gpt-4o-mini')
   })
 
   it('never picks on Escape', async () => {
+    const user = userEvent.setup()
     render(<SoleHarness />)
-    await typeText('haiku')
-    fireEvent.keyDown(screen.getByPlaceholderText('Search…'), { key: 'Escape' })
+    await typeText(user, 'haiku')
+    await closeLayerWithEscape(() => screen.queryByRole('dialog'))
     expect(screen.getByTestId('current-value')).toHaveTextContent(/^$/)
   })
 
   it('leaves a picker without the setting exactly as before: leaving picks nothing', async () => {
+    const user = userEvent.setup()
     render(
       <div>
         <Harness options={PROVIDER_OPTIONS} />
         <button type="button">outside</button>
       </div>,
     )
-    fireEvent.click(screen.getByLabelText('test picker'))
-    fireEvent.change(await screen.findByPlaceholderText('Search…'), { target: { value: 'haiku' } })
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'outside' }))
+    await openPicker(user)
+    await user.keyboard('haiku')
+    await clickOutside(user)
+    expect(screen.queryByRole('listbox')).toBeNull()
     expect(screen.getByTestId('current-value')).toHaveTextContent(/^$/)
+  })
+})
+
+describe('SearchableSelect — keyboard picks and the page around it', () => {
+  it('picks the first match on Enter right after typing', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
+    await openPicker(user)
+    await user.keyboard('claude{Enter}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByTestId('current-value').textContent).toBe('anthropic:claude-3-5-sonnet')
+  })
+
+  it('marks each option with its value as data-key, which Enter reads', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={PROVIDER_OPTIONS} />)
+    const listbox = await openPicker(user)
+    const keys = within(listbox).getAllByRole('option').map((o) => o.getAttribute('data-key'))
+    expect(keys).toEqual(PROVIDER_OPTIONS.map((o) => o.value))
+  })
+
+  it('picks the first match on Enter after a deletion or a paste, as before', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
+    await openPicker(user)
+    await user.keyboard('claudex{Backspace}{Enter}')
+    expect(screen.getByTestId('current-value').textContent).toBe('anthropic:claude-3-5-sonnet')
+
+    await openPicker(user)
+    await user.paste('gemini')
+    await user.keyboard('{Enter}')
+    expect(screen.getByTestId('current-value').textContent).toBe('google:gemini-2.0-flash')
+  })
+
+  it('leaves Enter to an input method while it is composing text', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={PROVIDER_OPTIONS} groups={PROVIDER_GROUPS} />)
+    await openPicker(user)
+    // An option is highlighted, so a plain Enter would pick it.
+    await user.keyboard('claude{ArrowDown}')
+    const search = screen.getByPlaceholderText('Search…')
+    await waitFor(() => expect(search).toHaveAttribute('aria-activedescendant'))
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(screen.getByTestId('current-value').textContent).toBe('')
+  })
+
+  it('closes on Enter over the option already chosen, keeping it', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={[{ value: 'a', label: 'alpha' }, { value: 'b', label: 'beta' }]} initialValue="b" />)
+    await openPicker(user)
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByTestId('current-value').textContent).toBe('b')
+  })
+
+  // A Save beside the picker must take the click that closes the list, so
+  // the page is not hidden or blocked while the list is open.
+  it('leaves the page around it usable while the list is open', async () => {
+    const user = userEvent.setup()
+    function Page() {
+      const [saved, setSaved] = useState(false)
+      return (
+        <div>
+          <Harness options={PROVIDER_OPTIONS} />
+          <button type="button" onClick={() => setSaved(true)}>Save</button>
+          <output data-testid="saved">{saved ? 'saved' : ''}</output>
+        </div>
+      )
+    }
+    render(<Page />)
+    await openPicker(user)
+    // One click both closes the list and reaches Save.
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByTestId('saved')).toHaveTextContent('saved')
   })
 })
 

@@ -1632,16 +1632,17 @@ describe('TestAuthoringTemplateDialog — Test Data Sets to use', () => {
     await waitFor(() => expect(picker()).toBeEnabled())
     fireEvent.click(picker())
     const listbox = await screen.findByRole('listbox')
-    return Array.from(listbox.children).map(li => {
-      if (li.getAttribute('role') === 'presentation') return `# ${li.textContent}`
-      return Array.from(li.querySelectorAll('button > span')).map(s => s.textContent).join(' | ')
+    // Group headers and options, in the order they show.
+    return Array.from(listbox.querySelectorAll('header, [role=option]')).map(el => {
+      if (el.tagName === 'HEADER') return `# ${el.textContent}`
+      return Array.from(el.querySelectorAll(':scope > span')).map(s => s.textContent).join(' | ')
     })
   }
 
   async function pick(name: string) {
     await openPicker()
     const option = within(screen.getByRole('listbox')).getByRole('option', { name: new RegExp(`^${name}`) })
-    fireEvent.mouseDown(within(option).getByRole('button'))
+    fireEvent.click(option)
   }
 
   beforeEach(() => {

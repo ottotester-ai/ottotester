@@ -1,52 +1,32 @@
 /**
- * SearchableSelect — a constrained-selection combobox.
+ * SearchableSelect — pick one option from a known list, with a search box.
  *
- * Distinct from this directory's free-text `Combobox` (used by the
- * audit-action filter where typing an unknown value is a feature):
- * `SearchableSelect` only emits values that exist in `options`. The
- * trigger looks like a normal `Select` so it visually integrates with
- * the rest of an admin form; clicking opens a popover with a focused
- * search input, ↑/↓ to navigate the filtered list, Enter to commit,
- * Esc / outside-click / Tab-away to dismiss. Optional `groups` render
- * sticky-style headers above sub-lists when the option catalog is
- * large enough that grouping aids scanning (provider headers on the
- * model picker, primary motivating use case).
+ * Distinct from this directory's free-text `Combobox` (used by the audit
+ * filter, where typing an unknown value is a feature): `SearchableSelect`
+ * only sends values that exist in `options`. The trigger looks like a
+ * normal `Select`, so it sits well in an admin form; clicking it opens a
+ * popover with a focused search box, ↑/↓ to move through the list, Enter
+ * to pick, and Esc, a click outside or Tab to close. Optional `groups`
+ * render headers over sub-lists when the list is long enough that grouping
+ * helps (provider headers on the model picker).
  *
- * Why not shadcn `Command + Popover` / `cmdk + @radix-ui/react-popover`:
- * the existing `Combobox` in this directory has an explicit anti-
- * pattern note ("a popover library / cmdk dependency for a small
- * bounded-purpose widget"). Two hand-rolled comboboxes — both built on
- * the same click-outside + ref pattern the Header app/variant dropdown
- * uses — are cheaper to maintain than two new dependencies and a new
- * primitive shape.
+ * Built on React Aria Components: the popover is React Aria's `Popover`,
+ * placed under the trigger and kept inside the window, and the search box
+ * and list are its `Autocomplete`, `TextField` and `ListBox`. React Aria
+ * gives the WAI-ARIA combobox-with-listbox pattern: the search box keeps
+ * focus while the arrow keys move a highlight through the options
+ * (`aria-activedescendant`), and group headers aren't read as options.
  *
- * Filter semantics:
- *   - Case-insensitive substring against the option's visible `label`,
- *     plus its optional hidden `searchText`.
- *   - A group header renders when AT LEAST one of its options matches.
- *     A model whose own label matches without its provider name also
- *     matches (e.g. typing "sonnet" matches `Claude 3.5 Sonnet` under
- *     the `anthropic` group even though "sonnet" isn't in "anthropic").
- *   - Maximum visible count caps the rendered list to keep the popover
- *     scannable; the search input is the operator's primary affordance
- *     once the catalog exceeds the cap.
+ * Filter rules (applied here, before React Aria sees the list):
+ *   - Case-insensitive substring on the option's `label`, plus its hidden
+ *     `searchText`.
+ *   - A group header shows when at least one of its options matches.
+ *   - At most `maxOptions` render; past that, the search box is the way in.
  *
- * Picking without Enter (`pickSoleMatch`): opt-in. When the popover
- * closes by an outside click or Tab with text typed, and `soleMatch` finds
- * the one option that text names, that option is picked, so pressing a
- * Save beside the picker uses what was typed. Escape still dismisses
- * without picking. Off by default: the other screens using this picker
- * keep needing Enter or a click.
- *
- * Accessibility (WAI-ARIA combobox-with-listbox pattern):
- *   - Trigger button: `role="combobox"`, `aria-haspopup="listbox"`,
- *     `aria-expanded`, `aria-controls` (listbox id when open).
- *   - Search input: focused on open, `aria-controls` mirrors the
- *     listbox id, `aria-activedescendant` reflects the keyboard cursor.
- *   - Listbox: `role="listbox"`. Each option `role="option"` with
- *     `aria-selected` reflecting the current value match.
- *   - Group headers: `role="presentation"` (decorative); they don't
- *     enter the option enumeration assistive tech reads.
+ * Picking without Enter (`pickSoleMatch`): opt-in. When the popover closes
+ * by an outside click or Tab with text typed, and `soleMatch` finds the one
+ * option that text names, that option is picked, so pressing a Save beside
+ * the picker uses what was typed. Escape still closes without picking.
  */
 import {
   forwardRef,
@@ -56,10 +36,20 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
+import {
+  Autocomplete,
+  Dialog as AriaDialog,
+  Header,
+  Input as AriaInput,
+  ListBox,
+  ListBoxItem,
+  ListBoxSection,
+  Popover,
+  TextField,
+} from 'react-aria-components'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -229,26 +219,50 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
   ) {
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
-    const [cursor, setCursor] = useState(0)
-    // The active facet (null = "All Models"). Seeded on
-    // open by the effect below, which falls back to All Models when the
-    // default facet has no members.
+    // The active facet (null = "All Models"). Seeded on open below, which
+    // falls back to All Models when the default facet has no members.
     const [activeFacet, setActiveFacet] = useState<string | null>(null)
-    const wrapperRef = useRef<HTMLDivElement>(null)
-    const searchRef = useRef<HTMLInputElement>(null)
+    const triggerRef = useRef<HTMLButtonElement | null>(null)
+    const popoverRef = useRef<HTMLElement | null>(null)
     const listboxId = useId()
-    const optionIdBase = useId()
+    // One press can arrive as both a selection and an action; only the
+    // first picks.
+    const picked = useRef(false)
+    // Closed already in this open: a press outside and the focus leaving
+    // can both report the same leave.
+    const closedRef = useRef(false)
+
+    const setTriggerRef = useCallback(
+      (el: HTMLButtonElement | null) => {
+        triggerRef.current = el
+        if (typeof ref === 'function') ref(el)
+        else if (ref) ref.current = el
+      },
+      [ref],
+    )
+
+    // Each open starts fresh: no text typed, and the default facet again.
+    useEffect(() => {
+      if (!open) return
+      setQuery('')
+      picked.current = false
+      closedRef.current = false
+      // Seed the facet on open ONLY (not on later `options` changes, or a
+      // user's facet click mid-session would be clobbered). Fall back to All
+      // Models when the default facet has no members, so the picker never
+      // opens empty.
+      const defaultHasMembers =
+        defaultFacet != null && options.some((o) => o.facets?.includes(defaultFacet))
+      setActiveFacet(defaultHasMembers ? defaultFacet : null)
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- `options` is
+      // read at open-time on purpose; adding it would reset the facet on every
+      // options change and defeat the user's manual facet selection.
+    }, [open, defaultFacet])
 
     // Leaving the popover by an outside click or Tab. With `pickSoleMatch`,
-    // the one option the typed text names is picked first, and the
-    // caller is told what was left typed. Read through a ref by the
-    // outside-click listener, which is registered once per open and would
-    // otherwise see the query as it was when the popover opened.
+    // the one option the typed text names is picked first, and the caller is
+    // told what was left typed.
     const leave = () => {
-      // Once per open: an outside press can be followed by the focus leaving
-      // too, and the second must not report the same typing again.
-      if (!openRef.current) return
-      openRef.current = false
       if (pickSoleMatch) {
         const typed = query.trim()
         const sole = soleMatch(typed, options)
@@ -259,53 +273,36 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
           sole ? 1 : needle ? options.filter((o) => !o.disabled && matchesQuery(o, needle)).length : 0,
         )
       }
+    }
+
+    // The popover doesn't block the page: a click on Save beside the picker
+    // both closes the list and saves, which is what `pickSoleMatch` is for.
+    // So leaving is noticed here: a press anywhere outside the trigger and
+    // the popover, or focus moving out of them.
+    const closeRef = useRef<(reason: 'escape' | 'pick' | 'leave') => void>(() => {})
+    const inside = (node: Node | null) =>
+      !!node && (!!triggerRef.current?.contains(node) || !!popoverRef.current?.contains(node))
+    useEffect(() => {
+      if (!open) return
+      const onPress = (e: Event) => {
+        if (!inside(e.target as Node)) closeRef.current('leave')
+      }
+      document.addEventListener('pointerdown', onPress, true)
+      document.addEventListener('mousedown', onPress, true)
+      return () => {
+        document.removeEventListener('pointerdown', onPress, true)
+        document.removeEventListener('mousedown', onPress, true)
+      }
+    }, [open])
+
+    const close = (reason: 'escape' | 'pick' | 'leave') => {
+      if (!open || closedRef.current) return
+      closedRef.current = true
+      if (reason === 'leave') leave()
+      // Escape drops what was typed; a pick from the list resolves it.
+      else if (pickSoleMatch) onSearchLeft?.('', 0)
       setOpen(false)
     }
-    const leaveRef = useRef(leave)
-    leaveRef.current = leave
-    const openRef = useRef(open)
-    useEffect(() => {
-      openRef.current = open
-    }, [open])
-
-    // Close on outside click. Matches the existing Combobox + Header
-    // app/variant dropdown pattern — keeps the visual library narrow.
-    useEffect(() => {
-      if (!open) return
-      function onMouseDown(e: MouseEvent) {
-        if (
-          wrapperRef.current &&
-          !wrapperRef.current.contains(e.target as Node)
-        ) {
-          leaveRef.current()
-        }
-      }
-      document.addEventListener('mousedown', onMouseDown)
-      return () => document.removeEventListener('mousedown', onMouseDown)
-    }, [open])
-
-    // Focus the search input on open. Single rAF tick is enough — the
-    // input renders in the same paint as `setOpen(true)`. Resetting
-    // query + cursor here means a reopen always starts fresh, which
-    // matches operator expectation for a fresh search.
-    useEffect(() => {
-      if (!open) return
-      setQuery('')
-      setCursor(0)
-      // Seed the facet on open ONLY (not on later `options` changes, or a
-      // user's facet click mid-session would be clobbered). Fall back to All
-      // Models when the default facet has no members, so the picker never
-      // opens empty (e.g. an install where no curated model is priced, or a
-      // test catalog with none of the shortlist).
-      const defaultHasMembers =
-        defaultFacet != null && options.some((o) => o.facets?.includes(defaultFacet))
-      setActiveFacet(defaultHasMembers ? defaultFacet : null)
-      const id = requestAnimationFrame(() => searchRef.current?.focus())
-      return () => cancelAnimationFrame(id)
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- `options` is
-      // read at open-time on purpose; adding it would reset the facet on every
-      // options change and defeat the user's manual facet selection.
-    }, [open, defaultFacet])
 
     // Filter to the visible options. Precedence (matches the picker's
     // "search always reaches everything"):
@@ -343,8 +340,6 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
     // computed over the FULL option set, independent of query/active facet.
     // "All Models" counts only facet-bearing options (catalog rows), so the
     // synthetic sentinels (cascade / orphan) don't inflate it.
-    // Resolved once per render rather than inside the JSX, which looked it up
-    // twice for one line of text.
     const activeFacetHint = useMemo(
       () => facets?.find((f) => f.key === activeFacet)?.hint,
       [facets, activeFacet],
@@ -366,34 +361,19 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
       [options],
     )
 
-    // Bucket the visible options into ordered groups. Insertion order
-    // for `groups`-specified keys first, then any extra group keys in
-    // first-seen order; ungrouped options (no `group` field) land in an
-    // anonymous bucket rendered with no header. This matches the model
-    // picker's orphan-option case — it has no provider so it shouldn't
-    // get one.
+    // Bucket the visible options into ordered groups. Grouping is opt-in via
+    // the `groups` prop: without it, one headerless list. With it, groups in
+    // `groups` order, then any extra group keys in first-seen order;
+    // ungrouped options (no `group` field) come first, with no header.
     const bucketed = useMemo(() => {
-      // Grouping is opt-in via the `groups` prop, matching the prop
-      // contract. When `groups` is omitted or empty, all options
-      // render flat regardless of any `opt.group` field — a call site
-      // that doesn't pass `groups` gets a single un-headered list,
-      // not auto-bucketed headers. (Earlier the impl always grouped
-      // when any option had `group` set, contradicting the doc.)
       if (!groups || groups.length === 0) {
         return visible.length > 0
           ? [{ groupKey: null, label: null, items: visible }]
           : []
       }
-
-      const order: string[] = []
-      const byKey = new Map<string, SearchableSelectOption[]>()
+      const order: string[] = groups.map((g) => g.key)
+      const byKey = new Map<string, SearchableSelectOption[]>(groups.map((g) => [g.key, []]))
       const ungrouped: SearchableSelectOption[] = []
-      if (groups && groups.length > 0) {
-        for (const g of groups) {
-          order.push(g.key)
-          byKey.set(g.key, [])
-        }
-      }
       for (const opt of visible) {
         if (!opt.group) {
           ungrouped.push(opt)
@@ -412,106 +392,71 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
       for (const key of order) {
         const items = byKey.get(key) ?? []
         if (items.length === 0) continue
-        const groupDef = groups?.find((g) => g.key === key)
+        const groupDef = groups.find((g) => g.key === key)
         out.push({ groupKey: key, label: groupDef?.label ?? key, items })
       }
       return out
     }, [visible, groups])
 
-    // The flat order used by ↑/↓ navigation. Group headers don't enter
-    // this order; the cursor only lands on selectable options. Disabled
-    // options are excluded for the same reason — they render,
-    // but arrowing onto one and pressing Enter must not commit it.
-    const flatOrder = useMemo(
-      () => bucketed.flatMap((b) => b.items.filter((o) => !o.disabled)),
-      [bucketed],
-    )
-
-    // Reset the cursor to a valid index when the filtered result set
-    // changes (e.g. typing a new character). Preserves the cursor when
-    // it's still in range, snaps to 0 otherwise. Without this the
-    // cursor can point past the end and Enter would be a no-op.
-    useEffect(() => {
-      if (cursor >= flatOrder.length) setCursor(0)
-    }, [flatOrder.length, cursor])
+    const disabledKeys = useMemo(() => visible.filter((o) => o.disabled).map((o) => o.value), [visible])
 
     const selectedLabel = useMemo(
       () => options.find((o) => o.value === value)?.label ?? '',
       [options, value],
     )
 
-    const commit = useCallback(
-      (next: string) => {
-        // Marked left first, so the focus moving away after this pick cannot
-        // pick again from what was typed.
-        openRef.current = false
-        onChange(next)
-        // A pick from the list resolves whatever was typed.
-        if (pickSoleMatch) onSearchLeft?.('', 0)
-        setOpen(false)
-      },
-      [onChange, pickSoleMatch, onSearchLeft],
-    )
+    closeRef.current = close
 
-    function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        setCursor((c) => (flatOrder.length === 0 ? 0 : (c + 1) % flatOrder.length))
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        setCursor((c) =>
-          flatOrder.length === 0 ? 0 : (c - 1 + flatOrder.length) % flatOrder.length,
-        )
-      } else if (e.key === 'Enter') {
-        e.preventDefault()
-        const picked = flatOrder[cursor]
-        if (picked) commit(picked.value)
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        // One press closes the innermost thing: the list, not the dialog
-        // or drawer it sits in.
-        e.stopPropagation()
-        // Dismisses without picking, and drops what was typed.
-        openRef.current = false
-        if (pickSoleMatch) onSearchLeft?.('', 0)
-        setOpen(false)
-      } else if (e.key === 'Tab') {
-        // With a facet bar, let Tab move focus into the chips (the next
-        // focusable elements after the search input) so they're
-        // keyboard-reachable; without facets, Tab dismisses as before (no
-        // focus trap either way).
-        if (!facets || facets.length === 0) leave()
-      }
+    const pick = (next: string) => {
+      const option = options.find((o) => o.value === next)
+      if (!option || option.disabled || picked.current) return
+      picked.current = true
+      onChange(next)
+      close('pick')
     }
 
     // A chip press keeps focus in the search box. Safari doesn't give a
-    // pressed button focus, so the search box's blur names no next element,
-    // and with `pickSoleMatch` that reads as leaving the picker and closed it
-    // on every chip press. Stopping the press from taking focus fixes that in
-    // every browser, and keyboard use of the chips is unchanged.
+    // pressed button focus, so stopping the press from taking focus keeps
+    // the search box's focus in every browser; keyboard use of the chips is
+    // unchanged.
     const keepSearchFocused = (e: ReactMouseEvent) => e.preventDefault()
 
     const triggerLabel = value && selectedLabel ? selectedLabel : placeholder
     const showPlaceholder = !value || !selectedLabel
 
-    return (
-      <div
-        ref={wrapperRef}
-        className="relative"
-        // With `pickSoleMatch`, focus leaving the whole picker is leaving the
-        // list too. With facets, Tab moves into the chips instead of
-        // closing, so a keyboard user who tabs on past them to a Save would
-        // otherwise skip the pick. Moving between the picker's own parts does
-        // not count. Without the setting, nothing changes.
-        onBlur={(e) => {
-          if (!pickSoleMatch) return
-          const next = e.relatedTarget as Node | null
-          if (next && wrapperRef.current?.contains(next)) return
-          leaveRef.current()
-        }}
+    const optionRow = (opt: SearchableSelectOption) => (
+      <ListBoxItem
+        key={opt.value}
+        id={opt.value}
+        textValue={opt.label}
+        className={({ isFocused, isSelected, isDisabled }) => cn(
+          'flex w-full cursor-default flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs outline-hidden',
+          optionClassName ?? 'font-mono',
+          isFocused && 'bg-muted/60',
+          isSelected && !isFocused && 'bg-muted/30',
+          isSelected && 'font-semibold',
+          isDisabled && 'cursor-not-allowed opacity-50',
+        )}
       >
+        {/* The option's NAME owns its own line, so its metadata never
+          * squeezes it: on a narrow picker, four adornments beside the name
+          * left it as `o…`. It still truncates, but only after using the
+          * whole row. */}
+        <span className="w-full truncate">{opt.label}</span>
+        {opt.trailing != null && (
+          // Second line. `flex-wrap` so a narrow picker stacks the
+          // adornments rather than clipping them.
+          <span className="flex w-full flex-wrap items-center gap-1">
+            {opt.trailing}
+          </span>
+        )}
+      </ListBoxItem>
+    )
+
+    return (
+      <div className="relative">
         <button
-          ref={ref}
+          ref={setTriggerRef}
           type="button"
           id={id}
           role="combobox"
@@ -541,143 +486,176 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
             className,
           )}
         >
-          <span
-            className={cn(
-              'truncate text-left',
-              showPlaceholder && 'text-muted-foreground',
-            )}
-          >
+          <span className={cn('truncate text-left', showPlaceholder && 'text-muted-foreground')}>
             {triggerLabel}
           </span>
           <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
         </button>
-        {open && (
-          // The popover. Absolutely positioned beneath the trigger,
-          // z-50 so it floats over sibling form rows.
-          <div className="absolute z-50 mt-1 w-full min-w-[16rem] rounded-md border bg-popover text-popover-foreground shadow-md">
-            <div className="border-b p-2">
-              <input
-                ref={searchRef}
-                type="text"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value)
-                  setCursor(0)
-                }}
-                onKeyDown={onKeyDown}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                aria-controls={listboxId}
-                aria-activedescendant={
-                  flatOrder[cursor] ? `${optionIdBase}-${cursor}` : undefined
+        <Popover
+          ref={popoverRef}
+          triggerRef={triggerRef}
+          isOpen={open}
+          isNonModal
+          onOpenChange={(next) => { if (!next) close('leave') }}
+          placement="bottom start"
+          offset={4}
+          containerPadding={8}
+          className="z-50 w-[var(--trigger-width)] min-w-[16rem] rounded-md border bg-popover text-popover-foreground shadow-md outline-hidden"
+        >
+          <AriaDialog aria-label={searchPlaceholder} className="outline-hidden">
+          <div
+            onBlur={(e) => {
+              // Focus moving out of the picker is leaving it. Focus going
+              // nowhere (a press on plain page) is caught by the press check.
+              const next = e.relatedTarget as Node | null
+              if (next && !inside(next)) close('leave')
+            }}
+            onKeyDownCapture={(e) => {
+              if (e.key === 'Escape') {
+                // One press closes the list, without picking, and goes no
+                // further: not to the dialog or drawer it sits in.
+                e.preventDefault()
+                e.stopPropagation()
+                close('escape')
+                return
+              }
+              if (e.key === 'Enter') {
+                // Enter while composing text (an input method) finishes the
+                // text; it doesn't pick.
+                if (e.nativeEvent.isComposing) return
+                // Enter picks the highlighted option, the one the search box
+                // points at. React Aria passes Enter on to the list only in
+                // some cases, and reports nothing for the option already
+                // chosen, so it is done here. With text typed and nothing
+                // highlighted (React Aria drops the highlight on a paste or a
+                // deletion), it picks the first match, as before.
+                const active = (e.target as HTMLElement).getAttribute('aria-activedescendant')
+                const highlighted = active ? document.getElementById(active)?.getAttribute('data-key') : null
+                const key = highlighted
+                  ?? (query.trim() ? bucketed.flatMap((b) => b.items).find((o) => !o.disabled)?.value : undefined)
+                if (key != null) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  pick(key)
                 }
-                autoComplete="off"
-                className="h-8 w-full rounded-sm border border-input bg-transparent px-2 text-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-              />
-            </div>
-            {facets && facets.length > 0 && (
-              // Facet bar. Chips are real buttons with
-              // `onClick`, so they're operable by keyboard (Enter/Space on a
-              // focused chip) as well as mouse — and Tab from the search input
-              // moves focus INTO the bar (see the Tab branch of onKeyDown)
-              // rather than dismissing, so a keyboard-only operator can reach
-              // them. Each handler refocuses the search input so the operator
-              // keeps typing after filtering. The popover stays open because a
-              // chip lives inside the wrapper, so the close-on-outside-click
-              // handler never fires. Typing bypasses the facet (see `filtered`).
-              <div
-                role="group"
-                aria-label="Filter options"
-                className="flex flex-wrap gap-1 border-b p-2"
-              >
-                {facets.map((f) => {
-                  const on = activeFacet === f.key
-                  return (
-                    <button
-                      key={f.key}
-                      type="button"
-                      aria-pressed={on}
-                      onMouseDown={keepSearchFocused}
-                      onClick={() => {
-                        setActiveFacet(f.key)
-                        setCursor(0)
-                        searchRef.current?.focus()
-                      }}
-                      className={cn(
-                        'rounded-full border px-2 py-0.5 text-xs transition-colors',
-                        on
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-input text-muted-foreground hover:bg-muted/60',
-                      )}
-                    >
-                      {f.label}
-                      <span className="ml-1 opacity-70">{facetCounts.get(f.key) ?? 0}</span>
-                    </button>
-                  )
-                })}
-                <button
-                  type="button"
-                  aria-pressed={activeFacet == null}
-                  onMouseDown={keepSearchFocused}
-                  onClick={() => {
-                    setActiveFacet(null)
-                    setCursor(0)
-                    searchRef.current?.focus()
-                  }}
-                  className={cn(
-                    'rounded-full border px-2 py-0.5 text-xs transition-colors',
-                    activeFacet == null
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-input text-muted-foreground hover:bg-muted/60',
-                  )}
-                >
-                  All Models
-                  <span className="ml-1 opacity-70">{allCount}</span>
-                </button>
-                {/* Hint for the active chip, on its own row below the chips so
-                    it never reflows the bar. Only the active facet's hint shows
-                    — all of them at once would be a wall of text explaining
-                    filters the operator is not using. */}
-                {activeFacetHint && (
-                  <p className="w-full pt-1 text-[11px] leading-snug text-muted-foreground">
-                    {activeFacetHint}
-                  </p>
-                )}
+                return
+              }
+              if (e.key !== 'Tab') return
+              // Tab leaves the picker. With a facet bar, Tab from the search
+              // box moves into the chips first, so they can be reached, and
+              // Tab past the last chip leaves.
+              const target = e.target as HTMLElement
+              const fromSearch = target.tagName === 'INPUT'
+              const hasChips = !!facets && facets.length > 0
+              const leaving = e.shiftKey
+                ? fromSearch
+                : (fromSearch && !hasChips) || target.hasAttribute('data-last-chip')
+              if (leaving) {
+                // Taken here: React Aria's focus trap would otherwise send
+                // focus back into the search box as the popover closes.
+                e.preventDefault()
+                e.stopPropagation()
+                close('leave')
+              }
+            }}
+          >
+            {/* The list is already filtered above; a filter that keeps
+                everything still makes React Aria highlight the first match
+                as text is typed, so Enter picks it. */}
+            <Autocomplete inputValue={query} onInputChange={setQuery} filter={() => true}>
+              <div className="border-b p-2">
+                <TextField aria-label={searchPlaceholder} autoFocus>
+                  <AriaInput
+                    placeholder={searchPlaceholder}
+                    autoComplete="off"
+                    className="h-8 w-full rounded-sm border border-input bg-transparent px-2 text-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                </TextField>
               </div>
+              {facets && facets.length > 0 && (
+                // Facet bar. Chips are real buttons, so they work by keyboard
+                // (Enter/Space on a focused chip) as well as mouse, and Tab
+                // from the search box moves into the bar. Each press puts
+                // focus back in the search box so typing goes on. Typing
+                // bypasses the facet (see `filtered`).
+                <div role="group" aria-label="Filter options" className="flex flex-wrap gap-1 border-b p-2">
+                  {[...facets.map((f) => ({ key: f.key as string | null, label: f.label, count: facetCounts.get(f.key) ?? 0 })),
+                    { key: null, label: 'All Models', count: allCount }].map((chip, i, all) => {
+                    const on = activeFacet === chip.key
+                    return (
+                      <button
+                        key={chip.key ?? '_all'}
+                        type="button"
+                        aria-pressed={on}
+                        data-last-chip={i === all.length - 1 ? '' : undefined}
+                        onMouseDown={keepSearchFocused}
+                        onClick={(e) => {
+                          setActiveFacet(chip.key)
+                          e.currentTarget.closest('[role=dialog]')?.querySelector<HTMLInputElement>('input')?.focus()
+                        }}
+                        className={cn(
+                          'rounded-full border px-2 py-0.5 text-xs transition-colors',
+                          on
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-input text-muted-foreground hover:bg-muted/60',
+                        )}
+                      >
+                        {chip.label}
+                        <span className="ml-1 opacity-70">{chip.count}</span>
+                      </button>
+                    )
+                  })}
+                  {/* Hint for the active chip, on its own row below the chips
+                      so it never reflows the bar. */}
+                  {activeFacetHint && (
+                    <p className="w-full pt-1 text-[11px] leading-snug text-muted-foreground">
+                      {activeFacetHint}
+                    </p>
+                  )}
+                </div>
+              )}
+              <ListBox
+                id={listboxId}
+                aria-label="Options"
+                selectionMode="single"
+                // The chosen option, while it is in the list: the arrow keys
+                // start from it, and one filtered out would leave them
+                // nowhere to start.
+                selectedKeys={visible.some((o) => o.value === value) ? [value] : []}
+                disabledKeys={disabledKeys}
+                disallowEmptySelection
+                // React Aria reports a press as a new selection when another
+                // option is selected, and as an action otherwise (pressing
+                // the selected one again). Both pick.
+                onSelectionChange={(keys) => {
+                  const key = [...keys][0]
+                  if (key != null) pick(String(key))
+                }}
+                onAction={(key) => pick(String(key))}
+                renderEmptyState={() => (
+                  <p className="px-3 py-2 text-xs text-muted-foreground">No matches.</p>
+                )}
+                className="max-h-64 overflow-y-auto py-1 text-sm outline-hidden"
+              >
+                {bucketed.map((bucket) =>
+                  bucket.label ? (
+                    <ListBoxSection key={bucket.groupKey ?? '_ungrouped'} id={bucket.groupKey ?? '_ungrouped'}>
+                      <Header className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                        {bucket.label}
+                      </Header>
+                      {bucket.items.map(optionRow)}
+                    </ListBoxSection>
+                  ) : (
+                    bucket.items.map(optionRow)
+                  ),
+                )}
+              </ListBox>
+            </Autocomplete>
+            {filtered.length > maxOptions && (
+              <p className="border-t px-3 py-1.5 text-[10px] text-muted-foreground" aria-hidden="true">
+                Showing first {maxOptions} of {filtered.length} matches — narrow your search to see more.
+              </p>
             )}
-            <ul
-              id={listboxId}
-              role="listbox"
-              className="max-h-64 overflow-y-auto py-1 text-sm"
-            >
-              {flatOrder.length === 0 && (
-                <li className="px-3 py-2 text-xs text-muted-foreground" role="presentation">
-                  No matches.
-                </li>
-              )}
-              {bucketed.map((bucket) => (
-                <GroupBlock
-                  key={bucket.groupKey ?? '_ungrouped'}
-                  label={bucket.label}
-                  items={bucket.items}
-                  flatOrder={flatOrder}
-                  optionIdBase={optionIdBase}
-                  cursor={cursor}
-                  optionClassName={optionClassName}
-                  setCursor={setCursor}
-                  value={value}
-                  onPick={commit}
-                />
-              ))}
-              {filtered.length > maxOptions && (
-                <li
-                  className="border-t mt-1 px-3 py-1.5 text-[10px] text-muted-foreground"
-                  aria-hidden="true"
-                >
-                  Showing first {maxOptions} of {filtered.length} matches — narrow your search to see more.
-                </li>
-              )}
-            </ul>
             {searchHint && query.trim() !== '' && (() => {
               const hint = searchHint(query.trim(), soleMatch(query, options))
               return hint ? (
@@ -687,116 +665,14 @@ export const SearchableSelect = forwardRef<HTMLButtonElement, SearchableSelectPr
               ) : null
             })()}
             {footer && (
+              // Outside the listbox, so a screen reader does not read it as
+              // an option.
               <div className="border-t px-3 py-1.5 text-xs text-muted-foreground">{footer}</div>
             )}
           </div>
-        )}
+          </AriaDialog>
+        </Popover>
       </div>
     )
   },
 )
-
-/** One bucket (header + its options) inside the popover. Extracted so
- * the parent's render stays scannable; no behavior lives here. */
-function GroupBlock({
-  label,
-  items,
-  flatOrder,
-  optionIdBase,
-  cursor,
-  setCursor,
-  value,
-  onPick,
-  optionClassName,
-}: {
-  label: string | null
-  items: readonly SearchableSelectOption[]
-  flatOrder: readonly SearchableSelectOption[]
-  optionIdBase: string
-  cursor: number
-  setCursor: (i: number) => void
-  value: string
-  onPick: (next: string) => void
-  optionClassName?: string
-}) {
-  return (
-    <>
-      {label && (
-        <li
-          // `role="presentation"` keeps the header out of the listbox's
-          // option enumeration for assistive tech — it's visual chrome,
-          // not a selectable item.
-          role="presentation"
-          className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide text-muted-foreground"
-        >
-          {label}
-        </li>
-      )}
-      {items.map((opt) => {
-        // Disabled options are absent from `flatOrder`, so `indexOf`
-        // returns -1 — they get no option id and can never be the
-        // `aria-activedescendant` target.
-        const flatIndex = flatOrder.indexOf(opt)
-        const isActive = flatIndex >= 0 && flatIndex === cursor
-        const isSelected = opt.value === value
-        return (
-          <li
-            key={opt.value}
-            id={flatIndex >= 0 ? `${optionIdBase}-${flatIndex}` : undefined}
-            role="option"
-            aria-selected={isSelected}
-            aria-disabled={opt.disabled || undefined}
-          >
-            <button
-              type="button"
-              tabIndex={-1}
-              disabled={opt.disabled}
-              // `onMouseDown` (not `onClick`) fires BEFORE the search
-              // input's blur — selecting an option doesn't race with
-              // the close-on-outside-click handler.
-              onMouseDown={(e) => {
-                e.preventDefault()
-                if (opt.disabled) return
-                onPick(opt.value)
-              }}
-              onMouseEnter={() => {
-                if (flatIndex >= 0) setCursor(flatIndex)
-              }}
-              className={cn(
-                'flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs',
-                optionClassName ?? 'font-mono',
-                isActive && 'bg-muted/60',
-                isSelected && !isActive && 'bg-muted/30',
-                isSelected && 'font-semibold',
-                opt.disabled && 'cursor-not-allowed opacity-50',
-              )}
-            >
-              {/* The option's NAME owns its own line.
-                *
-                * This used to be one row — label, then the adornment pushed
-                * right with `shrink-0` and a comment explaining that the label
-                * should truncate rather than squash the adornment. That was
-                * right when the adornment was a single small cost pill.
-                * Three more were later added (tool calling, reasoning, context), and
-                * the priority inverted: on a ~400px picker the adornments took
-                * ~320px and the name rendered as `o…`, which is unusable when
-                * the name is the thing you are searching for.
-                *
-                * So the name is never in competition with its own metadata.
-                * `w-full` + `truncate` means it still truncates on a genuinely
-                * long name, but only after using the whole row. */}
-              <span className="w-full truncate">{opt.label}</span>
-              {opt.trailing != null && (
-                // Second line. `flex-wrap` so a narrow picker stacks the
-                // adornments rather than clipping them.
-                <span className="flex w-full flex-wrap items-center gap-1">
-                  {opt.trailing}
-                </span>
-              )}
-            </button>
-          </li>
-        )
-      })}
-    </>
-  )
-}

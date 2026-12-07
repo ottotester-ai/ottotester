@@ -78,7 +78,7 @@ async function openAndPick(user: ReturnType<typeof userEvent.setup>, name: strin
   await user.click(await screen.findByRole('button', { name: /Import from another variant/ }))
   await user.click(screen.getByRole('combobox', { name: 'Copy from' }))
   const option = within(screen.getByRole('listbox')).getByRole('option', { name: new RegExp(name) })
-  await user.click(within(option).getByRole('button'))
+  await user.click(option)
 }
 
 beforeEach(() => {

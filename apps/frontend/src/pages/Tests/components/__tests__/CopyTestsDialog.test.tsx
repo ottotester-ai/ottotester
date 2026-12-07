@@ -90,8 +90,7 @@ function renderDialog(opts: { source?: { id: string; name: string }; canImportTe
 async function pickTarget(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(screen.getByRole('combobox', { name: 'Copy to' }))
   const option = within(screen.getByRole('listbox')).getByRole('option', { name: new RegExp(name) })
-  // The select picks on mouse-down of the option's own button.
-  await user.click(within(option).getByRole('button'))
+  await user.click(option)
 }
 
 beforeEach(() => {
