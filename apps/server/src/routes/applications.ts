@@ -1,5 +1,6 @@
 import { Router, type Response } from 'express'
 import multer from 'multer'
+import { sanitizeFilename } from './uploadFilename.js'
 import { withZipTurn } from './zipRequestTurn.js'
 import { createHash, randomUUID } from 'node:crypto'
 import * as applicationRepo from '@server/domain/applications/applicationRepository.js'
@@ -158,25 +159,6 @@ const referenceDocUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: REFERENCE_DOC_FILE_BYTE_CAP, files: 1 },
 })
-
-/** Sanitize an incoming filename for safe storage + display. Strips
- * path components (a malicious uploader could supply `../etc/passwd`
- * — irrelevant here since we never write to disk, but cleaner to
- * normalize anyway), removes ASCII control chars, and caps length
- * at 200 chars. Preserves Unicode + case — users may name files in
- * their own languages, and lowercasing would be obnoxious. */
-function sanitizeFilename(raw: string): string {
-  // Strip path components ('/path/to/file.txt' → 'file.txt';
-  // 'C:\\foo\\bar.docx' → 'bar.docx'). Windows + POSIX separators
-  // both handled.
-  const stripped = raw.slice(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1)
-  // Strip ASCII control chars (0x00-0x1F, 0x7F). Leaves printable
-  // Unicode alone.
-  // eslint-disable-next-line no-control-regex
-  const controlsStripped = stripped.replace(/[\x00-\x1F\x7F]+/g, '')
-  // Cap at 200 chars to bound Mongo doc size + UI rendering width.
-  return controlsStripped.slice(0, 200)
-}
 
 // ── Reference-doc links ───────────────────────────────────────────
 // Per-hop fetch timeout for reading a linked page/file. Env-tunable so
