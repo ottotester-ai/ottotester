@@ -49,7 +49,6 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
   const [showTransferConfirm, setShowTransferConfirm] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
     // Only need the member list for the transfer flow's recipient
@@ -77,7 +76,6 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
   const eligible = members.filter(m => m.role !== 'owner' && m.userId !== myUserId)
 
   async function handleTransfer() {
-    setActionError(null)
     setBusy(true)
     try {
       // Promote the chosen member to owner. Better Auth allows
@@ -95,14 +93,15 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
       // Stay on the page — UI rerenders with the user as admin and
       // hides the danger-zone controls accordingly.
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Transfer failed')
+      // Back to the dialog, which shows it: the page behind an open
+      // dialog is hidden from screen readers.
+      throw err instanceof Error ? err : new Error('Transfer failed')
     } finally {
       setBusy(false)
     }
   }
 
   async function handleSoftDelete() {
-    setActionError(null)
     setBusy(true)
     try {
       await orgsAPI.softDelete(org._id)
@@ -118,8 +117,10 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
         navigate('/', { replace: true })
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Delete failed')
       setBusy(false)
+      // Back to the dialog, which shows it: the page behind an open
+      // dialog is hidden from screen readers.
+      throw err instanceof Error ? err : new Error('Delete failed')
     }
   }
 
@@ -208,10 +209,6 @@ export function OrgDanger({ org, onDeleted }: { org: OrgWithRole; onDeleted: () 
           </p>
         )}
       </section>
-      )}
-
-      {actionError && (
-        <p className="text-sm text-destructive" role="alert">{actionError}</p>
       )}
 
       {showTransferConfirm && (

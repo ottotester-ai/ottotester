@@ -4,7 +4,7 @@
  * reloading into the connected block, a failed connect surfacing the typed
  * reason (and NOT persisting), and the connected block's details.
  */
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { GitHubInstallationAccount } from '@/lib/api'
 
@@ -153,6 +153,23 @@ describe('IssueTrackerCard — not connected', () => {
     expect(await screen.findByText('Jira rejected the email or API token.')).toBeInTheDocument()
     // list called once (initial load only) — no reload after a failed connect.
     expect(api.list).toHaveBeenCalledTimes(1)
+  })
+  // The page behind an open dialog is hidden from screen readers, so a
+  // request that fails outright shows its reason in the dialog, which
+  // stays open.
+  it('shows why a connect request failed in the dialog', async () => {
+    api.list.mockResolvedValue([])
+    api.connect.mockRejectedValue(new Error('Network error'))
+    render(<IssueTrackerCard />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /connect jira/i }))
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Jira' })
+    fireEvent.change(within(dialog).getByLabelText('Base URL'), { target: { value: 'https://x' } })
+    fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'a@b.c' } })
+    fireEvent.change(within(dialog).getByLabelText('API token'), { target: { value: 'tok' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Network error')
   })
 })
 

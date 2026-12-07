@@ -203,7 +203,9 @@ describe('Variant drawers — URL state', () => {
       name: /GitHub deployment rules for Production/i,
     })
     expect(drawerPanel).toBeInTheDocument()
-    expect(drawerPanel.getAttribute('aria-modal')).toBe('true')
+    // Modal: the rest of the page is hidden from screen readers while it is open.
+    const outside = [...document.body.children].filter((el) => !el.contains(drawerPanel))
+    expect(outside.every((el) => el.getAttribute('aria-hidden') === 'true')).toBe(true)
   })
 
   it('strips the variantConfig + variantConfigKind params when the drawer closes', async () => {
@@ -294,7 +296,9 @@ describe('Variant drawers — URL state', () => {
         ],
       },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
+    // An open dialog hides the page behind it from screen readers (React
+    // Aria sets aria-hidden on everything outside it), so this looks there.
+    fireEvent.click(screen.getByRole('button', { name: 'Browser back', hidden: true }))
     await waitFor(() => {
       expect(screen.queryByTestId('variant-trigger-rules-drawer')).not.toBeInTheDocument()
     })

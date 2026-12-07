@@ -16,6 +16,7 @@
  * The snippet builder's internal mechanics live in
  * `pipelineSnippets.test.ts`; this file is the host-side contract.
  */
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -177,8 +178,10 @@ describe('Any CI option placement', () => {
     // there, and each row of app-1 has its own CI step link.
     expect(screen.getByText(/The pipeline step is set up for each variant/i)).toBeInTheDocument()
     expect(screen.queryByTestId('pipeline-variant-row')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'CI step for Production' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'CI step for Development' })).toBeInTheDocument()
+    // The rows sit on the page behind the open panel, which an open drawer
+    // hides from screen readers.
+    expect(screen.getByRole('button', { name: 'CI step for Production', hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'CI step for Development', hidden: true })).toBeInTheDocument()
   })
 
   it('sits after GitHub (native) in the CI integration card, between Issues and Notifications (DOM order)', async () => {
@@ -263,7 +266,11 @@ describe('Pipeline drawer URL state', () => {
       expect(screen.getByTestId('variant-pipeline-integration-drawer')).toBeInTheDocument()
     })
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    fireEvent.keyDown(window, { key: 'Escape' })
+    // Escape is pressed where focus is. Opening the drawer moves focus into
+    // it by itself; wait for that before pressing.
+    const drawer = screen.getByTestId('variant-pipeline-integration-drawer')
+    await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true))
+    await userEvent.keyboard('{Escape}')
     expect(await screen.findByTestId('app-integrations-panel')).toBeInTheDocument()
     expect(screen.queryByTestId('variant-pipeline-integration-drawer')).not.toBeInTheDocument()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)

@@ -1,40 +1,29 @@
 /**
  * Drawer — right-side slide-over panel for in-context drill-downs.
  *
- * Sibling primitive to `Dialog`. Same
- * portal + overlay mechanics; different geometry. Used today by the App
- * Integrations tab to drill into a variant's trigger rules / Slack
- * notification overrides without leaving the App configuration
- * context — the standalone variant Automation page that previously hosted
- * that surface is gone in the same slice.
+ * Sibling to `Dialog`: same React Aria Components parts (`ModalOverlay`,
+ * `Modal`, `Dialog`), different shape. Used by the App Integrations tab to
+ * drill into a variant's trigger rules and Slack overrides without leaving
+ * the app's settings.
  *
- * **Why not extend Dialog?** Dialog is centered-modal-with-overlay. A
- * `placement="right"` prop on Dialog would have leaked the geometric
- * variation across every existing consumer's mental model
- * ("…wait, is this thing a modal or a slide-over?"). Drawer reads as
- * its own affordance — the affordance the user sees ("a tray slid in
- * from the side, list on top of the page state I just clicked from")
- * is structurally distinct from a modal ("a centered card that
- * eclipses the page"). Same primitive ratios (portal, overlay,
- * close-on-overlay-click, close-on-ESC) implemented twice in 100 LoC
- * is cheaper than the cognitive cost of one parameterized primitive
- * that does both.
+ * **Why not extend Dialog?** Dialog is a centered card over the page; a
+ * drawer is a tray slid in from the side, with the page it came from still
+ * beside it. One component with a `placement` prop would blur the two for
+ * every caller, and the shared parts are only a few lines.
  *
- * **Accessibility.** `aria-modal="true"` on the panel, focus trap
- * inside it, focus restoration on close. The overlay catches outside
- * clicks. ESC closes (default; the host can opt out via
- * `closeOnEscape={false}` for forms with unsaved-changes guards —
- * none today, but the seam is there).
+ * **Accessibility.** React Aria keeps focus inside the panel, gives it back
+ * on close, hides the page behind it from screen readers, and closes only
+ * the top one of several open layers on Escape. A click outside closes it.
+ * Escape closes by default; the host can opt out with
+ * `closeOnEscape={false}` for a form with an unsaved-changes guard.
  *
- * **URL-state hosting is the caller's responsibility.** This primitive
- * is uncontrolled-ish: it takes `open` + `onOpenChange`, fires the
- * change handler when the user closes via ESC / overlay-click / close
- * button. The host wires those into `useSearchParams` so the drawer
- * state is bookmarkable. See `AppIntegrationsTab.tsx` for the canonical
- * binding.
+ * **URL state is the caller's job.** The drawer takes `open` and
+ * `onOpenChange`, and calls the handler when the user closes it. The host
+ * wires those into `useSearchParams` so the drawer state is bookmarkable.
+ * See `AppIntegrationsTab.tsx`.
  */
 import * as React from 'react'
-import { createPortal } from 'react-dom'
+import { Dialog as AriaDialog, Modal, ModalOverlay } from 'react-aria-components'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -43,6 +32,7 @@ import { cn } from '@/lib/utils'
 interface DrawerContextValue {
   open: boolean
   onOpenChange: (open: boolean) => void
+  closeOnEscape: boolean
 }
 
 const DrawerContext = React.createContext<DrawerContextValue | null>(null)
@@ -61,28 +51,9 @@ interface DrawerProps {
 
 function Drawer({ open = false, onOpenChange, closeOnEscape = true, children }: DrawerProps) {
   const value = React.useMemo<DrawerContextValue>(
-    () => ({ open, onOpenChange: onOpenChange ?? (() => {}) }),
-    [open, onOpenChange],
+    () => ({ open, onOpenChange: onOpenChange ?? (() => {}), closeOnEscape }),
+    [open, onOpenChange, closeOnEscape],
   )
-
-  // ESC handler at the root so it fires regardless of where focus
-  // currently sits inside the drawer. Bound only while open so a
-  // closed drawer doesn't intercept the page's ESC. An Escape a control
-  // inside already used (a picker closing its list calls
-  // preventDefault) is left alone: one press closes the innermost thing,
-  // and the drawer, with any unsaved form in it, stays open.
-  React.useEffect(() => {
-    if (!open || !closeOnEscape) return
-    function handle(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        e.stopPropagation()
-        onOpenChange?.(false)
-      }
-    }
-    window.addEventListener('keydown', handle)
-    return () => window.removeEventListener('keydown', handle)
-  }, [open, closeOnEscape, onOpenChange])
-
   return <DrawerContext.Provider value={value}>{children}</DrawerContext.Provider>
 }
 
@@ -98,117 +69,37 @@ interface DrawerContentProps extends React.HTMLAttributes<HTMLDivElement> {
   ariaLabel?: string
 }
 
-/** Focus-trap helper — keeps Tab / Shift+Tab inside the panel while open.
- * Implementation is the minimal "list focusable, wrap at edges" pattern;
- * we don't need a library for one drawer.
- *
- * NOTE: doesn't try to be clever about disabled controls / programmatic
- * focus changes inside the panel. The intent is the "ambient" trap — a
- * Tab from the last interactive control loops back to the first, and a
- * Shift+Tab from the first loops to the last. Anything fancier (roving
- * tabindex, sub-region traps) is deferred until a use case forces it.
- */
-function useFocusTrap(open: boolean, ref: React.RefObject<HTMLDivElement | null>) {
-  React.useEffect(() => {
-    if (!open) return
-    const panel = ref.current
-    if (!panel) return
-
-    // Save the focus target so we can restore it on close.
-    const previouslyFocused = document.activeElement as HTMLElement | null
-
-    // Defer the initial focus so the panel has time to render its
-    // first focusable child before we hunt for it. Using rAF rather
-    // than a 0-ms setTimeout because focus-on-mount in React 18
-    // sometimes loses to React's own commit-phase work.
-    const rafId = requestAnimationFrame(() => {
-      const first = panel.querySelector<HTMLElement>(focusableSelector)
-      first?.focus()
-    })
-
-    function handleKey(e: KeyboardEvent) {
-      if (e.key !== 'Tab') return
-      const focusables = Array.from(
-        panel!.querySelectorAll<HTMLElement>(focusableSelector),
-      ).filter((el) => !el.hasAttribute('disabled'))
-      if (focusables.length === 0) {
-        e.preventDefault()
-        return
-      }
-      const first = focusables[0]!
-      const last = focusables[focusables.length - 1]!
-      const active = document.activeElement as HTMLElement | null
-      if (e.shiftKey) {
-        if (active === first || !panel!.contains(active)) {
-          e.preventDefault()
-          last.focus()
-        }
-      } else {
-        if (active === last) {
-          e.preventDefault()
-          first.focus()
-        }
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => {
-      cancelAnimationFrame(rafId)
-      window.removeEventListener('keydown', handleKey)
-      // Restore focus to the element that opened the drawer if it's
-      // still around — keeps the keyboard user oriented when the
-      // drawer closes.
-      if (previouslyFocused && document.contains(previouslyFocused)) {
-        previouslyFocused.focus()
-      }
-    }
-  }, [open, ref])
-}
-
-const focusableSelector =
-  'a[href], area[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
 function DrawerContent({ children, className, ariaLabel, ...rest }: DrawerContentProps) {
   const ctx = React.useContext(DrawerContext)
   if (!ctx) throw new Error('DrawerContent must be used within Drawer')
-  const panelRef = React.useRef<HTMLDivElement>(null)
-  useFocusTrap(ctx.open, panelRef)
 
-  if (!ctx.open) return null
-  if (typeof document === 'undefined') return null
-
-  // Portal to <body> so the panel escapes any ancestor stacking context
-  // (transform / filter / backdrop-blur). Same reason Dialog portals —
-  // see dialog.tsx's comment for the back-story.
-  return createPortal(
-    <div className="fixed inset-0 z-50" role="presentation">
-      {/* Overlay — click to close */}
-      <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs animate-in fade-in-0"
-        onClick={() => ctx.onOpenChange(false)}
-        aria-hidden="true"
-      />
-      {/* Panel */}
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={ariaLabel}
+  return (
+    <ModalOverlay
+      isOpen={ctx.open}
+      onOpenChange={ctx.onOpenChange}
+      isDismissable
+      isKeyboardDismissDisabled={!ctx.closeOnEscape}
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs animate-in fade-in-0"
+    >
+      <Modal
         className={cn(
-          // Right-anchored slide-in. The width is responsive: 540px on
-          // wide viewports (matches the mockup), full-width on narrow
-          // ones so the rules list stays readable.
+          // Right-anchored slide-in. 540px on wide screens, full width on
+          // narrow ones so the rules list stays readable.
           'fixed right-0 top-0 bottom-0 z-50 flex flex-col bg-background border-l shadow-xl',
           'w-full sm:w-[540px] max-w-[90vw]',
           'animate-in slide-in-from-right duration-200',
           className,
         )}
-        onClick={(e) => e.stopPropagation()}
-        {...rest}
       >
-        {children}
-      </div>
-    </div>,
-    document.body,
+        <AriaDialog
+          aria-label={ariaLabel}
+          className="flex min-h-0 flex-1 flex-col outline-hidden"
+          {...(rest as React.ComponentProps<typeof AriaDialog>)}
+        >
+          {children}
+        </AriaDialog>
+      </Modal>
+    </ModalOverlay>
   )
 }
 

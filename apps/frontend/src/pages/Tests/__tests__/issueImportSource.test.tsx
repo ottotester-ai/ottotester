@@ -487,6 +487,9 @@ describe("Sources panel — the app's issue settings above the list", () => {
   async function openDrawer() {
     fireEvent.click(within(settingsBox()).getByRole('button', { name: 'Change' }))
     await waitFor(() => expect(within(drawer()!).getByRole('button', { name: 'Save changes' })).toBeEnabled())
+    // The drawer moves focus into itself on opening; keys pressed before
+    // that land on the page instead.
+    await waitFor(() => expect(drawer()!.contains(document.activeElement)).toBe(true))
   }
   /** Open the list with two issues, pick the first, and narrow the list to
    * one project. */
@@ -540,7 +543,9 @@ describe("Sources panel — the app's issue settings above the list", () => {
     // Not the summary, and not the card's own issue list.
     expect(within(panel).queryByRole('button', { name: 'Edit' })).toBeNull()
     expect(within(panel).queryByRole('heading', { name: 'Issues in this app' })).toBeNull()
-    expect(screen.getAllByRole('heading', { name: 'Issues in this app' })).toHaveLength(1)
+    // The one list is the card's, on the page behind the drawer, which the
+    // open drawer hides from screen readers.
+    expect(screen.getAllByRole('heading', { name: 'Issues in this app', hidden: true })).toHaveLength(1)
   })
 
   it('saves, closes, shows the new settings, and starts the list fresh with no picks and all projects', async () => {

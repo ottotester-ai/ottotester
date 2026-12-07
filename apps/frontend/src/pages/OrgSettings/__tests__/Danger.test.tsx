@@ -8,7 +8,7 @@
  * when there is no recovery hold (window 0) vs "held N days" otherwise.
  */
 import type { ReactNode } from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockUseIdentity = vi.fn()
@@ -19,6 +19,7 @@ vi.mock('@/hooks/useIdentity', () => ({
 const orgsAPIMock = {
   softDelete: vi.fn(),
   listMembers: vi.fn(),
+  changeMemberRole: vi.fn(),
 }
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('@/lib/api')
@@ -30,10 +31,11 @@ vi.mock('@/auth/authClient', () => ({
   authClient: { signOut: signOutMock },
 }))
 
-// Delete is allowed; transfer is not — keeps the transfer UI (and its member
-// fetch) out of the way so the test targets the delete path.
+// Delete is allowed; transfer is not, unless a test turns it on — keeps the
+// transfer UI (and its member fetch) out of the way of the delete tests.
+const can = vi.hoisted(() => ({ transfer: false }))
 vi.mock('@/hooks/useCanI', () => ({
-  useCanI: (action: string) => action === 'org.delete',
+  useCanI: (action: string) => action === 'org.delete' || (can.transfer && action === 'org.transferOwnership'),
 }))
 
 const navigateMock = vi.fn()
@@ -78,6 +80,7 @@ function setIdentity(orgs: unknown[], recoveryWindowDays: number) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  can.transfer = false
   orgsAPIMock.softDelete.mockResolvedValue({ ok: true })
   orgsAPIMock.listMembers.mockResolvedValue({ members: [] })
 })
@@ -132,5 +135,41 @@ describe('OrgDanger — sign-out scope + copy', () => {
     expect(screen.getAllByText(/can't be undone/i).length).toBeGreaterThan(0)
     expect(screen.queryAllByText(/30 days/)).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument()
+  })
+})
+
+describe('OrgDanger — a failed delete', () => {
+  // The page behind an open dialog is hidden from screen readers, so the
+  // error has to show in the dialog, which stays open.
+  it('shows why the delete failed in its dialog', async () => {
+    setIdentity([ORG], 30)
+    orgsAPIMock.softDelete.mockRejectedValue(new Error('Only an owner can delete this organization'))
+    render(<OrgDanger org={ORG} onDeleted={vi.fn()} />)
+    await openConfirm()
+    const dialog = screen.getByRole('dialog', { name: 'Delete organization' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete organization' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Only an owner can delete this organization')
+    expect(navigateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('OrgDanger — a failed transfer', () => {
+  it('shows why the transfer failed in its dialog', async () => {
+    can.transfer = true
+    setIdentity([ORG], 30)
+    orgsAPIMock.listMembers.mockResolvedValue({ members: [{
+      id: 'm-sam', organizationId: 'org-1', userId: 'u-sam', role: 'admin', createdAt: '2026-01-01T00:00:00.000Z',
+      user: { id: 'u-sam', email: 'sam@acme.test' },
+    }] })
+    orgsAPIMock.changeMemberRole.mockRejectedValue(new Error('Sam must accept first'))
+    render(<OrgDanger org={ORG} onDeleted={vi.fn()} />)
+    const select = await screen.findByLabelText('New owner')
+    await waitFor(() => expect(select).toHaveTextContent('sam@acme.test'))
+    fireEvent.change(select, { target: { value: 'm-sam' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership' }))
+    const dialog = screen.getByRole('dialog', { name: 'Transfer organization ownership' })
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Acme QA' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer ownership' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Sam must accept first')
   })
 })

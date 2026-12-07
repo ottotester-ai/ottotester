@@ -106,11 +106,17 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
   async function handleRemove(member: MemberWithUser) {
     setActionError(null)
     setBusyId(member.id)
+    let removed = false
     try {
       await orgsAPI.removeMember(org._id, member.id)
+      removed = true
       setConfirmRemove(null)
       await reload()
     } catch (err) {
+      // While the dialog is still open, the error goes back to it, which
+      // shows it: the page behind an open dialog is hidden from screen
+      // readers. Once it has closed, the page shows it.
+      if (!removed) throw err instanceof Error ? err : new Error('Failed to remove')
       setActionError(err instanceof Error ? err.message : 'Failed to remove')
     } finally {
       setBusyId(null)
@@ -128,8 +134,10 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
       // /onboarding if they had only this org).
       navigate('/', { replace: true })
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to leave')
       setBusyId(null)
+      // Back to the dialog, which shows it: the page behind an open
+      // dialog is hidden from screen readers.
+      throw err instanceof Error ? err : new Error('Failed to leave')
     }
   }
 

@@ -18,14 +18,15 @@
  *     from the subject when sent to git.
  *
  * Submission contract: `onSubmit({ message, details })` resolves
- * when the parent save succeeds (and the dialog closes), or throws
- * for the parent's existing error UI to render.
+ * when the parent save succeeds (and the dialog closes), or throws,
+ * and the dialog shows why and stays open.
  */
 import { useEffect, useState } from 'react'
 import {
   Button,
   Dialog,
   DialogBody,
+  DialogError,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -56,6 +57,9 @@ export function SaveCommitDialog({
 }: SaveCommitDialogProps) {
   const [message, setMessage] = useState('')
   const [details, setDetails] = useState('')
+  // Why the save failed, shown in the dialog, which stays open: the page
+  // behind an open dialog is hidden from screen readers.
+  const [error, setError] = useState<string | null>(null)
 
   // Reset the fields whenever the dialog opens, so an earlier dismissed
   // message doesn't sneak into the next commit.
@@ -63,6 +67,7 @@ export function SaveCommitDialog({
     if (open) {
       setMessage('')
       setDetails('')
+      setError(null)
     }
   }, [open])
 
@@ -71,10 +76,15 @@ export function SaveCommitDialog({
 
   async function handleSubmit() {
     if (!canSubmit) return
-    await onSubmit({
-      message: subject,
-      details: details.trim() || undefined,
-    })
+    setError(null)
+    try {
+      await onSubmit({
+        message: subject,
+        details: details.trim() || undefined,
+      })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Save failed')
+    }
   }
 
   return (
@@ -119,6 +129,7 @@ export function SaveCommitDialog({
               rows={4}
             />
           </div>
+          <DialogError>{error}</DialogError>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>

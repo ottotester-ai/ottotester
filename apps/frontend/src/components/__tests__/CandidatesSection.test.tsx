@@ -13,7 +13,7 @@
  * action buttons live in the same component tree as the list and
  * the right-panel detail.
  */
-import { cleanup, render as rtlRender, screen, within, waitFor } from '@testing-library/react'
+import { cleanup, render as rtlRender, screen, within, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ReactElement } from 'react'
@@ -1101,15 +1101,36 @@ describe('CandidatesSection — single-candidate Delete with confirmation', () =
 
     await userEvent.click(within(dialog).getByRole('button', { name: /^Delete$/i }))
 
-    // Error renders as a `role="alert"` paragraph in the section
-    // chrome (CandidatesSection.tsx:303). Targeting the role is
-    // sturdier than text-only matching — it pins the contract
-    // that errors get the alert affordance.
-    const alert = await screen.findByRole('alert')
+    // The error shows as a `role="alert"` line in the dialog, which stays
+    // open so the delete can be tried again. Shown on the page behind it,
+    // a screen reader would not read it out: an open dialog hides the page.
+    const alert = await within(dialog).findByRole('alert')
     expect(alert).toHaveTextContent(/Forbidden: write permission required/)
     // List should NOT have been re-fetched after the failure — the
     // pre-delete state is still authoritative.
     expect(vi.mocked(apiState.listCandidates).mock.calls.length).toBe(1) // mount fetch only
+  })
+
+  it('stays open while the delete runs, so a late failure still shows in it', async () => {
+    const { applicationsAPI } = await import('@/lib/api')
+    let fail: (e: Error) => void = () => {}
+    vi.mocked(applicationsAPI.deleteCandidate).mockReturnValueOnce(
+      new Promise((_, reject) => { fail = reject }) as never,
+    )
+
+    await renderAndSelect('Sensitive flow')
+    await userEvent.click(screen.getByRole('button', { name: /delete permanently/i }))
+    const heading = await screen.findByRole('heading', { name: /Delete this test\?/i })
+    const dialog = heading.closest('div[class*="rounded-lg"]') as HTMLElement
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Delete$/i }))
+
+    // While it runs, neither Cancel nor Escape closes the dialog.
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('heading', { name: /Delete this test\?/i })).toBeInTheDocument()
+
+    await act(async () => { fail(new Error('Forbidden: write permission required')) })
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Forbidden: write permission required/)
   })
 
   it('when tests were built from the suggestion, explains and offers Archive instead', async () => {

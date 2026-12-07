@@ -21,7 +21,7 @@
  * `WebhookIntegrationBlock`) are mocked to dom stubs so the test focuses
  * on the page's own wiring. The card has its own tests.
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -594,5 +594,20 @@ describe('WorkspaceIntegrations — collapsible provider cards', () => {
     renderAt('/')
     const slackCard = await screen.findByTestId('provider-card-slack')
     expect((slackCard as HTMLDetailsElement).open).toBe(true)
+  })
+})
+
+describe('WorkspaceIntegrations — a failed Slack disconnect', () => {
+  // The page behind an open dialog is hidden from screen readers, so the
+  // error shows in the dialog, which stays open.
+  it('shows why the disconnect failed in its dialog', async () => {
+    slackAPIMock.listInstalls.mockResolvedValue([SAMPLE_SLACK_INSTALL])
+    slackAPIMock.disconnectInstall.mockRejectedValue(new Error('Slack did not answer'))
+    renderAt('/')
+    await screen.findByText('Acme Corp')
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+    const dialog = screen.getByRole('dialog', { name: 'Disconnect Slack?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Failed to disconnect: Slack did not answer')
   })
 })

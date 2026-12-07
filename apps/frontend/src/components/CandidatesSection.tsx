@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogBody,
+  DialogError,
   DialogFooter,
   Tooltip,
   Chip,
@@ -565,6 +566,9 @@ export function CandidatesSection({
   /** The server refused the delete because tests were built from the
    * suggestion. The same dialog then explains and offers Archive. */
   const [deleteRefused, setDeleteRefused] = useState(false)
+  // A failed delete is shown in its dialog, which stays open: the page
+  // behind an open dialog is hidden from screen readers.
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   // Filters (all in-section, not URL-persisted — the section is
   // nested inside the Candidates tab and won't survive a tab
   // change anyway). Defaults match the Hints page's defaults
@@ -1097,6 +1101,7 @@ export function CandidatesSection({
   function closeDeleteDialog() {
     setConfirmingDeleteId(null)
     setDeleteRefused(false)
+    setDeleteError(null)
   }
 
   /** Hard-delete the candidate currently in `confirmingDeleteId`.
@@ -1108,6 +1113,7 @@ export function CandidatesSection({
     const id = confirmingDeleteId
     if (!id) return
     setBusyAction(id)
+    setDeleteError(null)
     try {
       try {
         await applicationsAPI.deleteCandidate(appId, id, { hard: true })
@@ -1126,7 +1132,7 @@ export function CandidatesSection({
       setConfirmingDeleteId(null)
       await reloadAfterMutation()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Delete failed')
+      setDeleteError(e instanceof Error ? e.message : 'Delete failed')
     } finally {
       setBusyAction(null)
     }
@@ -1269,6 +1275,9 @@ export function CandidatesSection({
       )}
     </span>
   ) : null
+
+  // The confirmed delete is running.
+  const deleting = confirmingDeleteId !== null && busyAction === confirmingDeleteId
 
   return (
     <div className="space-y-3">
@@ -1984,11 +1993,13 @@ export function CandidatesSection({
           footer. Held closed by `confirmingDeleteId === null`; opens
           when the right-panel Trash button calls
           `setConfirmingDeleteId(selected._id)`. */}
+      {/* While the delete runs, the dialog can't be closed, so a failure
+          still has an open dialog to show it in. */}
       <Dialog
         open={confirmingDeleteId !== null}
-        onOpenChange={(open) => { if (!open) closeDeleteDialog() }}
+        onOpenChange={(open) => { if (!open && !deleting) closeDeleteDialog() }}
       >
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm" closeDisabled={deleting}>
           {deleteRefused ? (
             <>
               <DialogHeader>
@@ -2028,9 +2039,10 @@ export function CandidatesSection({
                   </strong>
                   ? This cannot be undone.
                 </p>
+                <DialogError className="mt-2">{deleteError}</DialogError>
               </DialogBody>
               <DialogFooter>
-                <Button variant="outline" onClick={closeDeleteDialog}>
+                <Button variant="outline" onClick={closeDeleteDialog} disabled={deleting}>
                   Cancel
                 </Button>
                 <Button

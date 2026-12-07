@@ -488,7 +488,9 @@ describe('AppIntegrationsPanel — the repository is picked once', () => {
     const picker = within(native).getByRole('combobox', { name: 'GitHub repository' })
     expect(picker).not.toHaveTextContent('acme/admin')
     // What the Issues card's save does: write its saved link to the shared data.
-    fireEvent.click(screen.getByRole('button', { name: 'probe: save Issues' }))
+    // An open dialog hides the page behind it from screen readers (React
+    // Aria sets aria-hidden on everything outside it), so this looks there.
+    fireEvent.click(screen.getByRole('button', { name: 'probe: save Issues', hidden: true }))
     await waitFor(() => expect(picker).toHaveTextContent('acme/admin'))
     expect(within(native).getByText('Not linked')).toBeInTheDocument()
     expect(apiMock.updateIntegrations).not.toHaveBeenCalled()
@@ -509,7 +511,9 @@ describe('AppIntegrationsPanel — the repository is picked once', () => {
     // An option picks on mouse-down, before the search box loses focus.
     fireEvent.mouseDown(within(await screen.findByRole('option', { name: 'acme/webapp' })).getByRole('button'))
     expect(picker).toHaveTextContent('acme/webapp')
-    fireEvent.click(screen.getByRole('button', { name: 'probe: save Issues' }))
+    // An open dialog hides the page behind it from screen readers (React
+    // Aria sets aria-hidden on everything outside it), so this looks there.
+    fireEvent.click(screen.getByRole('button', { name: 'probe: save Issues', hidden: true }))
     await act(async () => { await Promise.resolve() })
     expect(picker).toHaveTextContent('acme/webapp')
   })

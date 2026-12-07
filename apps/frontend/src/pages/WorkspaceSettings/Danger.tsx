@@ -25,7 +25,6 @@ export function WorkspaceDanger({ workspace }: { workspace: WorkspaceSummary }) 
   const permanent = recoveryWindowDays === 0
   const [showConfirm, setShowConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   if (!canDelete) {
     return (
@@ -36,7 +35,6 @@ export function WorkspaceDanger({ workspace }: { workspace: WorkspaceSummary }) 
   }
 
   async function handleDelete() {
-    setError(null)
     setBusy(true)
     try {
       await workspacesAPI.softDelete(workspace._id)
@@ -45,13 +43,15 @@ export function WorkspaceDanger({ workspace }: { workspace: WorkspaceSummary }) 
       // workspace (or send to /onboarding if this was the only one).
       navigate('/', { replace: true })
     } catch (err) {
-      setError(
+      setBusy(false)
+      // Back to the dialog, which shows it: the page behind an open
+      // dialog is hidden from screen readers.
+      throw new Error(
         toUserMessage(
           err,
           "Couldn't delete this workspace. Try again. If it keeps failing, ask whoever runs OttoTester here to check the server log.",
         ),
       )
-      setBusy(false)
     }
   }
 
@@ -85,7 +85,6 @@ export function WorkspaceDanger({ workspace }: { workspace: WorkspaceSummary }) 
           Delete workspace
         </Button>
 
-        {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
 
         {!permanent && (
           <p className="text-xs text-muted-foreground">

@@ -69,7 +69,9 @@ function renderCard(url = '/applications') {
 
 /** The summary line for one connection, found by its name. */
 function line(name: string): HTMLElement {
-  const summary = screen.getByRole('region', { name: 'Integrations' })
+  // The summary stays on the page behind the open panel, which an open
+  // drawer hides from screen readers, so this looks there too.
+  const summary = screen.getByRole('region', { name: 'Integrations', hidden: true })
   return within(summary).getByText(name).closest('li') as HTMLElement
 }
 
@@ -125,7 +127,7 @@ describe('AppIntegrationsSummary — one line per connection', () => {
       bindings: { ...CONNECTED.bindings, slack: null },
     })
     renderCard()
-    const linked = await within(screen.getByRole('region', { name: 'Integrations' })).findByText('● Linked')
+    const linked = await within(screen.getByRole('region', { name: 'Integrations', hidden: true })).findByText('● Linked')
     const notLinked = within(line('Notifications')).getByText('Not linked')
     const notConnected = within(line('Issues')).getByText('Not connected')
     for (const badge of [linked, notLinked, notConnected]) {

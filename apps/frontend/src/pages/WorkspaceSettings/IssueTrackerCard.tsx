@@ -55,6 +55,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogError,
   DialogBody,
   DialogFooter,
 } from '@/components/ui'
@@ -466,7 +467,6 @@ function TrackerCard({
             descriptor={descriptor}
             onClose={() => setConnectOpen(false)}
             onSaved={() => { setConnectOpen(false); setActionError(null); onChanged() }}
-            onError={setActionError}
           />
         </>
       ) : null}
@@ -1204,7 +1204,6 @@ function ConnectedTrackerBlock({
           descriptor={descriptor}
           onClose={() => setUpdateOpen(false)}
           onSaved={() => { setUpdateOpen(false); onChanged() }}
-          onError={onError}
         />
       )}
 
@@ -1523,7 +1522,6 @@ function CredentialsDialog({
   connection,
   onClose,
   onSaved,
-  onError,
 }: {
   open: boolean
   mode: 'connect' | 'update'
@@ -1532,7 +1530,6 @@ function CredentialsDialog({
   connection?: IssueTrackerConnection
   onClose: () => void
   onSaved: () => void
-  onError: (msg: string) => void
 }) {
   const isUpdate = mode === 'update'
   const label = connectionNameOf(descriptor)
@@ -1552,11 +1549,15 @@ function CredentialsDialog({
   const [values, setValues] = useState<Record<string, string>>(initialValues)
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<IssueTrackerValidationResult | null>(null)
+  // Why the save failed, shown in the dialog, which stays open: the page
+  // behind an open dialog is hidden from screen readers.
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (open) {
       setValues(initialValues)
       setResult(null)
+      setError(null)
     }
   }, [open, initialValues])
 
@@ -1579,6 +1580,7 @@ function CredentialsDialog({
     if (!allFilled) return
     setSubmitting(true)
     setResult(null)
+    setError(null)
     try {
       // Trim every field. For update, omit a blank secret so the backend keeps
       // the stored token; every other field is sent as entered.
@@ -1600,7 +1602,7 @@ function CredentialsDialog({
         setResult(outcome.validation)
       }
     } catch (err) {
-      onError(
+      setError(
         err instanceof Error
           ? err.message
           : isUpdate
@@ -1634,6 +1636,7 @@ function CredentialsDialog({
               idPrefix={isUpdate ? 'it-update' : 'it-connect'}
             />
             {result && <ValidationResultBanner result={result} />}
+            <DialogError>{error}</DialogError>
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
