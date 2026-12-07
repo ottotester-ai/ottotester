@@ -43,7 +43,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { Button, Input, Label } from '@/components/ui'
+import { Button, Input, Label, Select } from '@/components/ui'
 import { TokenReveal } from '@/components/TokenReveal'
 import { authClient } from '@/auth/authClient'
 import { workspacesAPI, type WorkspaceSummary } from '@/lib/api'
@@ -377,20 +377,14 @@ function CreateTokenForm({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="token-expiration">Expiration</Label>
-        <select
+        <Select
+          label="Expiration"
           id="token-expiration"
-          value={expiresIn}
-          onChange={(e) => setExpiresIn(Number(e.target.value))}
+          value={String(expiresIn)}
+          onChange={(v) => setExpiresIn(Number(v))}
           disabled={submitting}
-          className="w-full rounded border border-input bg-background px-3 py-2 text-sm"
-        >
-          {EXPIRATION_OPTIONS.map((opt) => (
-            <option key={opt.seconds} value={opt.seconds}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          options={EXPIRATION_OPTIONS.map((opt) => ({ value: String(opt.seconds), label: opt.label }))}
+        />
       </div>
       <div className="space-y-2">
         <Label>Workspace scope</Label>

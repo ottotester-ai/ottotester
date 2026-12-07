@@ -1,6 +1,7 @@
 import type { TestIntent } from '@/types'
 import { normalizeIntent } from '@/lib/intent'
 import { INTENT_BADGE, INTENT_NEUTRAL } from '@/lib/intentBadge'
+import { Select } from '@/components/ui'
 
 /**
  * Inline test-type dropdown (happy-path / negative / edge-case) — the one
@@ -33,18 +34,18 @@ export function IntentSelect({ value, onChange, allowUnset = false, disabled, ti
   const norm = normalizeIntent(value)
   const tint = norm ? INTENT_BADGE[norm] : INTENT_NEUTRAL
   return (
-    <select
+    <Select
       value={norm ?? ''}
       disabled={disabled}
       title={title ?? 'Test type'}
       aria-label="Test type"
-      onChange={(e) => onChange(e.target.value === '' ? null : (e.target.value as TestIntent))}
-      className={`px-2 py-0.5 text-xs font-medium rounded-md border cursor-pointer appearance-none outline-none disabled:cursor-not-allowed disabled:opacity-60 ${tint}`}
-    >
-      {allowUnset && <option value="">— Not specified —</option>}
-      {INTENTS.map((i) => (
-        <option key={i} value={i}>{i}</option>
-      ))}
-    </select>
+      onChange={(v) => onChange(v === '' ? null : (v as TestIntent))}
+      options={[
+        ...(allowUnset ? [{ value: '', label: '— Not specified —' }] : []),
+        ...INTENTS.map((i) => ({ value: i, label: i })),
+      ]}
+      showChevron={false}
+      className={`h-auto w-auto px-2 py-0.5 text-xs font-medium rounded-md border cursor-pointer shadow-none ${tint}`}
+    />
   )
 }

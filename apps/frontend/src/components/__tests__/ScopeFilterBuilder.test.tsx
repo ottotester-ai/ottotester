@@ -9,6 +9,7 @@
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { chooseOption, optionLabels, selectButtons, selectedLabel, selectedValue } from '@/__tests__/chooseOption'
 
 const api = {
   previewIssueSourceFilter: vi.fn(),
@@ -71,7 +72,7 @@ describe('ScopeFilterBuilder — a GitHub binding', () => {
     expect(screen.getByText('Advanced — edit as GitHub search')).toBeInTheDocument()
     expect(screen.getByText(saved)).toBeInTheDocument()
     expect(onChange).toHaveBeenLastCalledWith(saved)
-    expect(screen.getByRole('option', { name: 'is unassigned' })).toBeInTheDocument()
+    expect(selectButtons().some((b) => selectedLabel(b) === 'is unassigned')).toBe(true)
     expect(await screen.findByText('✓ About 34 issues match right now.')).toBeInTheDocument()
     expect(api.previewIssueSourceFilter).toHaveBeenCalledWith('app-1', expect.objectContaining({ projectKeys: ['101', '102'], scopeFilter: saved }))
     expect(screen.getByText(/Leave empty to include every mapped label in the repositories above\./)).toBeInTheDocument()
@@ -80,10 +81,21 @@ describe('ScopeFilterBuilder — a GitHub binding', () => {
   it('writes State as is:open from its short list', async () => {
     const { onChange } = renderBuilder()
     fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }))
-    fireEvent.change(screen.getByLabelText('Field'), { target: { value: 'state' } })
-    expect(screen.getByLabelText('Comparison')).toHaveValue('is')
-    fireEvent.change(screen.getByLabelText('State value'), { target: { value: 'Open' } })
+    await chooseOption(screen.getByLabelText('Field'), 'state')
+    expect(selectedValue(screen.getByLabelText('Comparison'))).toBe('is')
+    await chooseOption(screen.getByLabelText('State value'), 'Open')
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('is:open'))
+  })
+
+  it('clears a picked value back to Pick one…', async () => {
+    const { onChange } = renderBuilder()
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }))
+    await chooseOption(screen.getByLabelText('Field'), 'state')
+    await chooseOption(screen.getByLabelText('State value'), 'Open')
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('is:open'))
+    await chooseOption(screen.getByLabelText('State value'), '')
+    expect(selectedLabel(screen.getByLabelText('State value'))).toBe('Pick one…')
+    await waitFor(() => expect(onChange).not.toHaveBeenLastCalledWith('is:open'))
   })
 
   it('opens a filter the builder cannot show in the Advanced view, exactly as saved', async () => {
@@ -212,8 +224,8 @@ describe('ScopeFilterBuilder — a Jira binding is unchanged', () => {
     const saved = 'statusCategory not in ("Done") AND labels in ("web") AND updated >= -30d'
     const { onChange } = renderBuilder({ translator: JQL, value: saved, projectKeys: ['SHOP'], classifierWord: undefined, projectsWord: 'projects' })
     expect(screen.getByText('Advanced — edit as JQL')).toBeInTheDocument()
-    expect(screen.getAllByRole('option', { name: 'is not any of' }).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('option', { name: 'in the last' }).length).toBeGreaterThan(0)
+    expect(selectButtons().some((b) => optionLabels(b).includes('is not any of'))).toBe(true)
+    expect(selectButtons().some((b) => optionLabels(b).includes('in the last'))).toBe(true)
     expect(screen.getByText(/Leave empty to include every mapped type in the projects above\./)).toBeInTheDocument()
     expect(onChange).toHaveBeenLastCalledWith(saved)
     await screen.findByText('✓ About 34 issues match right now.')
@@ -226,8 +238,8 @@ describe('ScopeFilterBuilder — a date condition', () => {
     const user = userEvent.setup()
     const { onChange } = renderBuilder()
     fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }))
-    fireEvent.change(screen.getByLabelText('Field'), { target: { value: 'created' } })
-    fireEvent.change(screen.getByLabelText('Comparison'), { target: { value: 'after' } })
+    await chooseOption(screen.getByLabelText('Field'), 'created')
+    await chooseOption(screen.getByLabelText('Comparison'), 'after')
     const date = screen.getAllByRole('group', { name: 'Date' })[0]!
     await user.click(within(date).getByRole('spinbutton', { name: /^month/ }))
     await user.keyboard('0901')

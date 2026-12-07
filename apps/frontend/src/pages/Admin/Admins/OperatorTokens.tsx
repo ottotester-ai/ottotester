@@ -16,7 +16,7 @@
  */
 import { useEffect, useState, type FormEvent } from 'react'
 import { Loader2, ShieldCheck } from 'lucide-react'
-import { Button, Input, Label } from '@/components/ui'
+import { Button, Input, Label, Select } from '@/components/ui'
 import { TokenReveal } from '@/components/TokenReveal'
 import { AdminsSubNav } from './AdminsSubNav'
 import { adminOperatorTokensAPI, type AdminOperatorTokenRow } from '@/lib/api'
@@ -257,20 +257,14 @@ function CreateTokenForm({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="op-token-expiration">Expires after</Label>
-        <select
+        <Select
+          label="Expires after"
           id="op-token-expiration"
-          value={expiresInDays}
-          onChange={(e) => setExpiresInDays(Number(e.target.value))}
+          value={String(expiresInDays)}
+          onChange={(v) => setExpiresInDays(Number(v))}
           disabled={submitting}
-          className="w-full rounded border border-input bg-background px-3 py-2 text-sm"
-        >
-          {EXPIRY_OPTIONS.map((opt) => (
-            <option key={opt.days} value={opt.days}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          options={EXPIRY_OPTIONS.map((opt) => ({ value: String(opt.days), label: opt.label }))}
+        />
       </div>
       {/* Fixed scope — operator tokens aren't workspace-scoped; this is
           a read-only statement of what the token grants, replacing the

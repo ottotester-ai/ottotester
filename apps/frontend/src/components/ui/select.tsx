@@ -65,10 +65,14 @@ export interface SelectProps {
   'aria-labelledby'?: string
   /** Extra classes for the button. */
   className?: string
+  /** Hover text for the button. */
+  title?: string
+  /** Show the down arrow. Default true; a compact pill can hide it. */
+  showChevron?: boolean
 }
 
 const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
-  ({ value, onChange, options, label, labelClassName, placeholder, disabled, id, className, ...aria }, ref) => {
+  ({ value, onChange, options, label, labelClassName, placeholder, disabled, id, className, title, showChevron = true, ...aria }, ref) => {
     // Groups in the order they first appear; ungrouped options first.
     const sections = React.useMemo(() => {
       const out: { group: string | null; items: SelectOption[] }[] = []
@@ -128,8 +132,12 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             className
           )}
         >
-          <SelectValue className="truncate data-[placeholder]:text-muted-foreground" />
-          <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden />
+          {/* React Aria's button takes no title, so the hover text sits on
+              a span that fills it. */}
+          <span title={title} className="flex min-w-0 flex-1 items-center justify-between gap-2">
+            <SelectValue className="truncate data-[placeholder]:text-muted-foreground" />
+            {showChevron && <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden />}
+          </span>
         </AriaButton>
         <Popover
           offset={4}
