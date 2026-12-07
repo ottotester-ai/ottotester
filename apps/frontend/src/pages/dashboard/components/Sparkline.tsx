@@ -169,7 +169,7 @@ function SparkCell({
     <g
       {...(buttonProps as React.SVGProps<SVGGElement>)}
       ref={ref}
-      style={{ cursor: 'pointer' }}
+      style={{ cursor: 'pointer', pointerEvents: 'auto' }}
       className="outline-none focus-visible:[&>rect:first-of-type]:stroke-ring focus-visible:[&>rect:first-of-type]:[stroke-width:1.5]"
     >
       <title>{title}</title>

@@ -271,3 +271,44 @@ describe('ReviewDrawer', () => {
     expect(screen.queryByText(/whole plan/i)).toBeNull()
   })
 })
+
+describe('the sidebar grouped by suite', () => {
+  const [a, b] = PREREQUISITE_CASES
+  const suites = [
+    { id: 's1', applicationId: 'app', variantId: 'v', name: 'Smoke', testCaseIds: [a!.id, b!.id] },
+    { id: 's2', applicationId: 'app', variantId: 'v', name: 'Nightly', testCaseIds: [a!.id] },
+  ]
+  function renderGrouped() {
+    return render(
+      <MemoryRouter>
+        <TestsSidebar
+          cases={[a!, b!]} suites={suites as never} scriptByCaseId={{}} selection={null} groupBy="suite" sortBy="priority"
+          onSelect={vi.fn()} onGroupByChange={vi.fn()} onSortChange={vi.fn()} onRenameSuite={vi.fn()} onDeleteSuite={vi.fn()}
+          onOpenReview={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+  }
+
+  it('gives each copy of a test in two suites its own description', () => {
+    renderGrouped()
+    const picks = screen.getAllByRole('button', { name: a!.name })
+    expect(picks).toHaveLength(2)
+    const ids = picks.map((p) => p.getAttribute('aria-describedby'))
+    expect(new Set(ids).size).toBe(2)
+    // Each points at the row it sits in.
+    for (const p of picks) expect(document.getElementById(p.getAttribute('aria-describedby')!)!.parentElement).toBe(p.parentElement)
+  })
+
+  it("a group's chevron shows and hides its tests, and names the list it controls", async () => {
+    const user = userEvent.setup()
+    renderGrouped()
+    const chevron = screen.getByRole('button', { name: 'Collapse Nightly' })
+    expect(chevron).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(chevron.getAttribute('aria-controls')!)).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: a!.name })).toHaveLength(2)
+    await user.click(chevron)
+    expect(screen.getByRole('button', { name: 'Expand Nightly' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getAllByRole('button', { name: a!.name })).toHaveLength(1)
+  })
+})

@@ -209,7 +209,9 @@ function TriageRow({ entry, href, onCellSelect }: TriageRowProps) {
         outcomes={entry.last12Outcomes}
         runIds={entry.last12RunIds}
         onCellSelect={onCellSelect}
-        className="relative z-10 shrink-0"
+        // Above the row's link, but only the run cells take a click; an
+        // empty slot lets it through to the link.
+        className="relative z-10 shrink-0 pointer-events-none"
       />
       <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
     </div>

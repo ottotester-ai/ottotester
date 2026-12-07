@@ -121,6 +121,13 @@ describe('CopyTestsDialog', () => {
     expect(previewCopy).toHaveBeenLastCalledWith('app', 'v-local', 'v-dev', { replaceSignInHelpers: false })
     expect(screen.getByText('6 tests are replaced')).toBeInTheDocument()
     expect(screen.getByText('2 tests only Hosted dev has')).toBeInTheDocument()
+    // Show opens the list of those tests, and names it as what it controls.
+    const show = screen.getByRole('button', { name: 'Show' })
+    expect(show).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Gift card balance')).not.toBeInTheDocument()
+    await user.click(show)
+    expect(screen.getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(show.getAttribute('aria-controls')!)).toHaveTextContent('Gift card balance')
     expect(screen.getByText(/Run history, fix history and Agent Memory stay with Local/)).toBeInTheDocument()
     expect(screen.getByText(/Also replace Hosted dev's sign-in helpers for Admin and Shopper with Local's/)).toBeInTheDocument()
 

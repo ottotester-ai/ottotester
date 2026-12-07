@@ -38,7 +38,7 @@ import { ReviewBadge, NO_REVIEW } from './ReviewBadge'
 import type { TestReviewBadges } from '@/lib/api'
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
-import { Button, KebabMenu, SearchField, Select, ToggleButton } from '@/components/ui'
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, KebabMenu, SearchField, Select, ToggleButton } from '@/components/ui'
 import { usePersistedState } from '@/hooks/usePersistedState'
 import { useQueryParamState } from '@/hooks/useQueryParamState'
 import { healthIcon } from '@/components/TestCaseListItem'
@@ -421,7 +421,7 @@ export function TestsSidebar({
           const headerIsSuiteSelector = Boolean(g.suite)
           const suiteSelected = headerIsSuiteSelector && selection?.kind === 'suite' && selection.id === g.suite!.id
           return (
-            <div key={g.key}>
+            <Disclosure key={g.key} expanded={!collapsed} onExpandedChange={() => toggleGroup(g.key)}>
               {/* Group header. Suite headers do double duty — chevron
                   collapses, the label area selects the suite. */}
               {(groupBy !== 'none' || groups.length > 1) && (
@@ -430,14 +430,12 @@ export function TestsSidebar({
                     suiteSelected ? selectedSidebarClasses : 'text-muted-foreground hover:bg-muted/40'
                   }`}
                 >
-                  <Button variant="bare"
-                    onPress={() => toggleGroup(g.key)}
-                    className="p-0.5 -ml-0.5 rounded hover:bg-muted/60"
+                  <DisclosureTrigger
+                    className="p-0.5 -ml-0.5 rounded outline-none hover:bg-muted/60 data-[focus-visible]:ring-1 data-[focus-visible]:ring-ring"
                     aria-label={collapsed ? `Expand ${g.label}` : `Collapse ${g.label}`}
-                    aria-expanded={!collapsed}
                   >
                     <ChevIcon className="h-3 w-3" />
-                  </Button>
+                  </DisclosureTrigger>
                   {headerIsSuiteSelector ? (
                     <Button variant="bare"
                       onPress={() => onSelect({ kind: 'suite', id: g.suite!.id })}
@@ -477,8 +475,7 @@ export function TestsSidebar({
                   )}
                 </div>
               )}
-              {!collapsed && (
-                <div className="space-y-0.5 mt-0.5">
+              <DisclosurePanel className="space-y-0.5 mt-0.5">
                   {g.cases.map((c, idx) => {
                     const merged = scriptByCaseId[c.id]
                     const { Icon: HealthIcon, cls: healthCls } = healthIcon({
@@ -510,12 +507,12 @@ export function TestsSidebar({
                           insetFocus
                           onPressedChange={() => onSelect({ kind: 'test', id: c.id })}
                           aria-label={c.name}
-                          aria-describedby={`test-row-${c.id}`}
+                          aria-describedby={`test-row-${g.key}-${c.id}`}
                           className="absolute inset-0 w-full rounded-md"
                         >
                           {null}
                         </ToggleButton>
-                        <div id={`test-row-${c.id}`} className="relative flex items-start gap-2 px-3 py-2">
+                        <div id={`test-row-${g.key}-${c.id}`} className="relative flex items-start gap-2 px-3 py-2">
                           <span className="text-[10px] text-muted-foreground w-4 shrink-0 mt-0.5">{idx + 1}.</span>
                           <HealthIcon className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${healthCls}`} />
                           <div className="min-w-0 flex-1">
@@ -576,9 +573,8 @@ export function TestsSidebar({
                       Empty suite — open to add tests
                     </p>
                   )}
-                </div>
-              )}
-            </div>
+              </DisclosurePanel>
+            </Disclosure>
           )
         })}
       </div>
