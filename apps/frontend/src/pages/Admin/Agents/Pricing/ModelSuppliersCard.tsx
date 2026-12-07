@@ -26,7 +26,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
-import { badgeVariants, Button, Card, CardContent, CardHeader, CardTitle } from '@/components/ui'
+import { badgeVariants, Button, Card, CardContent, CardHeader, CardTitle, Disclosure, DisclosureTrigger, DisclosurePanel } from '@/components/ui'
 import { adminScheduledJobsAPI, type ModelSupplierStatus } from '@/lib/api'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { calendarDateInZone, cn } from '@/lib/utils'
@@ -73,27 +73,19 @@ export function ModelSuppliersCard({
           </div>
         )}
         {others.length > 0 && (
-          <div className="border-t pt-2">
-            <button
-              type="button"
-              onClick={() => setOthersOpen(o => !o)}
-              aria-expanded={othersOpen}
-              aria-controls="other-suppliers"
-              className="flex flex-wrap items-baseline gap-2 text-left text-sm rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-            >
+          <Disclosure expanded={othersOpen} onExpandedChange={setOthersOpen} className="border-t pt-2">
+            <DisclosureTrigger className="flex flex-wrap items-baseline gap-2 text-left text-sm rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
               <ChevronRight
                 aria-hidden="true"
                 className={`h-3.5 w-3.5 self-center text-muted-foreground transition-transform ${othersOpen ? 'rotate-90' : ''}`}
               />
               <span className="font-semibold">Other suppliers</span>{' '}
               <span className="text-xs text-muted-foreground">{others.map(s => s.name).join(' · ')}</span>
-            </button>
-            {othersOpen && (
-              <div id="other-suppliers" className="divide-y mt-1">
-                {others.map(s => <SupplierRow key={s.supplier} supplier={s} onListed={onListed} />)}
-              </div>
-            )}
-          </div>
+            </DisclosureTrigger>
+            <DisclosurePanel id="other-suppliers" className="divide-y mt-1">
+              {others.map(s => <SupplierRow key={s.supplier} supplier={s} onListed={onListed} />)}
+            </DisclosurePanel>
+          </Disclosure>
         )}
       </CardContent>
     </Card>

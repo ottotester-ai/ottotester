@@ -81,6 +81,9 @@ import {
   SearchableSelect,
   type SearchableSelectOption,
   type SearchableSelectFacet,
+  Disclosure,
+  DisclosurePanel,
+  DisclosureTrigger,
 } from '@/components/ui'
 import {
   adminAppSettingsAPI,
@@ -976,7 +979,6 @@ function sameModel(a: string, b: string): boolean {
 function AgentRowHeader({
   agent,
   open,
-  bodyId,
   modelSpec,
   costCategory,
   unavailable,
@@ -984,11 +986,9 @@ function AgentRowHeader({
   unsavedModel,
   target,
   checking,
-  onToggle,
 }: {
   agent: AdminAgentName
   open: boolean
-  bodyId: string
   modelSpec: string
   costCategory: ReturnType<typeof modelCostCategory>
   /** The model can't be used on this install; says so in the header so a
@@ -1000,21 +1000,12 @@ function AgentRowHeader({
   unsavedModel: boolean
   target: ModelTargetRow | undefined
   checking: boolean
-  onToggle: () => void
 }) {
   return (
-    <button
-      // type="button" is load-bearing: this sits inside the section's <form>,
-      // and a default-type button submits it — so opening a row would have
-      // saved the page.
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      // Only while the body is actually mounted: `aria-controls` pointing at an
-      // id that is not in the document is not conformant, and the body is
-      // unmounted when the row is closed. `aria-expanded` carries the state on
-      // its own either way.
-      aria-controls={open ? bodyId : undefined}
+    // React Aria's button is type="button", so opening a row inside the
+    // section's <form> doesn't submit it. It gives the row `aria-expanded`
+    // and `aria-controls`.
+    <DisclosureTrigger
       className={`w-full flex items-center gap-x-3 gap-y-1.5 flex-wrap px-3 py-2.5 text-left transition-colors
         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ring-inset
         ${open ? 'bg-muted' : 'bg-muted/60 hover:bg-muted'}`}
@@ -1049,7 +1040,7 @@ function AgentRowHeader({
           target && !unsavedModel && <StatusPill state={effectiveModelState(target, checking)} />
         )}
       </span>
-    </button>
+    </DisclosureTrigger>
   )
 }
 
@@ -1828,7 +1819,6 @@ function AgentModelsSection({
             const rowError = rowErrors[agent]
             const targetId = agentTargetId(agent)
             const isOpen = openAgents.has(agent)
-            const bodyId = `${agent}-settings`
             // The picker was cleared: the save drops the model picked here and
             // the agent goes back to this install's default. Which model that
             // is gets decided on the server, so it is not guessed at here.
@@ -1848,7 +1838,7 @@ function AgentModelsSection({
             const priceStatus = modelPriceStatus(spec, pricingRows)
             const cost = modelCostCategory(spec, pricingRows)
             return (
-              <div key={agent} className="border rounded-lg">
+              <Disclosure key={agent} expanded={isOpen} onExpandedChange={() => toggleAgent(agent)} className="border rounded-lg">
                 {/* The copy button sits beside the header, not inside it: the
                     header is itself a button, and a button cannot hold one.
 
@@ -1865,7 +1855,6 @@ function AgentModelsSection({
                 <AgentRowHeader
                   agent={agent}
                   open={isOpen}
-                  bodyId={bodyId}
                   modelSpec={cleared ? "this install's default" : spec}
                   costCategory={cost}
                   unavailable={unavailableReason(spec, agent) !== null}
@@ -1873,7 +1862,6 @@ function AgentModelsSection({
                   unsavedModel={unsavedModel}
                   target={statusByTarget.get(targetId)}
                   checking={perRowChecking[targetId] ?? false}
-                  onToggle={() => toggleAgent(agent)}
                 />
                 </div>
                 <CopyIconButton
@@ -1883,8 +1871,7 @@ function AgentModelsSection({
                   className="mr-2"
                 />
                 </div>
-                {isOpen && (
-              <div id={bodyId} className="border-t p-3 space-y-3">
+              <DisclosurePanel id={`${agent}-settings`} className="border-t p-3 space-y-3">
                 {/* What is wrong and what to do comes first. Hidden until the
                     verification list loads (or if it soft-failed), so an outage
                     never hides the controls below. */}
@@ -2035,13 +2022,16 @@ function AgentModelsSection({
                   </p>
                 )}
                 {/* Closed when the row opens. A rejected temperature still
-                    shows its error above, so a closed section never hides it. */}
-                <details className="group border-t border-dashed pt-2" data-testid={`${agent}-more-details`}>
-                  <summary className="cursor-pointer select-none list-none inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
+                    shows its error above, so a closed section never hides it.
+                    Its fields stay in the page while closed (keepMounted), as
+                    they did in the <details> this was: they belong to the
+                    row's form. */}
+                <Disclosure className="group border-t border-dashed pt-2" data-testid={`${agent}-more-details`}>
+                  <DisclosureTrigger className="cursor-pointer select-none inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-data-[expanded]:rotate-90" />
                     More details
-                  </summary>
-                  <div className="mt-3 space-y-2">
+                  </DisclosureTrigger>
+                  <DisclosurePanel keepMounted className="mt-3 space-y-2">
                     <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline">
                       <dt>
                         <Label htmlFor={`${agent}-temperature`} className="text-sm font-normal text-muted-foreground">
@@ -2103,11 +2093,10 @@ function AgentModelsSection({
                     {/* Masked preview of the key this agent's supplier uses —
                         confirms which key is configured after a rotation. */}
                     <ApiKeyPreview target={statusByTarget.get(targetId)} />
-                  </div>
-                </details>
-              </div>
-                )}
-              </div>
+                  </DisclosurePanel>
+                </Disclosure>
+              </DisclosurePanel>
+              </Disclosure>
             )
           })}
           </div>

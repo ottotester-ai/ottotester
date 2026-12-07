@@ -28,7 +28,7 @@
  * date beside it should say so rather than reading as abandoned.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Chip, DateField, Input, Label, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Chip, DateField, Input, Label, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select, Disclosure, DisclosureTrigger, DisclosurePanel } from '@/components/ui'
 import {
   adminAppSettingsAPI,
   adminPricingAPI,
@@ -948,6 +948,9 @@ export function PricingPage() {
             onChange={setCostBands}
           />
 
+          {/* A real box, gapped as the card spaces its rows: the card's
+              space-y can't reach inside a display: contents wrapper. */}
+          <Disclosure expanded={builderOpen} onExpandedChange={setBuilderOpen} className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1 flex-1 min-w-[240px]">
               <Label htmlFor="pricing-filter">Filter by name pattern</Label>
@@ -959,16 +962,14 @@ export function PricingPage() {
                 placeholder="e.g. claude-haiku, openai:gpt"
               />
             </div>
-            <button
-              type="button"
-              className="text-sm font-medium text-primary pb-2 whitespace-nowrap"
-              aria-expanded={builderOpen}
-              onClick={() => setBuilderOpen(o => !o)}
-            >
+            <DisclosureTrigger className="text-sm font-medium text-primary pb-2 whitespace-nowrap">
               {builderOpen ? '▾' : '▸'} More filters
-            </button>
+            </DisclosureTrigger>
           </div>
-          {builderOpen && <FilterBuilder providers={providerChoices} onAdd={addFilter} />}
+          <DisclosurePanel>
+            <FilterBuilder providers={providerChoices} onAdd={addFilter} />
+          </DisclosurePanel>
+          </Disclosure>
 
           {filters.length > 0 && (
             <div className="flex flex-wrap items-center gap-2" data-testid="filter-chips">

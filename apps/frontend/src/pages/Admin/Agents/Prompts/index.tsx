@@ -36,6 +36,9 @@ import {
   CardTitle,
   Input,
   Label,
+  Disclosure,
+  DisclosureTrigger,
+  DisclosurePanel,
 } from '@/components/ui'
 import {
   adminPromptsAPI,
@@ -183,13 +186,8 @@ export function PromptsPage() {
                   g.rows[0].updatedAt,
                 )
                 return (
-                  <div key={g.type} className="border border-input rounded-lg overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => toggle(g.type)}
-                      aria-expanded={open}
-                      className="flex w-full items-center gap-3 px-4 py-3 text-left bg-muted/40 hover:bg-muted/60"
-                    >
+                  <Disclosure key={g.type} expanded={open} onExpandedChange={() => toggle(g.type)} className="border border-input rounded-lg overflow-hidden">
+                    <DisclosureTrigger className="flex w-full items-center gap-3 px-4 py-3 text-left bg-muted/40 hover:bg-muted/60 outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-inset data-[focus-visible]:ring-ring">
                       <span
                         className={`text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}
                         aria-hidden="true"
@@ -204,10 +202,9 @@ export function PromptsPage() {
                       <span className="text-xs text-muted-foreground whitespace-nowrap">
                         updated {formatDate(latest, tz)}
                       </span>
-                    </button>
+                    </DisclosureTrigger>
 
-                    {open && (
-                      <div className="border-t border-input overflow-x-auto">
+                    <DisclosurePanel className="border-t border-input overflow-x-auto">
                         {/* Column header — labels the row fields (the flat
                             table this replaced had them; keep the clarity). */}
                         <div className={`grid ${cols} items-center gap-3 px-4 py-2 pl-11 text-[10px] font-medium uppercase tracking-wide text-muted-foreground bg-muted/20`}>
@@ -270,9 +267,8 @@ export function PromptsPage() {
                             <span className="text-muted-foreground text-xs" aria-hidden="true">›</span>
                           </Link>
                         ))}
-                      </div>
-                    )}
-                  </div>
+                    </DisclosurePanel>
+                  </Disclosure>
                 )
               })}
             </div>

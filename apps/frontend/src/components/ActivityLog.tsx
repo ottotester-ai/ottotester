@@ -8,6 +8,9 @@ import {
   Chip,
   Input,
   ToggleButton,
+  Disclosure,
+  DisclosureTrigger,
+  DisclosurePanel,
 } from '@/components/ui'
 import { testRunsAPI } from '@/lib/api'
 import type { TestRunPhase } from '@/lib/api'
@@ -229,7 +232,7 @@ function LogEntry({
         : 'text-foreground'
 
   return (
-    <div>
+    <Disclosure expanded={expanded} onExpandedChange={onToggle}>
       <div
         className="flex items-baseline gap-2 py-1 pl-2 pr-2 rounded-sm hover:bg-muted"
         style={{ borderLeft: `3px solid ${style.c}` }}
@@ -247,23 +250,21 @@ function LogEntry({
           {log.message}
         </span>
         {hasThinking && (
-          <button
-            type="button"
-            onClick={onToggle}
+          <DisclosureTrigger
             className="shrink-0 rounded px-1.5 py-px text-[10px] font-medium"
             style={{ color: style.c, backgroundColor: style.bg, border: `1px solid ${style.bd}` }}
-            aria-expanded={expanded}
           >
             {expanded ? '▾ thinking' : '▸ thinking'}
-          </button>
+          </DisclosureTrigger>
         )}
       </div>
-      {expanded && thinking && (
-        // Thinking panel — structural colors are theme tokens
+      {thinking && (
+        <DisclosurePanel>
+        {/* Thinking panel — structural colors are theme tokens
         // so the Reasoning prose + Actions list read in both themes.
         // The per-agent accent (`style.c`) is kept for the agent-
         // colored border + section headers + arrows — that flips via
-        // the `--agent-*` CSS vars.
+            the `--agent-*` CSS vars. */}
         <div
           className="ml-8 mr-2 mb-2 mt-1 overflow-hidden rounded-md bg-muted"
           style={{ border: `1px solid ${style.bd}` }}
@@ -300,8 +301,9 @@ function LogEntry({
             </div>
           )}
         </div>
+        </DisclosurePanel>
       )}
-    </div>
+    </Disclosure>
   )
 }
 

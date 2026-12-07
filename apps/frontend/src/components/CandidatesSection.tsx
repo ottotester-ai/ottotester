@@ -38,6 +38,9 @@ import {
   Checkbox,
   ToggleButton,
   ToggleButtonGroup,
+  Disclosure,
+  DisclosurePanel,
+  DisclosureTrigger,
 } from '@/components/ui'
 import { SearchInput } from '@/components/SearchInput'
 import { ResizablePanels } from '@/components/ResizablePanels'
@@ -1287,7 +1290,14 @@ export function CandidatesSection({
   const deleting = confirmingDeleteId !== null && busyAction === confirmingDeleteId
 
   return (
-    <div className="space-y-3">
+    <Disclosure
+      expanded={sourcesOpen}
+      onExpandedChange={(v) => {
+        sourcesInitedRef.current = true
+        setSourcesOpen(v)
+      }}
+      className="space-y-3"
+    >
       {/* Row 1 — the toolbar: sources summary + a "Manage sources"
           disclosure, the compact coverage stat, and the corpus actions.
           Replaces the old teaching sentence + the full-width coverage
@@ -1296,15 +1306,10 @@ export function CandidatesSection({
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 flex-wrap min-w-0">
           {sourcesPanel != null && (
-            <Chip
-              type="button"
-              onClick={() => {
-                sourcesInitedRef.current = true
-                setSourcesOpen(v => !v)
-              }}
-              aria-expanded={sourcesOpen}
-              title="Add, remove, or edit the documents, links and issues we suggest tests from"
-            >
+            // The whole section is the Disclosure, so this toolbar chip and
+            // the sources panel further down share it.
+            <Chip asChild>
+            <DisclosureTrigger title="Add, remove, or edit the documents, links and issues we suggest tests from">
               <span className="text-muted-foreground font-normal">Sources:</span>
               {sourcesDocLabel === null && sourcesIssueLabel === null && <span>none yet</span>}
               {/* A long file name is shortened; the issue count never is. */}
@@ -1313,6 +1318,7 @@ export function CandidatesSection({
               {sourcesIssueLabel !== null && <span>{sourcesIssueLabel}</span>}
               <span className="text-primary font-semibold">Manage</span>
               {sourcesOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+            </DisclosureTrigger>
             </Chip>
           )}
           {coverageStat && (
@@ -1447,10 +1453,10 @@ export function CandidatesSection({
       )}
 
       {/* The reference-documents manager, embedded and disclosed. */}
-      {sourcesPanel != null && sourcesOpen && (
-        <div className="rounded-lg border bg-muted/20 p-3">
+      {sourcesPanel != null && (
+        <DisclosurePanel className="rounded-lg border bg-muted/20 p-3">
           {sourcesPanel}
-        </div>
+        </DisclosurePanel>
       )}
 
       {error && (
@@ -2059,7 +2065,7 @@ export function CandidatesSection({
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </Disclosure>
   )
 }
 

@@ -355,9 +355,13 @@ describe('AgentModelsPage', () => {
   it('opens one agent without closing another, and closes it again', async () => {
     renderPage()
     await screen.findByText('Agent models')
-    // Closed: no `aria-controls`, because the body it would name is not in the
-    // document. Pointing at a missing id is not conformant.
-    expect(agentHeader('planner')).not.toHaveAttribute('aria-controls')
+    // Closed: the header still names its body, which stays in the page,
+    // empty, so `aria-controls` always points at a real id.
+    // React Aria links the header to the body's id after it renders.
+    await waitFor(() => {
+      const closedControls = agentHeader('planner').getAttribute('aria-controls')
+      expect(document.getElementById(closedControls as string)).toBeEmptyDOMElement()
+    })
 
     expandAgent('planner')
     expect(screen.getByLabelText(/planner model/i)).toBeInTheDocument()
@@ -1145,7 +1149,8 @@ describe('AgentModelsPage — what an open agent shows', () => {
       expect(within(el as HTMLElement).getByTestId('health-problem')).toBeInTheDocument()
       return el as HTMLElement
     })
-    const first = body.firstElementChild as HTMLElement
+    // The panel holds one box while open; its first child comes first.
+    const first = (body.firstElementChild as HTMLElement).firstElementChild as HTMLElement
     expect(first).toHaveAttribute('data-testid', 'health-problem')
     expect(first).toHaveTextContent(/Not working/)
     expect(first).toHaveTextContent(/Pick another model under Global Admin > AI Models > Assignments/)
@@ -1174,7 +1179,7 @@ describe('AgentModelsPage — what an open agent shows', () => {
     await screen.findByText('Agent models')
     expandAgent('planner')
     const more = screen.getByTestId('planner-more-details')
-    expect(more).not.toHaveAttribute('open')
+    expect(within(more).getByRole('button', { name: 'More details' })).toHaveAttribute('aria-expanded', 'false')
     expect(within(more).getByLabelText('Temperature')).toBeInTheDocument()
     expect(within(more).getByTestId('planner-set-where')).toBeInTheDocument()
     expect(await within(more).findByText('sk-a…Z9k2')).toBeInTheDocument()
