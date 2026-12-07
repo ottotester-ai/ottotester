@@ -16,6 +16,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
+import { chooseOption } from '@/__tests__/chooseOption'
 
 /** A run as the trends read returns it, with only the fields the badge
  * and the page header read. */
@@ -301,9 +302,7 @@ describe('health badge on the Reports page', () => {
       `Based on the last 3 runs: 2 had failed tests, and the 3 runs averaged a 66% pass rate. ${RULE}`,
     )
 
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Filter dashboard by test suite' }), {
-      target: { value: 'suite-smoke' },
-    })
+    await chooseOption(await screen.findByLabelText('Filter dashboard by test suite'), 'suite-smoke')
     expect(titleOf('Critical')).toBe(
       `Based on the last run: it had failed tests, and its pass rate was 40%. ${RULE}`,
     )

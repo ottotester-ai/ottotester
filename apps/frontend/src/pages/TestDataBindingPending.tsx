@@ -7,7 +7,7 @@
  * (blocking → warning → informational). Each entry has an
  * operator-action affordance suited to its kind + severity:
  *
- *   - blocking remap: <select> of existing column names (operator
+ *   - blocking remap: a drop-down of existing column names (operator
  *     picks the new mapping target). Must be resolved before
  *     "Apply changes" enables.
  *   - warning add: text input pre-filled with the suggested column
@@ -33,7 +33,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { AlertCircle, AlertTriangle, Info, ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui'
+import { Button, Select } from '@/components/ui'
 import { useWorkspacePath } from '@/hooks/useWorkspacePath'
 import {
   dataBindingsAPI,
@@ -367,18 +367,13 @@ function BlockingRow({
       <div className="text-sm">{entry.message}</div>
       <div className="mt-2 flex items-center gap-2 text-sm">
         <span className="text-muted-foreground">Read "{entry.field}" from:</span>
-        <select
+        <Select
+          aria-label={`Read "${entry.field}" from`}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="text-sm border rounded px-2 py-1 bg-background"
-        >
-          <option value="">— pick a column —</option>
-          {columnNames.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => onChange(v)}
+          options={[{ value: '', label: '— pick a column —' }, ...columnNames.map((n) => ({ value: n, label: n }))]}
+          className="h-8 w-auto px-2 shadow-none"
+        />
       </div>
     </div>
   )
@@ -410,18 +405,16 @@ function WarningRow({
       <div className="text-sm">{entry.message}</div>
       <div className="mt-2 flex items-center gap-2 text-sm flex-wrap">
         <span className="text-muted-foreground">Read "{entry.field}" from:</span>
-        <select
+        <Select
+          aria-label={`Read "${entry.field}" from`}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="text-sm border rounded px-2 py-1 bg-background"
-        >
-          <option value="">— leave unmapped —</option>
-          {columnNames.map((n) => (
-            <option key={n} value={n}>
-              Existing column "{n}"
-            </option>
-          ))}
-        </select>
+          onChange={(v) => onChange(v)}
+          options={[
+            { value: '', label: '— leave unmapped —' },
+            ...columnNames.map((n) => ({ value: n, label: `Existing column "${n}"` })),
+          ]}
+          className="h-8 w-auto px-2 shadow-none"
+        />
       </div>
       {entry.nextColumn && !columnNames.includes(entry.nextColumn) && (
         <div className="mt-1 text-xs text-muted-foreground">

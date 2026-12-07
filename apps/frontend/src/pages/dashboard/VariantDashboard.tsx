@@ -18,7 +18,7 @@ import {
   Activity,
   GitCompare,
 } from 'lucide-react'
-import { Badge, buttonVariants, Input } from '@/components/ui'
+import { Badge, buttonVariants, Input, Select } from '@/components/ui'
 import { DownloadPdfButton } from '@/components/DownloadPdfButton'
 import { EmailPdfButton } from '@/components/EmailPdfButton'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -555,7 +555,7 @@ function FilterPills({ label, options, value, onChange }: FilterPillsProps) {
   )
 }
 
-/** Suite filter. A `<select>` rather than pills —
+/** Suite filter. A drop-down rather than pills —
  * a variant can carry many suites. Only rendered when the variant has
  * at least one suite (see the call site). */
 function SuiteFilter({
@@ -570,19 +570,13 @@ function SuiteFilter({
   return (
     <div className="flex items-center gap-1 text-xs">
       <span className="text-muted-foreground mr-1">Suite:</span>
-      <select
+      <Select
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(v) => onChange(v)}
         aria-label="Filter dashboard by test suite"
-        className="h-7 rounded-md border bg-background px-2 text-xs"
-      >
-        <option value="">All suites</option>
-        {suites.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
+        options={[{ value: '', label: 'All suites' }, ...suites.map((s) => ({ value: s.id, label: s.name }))]}
+        className="h-7 w-auto px-2 text-xs shadow-none"
+      />
     </div>
   )
 }

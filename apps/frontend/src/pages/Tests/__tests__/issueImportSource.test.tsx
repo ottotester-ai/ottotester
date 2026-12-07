@@ -20,6 +20,7 @@ import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { waitForLayerFocus } from '@/__tests__/popupLayer'
+import { chooseOption, optionLabels, selectedValue } from '@/__tests__/chooseOption'
 
 const integrations = vi.hoisted(() => ({ get: vi.fn() }))
 const trackers = vi.hoisted(() => ({ listProviders: vi.fn() }))
@@ -391,8 +392,8 @@ describe('Sources panel — Import issues with a tracker linked', () => {
     const list = issueList()!
     expect(list).toBeInTheDocument()
     // It lists the linked project.
-    const picker = screen.getByRole('combobox', { name: 'Filter by project' })
-    expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['All projects', 'Search'])
+    const picker = screen.getByLabelText('Filter by project')
+    expect(optionLabels(picker)).toEqual(['All projects', 'Search'])
     expect(importButton()).toHaveAttribute('aria-expanded', 'true')
     expect(follows(importButton(), list)).toBe(true)
     // With no documents, the drop box waits for Upload document, and
@@ -431,26 +432,26 @@ describe('Sources panel — Import issues with a tracker linked', () => {
   it('puts both quick filters back to All when the list is closed and opened again', async () => {
     await openSources()
     fireEvent.click(importButton())
-    const sortedAs = () => screen.getByRole('combobox', { name: 'Sorted as' })
-    const status = () => screen.getByRole('combobox', { name: 'Status' })
-    fireEvent.change(sortedAs(), { target: { value: 'defect' } })
-    fireEvent.change(status(), { target: { value: 'open' } })
+    const sortedAs = () => screen.getByLabelText('Sorted as')
+    const status = () => screen.getByLabelText('Status')
+    await chooseOption(sortedAs(), 'defect')
+    await chooseOption(status(), 'open')
     await waitFor(() => expect(issueApi.browseIssueSourceIssues.mock.calls.at(-1)![1]).toMatchObject({ sortedAs: 'defect', state: 'open' }))
 
     // Closed with its button, then opened again.
     fireEvent.click(importButton())
     fireEvent.click(importButton())
-    expect(sortedAs()).toHaveValue('')
-    expect(status()).toHaveValue('')
+    expect(selectedValue(sortedAs())).toBe('')
+    expect(selectedValue(status())).toBe('')
     await waitFor(() => expect(issueApi.browseIssueSourceIssues.mock.calls.at(-1)![1]).not.toHaveProperty('sortedAs'))
 
     // Closed with Sources, then opened again.
-    fireEvent.change(sortedAs(), { target: { value: 'requirement' } })
+    await chooseOption(sortedAs(), 'requirement')
     await toggleSources()
     await toggleSources()
     fireEvent.click(importButton())
-    expect(sortedAs()).toHaveValue('')
-    expect(status()).toHaveValue('')
+    expect(selectedValue(sortedAs())).toBe('')
+    expect(selectedValue(status())).toBe('')
   })
 
   it('links each Key to its issue on the tracker', async () => {
@@ -496,7 +497,7 @@ describe("Sources panel — the app's issue settings above the list", () => {
     await openSources()
     fireEvent.click(importButton())
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select SRCH-1' }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by project' }), { target: { value: 'SRCH' } })
+    await chooseOption(screen.getByLabelText('Filter by project'), 'SRCH')
     await settle()
     expect(screen.getByText('1 selected.')).toBeInTheDocument()
   }
@@ -565,7 +566,7 @@ describe("Sources panel — the app's issue settings above the list", () => {
     // The list loaded again, from the top, for every project.
     await waitFor(() => expect(issueApi.browseIssueSourceIssues.mock.calls.length).toBeGreaterThan(loadsBefore))
     expect(issueApi.browseIssueSourceIssues).toHaveBeenLastCalledWith('app-1', expect.objectContaining({ projectKey: undefined, cursor: undefined }))
-    expect(screen.getByRole('combobox', { name: 'Filter by project' })).toHaveValue('')
+    expect(selectedValue(screen.getByLabelText('Filter by project'))).toBe('')
     expect(await screen.findByRole('checkbox', { name: 'Select SRCH-1' })).not.toBeChecked()
     expect(screen.queryByText('1 selected.')).toBeNull()
   })
@@ -582,7 +583,10 @@ describe("Sources panel — the app's issue settings above the list", () => {
     expect(settingsBox().textContent).toContain('Automatic sync: off')
     // The list is as it was.
     expect(screen.getByText('1 selected.')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Filter by project' })).toHaveValue('SRCH')
+    expect(selectedValue(screen.getByLabelText('Filter by project'))).toBe('SRCH')
+    // Focus goes back to where it was before the drawer opened, a frame
+    // later. Opening the drawer again before that would lose its focus.
+    await waitFor(() => expect(screen.getByLabelText('Filter by project')).toHaveFocus())
 
     await openDrawer()
     expect(syncSwitch()).toHaveAttribute('aria-checked', 'false')

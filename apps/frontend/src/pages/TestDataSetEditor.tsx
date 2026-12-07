@@ -77,6 +77,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  Select,
 } from '@/components/ui'
 import { TestDataBoundTestsPanel } from '@/pages/TestDataBoundTestsPanel'
 import { TestDataFormSchemaDialog, formSchemaSourceLine } from '@/pages/TestDataFormSchemaDialog'
@@ -1259,17 +1260,16 @@ function CellEditor({
 
   if (type === 'boolean' && !asText) {
     return (
-      <select
+      <Select
+        aria-label="Value"
         value={local === 'true' ? 'true' : 'false'}
-        onChange={(e) => {
-          setLocal(e.target.value)
-          onSave(e.target.value)
+        onChange={(v) => {
+          setLocal(v)
+          onSave(v)
         }}
-        className="bg-transparent text-sm focus:outline-none w-full"
-      >
-        <option value="false">false</option>
-        <option value="true">true</option>
-      </select>
+        options={[{ value: 'false', label: 'false' }, { value: 'true', label: 'true' }]}
+        className="h-auto w-full border-0 bg-transparent p-0 text-sm shadow-none"
+      />
     )
   }
   return (
@@ -2003,17 +2003,14 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
               </div>
               {mode === 'merge' && (
                 <div className="mt-3 ml-6">
-                  <Label>Key column</Label>
-                  <select
+                  <Select
+                    label="Key column"
+                    labelClassName="mb-1"
                     value={keyColumn}
-                    onChange={(e) => setKeyColumn(e.target.value)}
-                    className="border rounded px-2 py-1 text-sm bg-background"
-                  >
-                    <option value="">Pick a column…</option>
-                    {userColumns.map((c) => (
-                      <option key={c.name} value={c.name}>{c.name}</option>
-                    ))}
-                  </select>
+                    onChange={(v) => setKeyColumn(v)}
+                    options={[{ value: '', label: 'Pick a column…' }, ...userColumns.map((c) => ({ value: c.name, label: c.name }))]}
+                    className="h-8 w-auto px-2 shadow-none"
+                  />
                   {!keyColumn && (
                     <p className="text-xs text-muted-foreground mt-1">
                       Pick the column whose value uniquely identifies a row (typically Email, SKU, etc.).

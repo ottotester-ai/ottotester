@@ -23,7 +23,6 @@ import { useNavigate } from 'react-router-dom'
 import {
   Plus,
   Search,
-  ChevronDown,
   Trash2,
   Lock,
   Database,
@@ -47,6 +46,7 @@ import {
   SearchableSelect,
   type SearchableSelectOption,
   Tooltip,
+  Select,
 } from '@/components/ui'
 import {
   testDataAPI,
@@ -287,20 +287,19 @@ export default function TestDataSetsCatalog() {
             />
           </div>
           <div className="flex items-center gap-1">
-            <label className="text-xs text-muted-foreground">Sort:</label>
-            <div className="relative">
-              <select
-                value={sortKey}
-                onChange={(e) => setSortKey(e.target.value as SortKey)}
-                className="text-sm border rounded px-2 py-1 pr-6 bg-background appearance-none"
-              >
-                <option value="updated">Last modified</option>
-                <option value="name">Name</option>
-                <option value="rows">Row count</option>
-                <option value="usedBy">Used by</option>
-              </select>
-              <ChevronDown className="absolute right-1 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground pointer-events-none" />
-            </div>
+            <span className="text-xs text-muted-foreground" aria-hidden>Sort:</span>
+            <Select
+              aria-label="Sort"
+              value={sortKey}
+              onChange={(v) => setSortKey(v as SortKey)}
+              options={[
+                { value: 'updated', label: 'Last modified' },
+                { value: 'name', label: 'Name' },
+                { value: 'rows', label: 'Row count' },
+                { value: 'usedBy', label: 'Used by' },
+              ]}
+              className="h-8 w-auto px-2 shadow-none"
+            />
           </div>
         </div>
       </Card>

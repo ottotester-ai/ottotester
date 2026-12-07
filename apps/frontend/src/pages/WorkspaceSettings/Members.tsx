@@ -28,7 +28,7 @@
  * question rather than returning nothing.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Label, Card, CardContent } from '@/components/ui'
+import { Button, Label, Card, CardContent, Select } from '@/components/ui'
 import type { Team, UserDisplayMap, WorkspaceMembership, WorkspaceSummary } from '@/lib/api'
 import { teamsAPI, workspaceMembersAPI } from '@/lib/api'
 import { isUserResolved, userDisplayName, userDisplaySecondary } from '@/lib/userDisplay'
@@ -285,17 +285,14 @@ function MembershipRow({
       </td>
       <td className="px-4 py-2">
         {canManage ? (
-          <select
-            className="border rounded px-2 py-1 text-sm"
+          <Select
+            className="h-8 w-auto px-2 shadow-none"
             disabled={busy}
             value={row.role}
-            onChange={(e) => onRoleChange(e.target.value as WorkspaceRole)}
+            onChange={(v) => onRoleChange(v as WorkspaceRole)}
             aria-label={`Role for ${subject}`}
-          >
-            {ROLE_OPTIONS.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
+            options={ROLE_OPTIONS.map((r) => ({ value: r, label: r }))}
+          />
         ) : (
           <span className="text-sm">{row.role}</span>
         )}
@@ -425,39 +422,29 @@ function GrantAccessForm({
             </>
           ) : (
             <>
-              <Label htmlFor="grant-teamid">Team</Label>
-              <select
+              <Select
+                label="Team"
                 id="grant-teamid"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
                 value={teamId}
-                onChange={(e) => setTeamId(e.target.value)}
+                onChange={(v) => setTeamId(v)}
                 disabled={teamsLoading || !teams}
-              >
-                {teamsLoading && <option value="">Loading teams…</option>}
-                {!teamsLoading && (!teams || teams.length === 0) && (
-                  <option value="">No teams in this org yet</option>
-                )}
-                {teams?.map((t) => (
-                  <option key={t._id} value={t._id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  ...(teamsLoading ? [{ value: '', label: 'Loading teams…' }] : []),
+                  ...(!teamsLoading && (!teams || teams.length === 0) ? [{ value: '', label: 'No teams in this org yet' }] : []),
+                  ...(teams ?? []).map((t) => ({ value: t._id, label: t.name })),
+                ]}
+              />
             </>
           )}
         </div>
         <div>
-          <Label htmlFor="grant-role">Role</Label>
-          <select
+          <Select
+            label="Role"
             id="grant-role"
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
             value={role}
-            onChange={(e) => setRole(e.target.value as WorkspaceRole)}
-          >
-            {ROLE_OPTIONS.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
+            onChange={(v) => setRole(v as WorkspaceRole)}
+            options={ROLE_OPTIONS.map((r) => ({ value: r, label: r }))}
+          />
         </div>
         <div className="flex items-end gap-2">
           <Button type="submit" disabled={busy}>Grant</Button>

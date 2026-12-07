@@ -27,7 +27,7 @@
  * `onChange`. The parent owns dirty detection and save batching.
  */
 import { Plus, Trash2, X } from 'lucide-react'
-import { Button, Input, Label, Textarea } from '@/components/ui'
+import { Button, Input, Label, Textarea, Select } from '@/components/ui'
 import type { McpStep, NumberCompareOp, NumberMeasure, TypedAssertion } from '@/types'
 
 export interface McpStepsEditorProps {
@@ -314,19 +314,14 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
       : null
   return (
     <div className="flex flex-wrap items-center gap-1 rounded border bg-background p-1.5">
-      <select
+      <Select
         value={assertion.kind}
-        onChange={(e) => onChange(changeKind(assertion, e.target.value as TypedAssertion['kind']))}
+        onChange={(v) => onChange(changeKind(assertion, v as TypedAssertion['kind']))}
         disabled={disabled}
-        className="h-7 rounded border bg-background px-1 text-xs"
+        className="h-7 w-auto px-1 text-xs shadow-none"
         aria-label="Assertion kind"
-      >
-        {ASSERTION_KINDS.map((k) => (
-          <option key={k} value={k}>
-            {KIND_LABELS[k]}
-          </option>
-        ))}
-      </select>
+        options={ASSERTION_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))}
+      />
 
       {'target' in assertion && (
         <Input
@@ -341,19 +336,14 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
       )}
 
       {(assertion.kind === 'number_saved' || assertion.kind === 'number_compare') && (
-        <select
+        <Select
           value={assertion.measure}
-          onChange={(e) => onChange({ ...assertion, measure: e.target.value as NumberMeasure })}
+          onChange={(v) => onChange({ ...assertion, measure: v as NumberMeasure })}
           disabled={disabled}
-          className="h-7 rounded border bg-background px-1 text-xs"
+          className="h-7 w-auto px-1 text-xs shadow-none"
           aria-label="Which number"
-        >
-          {(Object.keys(MEASURE_LABELS) as NumberMeasure[]).map((m) => (
-            <option key={m} value={m}>
-              {MEASURE_LABELS[m]}
-            </option>
-          ))}
-        </select>
+          options={(Object.keys(MEASURE_LABELS) as NumberMeasure[]).map((m) => ({ value: m, label: MEASURE_LABELS[m] }))}
+        />
       )}
 
       {assertion.kind === 'number_saved' && (
@@ -372,20 +362,15 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
 
       {assertion.kind === 'number_compare' && (
         <>
-          <select
+          <Select
             value={assertion.op}
-            onChange={(e) => onChange({ ...assertion, op: e.target.value as NumberCompareOp })}
+            onChange={(v) => onChange({ ...assertion, op: v as NumberCompareOp })}
             disabled={disabled}
-            className="h-7 rounded border bg-background px-1 text-xs"
+            className="h-7 w-auto px-1 text-xs shadow-none"
             aria-label="How to compare"
-          >
-            {(Object.keys(COMPARE_OP_LABELS) as NumberCompareOp[]).map((op) => (
-              <option key={op} value={op}>
-                {COMPARE_OP_LABELS[op]}
-              </option>
-            ))}
-          </select>
-          <select
+            options={(Object.keys(COMPARE_OP_LABELS) as NumberCompareOp[]).map((op) => ({ value: op, label: COMPARE_OP_LABELS[op] }))}
+          />
+          <Select
             value={
               assertion.against === undefined
                 ? FIXED_NUMBER_OPTION
@@ -393,32 +378,29 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
                   (savedEarlier.find((s) => savedNumberKey(s.name) === savedNumberKey(assertion.against ?? ''))
                     ?.name ?? assertion.against)
             }
-            onChange={(e) =>
+            onChange={(v) =>
               onChange(
-                e.target.value === FIXED_NUMBER_OPTION
+                v === FIXED_NUMBER_OPTION
                   ? compareWith(assertion, { value: assertion.value ?? 0 })
-                  : compareWith(assertion, { against: e.target.value.slice(SAVED_OPTION_PREFIX.length) }),
+                  : compareWith(assertion, { against: v.slice(SAVED_OPTION_PREFIX.length) }),
               )
             }
             disabled={disabled}
-            className={`h-7 rounded border bg-background px-1 text-xs ${
+            className={`h-7 w-auto px-1 text-xs shadow-none ${
               missingName !== null ? 'border-destructive text-destructive' : ''
             }`}
             aria-label="Compare with"
-          >
-            {savedEarlier.map((s) => (
-              <option key={s.name} value={SAVED_OPTION_PREFIX + s.name}>
-                {s.name} (step {s.step})
-              </option>
-            ))}
-            {missingName !== null && (
-              <option value={SAVED_OPTION_PREFIX + assertion.against}>{missingName} (not saved)</option>
-            )}
-            {(savedEarlier.length > 0 || missingName !== null) && (
-              <option disabled value="">──────────</option>
-            )}
-            <option value={FIXED_NUMBER_OPTION}>a fixed number…</option>
-          </select>
+            options={[
+              ...savedEarlier.map((s) => ({ value: SAVED_OPTION_PREFIX + s.name, label: `${s.name} (step ${s.step})` })),
+              ...(missingName !== null
+                ? [{ value: SAVED_OPTION_PREFIX + assertion.against, label: `${missingName} (not saved)` }]
+                : []),
+              ...(savedEarlier.length > 0 || missingName !== null
+                ? [{ value: '', label: '──────────', disabled: true }]
+                : []),
+              { value: FIXED_NUMBER_OPTION, label: 'a fixed number…' },
+            ]}
+          />
           {assertion.against === undefined && (
             <Input
               type="number"
@@ -436,18 +418,16 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
       )}
 
       {BOOL_KINDS.has(assertion.kind) && 'value' in assertion && (
-        <select
+        <Select
           value={String(assertion.value)}
-          onChange={(e) =>
-            onChange({ ...assertion, value: e.target.value === 'true' } as TypedAssertion)
+          onChange={(v) =>
+            onChange({ ...assertion, value: v === 'true' } as TypedAssertion)
           }
           disabled={disabled}
-          className="h-7 rounded border bg-background px-1 text-xs"
+          className="h-7 w-auto px-1 text-xs shadow-none"
           aria-label="Expected value"
-        >
-          <option value="true">true</option>
-          <option value="false">false</option>
-        </select>
+          options={[{ value: 'true', label: 'true' }, { value: 'false', label: 'false' }]}
+        />
       )}
 
       {TEXT_VALUE_KINDS.has(assertion.kind) && 'value' in assertion && (
