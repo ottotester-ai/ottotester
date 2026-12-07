@@ -19,6 +19,7 @@ import userEvent from '@testing-library/user-event'
 import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
+import { waitForLayerFocus } from '@/__tests__/popupLayer'
 
 const integrations = vi.hoisted(() => ({ get: vi.fn() }))
 const trackers = vi.hoisted(() => ({ listProviders: vi.fn() }))
@@ -486,7 +487,7 @@ describe("Sources panel — the app's issue settings above the list", () => {
     await waitFor(() => expect(within(drawer()!).getByRole('button', { name: 'Save changes' })).toBeEnabled())
     // The drawer moves focus into itself on opening; keys pressed before
     // that land on the page instead.
-    await waitFor(() => expect(drawer()!.contains(document.activeElement)).toBe(true))
+    await waitForLayerFocus(drawer)
   }
   /** Open the list with two issues, pick the first, and narrow the list to
    * one project. */

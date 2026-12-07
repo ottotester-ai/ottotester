@@ -5,9 +5,9 @@
  * reason (and NOT persisting), and the connected block's details.
  */
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { GitHubInstallationAccount } from '@/lib/api'
+import { closeLayerWithEscape } from '@/__tests__/popupLayer'
 
 const api = {
   list: vi.fn(),
@@ -758,11 +758,8 @@ describe('IssueTrackerCard — GitHub Issues, signed in through the GitHub App',
       expect(screen.getByTestId('slot-repositories')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: /more actions/i }))
       expect(await screen.findByRole('menuitem', { name: /disconnect/i })).toBeInTheDocument()
-      // Escape where focus is: the open menu takes it as it opens. The open
-      // menu hides the page, so wait for it to close before going on.
-      await waitFor(() => expect(screen.getByRole('menu').contains(document.activeElement)).toBe(true))
-      await userEvent.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+      // The open menu hides the page, so close it fully before going on.
+      await closeLayerWithEscape(() => screen.queryByRole('menu'))
       fireEvent.click(screen.getByRole('button', { name: 'Finish connecting' }))
       await waitFor(() => expect(api.connect).toHaveBeenCalledWith({ provider: 'github', signIn: 'app', credentials: {} }))
       expect(await screen.findByText('Connected · GitHub App on acme-co')).toBeInTheDocument()
