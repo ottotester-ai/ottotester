@@ -17,7 +17,9 @@ import { cn } from '@/lib/utils'
  * `Badge` is a status pill that nobody clicks; this is the clickable
  * kind. It adds no `type`, so each caller keeps the markup it had.
  */
-const chipClassName =
+/** The chip's look, for a control that must be another element (a React
+ * Aria button that opens a panel) but look like a chip. */
+export const chipClassName =
   'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted whitespace-nowrap'
 
 export interface ChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

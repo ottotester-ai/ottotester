@@ -19,7 +19,7 @@
  *     header bar doesn't horizontally clip, so no portal is needed
  *     (unlike the sidebar's overflow context which forced one).
  */
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OrgWithRole } from '@/lib/api'
@@ -392,11 +392,11 @@ describe('OrgWorkspacePicker — variant: header-tile', () => {
     expect(trigger).toHaveAttribute('title', 'Acme Corp · Marketing')
   })
 
-  it('anchors the popover in-place (header doesn\'t clip, so no portal needed)', async () => {
+  it('opens the switcher as a dialog beside the button, with focus in its search box', async () => {
     setIdentity([ACME_OWNER])
     mockWorkspacesList.mockResolvedValueOnce([ACME_MARKETING, ACME_SALES])
 
-    const { container } = render(
+    render(
       <MemoryRouter initialEntries={['/workspaces/ws-marketing/results']}>
         <Routes>
           <Route
@@ -411,13 +411,10 @@ describe('OrgWorkspacePicker — variant: header-tile', () => {
     await waitFor(() => expect(mockWorkspacesList).toHaveBeenCalled())
     fireEvent.click(screen.getByRole('button', { expanded: false }))
 
-    // Popover content is present in the document...
-    const searchInput = await screen.findByLabelText(/search workspaces/i)
-    expect(searchInput).toBeInTheDocument()
-    // ...AND lives INSIDE the picker's own rendered tree (no
-    // portal — anchored absolutely relative to the trigger's
-    // `relative` wrapper). The header doesn't impose an overflow
-    // clip the way the sidebar did, so portaling is unnecessary.
-    expect(container.contains(searchInput)).toBe(true)
+    // React Aria draws the panel at the page level beside the button, as a
+    // dialog, so no container can clip it, and moves focus to the search.
+    const dialog = await screen.findByRole('dialog', { name: 'Switch workspace' })
+    const searchInput = within(dialog).getByLabelText(/search workspaces/i)
+    await waitFor(() => expect(searchInput).toHaveFocus())
   })
 })

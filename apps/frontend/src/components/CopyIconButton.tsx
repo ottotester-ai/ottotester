@@ -24,7 +24,7 @@
  * operator notices via the missing "Copied" feedback and falls back
  * to manual selection.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 
 export interface CopyIconButtonProps {
@@ -80,6 +80,12 @@ export function CopyIconButton({
   testId,
 }: CopyIconButtonProps) {
   const [copied, setCopied] = useState(false)
+  // The timer that turns "Copied" back off, cleared if the button goes
+  // away first, so it never updates a button that is no longer there.
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (resetTimer.current) clearTimeout(resetTimer.current)
+  }, [])
 
   if (!value) return null
 
@@ -87,7 +93,8 @@ export function CopyIconButton({
     try {
       await navigator.clipboard.writeText(value)
       setCopied(true)
-      setTimeout(() => setCopied(false), CONFIRM_DURATION_MS)
+      if (resetTimer.current) clearTimeout(resetTimer.current)
+      resetTimer.current = setTimeout(() => setCopied(false), CONFIRM_DURATION_MS)
       onCopied?.()
     } catch (e) {
       // Insecure context, denied permission, or other browser-side
