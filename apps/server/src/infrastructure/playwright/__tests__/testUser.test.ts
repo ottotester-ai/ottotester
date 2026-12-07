@@ -27,6 +27,11 @@ import {
   testRuntimePort,
   TestIsolationUnavailable,
   type TestUser,
+  testConnectionsPerSecond,
+  TestSettingInvalid,
+  CONNECTIONS_PER_SECOND_MAX,
+  runLimitRules,
+  refusalsInListing,
 } from '../testUser.js'
 import { readFdBounded, readFileUnder, removeUnder, writeFileInFolder } from '../../pathSafety.js'
 import { runOutputDir } from '../runFolderNames.js'
@@ -176,6 +181,70 @@ describe('fenceRules', () => {
     for (const r of ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10']) expect(closed).toContain(`-d ${r} -j REJECT`)
   })
 
+  describe('with a connection limit', () => {
+    const plan: FencePlan = {
+      ...empty,
+      metadata: ['169.254.169.254'],
+      dns: ['127.0.0.11'],
+      allow: [{ address: '172.18.0.9' }, { address: '172.17.0.1', port: 3000 }],
+      hostGateway: ['172.17.0.1'],
+      subnets: ['172.18.0.3/16'],
+    }
+
+    it('writes the same rules as today when no limit is set', () => {
+      expect(fenceRules(4, { ...plan, limit: undefined })).toBe(fenceRules(4, plan))
+      expect(fenceRules(4, plan)).not.toContain('OTTOTESTER_LIMIT')
+    })
+
+    it('counts each new connection to an allowed host, and anything else allowed, after the lookups and callbacks', () => {
+      const rules = fenceRules(4, { ...plan, limit: { runIds: [10001, 10002], callbackPort: 3011 } })
+      expect(rules.split('\n')).toEqual([
+        '*filter',
+        ':OTTOTESTER_TESTS - [0:0]',
+        ':OTTOTESTER_LIMIT - [0:0]',
+        '-A OTTOTESTER_TESTS -d 169.254.169.254/32 -j REJECT',
+        '-A OTTOTESTER_TESTS -d 169.254.0.0/16 -j REJECT',
+        '-A OTTOTESTER_TESTS -d 127.0.0.11/32 -p udp --dport 53 -j RETURN',
+        '-A OTTOTESTER_TESTS -d 127.0.0.11/32 -p tcp --dport 53 -j RETURN',
+        '-A OTTOTESTER_TESTS -d 127.0.0.0/8 -p tcp --dport 3011 -j RETURN',
+        '-A OTTOTESTER_TESTS -d 172.18.0.9/32 -p tcp --syn -j OTTOTESTER_LIMIT',
+        '-A OTTOTESTER_TESTS -d 172.18.0.9/32 -j RETURN',
+        '-A OTTOTESTER_TESTS -d 172.17.0.1/32 -p tcp --dport 3000 --syn -j OTTOTESTER_LIMIT',
+        '-A OTTOTESTER_TESTS -d 172.17.0.1/32 -p tcp --dport 3000 -j RETURN',
+        '-A OTTOTESTER_TESTS -d 172.17.0.1/32 -j REJECT',
+        '-A OTTOTESTER_TESTS -d 172.18.0.3/16 -j REJECT',
+        '-A OTTOTESTER_TESTS -p tcp --syn -j OTTOTESTER_LIMIT',
+        '-A OTTOTESTER_LIMIT -m owner --uid-owner 10001 -j OTTOTESTER_RUN_10001',
+        '-A OTTOTESTER_LIMIT -m owner --uid-owner 10002 -j OTTOTESTER_RUN_10002',
+        'COMMIT',
+        '',
+      ])
+    })
+
+    it("gives each run its own budget and count, in a chain the fence's rebuild never names", () => {
+      expect(runLimitRules(10001, 20).split('\n')).toEqual([
+        '*filter',
+        ':OTTOTESTER_RUN_10001 - [0:0]',
+        '-A OTTOTESTER_RUN_10001 -m hashlimit --hashlimit-upto 20/sec --hashlimit-burst 20 --hashlimit-name ottorun10001 -j RETURN',
+        '-A OTTOTESTER_RUN_10001 -p tcp -j REJECT --reject-with tcp-reset',
+        'COMMIT',
+        '',
+      ])
+      expect(fenceRules(4, { ...plan, limit: { runIds: [10001], callbackPort: 3011 } })).not.toContain(':OTTOTESTER_RUN_10001')
+    })
+
+    it("reads a run's refusal count from its chain's listing", () => {
+      const listing = [
+        'Chain OTTOTESTER_RUN_10001 (1 references)',
+        '    pkts      bytes target     prot opt in     out     source               destination',
+        '      20     1200 RETURN     0    --  *      *       0.0.0.0/0            0.0.0.0/0            limit: up to 20/sec burst 20 mode  htable-expire 10000',
+        '       7      420 REJECT     0    --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with tcp-reset',
+      ].join('\n')
+      expect(refusalsInListing(listing)).toBe(7)
+      expect(refusalsInListing('Chain OTTOTESTER_RUN_10001 (1 references)')).toBe(0)
+    })
+  })
+
   it('refuses all of IPv6 with one rule, whatever the plan names', () => {
     const rules = fenceRules(6, { ...empty, metadata: ['fd00:ec2::254'], allow: [{ address: 'fd00::9' }], dns: ['fd00::53'] })
     expect(rules.split('\n')).toEqual(['*filter', ':OTTOTESTER_TESTS - [0:0]', '-A OTTOTESTER_TESTS -j REJECT', 'COMMIT', ''])
@@ -208,17 +277,45 @@ describe('the network settings', () => {
   })
 })
 
+describe('testConnectionsPerSecond', () => {
+  it('means no limit when unset or blank', () => {
+    expect(testConnectionsPerSecond({})).toBeUndefined()
+    expect(testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: '  ' })).toBeUndefined()
+  })
+
+  it('reads a whole number from 1 to the ceiling', () => {
+    expect(testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: ' 20 ' })).toBe(20)
+    expect(testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: '1' })).toBe(1)
+    expect(testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: String(CONNECTIONS_PER_SECOND_MAX) })).toBe(CONNECTIONS_PER_SECOND_MAX)
+  })
+
+  it.each(['ten', '0', '-5', '2.5', '1e3', String(CONNECTIONS_PER_SECOND_MAX + 1), '20/sec'])('refuses %s with a plain reason, never turning the limit off', (value) => {
+    expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: value })).toThrow(TestSettingInvalid)
+    expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: value })).toThrow(/TEST_CONNECTIONS_PER_SECOND\) is ".*"\. It must be a whole number from 1 to 10000, or blank for no limit/)
+  })
+
+  it('refuses a limit with the fence turned off', () => {
+    expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: '20', TEST_ISOLATION_ENABLED: 'false' })).toThrow(/TEST_ISOLATION_ENABLED is false/)
+  })
+})
+
 describe('prepareTestLaunch', () => {
+  it('starts nothing when the connection limit is set wrong, the fence turned off included', async () => {
+    const lease = { user: null, release: async () => undefined, connectionsRefused: async () => 0 }
+    await expect(prepareTestLaunch(os.tmpdir(), lease, { TEST_CONNECTIONS_PER_SECOND: 'lots' })).rejects.toBeInstanceOf(TestSettingInvalid)
+    await expect(prepareTestLaunch(os.tmpdir(), lease, { TEST_CONNECTIONS_PER_SECOND: '20', TEST_ISOLATION_ENABLED: 'false' })).rejects.toBeInstanceOf(TestSettingInvalid)
+  })
+
   it('starts nothing, and says why, when the fence is on but this machine can\'t put it up', async () => {
     // These tests don't run as the administrator user in a container with
     // the test user, so the fence can't go up here.
     if (process.getuid?.() === 0) return
-    const lease = { user: { uid: RUN_USER_FIRST_ID, gid: RUN_USER_FIRST_ID, home: '/nowhere' }, release: async () => undefined }
+    const lease = { user: { uid: RUN_USER_FIRST_ID, gid: RUN_USER_FIRST_ID, home: '/nowhere' }, release: async () => undefined, connectionsRefused: async () => 0 }
     await expect(prepareTestLaunch(os.tmpdir(), lease, { TEST_ISOLATION_ENABLED: 'true' })).rejects.toBeInstanceOf(TestIsolationUnavailable)
   })
 
   it('starts the command as it is when the fence is turned off', async () => {
-    const launch = await prepareTestLaunch(os.tmpdir(), { user: null, release: async () => undefined }, { TEST_ISOLATION_ENABLED: 'false' })
+    const launch = await prepareTestLaunch(os.tmpdir(), { user: null, release: async () => undefined, connectionsRefused: async () => 0 }, { TEST_ISOLATION_ENABLED: 'false' })
     expect(launch.wrap('npx', ['playwright'])).toEqual({ command: 'npx', args: ['playwright'] })
     expect(launch.env).toEqual({ OTTOTESTER_RUN_DIR: fs.realpathSync(os.tmpdir()) })
   })

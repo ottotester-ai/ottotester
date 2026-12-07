@@ -88,6 +88,44 @@ export function recordRuntimeListener(state: 'listening' | 'failed'): void {
   runtimeListener = state
 }
 
+/** The highest `TEST_CONNECTIONS_PER_SECOND` allowed: the firewall's own
+ * ceiling for a burst. */
+export const CONNECTIONS_PER_SECOND_MAX = 10_000
+
+/** Why tests can't start: a setting is wrong. Its message is plain and is
+ * shown to the person whose run didn't start. */
+export class TestSettingInvalid extends Error {
+  constructor(reason: string) {
+    super(`Tests can't run on this server, because ${reason}. An administrator needs to fix this; the self-hosting help explains how.`)
+    this.name = 'TestSettingInvalid'
+  }
+}
+
+/**
+ * `TEST_CONNECTIONS_PER_SECOND`: how many new connections one run's test
+ * code may open each second, with a burst of as many at once. Undefined
+ * when unset or blank, which means no limit. Any other value must be a
+ * whole number from 1 to `CONNECTIONS_PER_SECOND_MAX`, or this throws
+ * `TestSettingInvalid`: a typo must never turn the limit off. A limit with
+ * the fence off throws too, since the fence is what applies it. Pure.
+ */
+export function testConnectionsPerSecond(env: NodeJS.ProcessEnv = process.env): number | undefined {
+  const raw = env.TEST_CONNECTIONS_PER_SECOND?.trim()
+  if (!raw) return undefined
+  const n = /^\d+$/.test(raw) ? Number(raw) : NaN
+  if (!(n >= 1 && n <= CONNECTIONS_PER_SECOND_MAX)) {
+    throw new TestSettingInvalid(`the connection limit (TEST_CONNECTIONS_PER_SECOND) is "${raw.slice(0, 40)}". It must be a whole number from 1 to ${CONNECTIONS_PER_SECOND_MAX}, or blank for no limit`)
+  }
+  if (!testIsolationEnabled(env)) {
+    throw new TestSettingInvalid('the connection limit (TEST_CONNECTIONS_PER_SECOND) is set, but TEST_ISOLATION_ENABLED is false, which turns off the fence that applies it')
+  }
+  return n
+}
+
+/** The reason saved on a run whose test code went over the limit. Fixed,
+ * so the run page always says the same thing. */
+export const CONNECTION_LIMIT_REASON = "This run's test code opened new connections faster than this server allows (TEST_CONNECTIONS_PER_SECOND), so the run failed. The test results below are kept as they ran."
+
 /** On unless `TEST_ISOLATION_ENABLED` is exactly `false`. Anything else,
  * unset included, keeps it on: a typo must not turn the fence off. */
 export function testIsolationEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -130,6 +168,10 @@ export interface RunUserLease {
    * folder. The id is never handed out again before a restart. Safe to
    * call more than once. */
   release(): Promise<void>
+  /** How many of the run's new connections the limit refused, across
+   * every launch so far (`TEST_CONNECTIONS_PER_SECOND`). 0 with no limit.
+   * Read before `release`, which removes the count. */
+  connectionsRefused(): Promise<number>
 }
 
 /** The folder that holds every run's home, outside the saved state. */
@@ -152,7 +194,7 @@ let nextRunUserId = RUN_USER_FIRST_ID
  * `TooManyRuns` when the range is used up.
  */
 export async function reserveRunUser(env: NodeJS.ProcessEnv = process.env): Promise<RunUserLease> {
-  if (!testIsolationEnabled(env)) return { user: null, release: async () => undefined }
+  if (!testIsolationEnabled(env)) return { user: null, release: async () => undefined, connectionsRefused: async () => 0 }
   const missing = missingPiece()
   if (missing !== null) throw new TestIsolationUnavailable(missing)
   await prepareRunUsers()
@@ -172,9 +214,11 @@ export async function reserveRunUser(env: NodeJS.ProcessEnv = process.env): Prom
       released ??= (async () => {
         await stopProcessesOf(user)
         fs.rmSync(home, { recursive: true, force: true })
+        await dropRunLimit(uid, env)
       })()
       return released
     },
+    connectionsRefused: () => (limitedRuns.has(uid) ? readRefusals(uid) : Promise.resolve(0)),
   }
 }
 
@@ -370,6 +414,10 @@ export interface FencePlan {
   subnets: readonly string[]
   /** `TEST_PRIVATE_NETWORK_BLOCK_ENABLED`: every private range too. */
   blockPrivate: boolean
+  /** `TEST_CONNECTIONS_PER_SECOND` is set: the runs that have a limit, and
+   * the run-key port on loopback, whose callbacks don't count. Left out,
+   * the rules are the same as with no limit. */
+  limit?: { runIds: readonly number[]; callbackPort: number }
 }
 
 const PRIVATE_RANGES_V4 = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10'] as const
@@ -382,6 +430,46 @@ const LOOPBACK_V4 = '127.0.0.0/8'
  * IPv4 and meets this rule. */
 const METADATA_RANGE_V4 = '169.254.0.0/16'
 
+/** The chain that sends each new connection to its run's limit. Rebuilt
+ * with the fence; it holds only jumps, never a run's count. */
+const LIMIT_CHAIN = 'OTTOTESTER_LIMIT'
+
+/** One run's own chain: its budget and its refusal count. Made once, at
+ * the run's first launch, and never rebuilt, so a later launch or a fence
+ * rebuild gives the run no extra room and keeps its count. */
+export function runLimitChain(uid: number): string {
+  return `OTTOTESTER_RUN_${uid}`
+}
+
+/**
+ * The rules of one run's chain, as `iptables-restore` input. The budget is
+ * a named firewall meter (`hashlimit`), one bucket for the whole run:
+ * `perSecond` new connections a second, and a burst of as many at once.
+ * Past that, the connection is refused, and the refusing rule's packet
+ * count is the run's refusal count. Pure.
+ */
+export function runLimitRules(uid: number, perSecond: number): string {
+  const C = runLimitChain(uid)
+  return [
+    '*filter',
+    `:${C} - [0:0]`,
+    `-A ${C} -m hashlimit --hashlimit-upto ${perSecond}/sec --hashlimit-burst ${perSecond} --hashlimit-name ottorun${uid} -j RETURN`,
+    `-A ${C} -p tcp -j REJECT --reject-with tcp-reset`,
+    'COMMIT',
+    '',
+  ].join('\n')
+}
+
+/** The packets the refusing rule of one run's chain has counted, from
+ * `iptables -L <chain> -n -v -x`. 0 when the listing has no such rule. */
+export function refusalsInListing(listing: string): number {
+  for (const line of listing.split('\n')) {
+    const cols = line.trim().split(/\s+/)
+    if (cols[2] === 'REJECT' && /^\d+$/.test(cols[0])) return Number(cols[0])
+  }
+  return 0
+}
+
 /**
  * The firewall rules for one address family, as `iptables-restore` input.
  * Declaring the chain empties it, so the whole set is replaced in one step.
@@ -391,7 +479,13 @@ const METADATA_RANGE_V4 = '169.254.0.0/16'
  * through; refuse the container's own networks; and, when switched on,
  * every private range. Anything else goes on as normal: the internet, and
  * a self-hoster's own network outside the container. IPv6 is refused
- * whole. Pure.
+ * whole.
+ *
+ * With `plan.limit`, every new TCP connection test code may make also
+ * passes through its run's limit (`runLimitRules`): one to an allowed host
+ * just before that host's rule, and any other just before the end. Name
+ * lookups and the run-key callbacks are let through first, uncounted.
+ * Refused connections never reach the limit. Pure.
  */
 export function fenceRules(family: 4 | 6, plan: FencePlan): string {
   const C = FENCE_CHAIN
@@ -412,13 +506,19 @@ export function fenceRules(family: 4 | 6, plan: FencePlan): string {
     rules.add(`-A ${C} -d ${host(a)} -p udp --dport 53 -j RETURN`)
     rules.add(`-A ${C} -d ${host(a)} -p tcp --dport 53 -j RETURN`)
   }
+  const limit = plan.limit
+  if (limit) rules.add(`-A ${C} -d ${LOOPBACK_V4} -p tcp --dport ${limit.callbackPort} -j RETURN`)
   for (const a of plan.allow) {
+    if (limit) rules.add(a.port === undefined ? `-A ${C} -d ${host(a.address)} -p tcp --syn -j ${LIMIT_CHAIN}` : `-A ${C} -d ${host(a.address)} -p tcp --dport ${a.port} --syn -j ${LIMIT_CHAIN}`)
     rules.add(a.port === undefined ? `-A ${C} -d ${host(a.address)} -j RETURN` : `-A ${C} -d ${host(a.address)} -p tcp --dport ${a.port} -j RETURN`)
   }
   for (const a of plan.hostGateway) rules.add(`-A ${C} -d ${host(a)} -j REJECT`)
   for (const s of plan.subnets) rules.add(`-A ${C} -d ${host(s)} -j REJECT`)
   if (plan.blockPrivate) for (const r of PRIVATE_RANGES_V4) rules.add(`-A ${C} -d ${r} -j REJECT`)
-  return ['*filter', `:${C} - [0:0]`, ...rules, 'COMMIT', ''].join('\n')
+  if (!limit) return ['*filter', `:${C} - [0:0]`, ...rules, 'COMMIT', ''].join('\n')
+  rules.add(`-A ${C} -p tcp --syn -j ${LIMIT_CHAIN}`)
+  const jumps = limit.runIds.map((uid) => `-A ${LIMIT_CHAIN} -m owner --uid-owner ${uid} -j ${runLimitChain(uid)}`)
+  return ['*filter', `:${C} - [0:0]`, `:${LIMIT_CHAIN} - [0:0]`, ...rules, ...jumps, 'COMMIT', ''].join('\n')
 }
 
 /** `TEST_NETWORK_ALLOW`: hosts on the container's network, or on the
@@ -555,6 +655,45 @@ async function applyFamily(family: 4 | 6, rules: string): Promise<void> {
 /** Launches wait their turn to rebuild the rules, so two never interleave. */
 let fenceQueue: Promise<unknown> = Promise.resolve()
 
+/** The runs whose own limit chain is in place, by id, with the limit it
+ * was made with. A run keeps its chain until its id is released. */
+const limitedRuns = new Map<number, number>()
+
+/** Make a run's own limit chain, once (`runLimitRules`). */
+async function addRunLimit(uid: number, perSecond: number): Promise<void> {
+  if (limitedRuns.has(uid)) return
+  try {
+    await runTool('iptables-restore', ['-w', '--noflush'], runLimitRules(uid, perSecond))
+  } catch {
+    throw new TestIsolationUnavailable("the firewall rule that limits a run's connections (TEST_CONNECTIONS_PER_SECOND) couldn't be put in place")
+  }
+  limitedRuns.set(uid, perSecond)
+}
+
+/** A run's refusal count, read from its chain. */
+async function readRefusals(uid: number): Promise<number> {
+  const { stdout } = await execFileAsync('iptables', ['-w', '-L', runLimitChain(uid), '-n', '-v', '-x'])
+  return refusalsInListing(stdout)
+}
+
+/** Take a released run's limit chain away: the fence is rebuilt without
+ * its jump first, then the chain is emptied and removed. Best effort: a
+ * chain left behind holds an id that is never handed out again. */
+async function dropRunLimit(uid: number, env: NodeJS.ProcessEnv): Promise<void> {
+  if (!limitedRuns.has(uid)) return
+  limitedRuns.delete(uid)
+  const step = fenceQueue.then(async () => {
+    await putFenceInPlace(env)
+    // Its jump, in case the limit was turned off since and the rebuild
+    // above left the jump chain as it was.
+    await execFileAsync('iptables', ['-w', '-D', LIMIT_CHAIN, '-m', 'owner', '--uid-owner', String(uid), '-j', runLimitChain(uid)]).catch(() => undefined)
+    await execFileAsync('iptables', ['-w', '-F', runLimitChain(uid)])
+    await execFileAsync('iptables', ['-w', '-X', runLimitChain(uid)])
+  })
+  fenceQueue = step.catch(() => undefined)
+  await step.catch((err) => console.error(`[testUser] Couldn't remove the connection limit of test user id ${uid}. ${err instanceof Error ? err.message : String(err)}`))
+}
+
 /** Rebuild the fence for every run's id. Throws a plain reason when it
  * can't. */
 async function putFenceInPlace(env: NodeJS.ProcessEnv): Promise<void> {
@@ -600,9 +739,11 @@ async function putFenceInPlace(env: NodeJS.ProcessEnv): Promise<void> {
   const metadata = CLOUD_METADATA_ADDRESS_LIST.map((a) => a.address)
   const subnets = containerSubnets()
   const dnsServers = nameServers()
+  const limit = testConnectionsPerSecond(env) === undefined ? undefined : { runIds: [...limitedRuns.keys()], callbackPort: runtimePort }
   const plan = (pick: typeof v4): FencePlan => ({
     metadata: pick(metadata), databases: pick(databases), serverPorts,
     dns: pick(dnsServers), allow: pick(allow), hostGateway: pick(hostGateway), subnets: pick(subnets), blockPrivate,
+    ...(limit ? { limit } : {}),
   })
   try {
     await applyFamily(4, fenceRules(4, plan(v4)))
@@ -823,6 +964,8 @@ function missingPiece(): string | null {
  * user.
  */
 export async function prepareTestLaunch(runDir: string, lease: RunUserLease, env: NodeJS.ProcessEnv = process.env): Promise<TestLaunch> {
+  // A bad limit stops every launch, the fence's off switch included.
+  const perSecond = testConnectionsPerSecond(env)
   if (!testIsolationEnabled(env)) {
     console.warn('[testUser] TEST_ISOLATION_ENABLED is false: test code runs as the server\'s own user and can read its settings and reach its databases.')
     prepareRunFolder(runDir, null)
@@ -833,7 +976,10 @@ export async function prepareTestLaunch(runDir: string, lease: RunUserLease, env
   // A lease taken with the fence off has no id: never run as the server.
   const user = lease.user
   if (user === null) throw new TestIsolationUnavailable('the run has no system user of its own')
-  const step = fenceQueue.then(() => putFenceInPlace(env))
+  const step = fenceQueue.then(async () => {
+    if (perSecond !== undefined) await addRunLimit(user.uid, perSecond)
+    await putFenceInPlace(env)
+  })
   fenceQueue = step.catch(() => undefined)
   await step
   try {

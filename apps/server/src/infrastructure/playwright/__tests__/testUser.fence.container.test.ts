@@ -43,7 +43,7 @@ import { SEED_SPEC_PATH } from '@server/db/models/reservedSpecFile.js'
 import { ensureNodeModulesLink, runPlaywright, STREAMING_REPORTER_CODE } from '../executor.js'
 import { PlaywrightMcpClient } from '../mcpClient.js'
 import { runOutputDir } from '../runFolderNames.js'
-import { closeStorageFolders, mongoEndpoints, prepareRunUsers, prepareSpecForTestCode, prepareTestLaunch, recordRuntimeListener, reserveRunUser, resetRunUsersForTests, RUN_USER_FIRST_ID, RUN_USER_LAST_ID, runUserIdsWithProcesses, testNetworkAllow, TestIsolationUnavailable, type RunUserLease } from '../testUser.js'
+import { closeStorageFolders, mongoEndpoints, prepareRunUsers, prepareSpecForTestCode, prepareTestLaunch, recordRuntimeListener, reserveRunUser, resetRunUsersForTests, RUN_USER_FIRST_ID, RUN_USER_LAST_ID, runUserIdsWithProcesses, testNetworkAllow, TestIsolationUnavailable, TestSettingInvalid, runLimitChain, type RunUserLease } from '../testUser.js'
 import { getLiveRunsRoot, getRepoPath, getWorktreePath } from '../../git/stateLayout.js'
 import { addRunCheckout } from '../../git/appRepo.js'
 import { CLOUD_METADATA_ADDRESS_LIST } from '../../urlFetch/addressPolicy.js'
@@ -403,7 +403,7 @@ describe.skipIf(!inServerImage)('test code running as its run\'s own user id', (
     leases.push(l)
     return l
   }
-  const serverLease: RunUserLease = { user: null, release: async () => undefined }
+  const serverLease: RunUserLease = { user: null, release: async () => undefined, connectionsRefused: async () => 0 }
 
   beforeAll(async () => {
     // As a server start: what earlier runs left is cleared first.
@@ -766,4 +766,144 @@ test('hold', async () => {
       expect([st.isDirectory(), st.uid, st.mode & 0o777], d).toEqual([true, 0, 0o711])
     }
   }, 60_000)
+
+  describe('the connection limit (TEST_CONNECTIONS_PER_SECOND)', () => {
+    const LIMIT = 10
+    /** Opens `count` connections at once to each of `targets` as test code
+     * does, and says how many were accepted and how many refused. */
+    const CONNECT = `
+const net = require('node:net')
+const [targets, count] = [JSON.parse(process.argv[1]), Number(process.argv[2])]
+const tries = targets.flatMap((t) => Array.from({ length: count }, () => new Promise((resolve) => {
+  const s = net.connect({ host: t.host, port: t.port })
+  const done = (ok) => { s.destroy(); resolve(ok) }
+  s.setTimeout(5000, () => done(false))
+  s.once('connect', () => setTimeout(() => done(true), 50))
+  s.once('error', () => done(false))
+})))
+Promise.all(tries).then((r) => { process.stdout.write(JSON.stringify({ ok: r.filter(Boolean).length, refused: r.filter((x) => !x).length })) })
+`
+    let receiver: ChildProcess
+    let port = 0
+    let accepted = 0
+    let savedLimit: string | undefined
+
+    beforeAll(async () => {
+      savedLimit = process.env.TEST_CONNECTIONS_PER_SECOND
+      process.env.TEST_CONNECTIONS_PER_SECOND = String(LIMIT)
+      // Another process, so the fence doesn't take its port for one of the
+      // server's. Every address on loopback reaches it.
+      receiver = spawn(process.execPath, ['-e', "const s=require('node:net').createServer((c)=>{process.stdout.write('c');c.on('error',()=>{});setTimeout(()=>c.destroy(),200)});s.listen(0,'0.0.0.0',()=>process.stdout.write('port:'+s.address().port+'\\n'))"], { stdio: ['ignore', 'pipe', 'inherit'] })
+      port = await new Promise<number>((resolve) => {
+        let buf = ''
+        const onData = (c: Buffer) => {
+          buf += c.toString()
+          const m = /port:(\d+)\n/.exec(buf)
+          if (m) {
+            receiver.stdout!.off('data', onData)
+            receiver.stdout!.on('data', (d: Buffer) => { accepted += d.toString().split('').filter((ch) => ch === 'c').length })
+            resolve(Number(m[1]))
+          }
+        }
+        receiver.stdout!.on('data', onData)
+      })
+    })
+    afterAll(() => {
+      receiver?.kill()
+      if (savedLimit === undefined) delete process.env.TEST_CONNECTIONS_PER_SECOND
+      else process.env.TEST_CONNECTIONS_PER_SECOND = savedLimit
+    })
+
+    /** Run the connector as `runUser`'s test code, through a real launch,
+     * and wait for the receiver to have seen every accepted connection. */
+    const connect = async (runUser: RunUserLease, count: number, hosts = ['127.0.0.1']): Promise<{ ok: number; refused: number; received: number }> => {
+      const before = accepted
+      const launch = await prepareTestLaunch(liveCheckout(), runUser)
+      const started = launch.wrap(process.execPath, ['-e', CONNECT, JSON.stringify(hosts.map((host) => ({ host, port }))), String(count)])
+      const out = await new Promise<string>((resolve, reject) => {
+        const p = spawn(started.command, started.args, { env: { PATH: process.env.PATH, ...launch.env }, stdio: ['ignore', 'pipe', 'pipe'] })
+        let o = ''
+        let e = ''
+        p.stdout.on('data', (c: Buffer) => { o += c.toString() })
+        p.stderr.on('data', (c: Buffer) => { e += c.toString() })
+        p.on('close', (code) => (code === 0 ? resolve(o) : reject(new Error(e || `exit ${code}`))))
+      })
+      launch.release()
+      const result = JSON.parse(out) as { ok: number; refused: number }
+      for (let i = 0; i < 50 && accepted - before < result.ok; i++) await new Promise((r) => setTimeout(r, 20))
+      return { ...result, received: accepted - before }
+    }
+
+    it('lets a run open up to the burst at once, and refuses the rest', async () => {
+      process.env.TEST_ISOLATION_ENABLED = 'true'
+      expect(await connect(await lease(), LIMIT - 1)).toEqual({ ok: LIMIT - 1, refused: 0, received: LIMIT - 1 })
+      expect(await connect(await lease(), LIMIT)).toEqual({ ok: LIMIT, refused: 0, received: LIMIT })
+      const over = await lease()
+      expect(await connect(over, LIMIT + 5)).toEqual({ ok: LIMIT, refused: 5, received: LIMIT })
+      expect(await over.connectionsRefused()).toBe(5)
+    }, 120_000)
+
+    it('gives each run its own budget, and a second launch or a fence rebuild gives a run no extra room', async () => {
+      process.env.TEST_ISOLATION_ENABLED = 'true'
+      const runA = await lease()
+      const runB = await lease()
+      // A uses up its budget across two addresses of the same receiver.
+      const first = await connect(runA, LIMIT, ['127.0.0.1', '127.0.0.2'])
+      expect(first.received).toBe(LIMIT)
+      expect(first.refused).toBe(LIMIT)
+      // B, at the same receiver, is not refused.
+      expect(await connect(runB, LIMIT - 2)).toEqual({ ok: LIMIT - 2, refused: 0, received: LIMIT - 2 })
+      expect(await runB.connectionsRefused()).toBe(0)
+      // A again, at once: its launch rebuilds the fence. Only what a
+      // second or so refills gets through, never a fresh burst.
+      const rebuilt = Date.now()
+      ;(await prepareTestLaunch(liveCheckout(), await lease())).release()
+      const again = await connect(runA, LIMIT)
+      const seconds = (Date.now() - rebuilt) / 1000
+      expect(again.ok).toBeLessThanOrEqual(Math.ceil(seconds * LIMIT) + 1)
+      expect(again.ok).toBeLessThan(LIMIT)
+      // The count kept what the first launch refused.
+      expect(await runA.connectionsRefused()).toBe(LIMIT + again.refused)
+    }, 120_000)
+
+    it("removes a run's limit when the run ends", async () => {
+      process.env.TEST_ISOLATION_ENABLED = 'true'
+      const runUser = await lease()
+      await connect(runUser, 1)
+      const uid = runUser.user!.uid
+      expect(execFileSync('iptables', ['-S', 'OTTOTESTER_LIMIT'], { encoding: 'utf8' })).toContain(`--uid-owner ${uid} -j ${runLimitChain(uid)}`)
+      await runUser.release()
+      expect(execFileSync('iptables', ['-S', 'OTTOTESTER_LIMIT'], { encoding: 'utf8' })).not.toContain(`--uid-owner ${uid} `)
+      expect(() => execFileSync('iptables', ['-S', runLimitChain(uid)], { stdio: 'pipe' })).toThrow()
+    }, 60_000)
+
+    it('starts no test code when the limit is set wrong, and says why', async () => {
+      process.env.TEST_ISOLATION_ENABLED = 'true'
+      const runUser = await lease()
+      await expect(prepareTestLaunch(liveCheckout(), runUser, { ...process.env, TEST_CONNECTIONS_PER_SECOND: '2.5' })).rejects.toBeInstanceOf(TestSettingInvalid)
+      const made = serverRunFolder('limit-refused-', (d) => path.join(d, 'out', 'test-results', 'probe-out.json'), (d) => probePlan(d, secretFile, otherPort, standIn.pid!, [fakeEnvSecret, fakeFileSecret]))
+      dirs.push(made.dir)
+      process.env.TEST_CONNECTIONS_PER_SECOND = 'lots'
+      try {
+        const out = await runPlaywright({ runDir: made.dir, runUser, request: {} as never, browserConfig: {} as never, totalTests: 1, runId: 'run-1', onTestComplete: () => undefined })
+        expect(out.spawnError?.message).toMatch(/connection limit \(TEST_CONNECTIONS_PER_SECOND\) is "lots"/)
+        expect(fs.existsSync(made.outFile)).toBe(false)
+      } finally {
+        process.env.TEST_CONNECTIONS_PER_SECOND = String(LIMIT)
+      }
+    }, 120_000)
+
+    it('leaves the fence as it was with the setting blank', async () => {
+      process.env.TEST_ISOLATION_ENABLED = 'true'
+      process.env.TEST_CONNECTIONS_PER_SECOND = ''
+      try {
+        ;(await prepareTestLaunch(liveCheckout(), await lease())).release()
+        const rules = execFileSync('iptables', ['-S', 'OTTOTESTER_TESTS'], { encoding: 'utf8' })
+        expect(rules).not.toContain('OTTOTESTER_LIMIT')
+        expect(rules).not.toContain('--syn')
+      } finally {
+        process.env.TEST_CONNECTIONS_PER_SECOND = String(LIMIT)
+      }
+    }, 60_000)
+  })
 })

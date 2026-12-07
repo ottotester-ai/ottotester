@@ -88,6 +88,8 @@ Each run's tests run as a system user of their own inside the OttoTester contain
 
 Tests can't reach the rest of the container's network (the database, the search model, virus scanning, OttoTester itself), the machine Docker runs on, or IPv6. The demo app is let through by the `TEST_NETWORK_ALLOW` setting. If the app you test runs on the same machine as OttoTester, open just its port there, for example `TEST_NETWORK_ALLOW=demo,host.docker.internal:3000`. A port that machine publishes can still be reached on its own network address; set `TEST_PRIVATE_NETWORK_BLOCK_ENABLED=true` to close every private address if no app you test lives on your network.
 
+If other people's tests run on your copy, their traffic leaves from your addresses. Set `TEST_CONNECTIONS_PER_SECOND` to limit how fast one run's tests may open new connections, for example `TEST_CONNECTIONS_PER_SECOND=20`. A run that goes over it fails, and its page says why. It limits one run, not all of them together. It counts new connections, not requests, and doesn't count UDP traffic such as HTTP/3.
+
 The firewall rule needs the container to have the `NET_ADMIN` capability. The Compose file the helper installs gives it. If the rule can't be put up, or OttoTester can't close its data folder to tests when it starts, it still starts but runs no tests, and its log says why. Never turn this off on a copy other people use.
 
 ## Remove OttoTester

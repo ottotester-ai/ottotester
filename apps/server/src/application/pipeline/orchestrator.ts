@@ -5,7 +5,7 @@
  * Sequence: scaffold → [AI: cleanup → plan → generate] OR [suite: load] →
  *   lint → substitute → execute → heal → verify → multi-row → update status → analyze
  */
-import { reserveRunUser, type RunUserLease } from '@server/infrastructure/playwright/testUser.js'
+import { CONNECTION_LIMIT_REASON, reserveRunUser, type RunUserLease } from '@server/infrastructure/playwright/testUser.js'
 import { removeUnder, writeFileInFolder } from '@server/infrastructure/pathSafety.js'
 import { runOutputDir } from '@server/infrastructure/playwright/runFolderNames.js'
 import { testBackendUrl } from '@server/infrastructure/web/testRuntimePort.js'
@@ -975,6 +975,29 @@ async function executeTestRun(
   // checkout, which the first reservation after a restart clears room for.
   const runUser = await reserveRunUser()
   runningTest.runUser = runUser
+  // A run whose test code went over the connection limit fails, though
+  // its tests passed: a test can catch the refused connection. The count
+  // is the run's own, shared by every launch, the browser tool's included
+  // (`connectionsRefused`). Called where a run would end as completed, and
+  // before the run's user is released, which removes the count. The test
+  // results are kept as they ran.
+  const failIfConnectionsRefused = async (): Promise<void> => {
+    if (progress.status !== 'completed') return
+    let refused = 0
+    try {
+      refused = await runUser.connectionsRefused()
+    } catch (err) {
+      log(progress, 'warn', `Couldn't read how many connections the limit refused: ${err instanceof Error ? err.message : String(err)}`)
+      return
+    }
+    if (refused === 0) return
+    progress.status = 'failed'
+    progress.errorReason = CONNECTION_LIMIT_REASON
+    log(progress, 'error', `${CONNECTION_LIMIT_REASON} Refused: ${refused}.`)
+    void runRepo.updateRunStatus(runningTest.id, { errorReason: CONNECTION_LIMIT_REASON }).catch((err) => {
+      log(progress, 'warn', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
+    })
+  }
   const repoHandle = await appRepo.checkoutWorktree({
     appId: request.applicationId,
     variantId,
@@ -2388,6 +2411,7 @@ async function executeTestRun(
       // It stays canceled: marking it completed would read as a run that
       // finished and found nothing to test.
       progress.status = runningTest.cancelled ? 'cancelled' : 'completed'
+      await failIfConnectionsRefused()
       progress.phase = undefined
       progress.progress = 100
       progress.summary = {
@@ -2439,6 +2463,7 @@ async function executeTestRun(
     if (!shouldExecute) {
       log(progress, 'info', `Skipping execute phase (not in requested phases: ${requestedPhases.join(', ')})`)
       progress.status = 'completed'
+      await failIfConnectionsRefused()
       progress.phase = undefined
       progress.progress = 100
       progress.summary = {
@@ -3618,6 +3643,7 @@ async function executeTestRun(
     })
 
     progress.status = loadFailure ? 'failed' : 'completed'
+    await failIfConnectionsRefused()
     progress.phase = undefined
     progress.progress = 100
     progress.summary = summarizeResults(progress.results, { generationFailed: generationFailures.length })
