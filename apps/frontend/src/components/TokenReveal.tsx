@@ -67,7 +67,7 @@ export function TokenReveal({
         again. If you lose it, you'll need to revoke and create a new one.
       </p>
       <div className="flex justify-end">
-        <Button ref={dismissRef} onClick={onDismiss}>
+        <Button ref={dismissRef} onPress={onDismiss}>
           Dismiss
         </Button>
       </div>

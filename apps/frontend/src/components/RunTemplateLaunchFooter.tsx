@@ -64,7 +64,7 @@ export function RunTemplateLaunchFooter({
           <span>Save settings</span>
         </Checkbox>
       )}
-      <Button variant="outline" onClick={onCancel} disabled={busy}>Cancel</Button>
+      <Button variant="outline" onPress={onCancel} disabled={busy}>Cancel</Button>
       {/* The hint sits on a wrapping span, not on the button. A disabled
           button ignores pointer events, so a `title` on it never appears —
           which is how a tooltip meant to explain WHY a control is
@@ -75,7 +75,7 @@ export function RunTemplateLaunchFooter({
           ? 'Save these settings, then start the run.'
           : 'Use these settings for this run only. What you have saved stays as it is.'}
       >
-        <Button onClick={() => onRun(saving)} disabled={busy || !canRun}>
+        <Button onPress={() => onRun(saving)} disabled={busy || !canRun}>
           <Play className="h-3.5 w-3.5 mr-1.5" />
           Run
         </Button>

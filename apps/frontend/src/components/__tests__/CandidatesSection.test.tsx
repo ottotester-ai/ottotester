@@ -2172,7 +2172,7 @@ describe('CandidatesSection — create tests from Proposed', () => {
     expect(await screen.findByText(/Writing your tests/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
     // The link targets THE run just started, not the run list.
-    expect(screen.getByRole('button', { name: /Open this run/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open this run/i })).toBeInTheDocument()
   })
 
   it('"Open this run" opens the Results page attached to that run, not the report', async () => {
@@ -2192,7 +2192,10 @@ describe('CandidatesSection — create tests from Proposed', () => {
     await startFromSettings()
     await screen.findByText(/Writing your tests/i)
 
-    await userEvent.click(screen.getByRole('button', { name: /Open this run/i }))
+    // A real link, so it can also open in a new tab.
+    const link = screen.getByRole('link', { name: /Open this run/i })
+    expect(link).toHaveAttribute('href', '/workspaces/ws-1/results?run=run-xyz')
+    await userEvent.click(link)
 
     expect(capturedLocation.pathname).toBe('/workspaces/ws-1/results')
     expect(capturedLocation.search).toMatch(/run=run-xyz/)

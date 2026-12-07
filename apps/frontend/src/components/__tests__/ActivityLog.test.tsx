@@ -17,6 +17,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 
+import userEvent from '@testing-library/user-event'
 import { ActivityLog } from '../ActivityLog'
 import type { TestLog } from '@/types'
 
@@ -230,6 +231,41 @@ describe('ActivityLog — expand all thinking', () => {
     fireEvent.click(screen.getByRole('button', { name: /collapse all/i }))
     expect(screen.queryByText('Planner reasoning line.')).not.toBeInTheDocument()
     expect(screen.queryByText('Generator reasoning line.')).not.toBeInTheDocument()
+  })
+
+  it('the Run Log title is a button: Enter and Space close and open it, and it says whether it is open', async () => {
+    const user = userEvent.setup()
+    render(<ActivityLog logs={TWO_THINKING} />)
+    const title = screen.getByRole('button', { name: /Run Log/ })
+    expect(title).toHaveAttribute('aria-expanded', 'true')
+    await user.tab()
+    expect(title).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(title).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Planner step')).not.toBeInTheDocument()
+    await user.keyboard(' ')
+    expect(title).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
+  })
+
+  it('the header button only expands the thinking panels; a click on the title still toggles the Run Log', () => {
+    render(<ActivityLog logs={TWO_THINKING} />)
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
+    // The button sits inside the clickable header. Pressing it opens the
+    // thinking panels and leaves the Run Log itself open.
+    fireEvent.click(screen.getByRole('button', { name: /expand all/i }))
+    expect(screen.getByText('Planner reasoning line.')).toBeInTheDocument()
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /collapse all/i }))
+    expect(screen.queryByText('Planner reasoning line.')).not.toBeInTheDocument()
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
+    // A click elsewhere in the header still closes the Run Log, and
+    // another opens it again.
+    fireEvent.click(screen.getByText('Run Log'))
+    expect(screen.queryByText('Planner step')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /expand all/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Run Log'))
+    expect(screen.getByText('Planner step')).toBeInTheDocument()
   })
 
   it('hides the expand-all control when no entry has a thinking payload', () => {

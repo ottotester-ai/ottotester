@@ -114,7 +114,7 @@ export function RunTemplatePoolList({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium">{heading}</h3>
-        <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
+        <Button variant="outline" size="sm" onPress={() => setCreating(true)}>
           <Plus className="h-3.5 w-3.5 mr-1.5" />
           New
         </Button>
@@ -129,15 +129,16 @@ export function RunTemplatePoolList({
           const used = usageCountFor?.(t.id)
           return (
             <div key={t.id} className="flex items-center gap-3 p-3 rounded-lg border bg-card">
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 className="flex-1 min-w-0 text-left"
-                onClick={() => setEditing(t)}
+                onPress={() => setEditing(t)}
                 title="Open these settings"
               >
                 <p className="font-medium text-sm truncate">{t.name}</p>
                 <p className="text-xs text-muted-foreground">{summarize(t)}</p>
-              </button>
+              </Button>
               {typeof used === 'number' && (
                 <span className="text-xs text-muted-foreground shrink-0">
                   {used === 0
@@ -147,7 +148,7 @@ export function RunTemplatePoolList({
               )}
               {rowAction && (
                 <span title={rowAction.title} className="shrink-0">
-                  <Button variant="outline" size="sm" onClick={() => rowAction.onClick(t)}>
+                  <Button variant="outline" size="sm" onPress={() => rowAction.onClick(t)}>
                     {rowAction.label}
                   </Button>
                 </span>

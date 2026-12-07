@@ -147,7 +147,10 @@ describe('NewAppWizard — finishing', () => {
     await fillStep1(user)
     await fillStep2(user)
     // A browser override, so the saved variant is checked whole.
-    await user.click(screen.getByRole('button', { name: /Browser overrides/ }))
+    const overrides = screen.getByRole('button', { name: /Browser overrides/ })
+    expect(overrides).toHaveAttribute('aria-expanded', 'false')
+    await user.click(overrides)
+    expect(overrides).toHaveAttribute('aria-expanded', 'true')
     await user.type(screen.getByPlaceholderText('en-US'), 'en-GB')
     await user.click(screen.getByRole('button', { name: /Create & Scan/ }))
 

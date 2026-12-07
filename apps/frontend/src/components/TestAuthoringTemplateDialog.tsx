@@ -573,17 +573,18 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
                   // select-all + delete to wipe a prompt carried over from a
                   // saved template. Shown only when there's something to clear.
                   aiInstructions.trim().length > 0 && (
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
                       // Prevent the button from taking focus on click so a
                       // keyboard user stays in the textarea and can keep typing
                       // after clearing (matches SearchField's clear X).
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => setAiInstructions('')}
+                      preventFocusOnPress
+                      onPress={() => setAiInstructions('')}
                       className="ml-auto text-xs font-medium text-primary hover:underline"
                     >
                       Clear
-                    </button>
+                    </Button>
                   )
                 }
                 value={aiInstructions}
@@ -844,9 +845,9 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
           />
         ) : (
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saveAction.isRunning}>Cancel</Button>
+          <Button variant="outline" onPress={onClose} disabled={saveAction.isRunning}>Cancel</Button>
           <Button
-            onClick={saveAction.trigger}
+            onPress={saveAction.trigger}
             // Save is gated on a non-empty name and the in-flight
             // POST. The prompt is NOT required to save —
             // generation templates can be saved as drafts; the prompt is
@@ -994,15 +995,16 @@ function TestDataSetsField({ variantId, value, onChange }: {
                     <Badge variant="statusOff" className="ml-auto shrink-0">Deleted</Badge>
                   </>
                 )}
-                <button
+                <Button
+                  variant="bare"
                   type="button"
-                  onClick={() => onChange(value.filter(x => x !== setId))}
+                  onPress={() => onChange(value.filter(x => x !== setId))}
                   aria-label={set ? `Stop using ${set.name}` : 'Remove the deleted Set from this template'}
                   title={set ? 'Stop using this Set' : 'Remove from this template'}
                   className="shrink-0 px-0.5 text-base leading-none text-muted-foreground hover:text-foreground"
                 >
                   ×
-                </button>
+                </Button>
               </li>
             )
           })}

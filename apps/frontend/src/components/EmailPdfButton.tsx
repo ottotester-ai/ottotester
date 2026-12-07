@@ -109,7 +109,7 @@ export function EmailPdfButton({
       <Button
         variant="ghost"
         size="icon-sm"
-        onClick={handleClick}
+        onPress={handleClick}
         disabled={loading}
         title={loading ? 'Sending…' : title}
         aria-label={loading ? 'Sending email' : title}

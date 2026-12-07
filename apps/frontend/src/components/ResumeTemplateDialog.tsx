@@ -450,8 +450,8 @@ export function ResumeTemplateDialog({
           />
         ) : (
           <DialogFooter>
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={!name.trim() || saving || !!browserStepError}>
+            <Button variant="outline" onPress={onClose}>Cancel</Button>
+            <Button onPress={handleSave} disabled={!name.trim() || saving || !!browserStepError}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </DialogFooter>

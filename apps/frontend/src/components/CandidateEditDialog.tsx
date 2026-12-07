@@ -286,7 +286,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium leading-none">Preconditions (optional)</span>
-                <Button type="button" variant="ghost" size="sm" onClick={addPrecondition} disabled={submitting}>
+                <Button type="button" variant="ghost" size="sm" onPress={addPrecondition} disabled={submitting}>
                   <Plus className="h-3 w-3 mr-1" />
                   Add precondition
                 </Button>
@@ -304,7 +304,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
                     placeholder='e.g. "User has MFA configured"'
                     disabled={submitting}
                   />
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => removePreconditionAt(i)} disabled={submitting}>
+                  <Button type="button" variant="ghost" size="icon-sm" onPress={() => removePreconditionAt(i)} disabled={submitting}>
                     <X className="h-3 w-3" />
                   </Button>
                 </div>
@@ -314,7 +314,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium leading-none">Steps (optional)</span>
-                <Button type="button" variant="ghost" size="sm" onClick={addStep} disabled={submitting}>
+                <Button type="button" variant="ghost" size="sm" onPress={addStep} disabled={submitting}>
                   <Plus className="h-3 w-3 mr-1" />
                   Add step
                 </Button>
@@ -328,7 +328,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
                 <div key={i} className="space-y-2 p-3 border border-border rounded-md bg-muted/20">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium">Step {i + 1}</span>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => removeStepAt(i)} disabled={submitting}>
+                    <Button type="button" variant="ghost" size="sm" onPress={() => removeStepAt(i)} disabled={submitting}>
                       <X className="h-3 w-3" />
                       Remove step
                     </Button>
@@ -345,7 +345,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium leading-none">Expect (at least one)</span>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => addExpectAt(i)} disabled={submitting}>
+                      <Button type="button" variant="ghost" size="sm" onPress={() => addExpectAt(i)} disabled={submitting}>
                         <Plus className="h-3 w-3 mr-1" />
                         Add expect
                       </Button>
@@ -364,7 +364,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          onClick={() => removeExpectAt(i, j)}
+                          onPress={() => removeExpectAt(i, j)}
                           disabled={submitting || step.expect.length <= 1}
                           title={step.expect.length <= 1 ? 'A step needs at least one expect' : 'Remove expect'}
                         >
@@ -384,7 +384,7 @@ function sameSteps(a: readonly CandidateTestStep[], b: readonly CandidateTestSte
             )}
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
+            <Button type="button" variant="outline" onPress={() => onOpenChange(false)} disabled={submitting}>
               Cancel
             </Button>
             <Button type="submit" disabled={!canSave}>

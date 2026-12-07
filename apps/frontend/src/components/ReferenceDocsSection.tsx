@@ -268,24 +268,26 @@ function ReferenceDocKindsEditor({
       </div>
       {error && <p className="mt-1.5 text-[11px] text-destructive" role="alert">{error}</p>}
       <div className="mt-2 flex items-center gap-3 text-[11px]">
-        <button
+        <Button
+          variant="bare"
           type="button"
           disabled={busy}
-          onClick={onUseDefault}
+          onPress={onUseDefault}
           className="font-medium text-primary underline hover:no-underline disabled:opacity-60"
         >
           Use default ({kindsLabel(DEFAULT_KINDS)})
-        </button>
+        </Button>
         <span className="ml-auto flex items-center gap-2">
-          <button
+          <Button
+            variant="bare"
             type="button"
             disabled={busy}
-            onClick={onCancel}
+            onPress={onCancel}
             className="text-muted-foreground hover:text-foreground"
           >
             Cancel
-          </button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onSave(KIND_ORDER.filter(k => selected.has(k)))}>
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onPress={() => onSave(KIND_ORDER.filter(k => selected.has(k)))}>
             Done
           </Button>
         </span>
@@ -1082,7 +1084,7 @@ export function ReferenceDocsSection({
             <Button
               size="sm"
               disabled={addingLink || linkUrl.trim().length === 0}
-              onClick={() => void handleAddLink()}
+              onPress={() => void handleAddLink()}
             >
               {addingLink ? (
                 <>
@@ -1221,8 +1223,8 @@ export function ReferenceDocsSection({
                       {doc.filename}
                     </span>
                     {isExisting && (
-                      <Chip asChild>
-                        <span>Existing tests</span>
+                      <Chip>
+                        Existing tests
                       </Chip>
                     )}
                     <ExtractionStatusPill
@@ -1249,15 +1251,16 @@ export function ReferenceDocsSection({
                         </span>
                       </>
                     )}
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
                       className="ml-auto text-muted-foreground hover:text-destructive sm:ml-1"
                       title={`Remove ${doc.filename}`}
                       aria-label={`Remove ${doc.filename}`}
-                      onClick={() => void handleDelete(doc)}
+                      onPress={() => void handleDelete(doc)}
                     >
                       <X className="h-3.5 w-3.5" />
-                    </button>
+                    </Button>
                   </div>
 
                   {/* The document's details, one labeled row each, with a
@@ -1299,13 +1302,14 @@ export function ReferenceDocsSection({
                               <span>(default)</span>
                             )}
                             {!editing && (
-                              <button
+                              <Button
+                                variant="bare"
                                 type="button"
                                 className="font-semibold text-primary underline hover:no-underline"
-                                onClick={() => setEditingKindsDocId(doc.id)}
+                                onPress={() => setEditingKindsDocId(doc.id)}
                               >
                                 Edit
-                              </button>
+                              </Button>
                             )}
                           </div>
                         </DocDetailRow>
@@ -1320,13 +1324,14 @@ export function ReferenceDocsSection({
                       <DocDetailRow label="Left out">
                         <span className="text-foreground/80">
                           For additional suggestions,{' '}
-                          <button
+                          <Button
+                            variant="bare"
                             type="button"
                             className="font-semibold text-primary hover:underline"
-                            onClick={() => setEditingKindsDocId(doc.id)}
+                            onPress={() => setEditingKindsDocId(doc.id)}
                           >
                             Edit
-                          </button>{' '}
+                          </Button>{' '}
                           settings, and read the document again.
                         </span>
                       </DocDetailRow>
@@ -1393,16 +1398,17 @@ export function ReferenceDocsSection({
                             </>
                           )}
                           <span>·</span>
-                          <button
+                          <Button
+                            variant="bare"
                             type="button"
                             disabled={isRefreshing}
-                            onClick={() => void handleRefresh(doc.id)}
+                            onPress={() => void handleRefresh(doc.id)}
                             className="inline-flex items-center gap-1 font-medium text-primary hover:underline disabled:opacity-60"
                             aria-label={`Refresh ${doc.filename} from its link`}
                           >
                             <RotateCw className={`h-3 w-3 ${isRefreshing ? 'animate-spin' : ''}`} />
                             {isRefreshing ? 'Refreshing…' : 'Refresh from link'}
-                          </button>
+                          </Button>
                         </div>
                       </DocDetailRow>
                     )}
@@ -1420,14 +1426,15 @@ export function ReferenceDocsSection({
                           ? 'These proposed tests were made before you changed the kinds of tests.'
                           : 'Content changed since these proposed tests were made.'}
                       </span>
-                      <button
+                      <Button
+                        variant="bare"
                         type="button"
                         disabled={isRetrying}
-                        onClick={() => void handleRetry(doc.id)}
+                        onPress={() => void handleRetry(doc.id)}
                         className="font-semibold text-primary underline hover:no-underline disabled:opacity-60"
                       >
                         {isRetrying ? 'Re-proposing…' : 'Re-propose to update'}
-                      </button>
+                      </Button>
                     </div>
                   )}
                   {/* Inline failure detail — only when the Failed pill
@@ -1456,7 +1463,7 @@ export function ReferenceDocsSection({
                           // A read whose parts are fixed carries on from the
                           // first part it has not read, keeping the rest and
                           // any smaller round size, even before a part is done.
-                          onClick={() => void handleRetry(doc.id, canCarryOn(doc) ? { continue: true } : {})}
+                          onPress={() => void handleRetry(doc.id, canCarryOn(doc) ? { continue: true } : {})}
                           aria-label={partsAlreadyRead(doc) > 0
                             ? `Read the rest of ${doc.filename}`
                             : `Retry extraction for ${doc.filename}`}

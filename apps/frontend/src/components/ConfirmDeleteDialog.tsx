@@ -46,11 +46,11 @@ export function ConfirmDeleteDialog({ title, message, onConfirm, onCancel, confi
           <p className="text-sm text-destructive mb-3" role="alert">{failed}</p>
         )}
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onCancel} disabled={deleting}>Cancel</Button>
+          <Button variant="outline" onPress={onCancel} disabled={deleting}>Cancel</Button>
           <Button
             variant="destructive"
             disabled={confirmText !== confirmPhrase || deleting}
-            onClick={async () => {
+            onPress={async () => {
               setDeleting(true)
               setFailed(null)
               try {

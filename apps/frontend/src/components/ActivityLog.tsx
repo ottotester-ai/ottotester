@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Terminal, Loader2, ChevronsUpDown, ChevronsDownUp } from 'lucide-react'
 import {
+  Button,
   Card,
   CardHeader,
   CardContent,
@@ -495,28 +496,27 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
   }
 
   return (
+    <Disclosure expanded={expanded} onExpandedChange={setExpanded} className="contents">
     <Card>
-      <CardHeader
-        className="flex flex-row items-center justify-between pb-2 cursor-pointer"
-        onClick={() => setExpanded((v) => !v)}
-      >
-        <CardTitle className="flex items-center gap-2">
-          <Terminal className="h-4 w-4" />
-          Run Log
-          <Chip asChild className="ml-1 px-1.5 py-0 hover:bg-transparent"><span>{displayLogs.length}</span></Chip>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+        {/* The title is the button that opens and closes the Run Log, so
+            the keyboard reaches it and a screen reader hears whether the
+            log is open. It fills the header beside "Expand all". */}
+        <CardTitle className="flex-1">
+          <DisclosureTrigger className="flex w-full items-center gap-2 text-left cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Terminal className="h-4 w-4" />
+            Run Log
+            <Chip className="ml-1 px-1.5 py-0 hover:bg-transparent">{displayLogs.length}</Chip>
+          </DisclosureTrigger>
         </CardTitle>
         {/* Expand/collapse every thinking panel at once. Shown only
             when the panel is open and at least one entry has thinking.
-            stopPropagation so it doesn't also toggle the whole panel.
-            No separate panel-toggle chevron — clicking the header
-            itself already expands/collapses the Run Log window. */}
+            It sits beside the Run Log's own button, not inside it. */}
         {expanded && hasAnyThinking && (
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              setAllVisible(!isAllExpanded)
-            }}
+            onPress={() => setAllVisible(!isAllExpanded)}
             className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {isAllExpanded ? (
@@ -524,10 +524,10 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
             ) : (
               <><ChevronsUpDown className="h-3 w-3" />Expand all</>
             )}
-          </button>
+          </Button>
         )}
       </CardHeader>
-      {expanded && (
+      <DisclosurePanel>
         <CardContent>
           {/* Agent pills — appear as each one first acts; click to filter.
               The label reads "Agents" for the regular user: the chip
@@ -639,7 +639,8 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
             )}
           </div>
         </CardContent>
-      )}
+      </DisclosurePanel>
     </Card>
+    </Disclosure>
   )
 }

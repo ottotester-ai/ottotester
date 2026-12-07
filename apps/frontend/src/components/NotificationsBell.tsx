@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { buttonVariants, PopoverPanel } from '@/components/ui'
+import { Button, buttonVariants, PopoverPanel } from '@/components/ui'
 import { useNotifications } from '@/hooks/useNotifications'
 import type { NotificationItem } from '@/lib/api'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
@@ -79,20 +79,24 @@ export function NotificationsBell() {
           <span className="text-sm font-semibold">Notifications</span>
           <div className="flex items-center gap-3">
             {unreadCount > 0 && (
-              <button
-                onClick={() => void markAllRead()}
+              <Button
+                variant="bare"
+                type="button"
+                onPress={() => void markAllRead()}
                 className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Mark all read
-              </button>
+              </Button>
             )}
             {items.length > 0 && (
-              <button
-                onClick={() => void clearAll()}
+              <Button
+                variant="bare"
+                type="button"
+                onPress={() => void clearAll()}
                 className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Clear all
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -117,8 +121,10 @@ export function NotificationsBell() {
                   item.read ? '' : 'bg-primary/5'
                 }`}
               >
-                <button
-                  onClick={() => void handleItemClick(item)}
+                <Button
+                  variant="bare"
+                  type="button"
+                  onPress={() => void handleItemClick(item)}
                   className="flex-1 min-w-0 text-left px-3 py-2.5"
                 >
                   <div className="flex items-start gap-2">
@@ -136,20 +142,17 @@ export function NotificationsBell() {
                       </div>
                     </div>
                   </div>
-                </button>
-                <button
-                  onClick={(e) => {
-                    // Don't let the click bubble to the row content's
-                    // mark-read + navigate handler — dismiss only.
-                    e.stopPropagation()
-                    void dismiss(item._id)
-                  }}
+                </Button>
+                <Button
+                  variant="bare"
+                  type="button"
+                  onPress={() => void dismiss(item._id)}
                   className="shrink-0 px-2 py-2.5 text-muted-foreground hover:text-foreground transition-colors"
                   title="Dismiss"
                   aria-label="Dismiss notification"
                 >
                   <X className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
