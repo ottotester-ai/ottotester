@@ -118,7 +118,9 @@ export function testConnectionsPerSecond(env: NodeJS.ProcessEnv = process.env): 
   if (!raw) return undefined
   const n = /^\d+$/.test(raw) ? Number(raw) : NaN
   if (!(n >= 1 && n <= CONNECTIONS_PER_SECOND_MAX)) {
-    throw new TestSettingInvalid(`the connection limit (TEST_CONNECTIONS_PER_SECOND) is "${raw.slice(0, 40)}". It must be a whole number from 1 to ${CONNECTIONS_PER_SECOND_MAX}, or blank for no limit`)
+    // Never the value itself: the message reaches the run's page, and an
+    // operator can paste anything into the wrong setting.
+    throw new TestSettingInvalid(`the connection limit (TEST_CONNECTIONS_PER_SECOND) isn't a whole number from 1 to ${CONNECTIONS_PER_SECOND_MAX}. It must be one, or blank for no limit`)
   }
   if (!testIsolationEnabled(env)) {
     throw new TestSettingInvalid(own
@@ -560,7 +562,8 @@ export function privateNetworkBlocked(env: NodeJS.ProcessEnv = process.env): boo
   const value = raw || hosted
   if (value === 'true') return true
   if (value === 'false') return false
-  throw new TestSettingInvalid(`the private network switch (TEST_PRIVATE_NETWORK_BLOCK_ENABLED) is "${raw.slice(0, 40)}". On a hosted server (DEPLOYMENT_TYPE=hosted) it must be true or false, or blank for on`)
+  // Never the value itself, as for the connection limit.
+  throw new TestSettingInvalid('the private network switch (TEST_PRIVATE_NETWORK_BLOCK_ENABLED) is neither true nor false. On a hosted server (DEPLOYMENT_TYPE=hosted) it must be true or false, or blank for on')
 }
 
 /**

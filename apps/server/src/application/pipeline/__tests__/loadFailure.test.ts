@@ -33,7 +33,7 @@ describe('classifyLoadFailure', () => {
   })
 
   it("says what is wrong with a test setting, instead of asking to try again", () => {
-    const err = new TestSettingInvalid('the connection limit (TEST_CONNECTIONS_PER_SECOND) is "fast"')
+    const err = new TestSettingInvalid("the connection limit (TEST_CONNECTIONS_PER_SECOND) isn't a whole number from 1 to 10000. It must be one, or blank for no limit")
     const f = classifyLoadFailure({
       prepared: 2, collected: 0,
       result: { exitCode: null, signal: null, spawnError: err, stderrTail: '' },

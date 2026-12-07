@@ -292,7 +292,11 @@ describe('testConnectionsPerSecond', () => {
 
   it.each(['ten', '0', '-5', '2.5', '1e3', String(CONNECTIONS_PER_SECOND_MAX + 1), '20/sec'])('refuses %s with a plain reason, never turning the limit off', (value) => {
     expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: value })).toThrow(TestSettingInvalid)
-    expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: value })).toThrow(/TEST_CONNECTIONS_PER_SECOND\) is ".*"\. It must be a whole number from 1 to 10000, or blank for no limit/)
+    expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: value })).toThrow(/TEST_CONNECTIONS_PER_SECOND\) isn't a whole number from 1 to 10000\. It must be one, or blank for no limit/)
+    // The message never holds the value: it reaches the run's page.
+    const secret = `${value}-sk-live-abc123`
+    expect(() => testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: secret })).toThrow(TestSettingInvalid)
+    try { testConnectionsPerSecond({ TEST_CONNECTIONS_PER_SECOND: secret }) } catch (err) { expect((err as Error).message).not.toContain('sk-live') }
   })
 
   it('says at startup that no tests will run, with the fence on or off', async () => {
@@ -303,7 +307,7 @@ describe('testConnectionsPerSecond', () => {
       await checkTestIsolationAtStartup({ TEST_CONNECTIONS_PER_SECOND: 'lots', TEST_ISOLATION_ENABLED: 'false' })
       expect(errors.mock.calls.map((c) => String(c[0]))).toEqual([
         expect.stringMatching(/No tests or setup steps will run\..*TEST_ISOLATION_ENABLED is false/),
-        expect.stringMatching(/No tests or setup steps will run\..*TEST_CONNECTIONS_PER_SECOND\) is "lots"/),
+        expect.stringMatching(/No tests or setup steps will run\..*TEST_CONNECTIONS_PER_SECOND\) isn't a whole number/),
       ])
     } finally {
       errors.mockRestore()
@@ -359,7 +363,11 @@ describe('DEPLOYMENT_TYPE and the two test settings', () => {
   it('refuses test launches on a hosted server whose private network switch is neither true nor false, naming the setting', async () => {
     const env = { DEPLOYMENT_TYPE: 'hosted', TEST_PRIVATE_NETWORK_BLOCK_ENABLED: 'yes' }
     expect(() => privateNetworkBlocked(env)).toThrow(TestSettingInvalid)
-    expect(() => privateNetworkBlocked(env)).toThrow(/TEST_PRIVATE_NETWORK_BLOCK_ENABLED\) is "yes"\. On a hosted server \(DEPLOYMENT_TYPE=hosted\) it must be true or false/)
+    expect(() => privateNetworkBlocked(env)).toThrow(/TEST_PRIVATE_NETWORK_BLOCK_ENABLED\) is neither true nor false\. On a hosted server \(DEPLOYMENT_TYPE=hosted\) it must be true or false/)
+    // The message never holds the value, even one pasted in by mistake.
+    const pasted = { DEPLOYMENT_TYPE: 'hosted', TEST_PRIVATE_NETWORK_BLOCK_ENABLED: 'sk-live-abc123' }
+    try { privateNetworkBlocked(pasted) } catch (err) { expect((err as Error).message).not.toContain('sk-live') }
+    expect(() => privateNetworkBlocked(pasted)).toThrow(TestSettingInvalid)
     await expect(prepareTestLaunch(os.tmpdir(), lease, env)).rejects.toBeInstanceOf(TestSettingInvalid)
     await expect(prepareTestLaunch(os.tmpdir(), lease, { ...env, TEST_ISOLATION_ENABLED: 'false' })).rejects.toBeInstanceOf(TestSettingInvalid)
   })
