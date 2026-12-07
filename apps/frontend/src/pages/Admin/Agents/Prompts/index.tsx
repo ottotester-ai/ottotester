@@ -34,8 +34,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Input,
-  Label,
+  SearchField,
   Disclosure,
   DisclosureTrigger,
   DisclosurePanel,
@@ -151,17 +150,15 @@ export function PromptsPage() {
           <CardTitle>Prompts by agent ({rows.length} total)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-1 max-w-sm">
-            <Label htmlFor="prompts-filter">Search</Label>
-            <Input
-              id="prompts-filter"
-              type="search"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="Search by name"
-              clearable
-            />
-          </div>
+          <SearchField
+            label="Search"
+            id="prompts-filter"
+            value={filter}
+            onChange={setFilter}
+            placeholder="Search by name"
+            className="max-w-sm"
+            inputClassName="h-9 text-sm"
+          />
 
           {grouped.length === 0 ? (
             <p className="text-sm text-muted-foreground py-8 text-center">

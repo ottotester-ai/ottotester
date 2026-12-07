@@ -76,7 +76,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Input,
+  TextField,
   Label,
   SearchableSelect,
   type SearchableSelectOption,
@@ -2034,9 +2034,9 @@ function AgentModelsSection({
                   <DisclosurePanel keepMounted className="mt-3 space-y-2">
                     <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm items-baseline">
                       <dt>
-                        <Label htmlFor={`${agent}-temperature`} className="text-sm font-normal text-muted-foreground">
+                        <span id={`${agent}-temperature-label`} className="text-sm font-normal leading-none text-muted-foreground">
                           Temperature
-                        </Label>
+                        </span>
                       </dt>
                       <dd className="min-w-0 space-y-1">
                         {/*
@@ -2047,23 +2047,24 @@ function AgentModelsSection({
                           drop characters and clamp values, which would
                           mask the operator's typo instead of surfacing it.
                         */}
-                        <Input
+                        <TextField
                           id={`${agent}-temperature`}
-                          type="text"
+                          aria-labelledby={`${agent}-temperature-label`}
+                          aria-describedby={`${agent}-temperature-help`}
                           inputMode="decimal"
                           value={row.temperature}
                           placeholder="This agent's default"
-                          onChange={(e) =>
+                          onChange={(temperature) =>
                             setDraft((d) => ({
                               ...d,
-                              [agent]: { ...d[agent], temperature: e.target.value, dirty: true },
+                              [agent]: { ...d[agent], temperature, dirty: true },
                             }))
                           }
                           disabled={savingAgent === agent}
-                          className="max-w-[220px]"
+                          fieldClassName="max-w-[220px]"
                           aria-invalid={rowError ? 'true' : undefined}
                         />
-                        <p className="text-xs text-muted-foreground">
+                        <p id={`${agent}-temperature-help`} className="text-xs text-muted-foreground">
                           Leave empty to use this agent's default. Most agents work best that way.
                         </p>
                       </dd>

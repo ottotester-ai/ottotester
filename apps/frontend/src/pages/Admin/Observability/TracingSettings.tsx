@@ -23,7 +23,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Label,
   PasswordInput,
   TextField,
   RadioGroup,
@@ -299,11 +298,11 @@ function SettingField({
     </>
   )
   const boxLabelClass = 'flex items-center gap-1.5'
-  // A saved secret has no box; this names the line that says it is saved.
+  // A saved secret has no box; this heads the line that says it is saved.
   const label = (
-    <Label htmlFor={id} className={boxLabelClass}>
+    <span className={`${boxLabelClass} text-sm font-medium leading-none`}>
       {boxLabel}
-    </Label>
+    </span>
   )
   const provenance = field.secret ? (
     <Provenance label="Currently" source={tier(field.source)} secret />

@@ -16,7 +16,7 @@
  */
 import { useEffect, useState, type FormEvent } from 'react'
 import { Loader2, ShieldCheck } from 'lucide-react'
-import { Button, Input, Label, Select } from '@/components/ui'
+import { Button, Select, TextField } from '@/components/ui'
 import { TokenReveal } from '@/components/TokenReveal'
 import { AdminsSubNav } from './AdminsSubNav'
 import { adminOperatorTokensAPI, type AdminOperatorTokenRow } from '@/lib/api'
@@ -243,19 +243,17 @@ function CreateTokenForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 rounded border border-border p-4">
-      <div className="space-y-2">
-        <Label htmlFor="op-token-name">Name</Label>
-        <Input
-          id="op-token-name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={80}
-          placeholder="e.g. nightly-runs · laptop"
-          autoFocus
-          disabled={submitting}
-        />
-      </div>
+      <TextField
+        label="Name"
+        id="op-token-name"
+        type="text"
+        value={name}
+        onChange={setName}
+        maxLength={80}
+        placeholder="e.g. nightly-runs · laptop"
+        autoFocus
+        disabled={submitting}
+      />
       <div className="space-y-2">
         <Select
           label="Expires after"
@@ -270,7 +268,7 @@ function CreateTokenForm({
           a read-only statement of what the token grants, replacing the
           Account-tokens workspace picker. */}
       <div className="space-y-2">
-        <Label>What this token can do</Label>
+        <span className="text-sm font-medium leading-none">What this token can do</span>
         <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
           <p className="text-foreground font-medium">Run tests from outside the app:</p>
           <p>• Start test runs with different models</p>

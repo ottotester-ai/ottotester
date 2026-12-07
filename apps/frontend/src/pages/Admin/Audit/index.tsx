@@ -78,8 +78,8 @@ import {
   CardTitle,
   Combobox,
   DateField,
-  Input,
   Label,
+  SearchField,
   Select,
   Table,
   TableBody,
@@ -606,17 +606,14 @@ function FilterBar({
 }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      <div className="space-y-1">
-        <Label htmlFor="filter-actor-email">Actor email</Label>
-        <Input
-          id="filter-actor-email"
-          type="search"
-          value={filter.actorEmail}
-          onChange={(e) => onChange({ ...filter, actorEmail: e.target.value })}
-          placeholder="e.g. alice@example.com"
-          clearable
-        />
-      </div>
+      <SearchField
+        label="Actor email"
+        id="filter-actor-email"
+        value={filter.actorEmail}
+        onChange={(v) => onChange({ ...filter, actorEmail: v })}
+        placeholder="e.g. alice@example.com"
+        inputClassName="h-9 text-sm"
+      />
       <div className="space-y-1">
         <Label htmlFor="filter-action">Action</Label>
         <Combobox

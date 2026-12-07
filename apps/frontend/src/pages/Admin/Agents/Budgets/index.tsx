@@ -20,7 +20,7 @@
  * field group (agentModels, features, emailTemplates) untouched.
  */
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@/components/ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, NumberField } from '@/components/ui'
 import { AdvancedSettingsNotice } from '@/components/AdvancedSettingsNotice'
 import {
   adminAppSettingsAPI,
@@ -153,9 +153,9 @@ function DefaultRunBudgetsSection({
   function parseField(raw: string, field: string): number | null | string {
     const trimmed = raw.trim()
     if (!trimmed) return null
-    if (!/^\d+$/.test(trimmed)) return `${field} must be a positive integer`
+    if (!/^\d+$/.test(trimmed)) return `${field} must be a whole number above 0`
     const n = Number(trimmed)
-    if (!Number.isInteger(n) || n <= 0) return `${field} must be a positive integer`
+    if (!Number.isInteger(n) || n <= 0) return `${field} must be a whole number above 0`
     return n
   }
 
@@ -203,14 +203,12 @@ function DefaultRunBudgetsSection({
             const shown = describeBudgetInUse(resolved.defaultRunBudgets[field], resolved.orgDefaultRunBudgets?.[field])
             return (
               <div key={field} className="space-y-1">
-                <Label htmlFor={`budget-${field}`}>{field}</Label>
-                <Input
+                <NumberField
+                  label={field}
                   id={`budget-${field}`}
-                  type="number"
-                  min={1}
-                  value={draft[field]}
+                  value={draft[field] === '' ? undefined : Number(draft[field])}
                   placeholder={shown.placeholder}
-                  onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
+                  onChange={(n) => setDraft((d) => ({ ...d, [field]: n === undefined ? '' : String(n) }))}
                   disabled={submitting}
                   className="w-40"
                 />
@@ -376,16 +374,15 @@ function AgentRuntimeCapsSection({
             const shown = describeInEffect(f, r)
             return (
               <div key={f.key} className="space-y-1">
-                <Label htmlFor={`cap-${f.key}`}>{f.label}</Label>
-                <p className="text-xs text-muted-foreground max-w-prose">{f.help}</p>
-                <Input
+                <span id={`cap-${f.key}-label`} className="text-sm font-medium leading-none">{f.label}</span>
+                <p id={`cap-${f.key}-help`} className="text-xs text-muted-foreground max-w-prose">{f.help}</p>
+                <NumberField
                   id={`cap-${f.key}`}
-                  type="number"
-                  min={f.min}
-                  max={f.max}
-                  value={draft[f.key]}
+                  aria-labelledby={`cap-${f.key}-label`}
+                  aria-describedby={`cap-${f.key}-help`}
+                  value={draft[f.key] === '' ? undefined : Number(draft[f.key])}
                   placeholder={shown.placeholder}
-                  onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+                  onChange={(n) => setDraft((d) => ({ ...d, [f.key]: n === undefined ? '' : String(n) }))}
                   disabled={submitting}
                   className="w-40"
                 />
