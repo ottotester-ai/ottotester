@@ -140,7 +140,16 @@ export function TabsContent({
   className?: string
 }) {
   return (
-    <AriaTabPanel id={value} className={cn('mt-2 outline-hidden', className)}>
+    // A panel with nothing focusable inside takes focus itself, so a
+    // keyboard user can reach it; it shows a ring when it does.
+    <AriaTabPanel
+      id={value}
+      className={cn(
+        'mt-2 rounded-sm outline-hidden ring-offset-background',
+        'data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring data-[focus-visible]:ring-offset-2',
+        className
+      )}
+    >
       {children}
     </AriaTabPanel>
   )

@@ -5,6 +5,7 @@
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../tabs'
 import { Tooltip } from '../tooltip'
 
@@ -66,6 +67,19 @@ describe('Tabs', () => {
     fireEvent.keyDown(three, { key: 'Home' })
     expect(screen.getByRole('tab', { name: 'One' })).toHaveFocus()
     expect(screen.getByRole('tabpanel')).toHaveTextContent('First panel')
+  })
+})
+
+describe('Tabs, reached with the keyboard', () => {
+  it('lets Tab reach a panel with nothing focusable in it, and marks it', async () => {
+    const user = userEvent.setup()
+    renderTabs()
+    await user.tab()
+    expect(screen.getByRole('tab', { name: 'One' })).toHaveFocus()
+    await user.tab()
+    const panel = screen.getByRole('tabpanel', { name: 'One' })
+    expect(panel).toHaveFocus()
+    expect(panel).toHaveAttribute('data-focus-visible')
   })
 })
 
