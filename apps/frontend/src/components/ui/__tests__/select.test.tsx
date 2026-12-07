@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Label, Select, type SelectOption } from '@/components/ui'
+import { Select, type SelectOption } from '@/components/ui'
 import { chooseOptionAsUser, selectedValue } from '@/__tests__/chooseOption'
 import { waitForLayerFocus } from '@/__tests__/popupLayer'
 
@@ -19,21 +19,35 @@ const ROLES: SelectOption[] = [
 
 function Held({ initial = '', onChange = vi.fn(), options = ROLES }: { initial?: string; onChange?: (v: string) => void; options?: SelectOption[] }) {
   const [value, setValue] = useState(initial)
-  return (
-    <>
-      <Label htmlFor="role">Role</Label>
-      <Select id="role" value={value} onChange={(v) => { onChange(v); setValue(v) }} options={options} />
-    </>
-  )
+  return <Select label="Role" value={value} onChange={(v) => { onChange(v); setValue(v) }} options={options} />
 }
 
 const button = () => screen.getByRole('button', { name: /Role/ })
 
 describe('Select', () => {
-  it('is named by the label that points at it, and shows the picked option', () => {
+  it('is named by its label, and shows the picked option', () => {
     render(<Held initial="admin" />)
+    expect(screen.getByText('Role')).toBeVisible()
     expect(button()).toHaveAccessibleName(/Role/)
     expect(button()).toHaveTextContent('Admin')
+  })
+
+  it('focuses the drop-down when its label is clicked', async () => {
+    const user = userEvent.setup()
+    render(<Held />)
+    await user.click(screen.getByText('Role'))
+    expect(button()).toHaveFocus()
+  })
+
+  it('names each copy apart when a screen shows two', () => {
+    render(
+      <>
+        <Select label="Source" value="a" onChange={() => {}} options={[{ value: 'a', label: 'Alpha' }]} />
+        <Select label="Target" value="a" onChange={() => {}} options={[{ value: 'a', label: 'Alpha' }]} />
+      </>,
+    )
+    expect(screen.getByRole('button', { name: /Source/ })).not.toBe(screen.getByRole('button', { name: /Target/ }))
+    expect(screen.getByRole('button', { name: /Source/ })).not.toHaveAccessibleName(/Target/)
   })
 
   it('sends the picked value on a click', async () => {

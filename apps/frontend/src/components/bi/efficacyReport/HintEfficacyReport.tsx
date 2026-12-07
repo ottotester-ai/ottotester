@@ -212,9 +212,9 @@ export function HintEfficacyReport({ filter }: { filter: BiFilter }) {
         emptyMessage="No hints match these filters — the efficacy loop populates as heals run."
         toolbar={
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-muted-foreground">Rating</label>
             <Select
-              aria-label="Rating"
+              label="Rating"
+              labelClassName="mb-1 font-normal text-xs text-muted-foreground"
               value={bucket}
               onChange={v => setBucket(v)}
               options={[

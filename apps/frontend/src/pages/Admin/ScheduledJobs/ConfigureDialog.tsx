@@ -245,8 +245,9 @@ export function ScheduledJobConfigureDialog({ jobId, open, onClose, onSaved }: P
               />
 
               <div>
-                <Label htmlFor="sjcd-status">Status</Label>
                 <Select
+                  label="Status"
+                  labelClassName="mb-3"
                   id="sjcd-status"
                   value={status}
                   onChange={(v) => setStatus(v as ScheduledJobStatus)}
@@ -263,8 +264,9 @@ export function ScheduledJobConfigureDialog({ jobId, open, onClose, onSaved }: P
               </div>
 
               <div>
-                <Label htmlFor="sjcd-alert">On failure</Label>
                 <Select
+                  label="On failure"
+                  labelClassName="mb-3"
                   id="sjcd-alert"
                   value={notifyOnFailure ? 'notify' : 'silent'}
                   onChange={(v) => setNotifyOnFailure(v === 'notify')}
@@ -340,8 +342,8 @@ function ScheduleFields({
   return (
     <>
       <div>
-        <Label htmlFor="sjcd-cron-preset">When to run</Label>
         <Select
+          label="When to run"
           id="sjcd-cron-preset"
           value={usingCustomCron ? '__custom__' : cron}
           onChange={(v) => {

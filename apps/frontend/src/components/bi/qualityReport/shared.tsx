@@ -193,9 +193,9 @@ export function ReportFacets({
   return (
     <div className="flex flex-wrap items-end gap-2">
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-muted-foreground">Score band</label>
         <Select
-          aria-label="Score band"
+          label="Score band"
+          labelClassName="mb-1 font-normal text-xs text-muted-foreground"
           value={band}
           onChange={v => onBandChange(v)}
           options={[

@@ -47,3 +47,11 @@ describe('toTestDataChoice', () => {
     expect(toTestDataChoice(undefined)).toBe('off')
   })
 })
+
+describe('TestDataRow — its label', () => {
+  it('names the drop-down, and a click on it focuses the drop-down', async () => {
+    render(<TestDataRow value="off" onChange={vi.fn()} />)
+    await userEvent.click(screen.getByText('Test data'))
+    expect(screen.getByRole('button', { name: /Test data/ })).toHaveFocus()
+  })
+})

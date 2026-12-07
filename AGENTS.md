@@ -301,7 +301,7 @@ If a job isn't listed, look in `apps/frontend/src/components/ui/` and `apps/fron
 | A focused task on top of the page | `Dialog` | |
 | Say why a dialog's action failed | `DialogError` | Inside the dialog, which stays open. Never on the page behind it: an open dialog hides the page from screen readers, so an error there is never read out. A `ConfirmDialog`'s `onConfirm` throws instead, and the dialog shows it. |
 | A row's extra actions | `KebabMenu` | |
-| Pick one item from a short list | `Select` | A drop-down the app draws, not the browser. `onChange` gets the value. Never the browser's own `<select>`. |
+| Pick one item from a short list | `Select` | A drop-down the app draws, not the browser. `onChange` gets the value. Name it with `label` (the text shown above it), or `aria-label` when nothing is shown. When the visible label must sit outside it (an info button shares the label's row), give the label an `id` and `htmlFor` the drop-down's `id`, and pass `aria-labelledby` the label's id. Never the browser's own `<select>`. |
 | Pick one item from a list people search | `SearchableSelect` | For a list long enough to need a search box. For free text with suggestions, use `Combobox`. |
 | A password or secret field | `PasswordInput` | |
 | A date | `DateField` | The person types month, day and year as parts, or picks from the calendar button. It sends `YYYY-MM-DD`, or '' until the date is whole. Never the browser's own date box. |

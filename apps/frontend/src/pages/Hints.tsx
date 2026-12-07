@@ -674,8 +674,7 @@ export default function HintsPage() {
           <DialogBody className="space-y-4">
             {!editingHint && (
               <div className="space-y-2">
-                <Label>Category</Label>
-                <Select aria-label="Category" options={CATEGORY_OPTIONS} value={formCategory} onChange={v => setFormCategory(v)} />
+                <Select label="Category" options={CATEGORY_OPTIONS} value={formCategory} onChange={v => setFormCategory(v)} />
               </div>
             )}
             <div className="space-y-2">
