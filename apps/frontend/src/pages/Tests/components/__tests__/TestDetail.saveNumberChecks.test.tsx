@@ -8,7 +8,7 @@
  */
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 
 const update = vi.hoisted(() => vi.fn())
@@ -105,5 +105,39 @@ describe('TestDetail — a failed save', () => {
     await userEvent.type(within(dialog).getByLabelText(/Commit message/), 'rename')
     await userEvent.click(within(dialog).getByRole('button', { name: /^Save/ }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Someone else saved this test first')
+  })
+})
+
+describe('TestDetail — a number-only edit', () => {
+  // The plan pane, where the steps and the description live.
+  beforeEach(() => localStorage.setItem('tests-view-mode', JSON.stringify('english')))
+  afterEach(() => localStorage.removeItem('tests-view-mode'))
+
+  it('turns Save on while the number box still has focus', async () => {
+    renderDetail([
+      { perform: 'Search', expect: [{ kind: 'number_compare', ...total, op: 'less_than', value: 5 }] },
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    const fixed = screen.getByRole('textbox', { name: 'Fixed number' })
+    await userEvent.clear(fixed)
+    await userEvent.type(fixed, '12')
+    // Still in the box: the first press of Save works.
+    expect(document.activeElement).toBe(fixed)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+})
+
+describe('TestDetail — section headings', () => {
+  // The plan pane, where the steps and the description live.
+  beforeEach(() => localStorage.setItem('tests-view-mode', JSON.stringify('english')))
+  afterEach(() => localStorage.removeItem('tests-view-mode'))
+
+  it('marks Description and Steps as headings, and the description box takes its name from its heading', async () => {
+    renderDetail([])
+    expect(screen.getByRole('heading', { name: 'Description' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Steps' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('textbox', { name: 'Description' })).toBeInTheDocument()
   })
 })

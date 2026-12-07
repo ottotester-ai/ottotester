@@ -413,6 +413,8 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
               className="h-7 text-sm"
               fieldClassName="w-24"
               aria-label="Fixed number"
+              // Save waits on this value, so report it as it is typed.
+              reportWhileTyping
               disabled={disabled}
             />
           )}
@@ -451,6 +453,7 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
           // 0, and empty counts as 0, as before.
           onChange={(n) => onChange({ ...assertion, value: Math.max(0, n || 0) })}
           aria-label="Expected count"
+          reportWhileTyping
           className="h-7 text-sm"
           fieldClassName="w-20"
           disabled={disabled}

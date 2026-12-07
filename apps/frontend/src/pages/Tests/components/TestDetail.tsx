@@ -46,7 +46,7 @@
  */
 import { ReviewBadge, NO_REVIEW } from './ReviewBadge'
 import type { TestReviewBadges } from '@/lib/api'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { PanelRight, Pencil, Play, Wrench } from 'lucide-react'
 import {
   Camera,
@@ -198,6 +198,7 @@ export function TestDetail({
   const { selectedAppId, selectedVariantId, selectedVariant } = useAppContext()
   const undoCopy = useUndoCopy()
   const { user } = useIdentityReady()
+  const descriptionHeadingId = useId()
 
   // View / Edit modes are operator-muscle-memory across page
   // reloads — localStorage, not URL. Default view = 'script' so the
@@ -1395,22 +1396,24 @@ export function TestDetail({
         </div>
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
         {/* Description */}
-        {editMode === 'edit' ? (
-          <TextField
-            multiline
-            label="Description"
-            labelClassName="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground"
-            value={draftDescription}
-            onChange={setDraftDescription}
-            rows={3}
-            className="mt-1"
-          />
-        ) : (
-          <div>
-            <span className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Description</span>
+        {/* A real heading, so a screen reader can jump to it. Inline, as
+            the old label was, so the spacing stays. In edit mode it names
+            the box. */}
+        <div>
+          <h3 id={descriptionHeadingId} className="inline text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Description</h3>
+          {editMode === 'edit' ? (
+            <TextField
+              multiline
+              aria-labelledby={descriptionHeadingId}
+              value={draftDescription}
+              onChange={setDraftDescription}
+              rows={3}
+              className="mt-1"
+            />
+          ) : (
             <p className="text-sm mt-1">{testCase.description || <span className="text-muted-foreground italic">none</span>}</p>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Steps — per-step structured shape. Each step
             carries its own action prose + per-step expected outcomes;
@@ -1418,7 +1421,7 @@ export function TestDetail({
             because the underlying schema doesn't carry them anymore. */}
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Steps</span>
+            <h3 className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Steps</h3>
             <ReviewBadge label="Plan" badge={reviews?.plan ?? NO_REVIEW.plan} onOpen={() => onOpenReview?.('plan')} />
           </div>
           {editMode === 'edit' ? (
