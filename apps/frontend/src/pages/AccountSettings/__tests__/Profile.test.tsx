@@ -13,8 +13,9 @@
  * integration layer.
  */
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { chooseOption } from '@/__tests__/chooseOption'
+import { waitForLayerFocus } from '@/__tests__/popupLayer'
 
 const mockUpdateUser = vi.fn()
 const mockChangeEmail = vi.fn()
@@ -73,7 +74,11 @@ describe('AccountProfile', () => {
     render(<AccountProfile />)
 
     fireEvent.change(screen.getByLabelText(/name/i), { target: { value: 'New Name' } })
-    await chooseOption(screen.getByLabelText(/timezone/i), 'America/New_York')
+    // About 400 timezones: search, then pick.
+    const user = userEvent.setup()
+    await user.click(screen.getByLabelText(/timezone/i))
+    await waitForLayerFocus(() => screen.queryByRole('dialog'))
+    await user.keyboard('New_York{Enter}')
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
 
     await waitFor(() => {

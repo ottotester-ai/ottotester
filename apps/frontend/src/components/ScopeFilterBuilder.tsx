@@ -520,8 +520,8 @@ function SingleValueSelect({
       value={value}
       onChange={(v) => onChange(v)}
       aria-label={label}
-      placeholder="Pick one…"
-      options={options.map((o) => ({ value: o, label: o }))}
+      // "Pick one…" stays a real option, so a picked value can be cleared.
+      options={[{ value: '', label: 'Pick one…' }, ...options.map((o) => ({ value: o, label: o }))]}
       className="h-7 w-auto px-2 text-xs shadow-none"
     />
   )

@@ -87,6 +87,17 @@ describe('ScopeFilterBuilder — a GitHub binding', () => {
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('is:open'))
   })
 
+  it('clears a picked value back to Pick one…', async () => {
+    const { onChange } = renderBuilder()
+    fireEvent.click(screen.getByRole('button', { name: '+ Add condition' }))
+    await chooseOption(screen.getByLabelText('Field'), 'state')
+    await chooseOption(screen.getByLabelText('State value'), 'Open')
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('is:open'))
+    await chooseOption(screen.getByLabelText('State value'), '')
+    expect(selectedLabel(screen.getByLabelText('State value'))).toBe('Pick one…')
+    await waitFor(() => expect(onChange).not.toHaveBeenLastCalledWith('is:open'))
+  })
+
   it('opens a filter the builder cannot show in the Advanced view, exactly as saved', async () => {
     const saved = 'label:a label:b comments:>5'
     const { onChange } = renderBuilder({ value: saved })

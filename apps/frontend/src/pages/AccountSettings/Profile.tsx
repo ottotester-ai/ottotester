@@ -16,7 +16,7 @@
  * `/settings?tab=account.profile`.
  */
 import { useState, type FormEvent } from 'react'
-import { Button, Input, Label, Select } from '@/components/ui'
+import { Button, Input, Label, SearchableSelect } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { useIdentity } from '@/hooks/useIdentity'
 import { toUserMessage } from '@/lib/userMessage'
@@ -128,12 +128,15 @@ function NameAndTimezoneForm({
         />
       </div>
       <div className="space-y-2">
-        <Select
-          label="Timezone"
+        {/* About 400 timezones, so a list people search. */}
+        <Label htmlFor="account-timezone">Timezone</Label>
+        <SearchableSelect
           id="account-timezone"
           value={timezone}
           onChange={(v) => setTimezone(v)}
           disabled={submitting}
+          searchPlaceholder="Search timezones…"
+          optionClassName="font-sans"
           options={[
             ...(TIMEZONES.includes(timezone) ? [] : [timezone]),
             ...TIMEZONES,
