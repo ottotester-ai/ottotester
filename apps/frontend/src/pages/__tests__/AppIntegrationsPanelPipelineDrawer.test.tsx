@@ -266,7 +266,10 @@ describe('Pipeline drawer URL state', () => {
       expect(screen.getByTestId('variant-pipeline-integration-drawer')).toBeInTheDocument()
     })
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    // Escape is pressed where focus is: the open drawer takes focus.
+    // Escape is pressed where focus is. Opening the drawer moves focus into
+    // it by itself; wait for that before pressing.
+    const drawer = screen.getByTestId('variant-pipeline-integration-drawer')
+    await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true))
     await userEvent.keyboard('{Escape}')
     expect(await screen.findByTestId('app-integrations-panel')).toBeInTheDocument()
     expect(screen.queryByTestId('variant-pipeline-integration-drawer')).not.toBeInTheDocument()

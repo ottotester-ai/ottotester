@@ -1276,6 +1276,9 @@ export function CandidatesSection({
     </span>
   ) : null
 
+  // The confirmed delete is running.
+  const deleting = confirmingDeleteId !== null && busyAction === confirmingDeleteId
+
   return (
     <div className="space-y-3">
       {/* Row 1 — the toolbar: sources summary + a "Manage sources"
@@ -1990,11 +1993,13 @@ export function CandidatesSection({
           footer. Held closed by `confirmingDeleteId === null`; opens
           when the right-panel Trash button calls
           `setConfirmingDeleteId(selected._id)`. */}
+      {/* While the delete runs, the dialog can't be closed, so a failure
+          still has an open dialog to show it in. */}
       <Dialog
         open={confirmingDeleteId !== null}
-        onOpenChange={(open) => { if (!open) closeDeleteDialog() }}
+        onOpenChange={(open) => { if (!open && !deleting) closeDeleteDialog() }}
       >
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm" closeDisabled={deleting}>
           {deleteRefused ? (
             <>
               <DialogHeader>
@@ -2037,7 +2042,7 @@ export function CandidatesSection({
                 <DialogError className="mt-2">{deleteError}</DialogError>
               </DialogBody>
               <DialogFooter>
-                <Button variant="outline" onClick={closeDeleteDialog}>
+                <Button variant="outline" onClick={closeDeleteDialog} disabled={deleting}>
                   Cancel
                 </Button>
                 <Button

@@ -13,7 +13,7 @@
  * action buttons live in the same component tree as the list and
  * the right-panel detail.
  */
-import { cleanup, render as rtlRender, screen, within, waitFor } from '@testing-library/react'
+import { cleanup, render as rtlRender, screen, within, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ReactElement } from 'react'
@@ -1109,6 +1109,28 @@ describe('CandidatesSection — single-candidate Delete with confirmation', () =
     // List should NOT have been re-fetched after the failure — the
     // pre-delete state is still authoritative.
     expect(vi.mocked(apiState.listCandidates).mock.calls.length).toBe(1) // mount fetch only
+  })
+
+  it('stays open while the delete runs, so a late failure still shows in it', async () => {
+    const { applicationsAPI } = await import('@/lib/api')
+    let fail: (e: Error) => void = () => {}
+    vi.mocked(applicationsAPI.deleteCandidate).mockReturnValueOnce(
+      new Promise((_, reject) => { fail = reject }) as never,
+    )
+
+    await renderAndSelect('Sensitive flow')
+    await userEvent.click(screen.getByRole('button', { name: /delete permanently/i }))
+    const heading = await screen.findByRole('heading', { name: /Delete this test\?/i })
+    const dialog = heading.closest('div[class*="rounded-lg"]') as HTMLElement
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Delete$/i }))
+
+    // While it runs, neither Cancel nor Escape closes the dialog.
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('heading', { name: /Delete this test\?/i })).toBeInTheDocument()
+
+    await act(async () => { fail(new Error('Forbidden: write permission required')) })
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Forbidden: write permission required/)
   })
 
   it('when tests were built from the suggestion, explains and offers Archive instead', async () => {

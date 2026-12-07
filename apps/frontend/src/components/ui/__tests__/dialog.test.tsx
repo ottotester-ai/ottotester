@@ -122,7 +122,7 @@ describe('Dialog ESC behavior', () => {
 })
 
 describe('Dialog and the page behind it', () => {
-  it('hides the page from screen readers, but an error toast is still read out', async () => {
+  it('hides the page from screen readers, but an error toast stays available to them', async () => {
     const user = userEvent.setup()
     function Page() {
       const toast = useToast()
