@@ -13,7 +13,7 @@
  * values, quote marks inside a value, a semicolon-separated file, a broken
  * file, and spaces at either end of a value.
  */
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { TestDataSetColumn } from '@/lib/api'
 import { dropFiles } from '@/__tests__/dropFiles'
@@ -269,5 +269,20 @@ describe('CsvUploadModal replacing and dropping files', () => {
     ])
     expect(await screen.findByText('Drop one CSV at a time (got 2).')).toBeInTheDocument()
     expect(screen.queryByText('a.csv')).toBeNull()
+  })
+})
+
+describe('CsvUploadModal — when rows already exist', () => {
+  it('offers the three ways as radio buttons, and Merge asks for its key column', async () => {
+    apiState.consumedSummary.mockResolvedValue({ consumed: 0, total: 0 })
+    render(<CsvUploadModal open setId="set-1" setName="People" columns={COLUMNS} onClose={() => {}} onUploaded={() => {}} />)
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [new File(['firstName,lastName\nAda,Lovelace\n'], 'p.csv', { type: 'text/csv' })] },
+    })
+    const modes = await screen.findByRole('radiogroup', { name: 'When rows already exist' })
+    expect(within(modes).getByRole('radio', { name: /Append/ })).toBeChecked()
+    fireEvent.click(within(modes).getByRole('radio', { name: /Merge by key column/ }))
+    expect(within(modes).getByRole('radio', { name: /Merge by key column/ })).toBeChecked()
+    expect(screen.getByText('Key column')).toBeInTheDocument()
   })
 })

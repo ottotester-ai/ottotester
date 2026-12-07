@@ -41,7 +41,7 @@
  * It has no "Update from form schema": it is made again when its main Set
  * is updated.
  */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Plus,
@@ -69,7 +69,10 @@ import {
   DateField,
   NumberField,
   TextField,
-  Label,
+  Radio,
+  RadioGroup,
+  ToggleButton,
+  ToggleButtonGroup,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -1273,6 +1276,9 @@ export function CellEditor({
   useEffect(() => setLocal(value), [value])
   const dateUnfinished = useRef(false)
   const numberCancelled = useRef(false)
+  /** The date cell's latest date, and the save waiting for focus to leave. */
+  const dateDraft = useRef(value)
+  const dateLeave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   /** The number cell's latest draft, read when focus leaves it. */
   const numberDraft = useRef(value)
 
@@ -1319,16 +1325,28 @@ export function CellEditor({
     // or part-typed. The cell saves when focus leaves it, and never a
     // part-typed date: that one stays on screen to finish.
     return (
+      // The calendar opens in a pop-up outside this element, but React
+      // passes its focus events up through here. So a blur waits a tick,
+      // and focus anywhere in the cell, the calendar included, cancels it.
       <div
-        onBlur={(e) => {
-          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
-          if (!dateUnfinished.current && local !== value) onSave(local)
+        onBlur={() => {
+          dateLeave.current = setTimeout(() => {
+            dateLeave.current = undefined
+            if (!dateUnfinished.current && dateDraft.current !== value) onSave(dateDraft.current)
+          }, 0)
+        }}
+        onFocus={() => {
+          if (dateLeave.current !== undefined) clearTimeout(dateLeave.current)
+          dateLeave.current = undefined
         }}
       >
         <DateField
           aria-label={label}
           value={local}
-          onChange={setLocal}
+          onChange={(v) => {
+            dateDraft.current = v
+            setLocal(v)
+          }}
           onUnfinishedChange={(u) => { dateUnfinished.current = u }}
           size="xs"
           className="border-0 bg-transparent shadow-none"
@@ -1560,7 +1578,8 @@ function FreshPerRunControl({
   )
 }
 
-function AddColumnModal({
+/** Exported for tests. */
+export function AddColumnModal({
   open,
   setId,
   onClose,
@@ -1573,6 +1592,7 @@ function AddColumnModal({
   onAdd: (input: { name: string; type: TestDataSetColumnType; default?: string; sensitive?: boolean; freshPerRun?: boolean }) => Promise<void>
   existingNames: string[]
 }) {
+  const typeId = useId()
   const [name, setName] = useState('')
   const [type, setType] = useState<TestDataSetColumnType>('string')
   const [defaultValue, setDefaultValue] = useState('')
@@ -1644,24 +1664,25 @@ function AddColumnModal({
           />
 
           <div className="mb-4">
-            <Label>Type</Label>
-            <div className="grid grid-cols-5 gap-1.5">
+            <span id={typeId} className="text-sm font-medium leading-none">Type</span>
+            {/* One type at a time: it reads as radio buttons, named by its caption. */}
+            <ToggleButtonGroup
+              selectionMode="single"
+              aria-labelledby={typeId}
+              value={type}
+              onChange={(v) => setType(v as typeof type)}
+              className="grid grid-cols-5 gap-1.5"
+            >
               {(['string', 'number', 'boolean', 'date', 'file'] as const).map((t) => (
-                <button
+                <ToggleButton
                   key={t}
-                  className={
-                    'px-2 py-1.5 text-sm rounded border ' +
-                    (type === t
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background hover:bg-muted/40 border-border')
-                  }
-                  onClick={() => setType(t)}
-                  type="button"
+                  value={t}
+                  className="px-2 py-1.5 text-center text-sm rounded border bg-background hover:bg-muted/40 border-border data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:border-primary data-[selected]:hover:bg-primary"
                 >
                   {t}
-                </button>
+                </ToggleButton>
               ))}
-            </div>
+            </ToggleButtonGroup>
           </div>
 
           <TextField
@@ -1729,6 +1750,7 @@ function ColumnEditorModal({
   onSetFreshPerRun: (name: string, value: boolean) => Promise<void>
   onDelete: (name: string) => Promise<void>
 }) {
+  const typeId = useId()
   const [name, setName] = useState('')
   const [type, setType] = useState<TestDataSetColumnType>('string')
   const [defaultValue, setDefaultValue] = useState('')
@@ -1766,24 +1788,25 @@ function ColumnEditorModal({
             errorMessage={name.startsWith('$') ? '$-prefixed names are reserved' : undefined}
           />
           <div className="mb-4">
-            <Label>Type</Label>
-            <div className="grid grid-cols-5 gap-1.5">
+            <span id={typeId} className="text-sm font-medium leading-none">Type</span>
+            {/* One type at a time: it reads as radio buttons, named by its caption. */}
+            <ToggleButtonGroup
+              selectionMode="single"
+              aria-labelledby={typeId}
+              value={type}
+              onChange={(v) => setType(v as typeof type)}
+              className="grid grid-cols-5 gap-1.5"
+            >
               {(['string', 'number', 'boolean', 'date', 'file'] as const).map((t) => (
-                <button
+                <ToggleButton
                   key={t}
-                  className={
-                    'px-2 py-1.5 text-sm rounded border ' +
-                    (type === t
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background hover:bg-muted/40 border-border')
-                  }
-                  onClick={() => setType(t)}
-                  type="button"
+                  value={t}
+                  className="px-2 py-1.5 text-center text-sm rounded border bg-background hover:bg-muted/40 border-border data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:border-primary data-[selected]:hover:bg-primary"
                 >
                   {t}
-                </button>
+                </ToggleButton>
               ))}
-            </div>
+            </ToggleButtonGroup>
             {type !== column.type && (
               <p className="text-xs text-amber-700 mt-1">
                 Changing the type doesn't touch existing cell values; rows with values that can't be coerced may need cleanup.
@@ -2055,17 +2078,20 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
 
           {rows.length > 0 && (
             <div className="mb-4">
-              <Label>When rows already exist</Label>
-              <div className="space-y-2 mt-1">
+              <RadioGroup
+                label="When rows already exist"
+                // An inline label's 24-pixel line, then the 4-pixel gap it had.
+                labelClassName="mb-1 leading-6"
+                value={mode}
+                onChange={(v) => setMode(v as typeof mode)}
+              >
                 <ModeRadio
-                  selected={mode === 'append'}
-                  onSelect={() => setMode('append')}
+                  value="append"
                   title="Append (Default)"
                   description="Add the CSV's rows to the existing rows. Existing rows untouched (including their Ready/Used status)."
                 />
                 <ModeRadio
-                  selected={mode === 'replace'}
-                  onSelect={() => setMode('replace')}
+                  value="replace"
                   title="Replace all"
                   description="Drop every existing row, then load the CSV."
                   warning={
@@ -2077,12 +2103,11 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
                   }
                 />
                 <ModeRadio
-                  selected={mode === 'merge'}
-                  onSelect={() => setMode('merge')}
+                  value="merge"
                   title="Merge by key column"
                   description="Matching rows update in place; non-matching keys append. Matching rows keep their existing Ready/Used status (unless the CSV explicitly carries it)."
                 />
-              </div>
+              </RadioGroup>
               {mode === 'merge' && (
                 <div className="mt-3 ml-6">
                   <Select
@@ -2122,36 +2147,31 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
   )
 }
 
+/** One way to load the CSV: a card in the mode RadioGroup. The card's
+ * border shows it is picked, with its own circle. */
 function ModeRadio({
-  selected,
-  onSelect,
+  value,
   title,
   description,
   warning,
 }: {
-  selected: boolean
-  onSelect: () => void
+  value: string
   title: string
   description: string
   warning?: string | null
 }) {
   return (
-    <button
-      type="button"
-      className={
-        'block w-full text-left border rounded p-3 ' +
-        (selected ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/30')
-      }
-      onClick={onSelect}
+    <Radio
+      value={value}
+      hideCircle
+      className="block w-full text-left border rounded p-3 border-border hover:bg-muted/30 data-[selected]:border-primary data-[selected]:bg-primary/5 data-[selected]:hover:bg-primary/5"
     >
       <div className="flex items-start gap-2">
         <div
-          className={
-            'mt-0.5 h-4 w-4 rounded-full border-2 flex items-center justify-center ' +
-            (selected ? 'border-primary' : 'border-muted-foreground')
-          }
+          aria-hidden
+          className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 flex items-center justify-center border-muted-foreground group-data-[selected]:border-primary"
         >
-          {selected && <div className="h-2 w-2 rounded-full bg-primary" />}
+          <div className="hidden h-2 w-2 rounded-full bg-primary group-data-[selected]:block" />
         </div>
         <div className="flex-1">
           <div className="font-medium text-sm">{title}</div>
@@ -2163,6 +2183,6 @@ function ModeRadio({
           )}
         </div>
       </div>
-    </button>
+    </Radio>
   )
 }

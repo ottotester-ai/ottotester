@@ -6,7 +6,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 
-import { CellEditor } from '../TestDataSetEditor'
+import { AddColumnModal, CellEditor } from '../TestDataSetEditor'
 
 describe('a number cell', () => {
   it('saves the typed number as text on Enter', async () => {
@@ -73,7 +73,7 @@ describe('a date cell', () => {
     await user.click(part('day'))
     await user.keyboard('07')
     await user.click(screen.getByRole('button', { name: 'next' }))
-    expect(onSave).toHaveBeenLastCalledWith('2026-01-07')
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('2026-01-07'))
   })
 
   it('never saves a part-typed date', async () => {
@@ -83,6 +83,37 @@ describe('a date cell', () => {
     await user.click(part('month'))
     await user.keyboard('03')
     await user.click(screen.getByRole('button', { name: 'next' }))
+    await new Promise((r) => setTimeout(r, 10))
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('does not save while the calendar is open, and saves the picked day once the cell is left', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<><CellEditor type="date" value="2026-01-05" onSave={onSave} label="due, row 1" /><button>next</button></>)
+    await user.click(part('day'))
+    await user.keyboard('07')
+    // Open the calendar: focus moves into its pop-up, outside the cell's box.
+    await user.click(screen.getByRole('button', { name: /calendar/i }))
+    const dialog = await screen.findByRole('dialog')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onSave).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: /January 9/ }))
+    await user.click(screen.getByRole('button', { name: 'next' }))
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('2026-01-09'))
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the Add column dialog', () => {
+  it('picks a type from a row of radio buttons named Type', async () => {
+    const user = userEvent.setup()
+    render(<AddColumnModal open setId="set-1" onClose={() => {}} onAdd={async () => {}} existingNames={[]} />)
+    const types = await screen.findByRole('radiogroup', { name: 'Type' })
+    expect(within(types).getByRole('radio', { name: 'string' })).toBeChecked()
+    await user.click(within(types).getByRole('radio', { name: 'number' }))
+    expect(within(types).getByRole('radio', { name: 'number' })).toBeChecked()
+    await user.keyboard('{ArrowRight}')
+    expect(within(types).getByRole('radio', { name: 'boolean' })).toBeChecked()
   })
 })
