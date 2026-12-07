@@ -56,7 +56,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
   Checkbox,
   SearchField,
   TextField,
@@ -431,9 +430,9 @@ export function SuiteDetail({
       {/* Member list with drag-reorder */}
       <div className="flex-1 px-5 py-3 space-y-3">
         <div>
-          <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+          <span className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">
             {suite.isWorkflow ? 'Tests' : 'Members'} ({members.length})
-          </Label>
+          </span>
           {members.length === 0 ? (
             <p className="text-sm text-muted-foreground italic mt-2">
               No tests yet — add some from the picker below.
@@ -467,9 +466,9 @@ export function SuiteDetail({
 
         {/* Add picker */}
         <div>
-          <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+          <span className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">
             Add tests
-          </Label>
+          </span>
           <SearchField
             value={addPickerSearch}
             onChange={setAddPickerSearch}

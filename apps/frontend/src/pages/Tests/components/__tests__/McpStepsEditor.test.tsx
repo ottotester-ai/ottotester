@@ -296,7 +296,7 @@ describe('McpStepsEditor number checks', () => {
         onChange={onChange}
       />,
     )
-    expect(screen.queryByRole('spinbutton', { name: 'Fixed number' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Fixed number' })).not.toBeInTheDocument()
     await chooseOption(screen.getByLabelText('Compare with'), 'fixed')
     const next = onChange.mock.calls[0][0] as McpStep[]
     expect(next[1].expect[0]).toEqual({
@@ -323,7 +323,7 @@ describe('McpStepsEditor number checks', () => {
         onChange={onChange}
       />,
     )
-    expect(screen.getByRole('spinbutton', { name: 'Fixed number' })).toHaveValue(5)
+    expect(screen.getByRole('textbox', { name: 'Fixed number' })).toHaveValue('5')
     await chooseOption(screen.getByLabelText('Compare with'), 'saved:AND total')
     const next = onChange.mock.calls[0][0] as McpStep[]
     expect(next[1].expect[0]).toEqual({

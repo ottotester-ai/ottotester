@@ -73,11 +73,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-  Textarea,
   Chip,
   Select,
+  TextField,
   ToggleButton,
   buttonVariants,
 } from '@/components/ui'
@@ -798,7 +796,7 @@ export function TestDetail({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {editMode === 'edit' ? (
-              <Input value={draftName} onChange={(e) => setDraftName(e.target.value)} className="text-lg font-semibold" />
+              <TextField aria-label="Test name" value={draftName} onChange={setDraftName} className="text-lg font-semibold" />
             ) : (
               <h2 className="text-lg font-semibold truncate" title={testCase.name}>{testCase.name}</h2>
             )}
@@ -1217,12 +1215,14 @@ export function TestDetail({
                   ))}
                   {editingTags && (
                     <div className="flex items-center gap-1">
-                      <Input
+                      <TextField
+                        aria-label="New tag"
                         value={newTag}
-                        onChange={(e) => setNewTag(e.target.value)}
+                        onChange={setNewTag}
                         onKeyDown={(e) => e.key === 'Enter' && addTag(newTag)}
                         placeholder="Add…"
-                        className="h-6 w-24 text-xs"
+                        className="h-6 text-xs"
+                        fieldClassName="w-24"
                       />
                       <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => addTag(newTag)}>
                         <Plus className="h-3 w-3" />
@@ -1395,14 +1395,22 @@ export function TestDetail({
         </div>
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
         {/* Description */}
-        <div>
-          <Label className="text-xs uppercase text-muted-foreground tracking-wider font-semibold">Description</Label>
-          {editMode === 'edit' ? (
-            <Textarea value={draftDescription} onChange={(e) => setDraftDescription(e.target.value)} rows={3} className="mt-1" />
-          ) : (
+        {editMode === 'edit' ? (
+          <TextField
+            multiline
+            label="Description"
+            labelClassName="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground"
+            value={draftDescription}
+            onChange={setDraftDescription}
+            rows={3}
+            className="mt-1"
+          />
+        ) : (
+          <div>
+            <span className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Description</span>
             <p className="text-sm mt-1">{testCase.description || <span className="text-muted-foreground italic">none</span>}</p>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Steps — per-step structured shape. Each step
             carries its own action prose + per-step expected outcomes;
@@ -1410,7 +1418,7 @@ export function TestDetail({
             because the underlying schema doesn't carry them anymore. */}
         <div>
           <div className="flex items-center gap-2">
-            <Label className="text-xs uppercase text-muted-foreground tracking-wider font-semibold">Steps</Label>
+            <span className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Steps</span>
             <ReviewBadge label="Plan" badge={reviews?.plan ?? NO_REVIEW.plan} onOpen={() => onOpenReview?.('plan')} />
           </div>
           {editMode === 'edit' ? (

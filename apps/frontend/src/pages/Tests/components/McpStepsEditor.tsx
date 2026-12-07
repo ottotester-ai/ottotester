@@ -27,7 +27,7 @@
  * `onChange`. The parent owns dirty detection and save batching.
  */
 import { Plus, Trash2, X } from 'lucide-react'
-import { Button, Input, Label, Textarea, Select } from '@/components/ui'
+import { Button, NumberField, Select, TextField } from '@/components/ui'
 import type { McpStep, NumberCompareOp, NumberMeasure, TypedAssertion } from '@/types'
 
 export interface McpStepsEditorProps {
@@ -238,20 +238,20 @@ export function McpStepsEditor({ value, onChange, disabled }: McpStepsEditorProp
               <Trash2 className="h-3 w-3" />
             </Button>
           </div>
-          <div className="space-y-1">
-            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Action</Label>
-            <Textarea
-              value={step.perform ?? ''}
-              onChange={(e) => updateStep(i, { perform: e.target.value })}
-              rows={2}
-              className="text-sm"
-              placeholder="What this step does (e.g. 'Click the Search button')"
-              disabled={disabled}
-            />
-          </div>
+          <TextField
+            multiline
+            label="Action"
+            labelClassName="text-[10px] uppercase tracking-wider text-muted-foreground"
+            value={step.perform ?? ''}
+            onChange={(perform) => updateStep(i, { perform })}
+            rows={2}
+            className="text-sm"
+            placeholder="What this step does (e.g. 'Click the Search button')"
+            disabled={disabled}
+          />
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Expected outcomes</Label>
+              <span className="text-[10px] font-medium uppercase leading-none tracking-wider text-muted-foreground">Expected outcomes</span>
               <Button
                 variant="ghost"
                 size="sm"
@@ -324,13 +324,15 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
       />
 
       {'target' in assertion && (
-        <Input
+        <TextField
           value={assertion.target}
-          onChange={(e) => onChange({ ...assertion, target: e.target.value })}
+          onChange={(target) => onChange({ ...assertion, target })}
           placeholder={
             isNumberKind ? "Target (e.g. 'the results total')" : "Target (e.g. 'the search-results heading')"
           }
-          className="h-7 text-sm flex-1 min-w-[12rem]"
+          aria-label="Target"
+          className="h-7 text-sm"
+          fieldClassName="flex-1 min-w-[12rem]"
           disabled={disabled}
         />
       )}
@@ -349,11 +351,12 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
       {assertion.kind === 'number_saved' && (
         <>
           <span className="px-0.5 text-xs text-muted-foreground">as</span>
-          <Input
+          <TextField
             value={assertion.name}
-            onChange={(e) => onChange({ ...assertion, name: e.target.value })}
+            onChange={(name) => onChange({ ...assertion, name })}
             placeholder="Name (e.g. 'AND total')"
-            className="h-7 text-sm w-32"
+            className="h-7 text-sm"
+            fieldClassName="w-32"
             aria-label="Saved number name"
             disabled={disabled}
           />
@@ -402,14 +405,13 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
             ]}
           />
           {assertion.against === undefined && (
-            <Input
-              type="number"
+            <NumberField
               value={assertion.value ?? 0}
-              onChange={(e) => {
-                const n = Number(e.target.value)
-                onChange(compareWith(assertion, { value: Number.isFinite(n) ? n : 0 }))
-              }}
-              className="h-7 text-sm w-24"
+              // Reported when the box is left or Enter is pressed; empty
+              // counts as 0, as before.
+              onChange={(n) => onChange(compareWith(assertion, { value: n ?? 0 }))}
+              className="h-7 text-sm"
+              fieldClassName="w-24"
               aria-label="Fixed number"
               disabled={disabled}
             />
@@ -431,44 +433,49 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
       )}
 
       {TEXT_VALUE_KINDS.has(assertion.kind) && 'value' in assertion && (
-        <Input
+        <TextField
           value={String(assertion.value)}
-          onChange={(e) => onChange({ ...assertion, value: e.target.value } as TypedAssertion)}
+          onChange={(value) => onChange({ ...assertion, value } as TypedAssertion)}
           placeholder="Expected text"
-          className="h-7 text-sm flex-1 min-w-[8rem]"
+          aria-label="Expected text"
+          className="h-7 text-sm"
+          fieldClassName="flex-1 min-w-[8rem]"
           disabled={disabled}
         />
       )}
 
       {assertion.kind === 'count_equals' && (
-        <Input
-          type="number"
-          min={0}
+        <NumberField
           value={assertion.value}
-          onChange={(e) =>
-            onChange({ ...assertion, value: Math.max(0, Number(e.target.value) || 0) })
-          }
-          className="h-7 text-sm w-20"
+          // Reported when the box is left or Enter is pressed; never below
+          // 0, and empty counts as 0, as before.
+          onChange={(n) => onChange({ ...assertion, value: Math.max(0, n || 0) })}
+          aria-label="Expected count"
+          className="h-7 text-sm"
+          fieldClassName="w-20"
           disabled={disabled}
         />
       )}
 
       {assertion.kind === 'url_matches' && (
-        <Input
+        <TextField
           value={assertion.pattern}
-          onChange={(e) => onChange({ ...assertion, pattern: e.target.value })}
+          onChange={(pattern) => onChange({ ...assertion, pattern })}
           placeholder="URL substring or pattern"
-          className="h-7 text-sm flex-1 min-w-[10rem]"
+          aria-label="URL pattern"
+          className="h-7 text-sm"
+          fieldClassName="flex-1 min-w-[10rem]"
           disabled={disabled}
         />
       )}
 
       {assertion.kind === 'url_equals' && (
-        <Input
+        <TextField
           value={assertion.value}
-          onChange={(e) => onChange({ ...assertion, value: e.target.value })}
+          onChange={(value) => onChange({ ...assertion, value })}
           placeholder="Whole URL or path (e.g. ‘/search’)"
-          className="h-7 text-sm flex-1 min-w-[10rem]"
+          className="h-7 text-sm"
+          fieldClassName="flex-1 min-w-[10rem]"
           aria-label="Whole URL"
           disabled={disabled}
         />
@@ -476,20 +483,22 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
 
       {assertion.kind === 'url_param_equals' && (
         <>
-          <Input
+          <TextField
             value={assertion.param}
-            onChange={(e) => onChange({ ...assertion, param: e.target.value })}
+            onChange={(param) => onChange({ ...assertion, param })}
             placeholder="Parameter (e.g. ‘query’)"
-            className="h-7 text-sm w-48"
+            className="h-7 text-sm"
+            fieldClassName="w-48"
             aria-label="URL parameter name"
             disabled={disabled}
           />
           <span className="px-0.5 text-xs text-muted-foreground">is</span>
-          <Input
+          <TextField
             value={assertion.value}
-            onChange={(e) => onChange({ ...assertion, value: e.target.value })}
+            onChange={(value) => onChange({ ...assertion, value })}
             placeholder="Exact value"
-            className="h-7 text-sm flex-1 min-w-[10rem]"
+            className="h-7 text-sm"
+            fieldClassName="flex-1 min-w-[10rem]"
             aria-label="URL parameter value"
             disabled={disabled}
           />
@@ -497,11 +506,13 @@ function AssertionRow({ assertion, savedEarlier, disabled, onChange, onRemove }:
       )}
 
       {assertion.kind === 'freeform' && (
-        <Input
+        <TextField
           value={assertion.text}
-          onChange={(e) => onChange({ ...assertion, text: e.target.value })}
+          onChange={(text) => onChange({ ...assertion, text })}
           placeholder="Free-text assertion"
-          className="h-7 text-sm flex-1 min-w-[12rem]"
+          aria-label="Free-text assertion"
+          className="h-7 text-sm"
+          fieldClassName="flex-1 min-w-[12rem]"
           disabled={disabled}
         />
       )}
