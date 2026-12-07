@@ -35,6 +35,7 @@ import {
 import { useObjectRef } from 'react-aria'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from './button'
 
 /** The look of a text box: the old `Input`'s, with focus shown only when
  * reached by keyboard, as on every React Aria control. */
@@ -249,16 +250,20 @@ const TextField = React.forwardRef<HTMLInputElement & HTMLTextAreaElement, TextF
               )}
             />
             {canClear && (
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 aria-label="Clear"
-                onClick={clear}
+                onPress={clear}
+                // Its own button, even inside a React Aria field that hands its
+                // buttons a job (a number box's step buttons).
+                slot={null}
                 // Keep focus in the box: a press would move it to the X.
-                onMouseDown={(e) => e.preventDefault()}
-                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                preventFocusOnPress
+                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted"
               >
                 <X className="h-3.5 w-3.5" />
-              </button>
+              </Button>
             )}
             {trailing}
           </div>

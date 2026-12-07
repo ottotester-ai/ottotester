@@ -40,7 +40,6 @@ export { SearchableSelect, soleMatch } from './searchableSelect'
 export type { SearchableSelectOption, SearchableSelectProps, SearchableSelectFacet } from './searchableSelect'
 export {
   Dialog,
-  DialogTrigger,
   DialogContent,
   DialogHeader,
   DialogBody,
@@ -73,3 +72,5 @@ export { Tooltip } from './tooltip'
 export { KebabMenu, type KebabMenuItem } from './kebabMenu'
 export { Menu, type MenuItem, type MenuProps } from './menu'
 export { PopoverPanel, type PopoverPanelProps } from './popoverPanel'
+export { DragHandle } from './dragHandle'
+export type { DragHandleProps } from './dragHandle'

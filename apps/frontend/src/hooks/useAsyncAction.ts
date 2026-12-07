@@ -30,7 +30,7 @@
  *     onError: (err) => { setError(err.message) },
  *   })
  *
- *   <Button disabled={action.isRunning} onClick={action.trigger}>
+ *   <Button disabled={action.isRunning} onPress={action.trigger}>
  *     {action.isRunning ? 'Revoking…' : 'Revoke'}
  *   </Button>
  *

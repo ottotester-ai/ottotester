@@ -15,10 +15,10 @@ describe('Tooltip — the default (i) button', () => {
     render(<Tooltip content="help" triggerLabel="info"><span>i</span></Tooltip>)
     const button = screen.getByRole('button', { name: 'info' })
     expect(screen.queryByRole('tooltip')).toBeNull()
-    fireEvent.focus(button)
+    act(() => button.focus())
     expect(screen.getByRole('tooltip')).toHaveTextContent('help')
     expect(button).toHaveAccessibleDescription('help')
-    fireEvent.blur(button)
+    act(() => button.blur())
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
@@ -28,19 +28,19 @@ describe('Tooltip — the default (i) button', () => {
         <Tooltip content="help" triggerLabel="info" align="end"><span>i</span></Tooltip>
       </div>,
     )
-    fireEvent.focus(screen.getByRole('button', { name: 'info' }))
+    act(() => screen.getByRole('button', { name: 'info' }).focus())
     expect(screen.getByTestId('scroller').contains(screen.getByRole('tooltip'))).toBe(false)
   })
 
   it('opens on the side it is given', () => {
     render(<Tooltip content="help" triggerLabel="info" side="top"><span>i</span></Tooltip>)
-    fireEvent.focus(screen.getByRole('button', { name: 'info' }))
+    act(() => screen.getByRole('button', { name: 'info' }).focus())
     expect(screen.getByRole('tooltip')).toHaveAttribute('data-placement', 'top')
   })
 
   it('closes on Esc', async () => {
     render(<Tooltip content="help" triggerLabel="info"><span>i</span></Tooltip>)
-    fireEvent.focus(screen.getByRole('button', { name: 'info' }))
+    act(() => screen.getByRole('button', { name: 'info' }).focus())
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).toBeNull()

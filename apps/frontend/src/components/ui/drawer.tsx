@@ -26,6 +26,7 @@ import * as React from 'react'
 import { Dialog as AriaDialog, Modal, ModalOverlay } from 'react-aria-components'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from './button'
 import { PANEL_NO_SCROLL } from './dialog'
 
 // ── Context ─────────────────────────────────────────────────────────────
@@ -154,14 +155,15 @@ function DrawerHeader({
         )}
         {children}
       </div>
-      <button
+      <Button
+        variant="bare"
         type="button"
-        onClick={() => ctx.onOpenChange(false)}
-        className="rounded-sm p-1 text-muted-foreground hover:text-foreground hover:bg-muted focus:outline-hidden focus:ring-2 focus:ring-ring"
+        onPress={() => ctx.onOpenChange(false)}
+        className="rounded-sm p-1 text-muted-foreground hover:text-foreground hover:bg-muted data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring"
         aria-label="Close"
       >
         <X className="h-4 w-4" />
-      </button>
+      </Button>
     </div>
   )
 }

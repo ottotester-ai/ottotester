@@ -16,15 +16,14 @@
  * - `disabled` can't be pressed or focused. A button that must keep its
  *   hover text while unusable takes `aria-disabled` instead.
  *
- * While the screens move to `onPress`, `onClick` still
- * works, and `type` is "submit" unless set, as the browser's own button
- * was. Both go in the slice's last PR.
+ * There is no `onClick`: a press is `onPress`. `type` is "submit" unless
+ * set, as the browser's own button was, so a button in a form that must not
+ * submit says `type="button"`.
  */
 import * as React from 'react'
 import {
   Button as AriaButton,
   type ButtonProps as AriaButtonProps,
-  type PressEvent,
 } from 'react-aria-components'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
@@ -79,8 +78,6 @@ export interface ButtonProps
    * can't be pressed. */
   'aria-disabled'?: boolean | 'true' | 'false'
   'data-testid'?: string
-  /** Use `onPress`. Kept only while the screens move. */
-  onClick?: (e: PressEvent) => void
 }
 
 /** `bare` has no look but its focus ring; the rest share the base look. */
@@ -97,7 +94,7 @@ function classes(variant: ButtonProps['variant'], size: ButtonProps['size'], cla
 // The ref is the element drawn: the button, or the link with `href`.
 const Button = React.forwardRef<HTMLElement, ButtonProps>(
   (
-    { className, variant, size, disabled, title, type, href, target, rel, onPress, onClick, children, ...rest },
+    { className, variant, size, disabled, title, type, href, target, rel, onPress, children, ...rest },
     ref,
   ) => {
     const titledButton = useTitle<HTMLButtonElement>(title)
@@ -107,7 +104,6 @@ const Button = React.forwardRef<HTMLElement, ButtonProps>(
       () => (href !== undefined ? titledLink.current : titledButton.current) as HTMLElement,
       [href],
     )
-    const press = onPress || onClick ? (e: PressEvent) => { onPress?.(e); onClick?.(e) } : undefined
 
     if (href !== undefined) {
       return (
@@ -120,7 +116,7 @@ const Button = React.forwardRef<HTMLElement, ButtonProps>(
           target={target}
           rel={rel}
           isDisabled={disabled}
-          onPress={press}
+          onPress={onPress}
           className={classes(variant, size, className)}
         >
           {children}
@@ -136,7 +132,7 @@ const Button = React.forwardRef<HTMLElement, ButtonProps>(
         // all say what they mean.
         type={type ?? 'submit'}
         isDisabled={disabled}
-        onPress={press}
+        onPress={onPress}
         className={classes(variant, size, className)}
       >
         {children}

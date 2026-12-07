@@ -1625,7 +1625,7 @@ describe('TestAuthoringTemplateDialog — Test Data Sets to use', () => {
     )
   }
 
-  const picker = () => screen.getByRole('combobox', { name: FIELD })
+  const picker = () => screen.getByRole('button', { name: FIELD })
   const pickedList = () => screen.queryByRole('list', { name: 'Test Data Sets this template uses' })
   const closePicker = () => fireEvent.keyDown(screen.getByPlaceholderText('Search Sets…'), { key: 'Escape' })
 

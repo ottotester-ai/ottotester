@@ -16,6 +16,7 @@ import {
 } from 'react-aria-components'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from './button'
 
 interface DialogContextValue {
   open: boolean
@@ -46,30 +47,15 @@ function Dialog({ open = false, onOpenChange, closeOnEscape = true, children }: 
   )
 }
 
-function DialogTrigger({ children, asChild }: { children: React.ReactNode; asChild?: boolean }) {
-  const context = React.useContext(DialogContext)
-  if (!context) throw new Error('DialogTrigger must be used within Dialog')
-
-  if (asChild && React.isValidElement(children)) {
-    return React.cloneElement(children as React.ReactElement<{ onClick?: () => void }>, {
-      onClick: () => context.onOpenChange(true),
-    })
-  }
-
-  return (
-    <button onClick={() => context.onOpenChange(true)}>
-      {children}
-    </button>
-  )
-}
-
 /** `closeDisabled` turns off the close button while the dialog is busy,
  * such as during a save that must not be cut short. Pair it with
  * `closeOnEscape={false}` on `Dialog` for the key. */
 /** The panel's own overflow, out of reach of a screen's classes. */
 export const PANEL_NO_SCROLL: React.CSSProperties = { overflow: 'hidden' }
 
-function DialogContent({ children, className, closeDisabled = false }: { children: React.ReactNode; className?: string; closeDisabled?: boolean }) {
+/** `overlayClassName` adds to the backdrop, such as a higher layer for a
+ * dialog opened from something that sits above dialogs (a toast). */
+function DialogContent({ children, className, overlayClassName, closeDisabled = false }: { children: React.ReactNode; className?: string; overlayClassName?: string; closeDisabled?: boolean }) {
   const context = React.useContext(DialogContext)
   if (!context) throw new Error('DialogContent must be used within Dialog')
 
@@ -79,7 +65,7 @@ function DialogContent({ children, className, closeDisabled = false }: { childre
       onOpenChange={context.onOpenChange}
       isDismissable={false}
       isKeyboardDismissDisabled={!context.closeOnEscape}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className={cn("fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs", overlayClassName)}
     >
       <Modal
         className={cn(
@@ -106,15 +92,16 @@ function DialogContent({ children, className, closeDisabled = false }: { childre
           )}
         >
           {children}
-          <button
+          <Button
+            variant="bare"
             type="button"
-            onClick={() => context.onOpenChange(false)}
+            onPress={() => context.onOpenChange(false)}
             disabled={closeDisabled}
-            className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-30"
+            className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring data-[focus-visible]:ring-offset-2 disabled:pointer-events-none disabled:opacity-30"
           >
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
-          </button>
+          </Button>
         </AriaDialog>
       </Modal>
     </ModalOverlay>
@@ -189,7 +176,6 @@ function DialogError({ children, className }: { children?: React.ReactNode; clas
 export {
   Dialog,
   DialogError,
-  DialogTrigger,
   DialogContent,
   DialogHeader,
   DialogBody,

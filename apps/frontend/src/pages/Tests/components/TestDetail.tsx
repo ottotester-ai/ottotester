@@ -633,7 +633,6 @@ export function TestDetail({
     const many = tests.length > 1
     return (
       <Chip
-        type="button"
         onPress={() => (many ? setDetailsOpen(true) : onSelectTest(first.id))}
         title={many
           ? `${label} ${listInWords(tests.map((t) => t.name))}. Details lists them all.`
@@ -1067,7 +1066,6 @@ export function TestDetail({
           if (id && linked) {
             return (
               <Chip
-                type="button"
                 onPress={() => onOpenSuggestion?.(id)}
                 title={linked.active
                   ? `Open "${linked.name}" on the Proposed tab`

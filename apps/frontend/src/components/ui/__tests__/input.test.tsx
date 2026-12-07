@@ -102,7 +102,9 @@ describe('Input — clearable', () => {
     const clearBtn = screen.getByRole('button', { name: 'Clear' })
 
     act(() => clearBtn.focus())
+    // A React Aria button presses when the key comes back up.
     fireEvent.keyDown(clearBtn, { key: 'Enter' })
+    fireEvent.keyUp(clearBtn, { key: 'Enter' })
 
     expect(spy).toHaveBeenCalledWith('')
   })
@@ -114,6 +116,7 @@ describe('Input — clearable', () => {
 
     act(() => clearBtn.focus())
     fireEvent.keyDown(clearBtn, { key: ' ' })
+    fireEvent.keyUp(clearBtn, { key: ' ' })
 
     expect(spy).toHaveBeenCalledWith('')
   })

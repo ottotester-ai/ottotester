@@ -320,7 +320,7 @@ export default function TestDataSetsCatalog() {
           body="Sets are created automatically when a test in this variant is generated. You can also create one now to add rows manually or upload a CSV."
           action={{
             label: 'Create your first Set',
-            onClick: () => setNewOpen(true),
+            onPress: () => setNewOpen(true),
           }}
         />
       )}

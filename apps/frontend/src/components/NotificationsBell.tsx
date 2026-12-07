@@ -113,8 +113,8 @@ export function NotificationsBell() {
           <ul className="divide-y">
             {items.map(item => (
               // Flex row: the clickable content area and the dismiss
-              // "×" are siblings — a <button> cannot legally nest
-              // inside another <button>.
+              // "×" are siblings, since a button can't hold another
+              // button.
               <li
                 key={item._id}
                 className={`flex items-start hover:bg-muted/50 transition-colors ${

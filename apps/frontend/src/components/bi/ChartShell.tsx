@@ -42,7 +42,7 @@ export function ChartShell({ title, tooltip, body, footer, children }: ChartShel
       <h3 className="text-sm font-medium mb-3 flex items-center gap-1.5">
         {title}
         {tooltip && (
-          // Tooltip wraps the icon in a `<button>` for keyboard focus
+          // Tooltip wraps the icon in a button for keyboard focus
           // + ARIA wiring; `triggerLabel` gives screen-reader users
           // the chart name when they focus the icon. The icon itself
           // is decorative (`aria-hidden`); the button carries the

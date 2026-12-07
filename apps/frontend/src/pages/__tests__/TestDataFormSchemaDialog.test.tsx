@@ -126,7 +126,7 @@ describe('making Sets from form schemas', () => {
     expect(screen.getByText('One Set per form. You can add several at once.')).toBeTruthy()
     expect(mainButton().textContent).toBe('Make Sets')
     expect(mainButton()).toHaveProperty('disabled', true)
-    expect(screen.getByRole('combobox', { name: 'How the page names each field' }).textContent).toContain('Let OttoTester find each field')
+    expect(screen.getByRole('button', { name: 'How the page names each field' }).textContent).toContain('Let OttoTester find each field')
   })
 
   it('says what each of three schemas will become, in the words of the mockup', async () => {
@@ -170,7 +170,7 @@ describe('making Sets from form schemas', () => {
     await user.clear(name)
     await user.type(name, 'Key Contacts')
 
-    await user.click(screen.getByRole('combobox', { name: 'How the page names each field' }))
+    await user.click(screen.getByRole('button', { name: 'How the page names each field' }))
     const option = within(screen.getByRole('listbox')).getByRole('option', { name: /Field path joined with --/ })
     expect(option.textContent).toContain('contact_person--first_name')
     await user.click(option)

@@ -26,7 +26,7 @@
  *     creating one unlocks ("Create your first app to start authoring
  *     tests against it.").
  *   - `action` — optional CTA. `to` is a router path (router-link);
- *     `onClick` is a button. Pick whichever the call site needs — the
+ *     `onPress` is a button. Pick whichever the call site needs — the
  *     prop union enforces exactly one.
  *
  * Container is intentionally a `<Card>` so callers can drop the
@@ -46,8 +46,8 @@ import { Button } from './button'
 import { Card, CardContent } from './card'
 
 type EmptyStateAction =
-  | { label: string; onClick: () => void; to?: never }
-  | { label: string; to: string; onClick?: never }
+  | { label: string; onPress: () => void; to?: never }
+  | { label: string; to: string; onPress?: never }
 
 interface EmptyStateProps {
   title: string
@@ -55,7 +55,7 @@ interface EmptyStateProps {
   /** Optional lucide icon component (e.g. `Globe`, `Layers`). Rendered
    * at 48 px in `text-muted-foreground`. Omit for a tighter block. */
   icon?: LucideIcon
-  /** Optional CTA. Use `onClick` for a callback (open a dialog, etc.)
+  /** Optional CTA. Use `onPress` for a callback (open a dialog, etc.)
    * or `to` for in-app navigation via react-router. */
   action?: EmptyStateAction
 }
@@ -71,7 +71,7 @@ export function EmptyState({ title, body, icon: Icon, action }: EmptyStateProps)
           action.to ? (
             <Button href={action.to}>{action.label}</Button>
           ) : (
-            <Button onClick={action.onClick}>{action.label}</Button>
+            <Button onPress={action.onPress}>{action.label}</Button>
           )
         )}
       </CardContent>

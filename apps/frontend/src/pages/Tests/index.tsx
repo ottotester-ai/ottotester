@@ -816,7 +816,7 @@ function WorkspaceTestsPage() {
               title="No tests yet"
               body="Tests live alongside the variant they target. Press New Test to have OttoTester look around the app and write some, or pick suggested tests on the Proposed tab."
               {...(selectedVariantId && manualTemplates.generation
-                ? { action: { label: 'New Test', onClick: () => setNewTestOpen(true) } }
+                ? { action: { label: 'New Test', onPress: () => setNewTestOpen(true) } }
                 : {})}
             />
           ) : (

@@ -143,7 +143,7 @@ describe('AppIntegrationsPanel — disabled-picker empty state', () => {
     expect(screen.getByText('Available')).toBeInTheDocument()
     // The repo picker isn't rendered at all in the empty state (the
     // form section is hidden behind the empty-state callout).
-    expect(screen.queryByRole('combobox', { name: /GitHub repository/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /GitHub repository/i })).not.toBeInTheDocument()
   })
 
   it('renders the Slack form normally when only Slack is connected (independent provider state)', async () => {
@@ -168,7 +168,7 @@ describe('AppIntegrationsPanel — disabled-picker empty state', () => {
 
     await waitFor(() => {
       // Slack form mounts — the channel picker is present and enabled.
-      const picker = screen.getByRole('combobox', { name: /Slack default channel/i })
+      const picker = screen.getByRole('button', { name: /Slack default channel/i })
       expect(picker).toBeInTheDocument()
       expect(picker).not.toBeDisabled()
     })
@@ -236,7 +236,7 @@ describe('AppIntegrationsPanel — populated forms', () => {
       // GitHub picker shows the current repoIdentifier as the
       // selected option's label.
       expect(
-        screen.getByRole('combobox', { name: /GitHub repository/i }),
+        screen.getByRole('button', { name: /GitHub repository/i }),
       ).toHaveTextContent('acme/webapp')
     })
     // The redesign retired "Default branch for new rules" and "Post Check Run
@@ -251,7 +251,7 @@ describe('AppIntegrationsPanel — populated forms', () => {
     // Slack picker shows the channel name (with the # prefix the
     // option labels carry).
     expect(
-      screen.getByRole('combobox', { name: /Slack default channel/i }),
+      screen.getByRole('button', { name: /Slack default channel/i }),
     ).toHaveTextContent('webapp-qa')
     // Subscribed events checked — use the per-event checkbox id to
     // disambiguate from the help-text paragraph below each label
@@ -286,7 +286,7 @@ describe('AppIntegrationsPanel — populated forms', () => {
       oversight: { github: [], slack: [] },
     } satisfies AppIntegrationsResponse)
     renderPanel()
-    const picker = await screen.findByRole('combobox', { name: /GitHub repository/i })
+    const picker = await screen.findByRole('button', { name: /GitHub repository/i })
     fireEvent.click(picker)
     fireEvent.keyDown(await screen.findByPlaceholderText('Search repos…'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
@@ -328,7 +328,7 @@ describe('AppIntegrationsPanel — populated forms', () => {
 
     await waitFor(() => {
       // Picker is disabled (nothing to pick).
-      const picker = screen.getByRole('combobox', { name: /GitHub repository/i })
+      const picker = screen.getByRole('button', { name: /GitHub repository/i })
       expect(picker).toBeDisabled()
     })
     // The transient-error banner surfaces the upstream failure.
@@ -374,7 +374,7 @@ describe('AppIntegrationsPanel — populated forms', () => {
 
     await waitFor(() => {
       // GitHub picker is mounted + enabled (workspace has repos).
-      const picker = screen.getByRole('combobox', { name: /GitHub repository/i })
+      const picker = screen.getByRole('button', { name: /GitHub repository/i })
       expect(picker).toBeInTheDocument()
       expect(picker).not.toBeDisabled()
     })
@@ -449,7 +449,7 @@ describe('AppIntegrationsPanel — cards named by their job', () => {
     const native = within(ci).getByRole('region', { name: /GitHub \(native\) · no code changes/ })
     const anyCi = within(ci).getByRole('region', { name: /Any CI · copy a step/ })
     expect(within(native).getByText('● Linked')).toHaveClass('bg-green-100')
-    expect(within(native).getByRole('combobox', { name: 'GitHub repository' })).toHaveTextContent('acme/webapp')
+    expect(within(native).getByRole('button', { name: 'GitHub repository' })).toHaveTextContent('acme/webapp')
     expect(within(native).getByText('The repository whose deployments start test runs.')).toBeInTheDocument()
     expect(within(anyCi).getByText('Available')).toHaveClass('bg-muted')
   })
@@ -468,7 +468,7 @@ describe('AppIntegrationsPanel — the repository is picked once', () => {
     renderPanel()
     const native = await screen.findByRole('region', { name: /GitHub \(native\)/ })
     // acme/other isn't in the install's list, so the first one it can see.
-    expect(within(native).getByRole('combobox', { name: 'GitHub repository' })).toHaveTextContent('acme/admin')
+    expect(within(native).getByRole('button', { name: 'GitHub repository' })).toHaveTextContent('acme/admin')
     expect(within(native).getByText('Not linked')).toBeInTheDocument()
     expect(apiMock.updateIntegrations).not.toHaveBeenCalled()
     fireEvent.click(within(native).getByRole('button', { name: 'Save' }))
@@ -485,7 +485,7 @@ describe('AppIntegrationsPanel — the repository is picked once', () => {
     } satisfies AppIntegrationsResponse)
     renderPanel(<SaveIssuesProbe />)
     const native = await screen.findByRole('region', { name: /GitHub \(native\)/ })
-    const picker = within(native).getByRole('combobox', { name: 'GitHub repository' })
+    const picker = within(native).getByRole('button', { name: 'GitHub repository' })
     expect(picker).not.toHaveTextContent('acme/admin')
     // What the Issues card's save does: write its saved link to the shared data.
     // An open dialog hides the page behind it from screen readers (React
@@ -506,7 +506,7 @@ describe('AppIntegrationsPanel — the repository is picked once', () => {
     } satisfies AppIntegrationsResponse)
     renderPanel(<SaveIssuesProbe />)
     const native = await screen.findByRole('region', { name: /GitHub \(native\)/ })
-    const picker = within(native).getByRole('combobox', { name: 'GitHub repository' })
+    const picker = within(native).getByRole('button', { name: 'GitHub repository' })
     fireEvent.click(picker)
     // An option picks on mouse-down, before the search box loses focus.
     fireEvent.click(await screen.findByRole('option', { name: 'acme/webapp' }))
@@ -528,7 +528,7 @@ describe('AppIntegrationsPanel — the repository is picked once', () => {
     } satisfies AppIntegrationsResponse)
     renderPanel()
     const native = await screen.findByRole('region', { name: /GitHub \(native\)/ })
-    expect(within(native).getByRole('combobox', { name: 'GitHub repository' })).toHaveTextContent('acme/webapp')
+    expect(within(native).getByRole('button', { name: 'GitHub repository' })).toHaveTextContent('acme/webapp')
   })
 
   it('suggests nothing when no Issues repository is in the install\'s list', () => {

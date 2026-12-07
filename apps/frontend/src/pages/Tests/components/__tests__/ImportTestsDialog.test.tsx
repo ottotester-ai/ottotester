@@ -103,7 +103,7 @@ describe('ImportTestsDialog', () => {
   it('starts on the variant shown, with the drop area and Import grayed out', () => {
     renderDialog()
     expect(screen.getByText('Pick an export file from another app, workspace or OttoTester install. Its tests, Test Data and logins are added here. Nothing already here is deleted. To add your own Playwright tests, use Add existing tests on the Proposed tab.')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Into' })).toHaveTextContent('Staging')
+    expect(screen.getByRole('button', { name: 'Into' })).toHaveTextContent('Staging')
     expect(screen.getByText(/Drop the export here, or/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled()
   })

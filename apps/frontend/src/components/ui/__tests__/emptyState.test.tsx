@@ -53,7 +53,7 @@ describe('EmptyState', () => {
       <EmptyState
         title="No apps yet"
         body="Create your first app."
-        action={{ label: 'Create app', onClick: handler }}
+        action={{ label: 'Create app', onPress: handler }}
       />,
     )
     const button = screen.getByRole('button', { name: 'Create app' })

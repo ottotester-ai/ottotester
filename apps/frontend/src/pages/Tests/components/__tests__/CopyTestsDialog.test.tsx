@@ -88,7 +88,7 @@ function renderDialog(opts: { source?: { id: string; name: string }; canImportTe
 }
 
 async function pickTarget(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(screen.getByRole('combobox', { name: 'Copy to' }))
+  await user.click(screen.getByRole('button', { name: 'Copy to' }))
   const option = within(screen.getByRole('listbox')).getByRole('option', { name: new RegExp(name) })
   await user.click(option)
 }
@@ -103,7 +103,7 @@ describe('CopyTestsDialog', () => {
   it("lists the app's other variants only", async () => {
     const user = userEvent.setup()
     renderDialog()
-    await user.click(screen.getByRole('combobox', { name: 'Copy to' }))
+    await user.click(screen.getByRole('button', { name: 'Copy to' }))
     const options = within(screen.getByRole('listbox')).getAllByRole('option').map(o => o.textContent ?? '')
     expect(options.some(o => o.includes('Hosted dev'))).toBe(true)
     expect(options.some(o => o.includes('Production'))).toBe(true)

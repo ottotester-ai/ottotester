@@ -602,7 +602,7 @@ export default function Applications() {
           icon={Globe}
           title="No apps yet"
           body="Create your first app to start authoring tests against it."
-          action={{ label: 'Create app', onClick: () => setIsNewAppOpen(true) }}
+          action={{ label: 'Create app', onPress: () => setIsNewAppOpen(true) }}
         />
       ) : (
         <div className="space-y-4">
@@ -682,7 +682,7 @@ export default function Applications() {
                       <EmptyState
                         title="No variants yet"
                         body="Variants are environment-specific configurations of this app (production, staging, a feature branch). Add one to start authoring tests."
-                        action={{ label: 'Add variant', onClick: () => openVariantDialog(app.id) }}
+                        action={{ label: 'Add variant', onPress: () => openVariantDialog(app.id) }}
                       />
                     ) : (
                       <div className="space-y-3 border-l-2 border-border pl-3 ml-1">
