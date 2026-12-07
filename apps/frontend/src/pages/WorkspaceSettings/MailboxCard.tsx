@@ -33,7 +33,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
   PasswordInput,
   TextField,
 } from '@/components/ui'
@@ -474,17 +473,19 @@ function MailboxDialog({
                 }}
               />
             </div>
-            <div className="flex items-start gap-2">
+            <div className="space-y-0.5">
               <Checkbox
                 id={`${id}-secure`}
+                labelClassName="items-start text-sm font-medium leading-none cursor-pointer"
                 checked={values.secure}
                 disabled={submitting}
                 onCheckedChange={(checked) =>
                   set({ secure: checked, ...(portTouched ? {} : { port: String(checked ? SECURE_PORT : STARTTLS_PORT) }) })
                 }
-              />
-              <div className="space-y-0.5">
-                <Label htmlFor={`${id}-secure`}>Use a secure connection (SSL/TLS)</Label>
+              >
+                Use a secure connection (SSL/TLS)
+              </Checkbox>
+              <div className="pl-6">
                 <p className="text-xs text-muted-foreground">
                   Most mail servers use this, on port 993. Turned off, OttoTester still secures the connection if the
                   server offers it, and signs in without encryption only to a server on your own network.

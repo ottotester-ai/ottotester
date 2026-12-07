@@ -20,7 +20,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { MailCheck, Send } from 'lucide-react'
 
-import { Button, Input, Label } from '@/components/ui'
+import { Button, TextField } from '@/components/ui'
 import { authClient } from '@/auth/authClient'
 import { AuthLayout } from '@/auth/AuthLayout'
 import { useEmailStatus } from '@/hooks/usePublicSettings'
@@ -99,19 +99,17 @@ export function RequestPasswordReset() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-3" aria-label="Request password reset form">
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            required
-            placeholder="you@company.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
+        <TextField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          autoFocus
+          required
+          placeholder="you@company.com"
+          value={email}
+          onChange={setEmail}
+        />
 
         {error && (
           <p role="alert" className="text-sm text-destructive">

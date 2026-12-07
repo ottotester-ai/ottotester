@@ -19,7 +19,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Button, Input } from '@/components/ui'
+import { Button, SearchField } from '@/components/ui'
 import {
   slackAPI,
   SlackError,
@@ -320,14 +320,13 @@ export function NotificationsSlackChannelPicker({ workspace }: SlackChannelPicke
         </div>
       )}
 
-      <Input
-        type="search"
+      <SearchField
         value={filter}
-        onChange={(e) => setFilter(e.target.value)}
+        onChange={setFilter}
         placeholder="Filter channels…"
         aria-label="Filter channels"
-        className="w-full text-sm"
-        clearable
+        className="w-full"
+        inputClassName="h-9 text-sm"
       />
 
       <section>

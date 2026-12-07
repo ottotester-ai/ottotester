@@ -38,8 +38,7 @@ import {
   Button,
   Card,
   CardContent,
-  Input,
-  Label,
+  TextField,
   Table,
   TableBody,
   TableCell,
@@ -272,18 +271,16 @@ function CreateWorkspaceForm({
     <Card>
       <CardContent className="pt-4">
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="space-y-1">
-            <Label htmlFor="new-ws-name">Workspace name</Label>
-            <Input
-              id="new-ws-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Marketing"
-              autoFocus
-              disabled={submitting}
-              required
-            />
-          </div>
+          <TextField
+            id="new-ws-name"
+            label="Workspace name"
+            value={name}
+            onChange={setName}
+            placeholder="e.g. Marketing"
+            autoFocus
+            disabled={submitting}
+            required
+          />
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}

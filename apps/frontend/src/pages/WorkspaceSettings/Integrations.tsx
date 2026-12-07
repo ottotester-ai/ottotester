@@ -63,8 +63,7 @@ import {
 } from 'lucide-react'
 import {
   Button,
-  Input,
-  Label,
+  TextField,
   Select,
   Dialog,
   DialogContent,
@@ -604,11 +603,12 @@ export function WorkspaceIntegrations({ workspace }: { workspace: WorkspaceSumma
             </a>
           </p>
           <div className="flex items-center gap-2">
-            <Input
+            <TextField
               readOnly
               value={freshSecret.secret}
               onFocus={(e) => e.currentTarget.select()}
               aria-label="Fresh webhook secret"
+              fieldClassName="flex-1 min-w-0"
             />
             <Button onClick={() => void handleCopy()} variant="outline">
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -1274,30 +1274,30 @@ function AddProviderDialog({
             </div>
 
             {(
-              <div className="space-y-2">
-                <Label htmlFor="ci-callback-url">Callback URL</Label>
-                <Input
-                  id="ci-callback-url"
-                  type="url"
-                  placeholder="https://ci.example.com/ottotester/webhook"
-                  value={callbackUrl}
-                  onChange={(e) => setCallbackUrl(e.target.value)}
-                  disabled={submitting}
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Use https:// in production for transport security. After creating, we'll
-                  show you a signing secret to configure on your CI receiver.{' '}
-                  <a
-                    href="/docs/ci-cd-integration"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline hover:no-underline"
-                  >
-                    Setup guide <ExternalLink className="inline h-3 w-3" />
-                  </a>
-                </p>
-              </div>
+              <TextField
+                id="ci-callback-url"
+                label="Callback URL"
+                type="url"
+                placeholder="https://ci.example.com/ottotester/webhook"
+                value={callbackUrl}
+                onChange={setCallbackUrl}
+                disabled={submitting}
+                required
+                description={
+                  <>
+                    Use https:// in production for transport security. After creating, we'll
+                    show you a signing secret to configure on your CI receiver.{' '}
+                    <a
+                      href="/docs/ci-cd-integration"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:no-underline"
+                    >
+                      Setup guide <ExternalLink className="inline h-3 w-3" />
+                    </a>
+                  </>
+                }
+              />
             )}
             {localError && (
               <p className="text-sm text-destructive" role="alert">{localError}</p>

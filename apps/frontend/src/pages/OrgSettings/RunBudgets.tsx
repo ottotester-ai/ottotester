@@ -12,7 +12,7 @@
  *
  * Reads via orgsAPI.getSettings (server get-or-creates the doc, so
  * the form always renders with populated values), writes via
- * updateRunBudgets. Form validates each value is a positive integer
+ * updateRunBudgets. Form validates each value is a whole number above 0
  * before submit; the server validates again.
  *
  * Each "Default N" is the server's `defaults`, what runs use when the
@@ -22,7 +22,7 @@
  * as if it were the defaults.
  */
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Label } from '@/components/ui'
+import { Button, NumberField } from '@/components/ui'
 import { orgsAPI, type OrgWithRole, type RunBudgets } from '@/lib/api'
 import { toUserMessage } from '@/lib/userMessage'
 import { useCanI } from '@/hooks/useCanI'
@@ -55,11 +55,11 @@ function parseDraft(d: DraftBudgets): { ok: true; value: RunBudgets } | { ok: fa
   for (const f of fields) {
     const raw = d[f].trim()
     if (!/^\d+$/.test(raw)) {
-      return { ok: false, error: `${f} must be a positive integer` }
+      return { ok: false, error: `${f} must be a whole number above 0` }
     }
     const n = Number(raw)
     if (!Number.isInteger(n) || n <= 0) {
-      return { ok: false, error: `${f} must be a positive integer` }
+      return { ok: false, error: `${f} must be a whole number above 0` }
     }
     out[f] = n
   }
@@ -186,13 +186,12 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-md">
       <div className="space-y-2">
-        <Label htmlFor="run-budget-test-case">{PLANNER_STEPS_PER_TEST_LABEL}</Label>
-        <Input
+        <NumberField
+          label={PLANNER_STEPS_PER_TEST_LABEL}
           id="run-budget-test-case"
-          type="number"
-          min={1}
-          value={draft.iterationsPerTestCase}
-          onChange={e => setDraft(d => ({ ...d, iterationsPerTestCase: e.target.value }))}
+          // The draft holds the number as text; the save checks it.
+          value={draft.iterationsPerTestCase === '' ? undefined : Number(draft.iterationsPerTestCase)}
+          onChange={n => setDraft(d => ({ ...d, iterationsPerTestCase: n === undefined ? '' : String(n) }))}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />
@@ -202,13 +201,12 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="run-budget-script">{GENERATOR_STEPS_PER_SCRIPT_LABEL}</Label>
-        <Input
+        <NumberField
+          label={GENERATOR_STEPS_PER_SCRIPT_LABEL}
           id="run-budget-script"
-          type="number"
-          min={1}
-          value={draft.iterationsPerScript}
-          onChange={e => setDraft(d => ({ ...d, iterationsPerScript: e.target.value }))}
+          // The draft holds the number as text; the save checks it.
+          value={draft.iterationsPerScript === '' ? undefined : Number(draft.iterationsPerScript)}
+          onChange={n => setDraft(d => ({ ...d, iterationsPerScript: n === undefined ? '' : String(n) }))}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />
@@ -218,13 +216,12 @@ export function OrgRunBudgets({ org }: { org: OrgWithRole }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="run-budget-heal">{HEALER_STEPS_PER_HEAL_LABEL}</Label>
-        <Input
+        <NumberField
+          label={HEALER_STEPS_PER_HEAL_LABEL}
           id="run-budget-heal"
-          type="number"
-          min={1}
-          value={draft.iterationsPerHeal}
-          onChange={e => setDraft(d => ({ ...d, iterationsPerHeal: e.target.value }))}
+          // The draft holds the number as text; the save checks it.
+          value={draft.iterationsPerHeal === '' ? undefined : Number(draft.iterationsPerHeal)}
+          onChange={n => setDraft(d => ({ ...d, iterationsPerHeal: n === undefined ? '' : String(n) }))}
           disabled={!canEdit || submitting || loading}
           className="w-32"
         />

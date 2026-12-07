@@ -43,7 +43,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { Button, Input, Label, Select, Checkbox, RadioGroup, Radio } from '@/components/ui'
+import { Button, TextField, Select, Checkbox, RadioGroup, Radio } from '@/components/ui'
 import { TokenReveal } from '@/components/TokenReveal'
 import { authClient } from '@/auth/authClient'
 import { workspacesAPI, type WorkspaceSummary } from '@/lib/api'
@@ -363,19 +363,17 @@ function CreateTokenForm({
       onSubmit={handleSubmit}
       className="space-y-4 rounded border border-border p-4"
     >
-      <div className="space-y-2">
-        <Label htmlFor="token-name">Name</Label>
-        <Input
-          id="token-name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={50}
-          placeholder="e.g. eval-harness laptop"
-          autoFocus
-          disabled={submitting}
-        />
-      </div>
+      <TextField
+        id="token-name"
+        label="Name"
+        type="text"
+        value={name}
+        onChange={setName}
+        maxLength={50}
+        placeholder="e.g. eval-harness laptop"
+        autoFocus
+        disabled={submitting}
+      />
       <div className="space-y-2">
         <Select
           label="Expiration"

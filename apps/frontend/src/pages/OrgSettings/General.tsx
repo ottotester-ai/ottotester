@@ -4,7 +4,7 @@
  * Owner+admin can edit; member/reviewer see the form disabled.
  */
 import { useState, type FormEvent } from 'react'
-import { Button, Input, Label } from '@/components/ui'
+import { Button, TextField } from '@/components/ui'
 import type { OrgWithRole } from '@/lib/api'
 import { orgsAPI } from '@/lib/api'
 import { toUserMessage } from '@/lib/userMessage'
@@ -50,37 +50,26 @@ export function OrgGeneral({ org, onUpdated }: { org: OrgWithRole; onUpdated: ()
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-md">
-      <div className="space-y-2">
-        <Label htmlFor="org-name">Organization name</Label>
-        <Input
-          id="org-name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          disabled={!canEdit || submitting}
-          required
-        />
-        {!canEdit && (
-          <p className="text-xs text-muted-foreground">
-            Only owners and admins can rename the organization.
-          </p>
-        )}
-      </div>
+      <TextField
+        id="org-name"
+        label="Organization name"
+        type="text"
+        value={name}
+        onChange={setName}
+        disabled={!canEdit || submitting}
+        required
+        description={canEdit ? undefined : 'Only owners and admins can rename the organization.'}
+      />
 
-      <div className="space-y-2">
-        <Label htmlFor="org-slug">URL slug</Label>
-        <Input
-          id="org-slug"
-          type="text"
-          value={org.slug}
-          disabled
-          readOnly
-        />
-        <p className="text-xs text-muted-foreground">
-          The slug stays the same when you rename the organization, so
-          existing links keep working. It can't be changed here.
-        </p>
-      </div>
+      <TextField
+        id="org-slug"
+        label="URL slug"
+        type="text"
+        value={org.slug}
+        disabled
+        readOnly
+        description="The slug stays the same when you rename the organization, so existing links keep working. It can't be changed here."
+      />
 
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       {savedAt && !error && (

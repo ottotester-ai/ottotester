@@ -11,7 +11,7 @@
  * Slice 4; this slice ships the table + pagination + states.
  */
 import { useEffect, useState } from 'react'
-import { Badge, Button, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select } from '@/components/ui'
+import { Badge, Button, SearchField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Select } from '@/components/ui'
 import { AuditCategoryBadge } from '@/components/AuditCategoryBadge'
 import { categoryMetaByKey } from '@/lib/auditCategories'
 import { orgsAPI, type OrgAuditRow, type OrgWithRole } from '@/lib/api'
@@ -135,16 +135,14 @@ export function OrgAudit({ org }: { org: OrgWithRole }) {
           aria-label="Time range"
           options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
         />
-        <Input
+        <SearchField
           value={actorInput}
-          onChange={(e) => setActorInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') applyFilter(() => setActor(actorInput.trim()))
-          }}
+          onChange={setActorInput}
+          onSubmit={(v) => applyFilter(() => setActor(v.trim()))}
           placeholder="Filter by email…"
-          className="h-8 w-44 text-xs"
+          className="w-44"
+          inputClassName="h-8 text-xs"
           aria-label="Filter by actor email"
-          clearable
         />
         {filtersActive && (
           <button

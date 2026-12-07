@@ -11,6 +11,7 @@
  */
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { setNumber } from '@/__tests__/numberBox'
 import type { OrgSettings, OrgWithRole } from '@/lib/api'
 
 const apiState = vi.hoisted(() => ({
@@ -70,11 +71,11 @@ describe('OrgRunBudgets', () => {
     apiState.getSettings.mockResolvedValue(settings())
     render(<OrgRunBudgets org={ACME} />)
 
-    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(10))
+    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue('10'))
     expect(screen.getByText(/test cases requested, or twice that when a Create Tests template plans prerequisite tests automatically. Default 10./)).toBeInTheDocument()
-    expect(screen.getByLabelText('Generator iterations per script')).toHaveValue(25)
+    expect(screen.getByLabelText('Generator iterations per script')).toHaveValue('25')
     expect(screen.getByText(/generated test script\. Default 25\./)).toBeInTheDocument()
-    expect(screen.getByLabelText('Healer iterations per heal attempt')).toHaveValue(25)
+    expect(screen.getByLabelText('Healer iterations per heal attempt')).toHaveValue('25')
     expect(screen.getByText(/per heal attempt\. Default 25\./)).toBeInTheDocument()
   })
 
@@ -84,7 +85,7 @@ describe('OrgRunBudgets', () => {
     )
     render(<OrgRunBudgets org={ACME} />)
 
-    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(8))
+    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue('8'))
     expect(screen.getByText(/test cases requested, or twice that when a Create Tests template plans prerequisite tests automatically. Default 10./)).toBeInTheDocument()
   })
 
@@ -93,7 +94,7 @@ describe('OrgRunBudgets', () => {
     apiState.updateRunBudgets.mockResolvedValue(settings())
     render(<OrgRunBudgets org={ACME} />)
 
-    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(10))
+    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue('10'))
     fireEvent.submit(screen.getByLabelText('Planner iterations per test case').closest('form')!)
 
     await waitFor(() => expect(apiState.updateRunBudgets).toHaveBeenCalledWith('org-acme', SERVER_DEFAULTS))
@@ -104,7 +105,7 @@ describe('OrgRunBudgets', () => {
     render(<OrgRunBudgets org={ACME} />)
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
-    expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(null)
+    expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue('')
     expect(screen.queryByText(/Default \d+/)).toBeNull()
   })
 
@@ -132,7 +133,7 @@ describe('OrgRunBudgets', () => {
       }),
     )
     render(<OrgRunBudgets org={ACME} />)
-    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(SERVER_DEFAULTS.iterationsPerTestCase))
+    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(String(SERVER_DEFAULTS.iterationsPerTestCase)))
 
     fireEvent.submit(screen.getByLabelText('Planner iterations per test case').closest('form')!)
 
@@ -148,7 +149,7 @@ describe('OrgRunBudgets', () => {
       Object.assign(new Error('iterationsPerHeal must be a positive integer'), { code: 'other' }),
     )
     render(<OrgRunBudgets org={ACME} />)
-    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(SERVER_DEFAULTS.iterationsPerTestCase))
+    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(String(SERVER_DEFAULTS.iterationsPerTestCase)))
 
     fireEvent.submit(screen.getByLabelText('Planner iterations per test case').closest('form')!)
 
@@ -178,13 +179,26 @@ describe('OrgRunBudgets', () => {
   it("clears the previous org's numbers when the read for another org fails", async () => {
     apiState.getSettings.mockResolvedValueOnce(settings())
     const { rerender } = render(<OrgRunBudgets org={ACME} />)
-    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(10))
+    await waitFor(() => expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue('10'))
 
     apiState.getSettings.mockRejectedValueOnce(new Error('network down'))
     rerender(<OrgRunBudgets org={{ ...ACME, _id: 'org-other', name: 'Other' }} />)
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
-    expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue(null)
+    expect(screen.getByLabelText('Planner iterations per test case')).toHaveValue('')
     expect(screen.queryByText(/Default \d+/)).toBeNull()
+  })
+})
+
+describe('RunBudgets — whole numbers only', () => {
+  it('refuses 2.5 with its own plain message, saving nothing', async () => {
+    apiState.getSettings.mockResolvedValue(settings())
+    render(<OrgRunBudgets org={ACME} />)
+    const box = screen.getByLabelText('Healer iterations per heal attempt')
+    await waitFor(() => expect(box).not.toHaveValue(''))
+    setNumber(box, '2.5')
+    fireEvent.submit(box.closest('form')!)
+    expect(await screen.findByRole('alert')).toHaveTextContent('iterationsPerHeal must be a whole number above 0')
+    expect(apiState.updateRunBudgets).not.toHaveBeenCalled()
   })
 })
