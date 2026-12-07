@@ -587,6 +587,7 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
             <div className="space-y-2">
               <Label className="text-xs">Trace capture</Label>
               <Select
+                aria-label="Trace capture"
                 options={[{ value: 'off', label: 'Off' }, { value: 'on-failure', label: 'On failure' }, { value: 'always', label: 'Always' }]}
                 value={captureTrace} onChange={v => setCaptureTrace(v as any)} />
             </div>
@@ -594,6 +595,7 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
               {/* Mirrors Trace capture row exactly. */}
               <Label className="text-xs">Screenshot capture</Label>
               <Select
+                aria-label="Screenshot capture"
                 options={[{ value: 'off', label: 'Off' }, { value: 'on-failure', label: 'On failure' }, { value: 'always', label: 'Always' }]}
                 value={captureScreenshot} onChange={v => setCaptureScreenshot(v as any)} />
             </div>
@@ -608,6 +610,7 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
           <div className="space-y-1">
             <Label className="text-xs">Log verbosity</Label>
             <Select
+              aria-label="Log verbosity"
               options={[{ value: 'info', label: 'Info' }, { value: 'debug', label: 'Debug' }, { value: 'trace', label: 'Trace' }]}
               value={logLevel} onChange={v => setLogLevel(v as any)} />
           </div>

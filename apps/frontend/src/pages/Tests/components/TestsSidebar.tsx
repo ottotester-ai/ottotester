@@ -288,6 +288,7 @@ export function TestsSidebar({
         )}
         <div className="flex gap-1.5">
           <Select
+            aria-label="Group by"
             options={[
               { value: 'suite', label: 'Group: Suite' },
               { value: 'none', label: 'Group: None' },
@@ -299,6 +300,7 @@ export function TestsSidebar({
             className="flex-1 text-xs h-7"
           />
           <Select
+            aria-label="Sort by"
             options={[
               { value: 'priority', label: 'Sort: Priority' },
               { value: 'status', label: 'Sort: Status' },
@@ -320,6 +322,7 @@ export function TestsSidebar({
         */}
         <div className="grid grid-cols-2 gap-1.5">
           <Select
+            aria-label="Status"
             options={[
               { value: 'all', label: 'All Status' },
               { value: 'planned', label: 'Planned' },
@@ -331,6 +334,7 @@ export function TestsSidebar({
             className="text-xs h-7"
           />
           <Select
+            aria-label="Intent"
             options={[
               { value: 'all', label: 'All Intents' },
               ...uniqueIntents.map((i) => ({ value: i, label: i })),
@@ -340,6 +344,7 @@ export function TestsSidebar({
             className="text-xs h-7"
           />
           <Select
+            aria-label="Health"
             options={[
               { value: 'all', label: 'All Health' },
               { value: 'passing', label: 'Passing' },
@@ -351,6 +356,7 @@ export function TestsSidebar({
             className="text-xs h-7"
           />
           <Select
+            aria-label="Type"
             options={[
               { value: 'all', label: 'All Types' },
               { value: 'test', label: 'Tests' },

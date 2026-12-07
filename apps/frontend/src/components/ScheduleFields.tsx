@@ -192,6 +192,7 @@ export function ScheduleFields({ initial, onChange }: {
           <div className="space-y-2 flex-1">
             <Label>Timezone</Label>
             <Select
+              aria-label="Timezone"
               options={COMMON_TIMEZONES.map(tz => ({ value: tz, label: tz.replace(/_/g, ' ') }))}
               value={timezone}
               onChange={v => setTimezone(v)}
@@ -234,6 +235,7 @@ export function ScheduleFields({ initial, onChange }: {
           <div className="space-y-2">
             <Label>Timezone</Label>
             <Select
+              aria-label="Timezone"
               options={COMMON_TIMEZONES.map(tz => ({ value: tz, label: tz.replace(/_/g, ' ') }))}
               value={timezone}
               onChange={v => setTimezone(v)}

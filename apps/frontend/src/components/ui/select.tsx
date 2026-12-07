@@ -27,10 +27,11 @@ import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /** React Aria can't use '' as an option's key, and screens use '' for
- * "none" or "any", so '' travels as this key and back. */
-export const EMPTY_OPTION_KEY = '__empty-option__'
-const toKey = (value: string) => (value === '' ? EMPTY_OPTION_KEY : value)
-const fromKey = (key: string) => (key === EMPTY_OPTION_KEY ? '' : key)
+ * "none" or "any". So every value travels as a key with this prefix, which
+ * makes '' a usable key and can't clash with any real value. */
+const KEY_PREFIX = 'v:'
+export const optionKey = (value: string) => KEY_PREFIX + value
+export const valueOfKey = (key: string) => (key.startsWith(KEY_PREFIX) ? key.slice(KEY_PREFIX.length) : key)
 
 export interface SelectOption {
   value: string
@@ -86,13 +87,13 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       if (!label.id) label.id = fallbackLabelId
       setLabelId(label.id)
     }, [id, named, fallbackLabelId])
-    const disabledKeys = options.filter((o) => o.disabled).map((o) => toKey(o.value))
-    const selected = options.some((o) => o.value === value) ? toKey(value) : null
+    const disabledKeys = options.filter((o) => o.disabled).map((o) => optionKey(o.value))
+    const selected = options.some((o) => o.value === value) ? optionKey(value) : null
 
     const row = (option: SelectOption) => (
       <ListBoxItem
-        key={toKey(option.value)}
-        id={toKey(option.value)}
+        key={optionKey(option.value)}
+        id={optionKey(option.value)}
         textValue={option.label}
         className={({ isFocused, isSelected, isDisabled }) => cn(
           'cursor-default rounded-sm px-2 py-1.5 text-sm outline-hidden',
@@ -108,7 +109,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
     return (
       <AriaSelect
         selectedKey={selected}
-        onSelectionChange={(key) => { if (key != null) onChange(fromKey(String(key))) }}
+        onSelectionChange={(key) => { if (key != null) onChange(valueOfKey(String(key))) }}
         disabledKeys={disabledKeys}
         isDisabled={disabled}
         placeholder={placeholder ?? ''}

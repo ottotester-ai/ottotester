@@ -1674,18 +1674,21 @@ export function CandidatesSection({
                       list made. */}
                   <div className="grid grid-cols-2 gap-1.5" data-testid="proposed-filters">
                     <Select
+                      aria-label="Sort by"
                       options={[...SORT_OPTIONS]}
                       value={sortBy}
                       onChange={v => setSortBy(v)}
                       className="text-xs h-7"
                     />
                     <Select
+                      aria-label="Tag"
                       options={[...TAG_OPTIONS]}
                       value={filterTag}
                       onChange={v => setFilterTag(v)}
                       className="text-xs h-7"
                     />
                     <Select
+                      aria-label="Status"
                       options={[...STATUS_OPTIONS]}
                       value={filterStatus}
                       onChange={v => setFilterStatus(v)}

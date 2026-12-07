@@ -330,18 +330,21 @@ export default function HintsPage() {
                 <SearchInput value={searchText} onChange={setSearchText} placeholder="Search entries..." />
                 <div className="flex gap-1.5">
                   <Select
+                    aria-label="Category"
                     options={[{ value: 'all', label: 'All Categories' }, ...CATEGORY_OPTIONS]}
                     value={filterCategory}
                     onChange={v => setFilterCategory(v)}
                     className="flex-1 text-xs h-7"
                   />
                   <Select
+                    aria-label="Source"
                     options={[{ value: 'all', label: 'All Sources' }, ...SOURCE_OPTIONS]}
                     value={filterSource}
                     onChange={v => setFilterSource(v)}
                     className="flex-1 text-xs h-7"
                   />
                   <Select
+                    aria-label="Status"
                     options={[
                       { value: 'active', label: 'Active' },
                       { value: 'injected', label: 'Injected' },
@@ -358,6 +361,7 @@ export default function HintsPage() {
                     Showing {filtered.length} of {hints.length}
                   </p>
                   <Select
+                    aria-label="Sort by"
                     options={[
                       { value: 'confirmationCount', label: 'Confirmed' },
                       { value: 'effectiveness', label: 'Effective' },
@@ -671,7 +675,7 @@ export default function HintsPage() {
             {!editingHint && (
               <div className="space-y-2">
                 <Label>Category</Label>
-                <Select options={CATEGORY_OPTIONS} value={formCategory} onChange={v => setFormCategory(v)} />
+                <Select aria-label="Category" options={CATEGORY_OPTIONS} value={formCategory} onChange={v => setFormCategory(v)} />
               </div>
             )}
             <div className="space-y-2">

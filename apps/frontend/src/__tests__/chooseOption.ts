@@ -24,10 +24,7 @@
 import { expect } from 'vitest'
 import { fireEvent, screen } from '@testing-library/react'
 import { waitForLayerFocus } from './popupLayer'
-import { EMPTY_OPTION_KEY } from '@/components/ui/select'
-
-const toKey = (value: string) => (value === '' ? EMPTY_OPTION_KEY : value)
-const fromKey = (key: string) => (key === EMPTY_OPTION_KEY ? '' : key)
+import { optionKey as toKey, valueOfKey as fromKey } from '@/components/ui/select'
 
 /** The open list's option with this value. */
 function optionFor(value: string): HTMLElement {

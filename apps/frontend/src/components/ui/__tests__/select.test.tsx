@@ -56,6 +56,23 @@ describe('Select', () => {
     expect(button()).toHaveTextContent('Any role')
   })
 
+  it('keeps every value apart, even ones that look like the keys it uses', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const tricky: SelectOption[] = [
+      { value: '', label: 'Empty' },
+      { value: 'v:', label: 'Looks like a key' },
+      { value: '__empty-option__', label: 'Old marker' },
+    ]
+    render(<Held initial="v:" onChange={onChange} options={tricky} />)
+    expect(button()).toHaveTextContent('Looks like a key')
+    for (const value of ['', '__empty-option__', 'v:']) {
+      await chooseOptionAsUser(user, button(), value)
+      expect(onChange).toHaveBeenLastCalledWith(value)
+      expect(selectedValue(button())).toBe(value)
+    }
+  })
+
   it('picks with the keyboard: Enter opens, arrows move, Enter picks', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

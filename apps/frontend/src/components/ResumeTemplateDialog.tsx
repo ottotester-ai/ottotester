@@ -378,6 +378,7 @@ export function ResumeTemplateDialog({
             <div className="space-y-2">
               <Label className="text-xs">Trace capture</Label>
               <Select
+                aria-label="Trace capture"
                 options={[
                   { value: 'off', label: 'Off' },
                   { value: 'on-failure', label: 'On failure (default)' },
@@ -406,6 +407,7 @@ export function ResumeTemplateDialog({
           <div className="space-y-1">
             <Label className="text-xs">Activity log verbosity</Label>
             <Select
+              aria-label="Activity log verbosity"
               options={[
                 { value: 'info', label: 'Info (default)' },
                 { value: 'debug', label: 'Debug' },

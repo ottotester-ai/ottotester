@@ -215,6 +215,7 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
                 <TableCell>
                   {canChangeRole && !isMe ? (
                     <Select
+                      aria-label={`Role for ${m.user.name || m.user.email}`}
                       value={m.role}
                       // Open the confirm dialog instead of saving
                       // immediately. Bail when the new value matches
