@@ -345,7 +345,7 @@ describe('HelpPanel', () => {
     expect(document.body.contains(dialog)).toBe(true)
   })
 
-  it('moves focus into the panel when it opens, and keeps Tab inside it', async () => {
+  it('puts focus on Close when it opens, and keeps Tab inside it', async () => {
     fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}))
     render(
       <>
@@ -354,7 +354,8 @@ describe('HelpPanel', () => {
       </>,
     )
     const dialog = screen.getByRole('dialog', { name: 'Help' })
-    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+    // Focus lands on Close, as before the move to the shared Drawer.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Close help' })).toHaveFocus())
     await userEvent.tab()
     expect(dialog.contains(document.activeElement)).toBe(true)
   })
