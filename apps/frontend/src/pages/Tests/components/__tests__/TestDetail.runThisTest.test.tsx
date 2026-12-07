@@ -23,6 +23,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
+import { chooseOptionAsUser, optionLabels, selectedLabel } from '@/__tests__/chooseOption'
 
 const navigate = vi.hoisted(() => vi.fn())
 vi.mock('react-router-dom', async () => ({
@@ -447,11 +448,14 @@ describe('TestDetail — the Auth dropdown lists each saved login once', () => {
     ],
   }
 
-  async function authDropdown(): Promise<HTMLSelectElement> {
+  /** The Auth drop-down's button; its hover text sits on a span inside it. */
+  const authButton = async () =>
+    (await screen.findByTitle('The saved login this test signs in with')).closest('button')!
+  async function authDropdown(): Promise<HTMLElement> {
     await userEvent.click(await screen.findByRole('button', { name: 'Details' }))
-    return (await screen.findByTitle('The saved login this test signs in with')) as HTMLSelectElement
+    return authButton()
   }
-  const shown = (select: HTMLSelectElement) => select.selectedOptions[0]?.textContent
+  const shown = (button: HTMLElement) => selectedLabel(button)
 
   beforeEach(() => {
     api.testDataGet.mockResolvedValue(logins)
@@ -460,7 +464,7 @@ describe('TestDetail — the Auth dropdown lists each saved login once', () => {
   it('lists each login once, labeled with its current roles', async () => {
     renderDetail({ role: 'Admn' })
     const select = await authDropdown()
-    await waitFor(() => expect([...select.options].map((o) => o.textContent)).toEqual(['unauthenticated', 'Admin, Reviewer', 'Member']))
+    await waitFor(() => expect(optionLabels(select)).toEqual(['unauthenticated', 'Admin, Reviewer', 'Member']))
   })
 
   it("shows a test tagged before the rename under the login's current roles", async () => {
@@ -479,14 +483,14 @@ describe('TestDetail — the Auth dropdown lists each saved login once', () => {
   it("saves the login's fixed name when picked, so reopening shows the same login", async () => {
     const { unmount } = renderDetail({ role: undefined })
     const select = await authDropdown()
-    await waitFor(() => expect(select.options.length).toBe(3))
-    await userEvent.selectOptions(select, 'Admin, Reviewer')
+    await waitFor(() => expect(optionLabels(select)).toHaveLength(3))
+    await chooseOptionAsUser(userEvent, select, 'Admn')
     await waitFor(() => expect(api.updateTestCase).toHaveBeenCalled())
     expect(api.updateTestCase.mock.calls[0][3]).toEqual({ role: 'Admn' })
     unmount()
 
     renderDetail({ role: 'Admn' })
-    const reopened = await screen.findByTitle('The saved login this test signs in with') as HTMLSelectElement
+    const reopened = await authButton()
     await waitFor(() => expect(shown(reopened)).toBe('Admin, Reviewer'))
   })
 

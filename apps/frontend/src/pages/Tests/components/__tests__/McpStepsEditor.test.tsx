@@ -14,10 +14,11 @@
  * server's word for word, and `renderAssertion` sentences that must match
  * the server's too. Both are pinned here.
  */
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { renderAssertion } from '@/types'
 import type { McpStep, TypedAssertion } from '@/types'
+import { chooseOption, optionLabels, selectedValue } from '@/__tests__/chooseOption'
 import { McpStepsEditor, findSavedNumberProblems, mcpStepsEqual } from '../McpStepsEditor'
 
 const freeform = (text: string): TypedAssertion => ({ kind: 'freeform', text })
@@ -218,18 +219,18 @@ describe('McpStepsEditor render contract', () => {
 describe('McpStepsEditor number checks', () => {
   it('offers the two number kinds last in the kind dropdown', () => {
     render(<McpStepsEditor value={[{ perform: 'go', expect: [freeform('x')] }]} onChange={() => {}} />)
-    const kind = screen.getByRole('combobox', { name: 'Assertion kind' })
-    const labels = within(kind).getAllByRole('option').map((o) => o.textContent)
+    const kind = screen.getByLabelText('Assertion kind')
+    const labels = optionLabels(kind)
     expect(labels.slice(-2)).toEqual(['save a number', 'compare a number'])
   })
 
   it('renders a save row as kind, target, which number, "as", and the name', () => {
     render(<McpStepsEditor value={[{ perform: 'search', expect: [save('AND total')] }]} onChange={() => {}} />)
-    expect(screen.getByRole('combobox', { name: 'Assertion kind' })).toHaveValue('number_saved')
+    expect(selectedValue(screen.getByLabelText('Assertion kind'))).toBe('number_saved')
     expect(screen.getByDisplayValue('the results total')).toBeInTheDocument()
-    const measure = screen.getByRole('combobox', { name: 'Which number' })
-    expect(measure).toHaveValue('shown')
-    expect(within(measure).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    const measure = screen.getByLabelText('Which number')
+    expect(selectedValue(measure)).toBe('shown')
+    expect(optionLabels(measure)).toEqual([
       'number shown in it',
       'how many match',
     ])
@@ -248,15 +249,15 @@ describe('McpStepsEditor number checks', () => {
         onChange={() => {}}
       />,
     )
-    const compareWith = screen.getByRole('combobox', { name: 'Compare with' })
-    expect(within(compareWith).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    const compareWith = screen.getByLabelText('Compare with')
+    expect(optionLabels(compareWith)).toEqual([
       'AND total (step 1)',
       '──────────',
       'a fixed number…',
     ])
-    expect(compareWith).toHaveValue('saved:AND total')
-    const op = screen.getByRole('combobox', { name: 'How to compare' })
-    expect(within(op).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    expect(selectedValue(compareWith)).toBe('saved:AND total')
+    const op = screen.getByLabelText('How to compare')
+    expect(optionLabels(op)).toEqual([
       'is more than',
       'is less than',
       'equals',
@@ -275,8 +276,8 @@ describe('McpStepsEditor number checks', () => {
         onChange={() => {}}
       />,
     )
-    const compareWith = screen.getByRole('combobox', { name: 'Compare with' })
-    expect(within(compareWith).getByRole('option', { name: 'AND total (not saved)' })).toBeInTheDocument()
+    const compareWith = screen.getByLabelText('Compare with')
+    expect(optionLabels(compareWith)).toContain('AND total (not saved)')
     expect(
       screen.getByText(
         'No earlier step saves a number called "AND total". Pick another, or add a step that saves it.',
@@ -284,7 +285,7 @@ describe('McpStepsEditor number checks', () => {
     ).toBeInTheDocument()
   })
 
-  it('choosing a fixed number sets `value` and drops `against`', () => {
+  it('choosing a fixed number sets `value` and drops `against`', async () => {
     const onChange = vi.fn()
     render(
       <McpStepsEditor
@@ -296,7 +297,7 @@ describe('McpStepsEditor number checks', () => {
       />,
     )
     expect(screen.queryByRole('spinbutton', { name: 'Fixed number' })).not.toBeInTheDocument()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Compare with' }), { target: { value: 'fixed' } })
+    await chooseOption(screen.getByLabelText('Compare with'), 'fixed')
     const next = onChange.mock.calls[0][0] as McpStep[]
     expect(next[1].expect[0]).toEqual({
       kind: 'number_compare',
@@ -308,7 +309,7 @@ describe('McpStepsEditor number checks', () => {
     expect('against' in next[1].expect[0]).toBe(false)
   })
 
-  it('choosing a saved name sets `against` and drops `value`', () => {
+  it('choosing a saved name sets `against` and drops `value`', async () => {
     const onChange = vi.fn()
     render(
       <McpStepsEditor
@@ -323,9 +324,7 @@ describe('McpStepsEditor number checks', () => {
       />,
     )
     expect(screen.getByRole('spinbutton', { name: 'Fixed number' })).toHaveValue(5)
-    fireEvent.change(screen.getByRole('combobox', { name: 'Compare with' }), {
-      target: { value: 'saved:AND total' },
-    })
+    await chooseOption(screen.getByLabelText('Compare with'), 'saved:AND total')
     const next = onChange.mock.calls[0][0] as McpStep[]
     expect(next[1].expect[0]).toEqual({
       kind: 'number_compare',
@@ -337,7 +336,7 @@ describe('McpStepsEditor number checks', () => {
     expect('value' in next[1].expect[0]).toBe(false)
   })
 
-  it('keeps the target when switching to a number kind', () => {
+  it('keeps the target when switching to a number kind', async () => {
     const onChange = vi.fn()
     render(
       <McpStepsEditor
@@ -345,7 +344,7 @@ describe('McpStepsEditor number checks', () => {
         onChange={onChange}
       />,
     )
-    fireEvent.change(screen.getByRole('combobox', { name: 'Assertion kind' }), { target: { value: 'number_saved' } })
+    await chooseOption(screen.getByLabelText('Assertion kind'), 'number_saved')
     expect(onChange).toHaveBeenCalledWith([
       { perform: 'go', expect: [{ kind: 'number_saved', target: 'the results total', measure: 'shown', name: '' }] },
     ])
@@ -449,19 +448,19 @@ describe('URL checks', () => {
 
   it('lists both after "URL matches", in the order of the list', () => {
     render(<McpStepsEditor value={step(PARAM)} onChange={vi.fn()} />)
-    const options = within(screen.getByLabelText('Assertion kind')).getAllByRole('option').map(o => o.textContent)
+    const options = optionLabels(screen.getByLabelText('Assertion kind'))
     expect(options).toEqual([
       'is visible', 'is checked', 'is enabled', 'text equals', 'text contains', 'value equals', 'count equals',
       'URL matches', 'URL is exactly', 'URL parameter is', 'freeform', 'save a number', 'compare a number',
     ])
   })
 
-  it('starts empty when picked, with the boxes the kind has and no others', () => {
+  it('starts empty when picked, with the boxes the kind has and no others', async () => {
     const onChange = vi.fn()
     const { rerender } = render(<McpStepsEditor value={step({ kind: 'visible', target: 'the list', value: true })} onChange={onChange} />)
-    fireEvent.change(screen.getByLabelText('Assertion kind'), { target: { value: 'url_param_equals' } })
+    await chooseOption(screen.getByLabelText('Assertion kind'), 'url_param_equals')
     expect(onChange).toHaveBeenLastCalledWith(step({ kind: 'url_param_equals', param: '', value: '' }))
-    fireEvent.change(screen.getByLabelText('Assertion kind'), { target: { value: 'url_equals' } })
+    await chooseOption(screen.getByLabelText('Assertion kind'), 'url_equals')
     expect(onChange).toHaveBeenLastCalledWith(step({ kind: 'url_equals', value: '' }))
 
     rerender(<McpStepsEditor value={step({ kind: 'url_param_equals', param: '', value: '' })} onChange={onChange} />)

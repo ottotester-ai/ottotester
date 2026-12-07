@@ -77,6 +77,7 @@ import {
   Label,
   Textarea,
   Chip,
+  Select,
 } from '@/components/ui'
 import { ResizablePanels } from '@/components/ResizablePanels'
 import { useAppContext } from '@/hooks/useAppContext'
@@ -1178,18 +1179,18 @@ export function TestDetail({
                 />
               </DetailRow>
               <DetailRow label="Auth">
-                <select
+                <Select
+                  aria-label="Auth"
                   value={testLogin ? testLogin.key : (testCase.role ?? '')}
-                  onChange={(e) => void updateInline({ role: e.target.value || undefined })}
-                  className="px-2 py-0.5 text-xs rounded cursor-pointer border border-border bg-background max-w-[9rem]"
+                  onChange={(v) => void updateInline({ role: v || undefined })}
+                  className="h-auto w-auto max-w-[9rem] px-2 py-0.5 text-xs rounded cursor-pointer shadow-none"
                   title="The saved login this test signs in with"
-                >
-                  <option value="">unauthenticated</option>
-                  {availableLogins.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
-                  {testCase.role && !testLogin && (
-                    <option value={testCase.role}>{testCase.role} (not in credentials)</option>
-                  )}
-                </select>
+                  options={[
+                    { value: '', label: 'unauthenticated' },
+                    ...availableLogins.map((l) => ({ value: l.key, label: l.label })),
+                    ...(testCase.role && !testLogin ? [{ value: testCase.role, label: `${testCase.role} (not in credentials)` }] : []),
+                  ]}
+                />
               </DetailRow>
               {/* Categories (was labeled "Tags") — the inferred `categories`,
                   still editable inline. */}

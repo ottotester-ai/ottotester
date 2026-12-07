@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Loader2, Check, Plus, RefreshCw, Search, Ticket } from 'lucide-react'
-import { Button, Input, Label, Badge, badgeVariants, SearchableSelect } from '@/components/ui'
+import { Button, Input, Label, Badge, badgeVariants, SearchableSelect, Select } from '@/components/ui'
 import {
   applicationsAPI,
   type AppIssueTrackerConnection,
@@ -1204,24 +1204,27 @@ function QuickFilterSelect<V extends string>({
   value,
   onChange,
   options,
+  minWidth,
 }: {
   label: string
   value: V
   onChange: (value: V) => void
   options: Array<[V, string]>
+  /** A min-width class that fits the longest option, so the pill keeps
+   * one width whichever option is picked and nothing beside it moves. */
+  minWidth: string
 }) {
   return (
-    <label className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs focus-within:ring-1 focus-within:ring-ring">
-      <span className="text-muted-foreground">{label}:</span>
-      <select
+    <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs focus-within:ring-1 focus-within:ring-ring">
+      <span className="text-muted-foreground" aria-hidden>{label}:</span>
+      <Select
         value={value}
-        onChange={(e) => onChange(e.target.value as V)}
+        onChange={(v) => onChange(v as V)}
         aria-label={label}
-        className="bg-transparent text-xs text-foreground outline-none"
-      >
-        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-      </select>
-    </label>
+        options={options.map(([v, text]) => ({ value: v, label: text }))}
+        className={cn('h-auto w-auto gap-1 border-0 bg-transparent p-0 text-xs text-foreground shadow-none', minWidth)}
+      />
+    </div>
   )
 }
 
@@ -1542,15 +1545,16 @@ export function IssueSourceBrowser({
           <Button size="sm" onClick={() => void handleImport()} disabled={importing || selected.size === 0}>
             {importing ? 'Starting…' : `Import selected${selected.size > 0 ? ` (${selected.size})` : ''}`}
           </Button>
-          <select
+          <Select
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(v) => setFilter(v)}
             aria-label={`Filter by ${words.project}`}
-            className="rounded-md border border-border bg-background px-2 py-1 text-xs"
-          >
-            <option value="">All {words.projects}</option>
-            {projectKeys.map((k) => <option key={k} value={k}>{binding?.projectNames?.[k] ?? k}</option>)}
-          </select>
+            options={[
+              { value: '', label: `All ${words.projects}` },
+              ...projectKeys.map((k) => ({ value: k, label: binding?.projectNames?.[k] ?? k })),
+            ]}
+            className="h-7 w-auto px-2 text-xs shadow-none"
+          />
           <button type="button" onClick={() => void load(true)} aria-label="Refresh" className="text-muted-foreground hover:text-foreground"><RefreshCw className="h-3.5 w-3.5" /></button>
         </div>
       </div>
@@ -1582,12 +1586,14 @@ export function IssueSourceBrowser({
             value={sortedAs}
             onChange={setSortedAs}
             options={[['', 'All'], ['requirement', 'Requirements'], ['defect', 'Defects']]}
+            minWidth="min-w-[6.5rem]"
           />
           <QuickFilterSelect
             label="Status"
             value={issueState}
             onChange={setIssueState}
             options={[['', 'All'], ['open', 'Open'], ['closed', 'Closed']]}
+            minWidth="min-w-[4rem]"
           />
         </div>
       </div>

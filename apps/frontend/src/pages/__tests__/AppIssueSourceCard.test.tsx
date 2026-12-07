@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient } from '@tanstack/react-query'
 import { queryClientWrapper } from '@/__tests__/queryClientWrapper'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { chooseOption, optionLabels, selectedValue } from '@/__tests__/chooseOption'
 
 const api = {
   getIssueSourceProjects: vi.fn(),
@@ -210,8 +211,8 @@ describe('AppIssueSourceCard — bound', () => {
     })
     renderCard(binding)
     expect(await screen.findByRole('link', { name: /PROJ-1/ })).toHaveAttribute('href', 'https://acme.atlassian.net/browse/PROJ-1')
-    expect(screen.getByRole('combobox', { name: 'Sorted as' })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Status' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Sorted as')).toBeInTheDocument()
+    expect(screen.getByLabelText('Status')).toBeInTheDocument()
   })
 
   it('imports selected issues with the full identity and shows Queued', async () => {
@@ -380,7 +381,7 @@ describe('AppIssueSourceCard — another tracker', () => {
     renderCard({ connectionId: 'c-9', projectKeys: ['acme/web'], classificationScheme: 'issueType', requirementIssueTypeIds: ['10'] }, [OTHER_CONN])
     expect(await screen.findByText('Repositories')).toBeInTheDocument()
     expect(screen.getByText('Other Tracker')).toBeInTheDocument()
-    expect(await screen.findByRole('option', { name: 'All repositories' })).toBeInTheDocument()
+    expect(optionLabels(await screen.findByLabelText('Filter by repository'))).toContain('All repositories')
   })
 
   it('offers a plain text box when the builder has no translator for its filter language', async () => {
@@ -717,8 +718,9 @@ describe('AppIssueSourceCard — GitHub Issues', () => {
     expect(screen.getByText('Closed · not planned')).toBeInTheDocument()
     expect(screen.getByText('Left out of coverage')).toBeInTheDocument()
     expect(await screen.findByText('No “Steps to reproduce” section, so no tests suggested')).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'All repositories' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'acme-co/checkout' })).toBeInTheDocument()
+    expect(optionLabels(screen.getByLabelText('Filter by repository'))).toEqual(
+      expect.arrayContaining(['All repositories', 'acme-co/checkout']),
+    )
 
     // The import sends the handle that survives a rename.
     fireEvent.click(screen.getByLabelText('Select acme-co/storefront#412'))
@@ -1069,15 +1071,15 @@ describe("IssueSourceBrowser — each Key opens the issue's page", () => {
 })
 
 describe('IssueSourceBrowser — the Sorted as and Status filters', () => {
-  const sortedAs = () => screen.getByRole('combobox', { name: 'Sorted as' })
-  const status = () => screen.getByRole('combobox', { name: 'Status' })
+  const sortedAs = () => screen.getByLabelText('Sorted as')
+  const status = () => screen.getByLabelText('Status')
   const lastAsk = () => api.browseIssueSourceIssues.mock.calls.at(-1)![1] as Record<string, unknown>
 
   it('start at All and send nothing, as before', async () => {
     renderBrowser()
     await waitFor(() => expect(api.browseIssueSourceIssues).toHaveBeenCalledTimes(1))
-    expect(sortedAs()).toHaveValue('')
-    expect(status()).toHaveValue('')
+    expect(selectedValue(sortedAs())).toBe('')
+    expect(selectedValue(status())).toBe('')
     expect(lastAsk()).not.toHaveProperty('sortedAs')
     expect(lastAsk()).not.toHaveProperty('state')
   })
@@ -1089,10 +1091,10 @@ describe('IssueSourceBrowser — the Sorted as and Status filters', () => {
     }))
     renderBrowser()
     await screen.findByRole('checkbox', { name: 'Select PROJ-1' })
-    fireEvent.change(sortedAs(), { target: { value: 'requirement' } })
+    await chooseOption(sortedAs(), 'requirement')
     await waitFor(() => expect(lastAsk()).toMatchObject({ sortedAs: 'requirement' }))
     expect(lastAsk().cursor).toBeUndefined()
-    fireEvent.change(status(), { target: { value: 'open' } })
+    await chooseOption(status(), 'open')
     await waitFor(() => expect(lastAsk()).toMatchObject({ sortedAs: 'requirement', state: 'open' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Search issues by number or title' }), { target: { value: 'installer' } })
     await waitFor(() => expect(lastAsk()).toMatchObject({ sortedAs: 'requirement', state: 'open', text: 'installer' }))
@@ -1109,7 +1111,7 @@ describe('IssueSourceBrowser — the Sorted as and Status filters', () => {
     }))
     renderBrowser()
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select PROJ-1' }))
-    fireEvent.change(sortedAs(), { target: { value: 'defect' } })
+    await chooseOption(sortedAs(), 'defect')
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select PROJ-2' }))
     expect(screen.getByTestId('issue-picks')).toHaveTextContent('2 selected. 1 isn’t shown: PROJ-1.')
     fireEvent.click(screen.getByRole('button', { name: 'Import selected (2)' }))
@@ -1120,29 +1122,29 @@ describe('IssueSourceBrowser — the Sorted as and Status filters', () => {
 
   it('name the filters that left the list empty, and point at the filters and the settings above', async () => {
     renderBrowser({ emptyMessage: 'Nothing here yet.' })
-    fireEvent.change(sortedAs(), { target: { value: 'defect' } })
-    fireEvent.change(status(), { target: { value: 'open' } })
+    await chooseOption(sortedAs(), 'defect')
+    await chooseOption(status(), 'open')
     expect(await screen.findByText(
       "No open defects are in play for this app. Change the filters, or the app's issue settings above.",
     )).toBeInTheDocument()
     expect(screen.queryByText('Nothing here yet.')).toBeNull()
-    fireEvent.change(status(), { target: { value: '' } })
+    await chooseOption(status(), '')
     expect(await screen.findByText(
       "No defects are in play for this app. Change the filters, or the app's issue settings above.",
     )).toBeInTheDocument()
-    fireEvent.change(sortedAs(), { target: { value: '' } })
-    fireEvent.change(status(), { target: { value: 'closed' } })
+    await chooseOption(sortedAs(), '')
+    await chooseOption(status(), 'closed')
     expect(await screen.findByText(
       "No closed issues are in play for this app. Change the filters, or the app's issue settings above.",
     )).toBeInTheDocument()
     // Back on All: the caller's own message again.
-    fireEvent.change(status(), { target: { value: '' } })
+    await chooseOption(status(), '')
     expect(await screen.findByText('Nothing here yet.')).toBeInTheDocument()
   })
 
   it('name the search and the filters when both together match nothing', async () => {
     renderBrowser()
-    fireEvent.change(sortedAs(), { target: { value: 'requirement' } })
+    await chooseOption(sortedAs(), 'requirement')
     fireEvent.change(screen.getByRole('textbox', { name: 'Search issues by number or title' }), { target: { value: 'coupon' } })
     expect(await screen.findByText(
       "No requirements in play match “coupon”. Change the search, the filters, or the app's issue settings above.",

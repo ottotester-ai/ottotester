@@ -19,6 +19,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { chooseOption, optionLabels, selectedValue } from '@/__tests__/chooseOption'
 import {
   findMissingRequiredFields,
   CredentialAuthPicker,
@@ -35,6 +36,21 @@ import {
   shouldShowFoundSuggestion,
 } from '../VariantCredentialsPanel.js'
 import type { SystemFixtureSummary, DetectedSignInMethod } from '@/lib/api'
+
+/** The sign-in picker's drop-down button. */
+const picker = () => screen.getByLabelText('How OttoTester signs in')
+/** Whether the picker lists an option whose label matches. */
+const hasOption = (re: RegExp) => optionLabels(picker()).some((l) => re.test(l))
+
+/** Opens the picker and reads its list as [group header, option labels]. */
+async function openGroups(): Promise<[string, string[]][]> {
+  fireEvent.click(picker())
+  const listbox = await screen.findByRole('listbox')
+  return Array.from(listbox.querySelectorAll('[role=group], section')).map((g) => [
+    g.querySelector('header')?.textContent ?? '',
+    Array.from(g.querySelectorAll('[role=option]')).map((o) => o.textContent ?? ''),
+  ])
+}
 
 describe('displaySignInUrl — strip query/fragment for display', () => {
   it('keeps origin + path, drops state/nonce query and fragment', () => {
@@ -230,8 +246,8 @@ describe('findMissingRequiredFields — surfaces missing fields when library is 
 })
 
 describe('CredentialAuthPicker — dropdown structure', () => {
-  it('renders three optgroup sections in the prescribed order: custom flows, library, auto-detect', () => {
-    const { container } = render(
+  it('renders three optgroup sections in the prescribed order: custom flows, library, auto-detect', async () => {
+    render(
       <CredentialAuthPicker
         credentialId="cred-1"
         step1Method="basic"
@@ -240,14 +256,14 @@ describe('CredentialAuthPicker — dropdown structure', () => {
         onChange={() => {}}
       />,
     )
-    const groups = container.querySelectorAll('optgroup')
+    const groups = await openGroups()
     expect(groups.length).toBe(3)
     // Order matters — custom flows on top so familiar customers see
     // their existing choice first; library section visibly labeled
     // below preserves discoverability; auto-detect last as a fallback.
-    expect(groups[0].getAttribute('label')).toMatch(/own login form/i)
-    expect(groups[1].getAttribute('label')).toMatch(/pre-built/i)
-    expect(groups[2].getAttribute('label')).toMatch(/^Or$/i)
+    expect(groups[0][0]).toMatch(/own login form/i)
+    expect(groups[1][0]).toMatch(/pre-built/i)
+    expect(groups[2][0]).toMatch(/^Or$/i)
   })
 
   it('renders one custom-flow row per AuthMethod with plain-language labels', () => {
@@ -264,14 +280,14 @@ describe('CredentialAuthPicker — dropdown structure', () => {
       />,
     )
     // The custom-flow rows: each MUST read as a plain-language phrase.
-    expect(screen.getByRole('option', { name: /username \+ password\)/ })).toBeTruthy() // basic
-    expect(screen.getByRole('option', { name: /username \+ password \+ authenticator code/ })).toBeTruthy() // mfa
-    expect(screen.getByRole('option', { name: /OAuth client credentials/ })).toBeTruthy() // oauth
-    expect(screen.getByRole('option', { name: /Bearer token \/ API key/ })).toBeTruthy() // bearer
-    expect(screen.getByRole('option', { name: /Certificate\)/ })).toBeTruthy() // certificate
+    expect(hasOption(/username \+ password\)/)).toBe(true) // basic
+    expect(hasOption(/username \+ password \+ authenticator code/)).toBe(true) // mfa
+    expect(hasOption(/OAuth client credentials/)).toBe(true) // oauth
+    expect(hasOption(/Bearer token \/ API key/)).toBe(true) // bearer
+    expect(hasOption(/Certificate\)/)).toBe(true) // certificate
     // No env-var-shaped acronyms in customer-facing strings.
-    expect(screen.queryByRole('option', { name: /\(MFA\)/ })).toBeNull()
-    expect(screen.queryByRole('option', { name: /TOTP_SECRET/ })).toBeNull()
+    expect(hasOption(/\(MFA\)/)).toBe(false)
+    expect(hasOption(/TOTP_SECRET/)).toBe(false)
   })
 
   it('renders one library row per fixture, showing name + version', () => {
@@ -284,8 +300,8 @@ describe('CredentialAuthPicker — dropdown structure', () => {
         onChange={() => {}}
       />,
     )
-    expect(screen.getByRole('option', { name: /Login\.gov\s+v3/ })).toBeTruthy()
-    expect(screen.getByRole('option', { name: /Okta\s+v1/ })).toBeTruthy()
+    expect(hasOption(/Login\.gov\s+v3/)).toBe(true)
+    expect(hasOption(/Okta\s+v1/)).toBe(true)
   })
 
   it('renders a single auto-detect row at the bottom of the list', () => {
@@ -298,16 +314,16 @@ describe('CredentialAuthPicker — dropdown structure', () => {
         onChange={() => {}}
       />,
     )
-    expect(screen.getByRole('option', { name: /Let OttoTester figure it out/ })).toBeTruthy()
+    expect(hasOption(/Let OttoTester figure it out/)).toBe(true)
   })
 
-  it('keeps the three-optgroup structure stable when the catalog is empty (mid-fetch or empty endpoint)', () => {
+  it('keeps the three-optgroup structure stable when the catalog is empty (mid-fetch or empty endpoint)', async () => {
     // During the initial catalog fetch the
     // library list is briefly []. The picker MUST still render three
     // sections so the auto-detect row doesn't slide up to position 2
     // mid-render. An empty library section surfaces a disabled
     // placeholder so it's still visibly labeled.
-    const { container } = render(
+    render(
       <CredentialAuthPicker
         credentialId="cred-1"
         step1Method="basic"
@@ -316,18 +332,17 @@ describe('CredentialAuthPicker — dropdown structure', () => {
         onChange={() => {}}
       />,
     )
-    const groups = container.querySelectorAll('optgroup')
+    const groups = await openGroups()
     expect(groups.length).toBe(3)
-    expect(groups[1].getAttribute('label')).toMatch(/pre-built/i)
+    expect(groups[1][0]).toMatch(/pre-built/i)
     // Disabled placeholder option inside the empty library group
-    const placeholder = groups[1].querySelector('option[disabled]')
-    expect(placeholder).not.toBeNull()
-    expect(placeholder?.textContent).toMatch(/no pre-built/i)
+    const placeholder = screen.getByRole('option', { name: /no pre-built/i })
+    expect(placeholder.getAttribute('aria-disabled')).toBe('true')
   })
 })
 
 describe('CredentialAuthPicker — selection emits the right (method, binding) pair', () => {
-  it('custom-flow row selected → emits (method=<chosen>, binding={mode:"none"})', () => {
+  it('custom-flow row selected → emits (method=<chosen>, binding={mode:"none"})', async () => {
     const onChange = vi.fn()
     render(
       <CredentialAuthPicker
@@ -338,11 +353,11 @@ describe('CredentialAuthPicker — selection emits the right (method, binding) p
         onChange={onChange}
       />,
     )
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'custom:mfa' } })
+    await chooseOption(picker(), 'custom:mfa')
     expect(onChange).toHaveBeenCalledWith({ method: 'mfa', binding: { mode: 'none' } })
   })
 
-  it('library row selected → emits (method=<inferred>, binding={mode:"library", id, version})', () => {
+  it('library row selected → emits (method=<inferred>, binding={mode:"library", id, version})', async () => {
     // Login.gov requires TOTP_SECRET, so the inferred method is mfa
     // (the AuthMethod whose StepCard renders username + password +
     // TOTP fields).
@@ -356,14 +371,14 @@ describe('CredentialAuthPicker — selection emits the right (method, binding) p
         onChange={onChange}
       />,
     )
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'library:loginGov' } })
+    await chooseOption(picker(), 'library:loginGov')
     expect(onChange).toHaveBeenCalledWith({
       method: 'mfa',
       binding: { mode: 'library', libraryId: 'loginGov', libraryVersion: 3 },
     })
   })
 
-  it('Okta library row selected → emits inferred method=basic (no TOTP in required fields)', () => {
+  it('Okta library row selected → emits inferred method=basic (no TOTP in required fields)', async () => {
     // Okta in this test catalog requires only USERNAME + PASSWORD, so
     // the inference lands on basic. Keeps the inference rule honest
     // — not every library fixture is mfa.
@@ -377,14 +392,14 @@ describe('CredentialAuthPicker — selection emits the right (method, binding) p
         onChange={onChange}
       />,
     )
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'library:okta' } })
+    await chooseOption(picker(), 'library:okta')
     expect(onChange).toHaveBeenCalledWith({
       method: 'basic',
       binding: { mode: 'library', libraryId: 'okta', libraryVersion: 1 },
     })
   })
 
-  it('auto-detect row selected → emits (method=<unchanged>, binding={mode:"auto"})', () => {
+  it('auto-detect row selected → emits (method=<unchanged>, binding={mode:"auto"})', async () => {
     // Auto-detect leaves the method as-is — the planner determines
     // the field set at runtime, so we don't gratuitously rewrite the
     // method on the credential.
@@ -398,11 +413,11 @@ describe('CredentialAuthPicker — selection emits the right (method, binding) p
         onChange={onChange}
       />,
     )
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'auto' } })
+    await chooseOption(picker(), 'auto')
     expect(onChange).toHaveBeenCalledWith({ method: 'oauth', binding: { mode: 'auto' } })
   })
 
-  it('library row selection stamps the catalog row\'s own current version (not hard-coded)', () => {
+  it('library row selection stamps the catalog row\'s own current version (not hard-coded)', async () => {
     // Carries over the Slice 1 contract: future seeder bumps stay
     // invisible to existing bindings only if the version is read off
     // the catalog row, not hard-coded in the picker.
@@ -416,7 +431,7 @@ describe('CredentialAuthPicker — selection emits the right (method, binding) p
         onChange={onChange}
       />,
     )
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'library:okta' } })
+    await chooseOption(picker(), 'library:okta')
     // okta's version is 1 in this catalog — different from loginGov's 3
     // so we know the stamp came from the chosen row, not a literal.
     const call = onChange.mock.calls[0][0]
@@ -439,7 +454,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('custom:basic')
+    expect(selectedValue(picker())).toBe('custom:basic')
   })
 
   it('method=mfa + no binding → "username + password + TOTP" pre-selected', () => {
@@ -452,7 +467,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('custom:mfa')
+    expect(selectedValue(picker())).toBe('custom:mfa')
   })
 
   it('method=oauth + no binding → "OAuth client credentials" pre-selected', () => {
@@ -465,7 +480,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('custom:oauth')
+    expect(selectedValue(picker())).toBe('custom:oauth')
   })
 
   it('method=bearer + no binding → "Bearer token / API key" pre-selected', () => {
@@ -478,7 +493,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('custom:bearer')
+    expect(selectedValue(picker())).toBe('custom:bearer')
   })
 
   it('method=certificate + no binding → "Certificate" pre-selected', () => {
@@ -491,7 +506,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('custom:certificate')
+    expect(selectedValue(picker())).toBe('custom:certificate')
   })
 
   it('mode="library" + libraryId=X → matching library row pre-selected', () => {
@@ -504,7 +519,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('library:loginGov')
+    expect(selectedValue(picker())).toBe('library:loginGov')
   })
 
   it('mode="auto" → "Let OttoTester figure it out" pre-selected', () => {
@@ -517,7 +532,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('auto')
+    expect(selectedValue(picker())).toBe('auto')
   })
 
   it('mode="none" + method=X → matching custom-flow row pre-selected (explicit opt-out)', () => {
@@ -534,7 +549,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('custom:bearer')
+    expect(selectedValue(picker())).toBe('custom:bearer')
   })
 
   it('stale library binding (id no longer in catalog) → falls back to the custom-flow row for step.method', () => {
@@ -552,7 +567,7 @@ describe('CredentialAuthPicker — migration: silent pre-selection on open', () 
         onChange={() => {}}
       />,
     )
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('custom:mfa')
+    expect(selectedValue(picker())).toBe('custom:mfa')
   })
 })
 
@@ -623,8 +638,8 @@ describe('CredentialAuthPicker — accessibility scoping per credential id', () 
         onChange={() => {}}
       />,
     )
-    const aSelect = a.querySelector('select')
-    const bSelect = b.querySelector('select')
+    const aSelect = a.querySelector('button[id]')
+    const bSelect = b.querySelector('button[id]')
     expect(aSelect?.id).toBeTruthy()
     expect(bSelect?.id).toBeTruthy()
     expect(aSelect?.id).not.toBe(bSelect?.id)
@@ -728,11 +743,11 @@ describe('INTERNAL_FIXTURE_IDS — diagnostic-only catalog entries', () => {
       />,
     )
     // Real IdP entries still render
-    expect(screen.queryByRole('option', { name: /Login\.gov/ })).not.toBeNull()
-    expect(screen.queryByRole('option', { name: /Okta/ })).not.toBeNull()
+    expect(hasOption(/Login\.gov/)).toBe(true)
+    expect(hasOption(/Okta/)).toBe(true)
     // Diagnostic entry must NOT appear in the picker
-    expect(screen.queryByRole('option', { name: /Smoke check/ })).toBeNull()
-    expect(screen.queryByRole('option', { name: /noopSmoke/i })).toBeNull()
+    expect(hasOption(/Smoke check/)).toBe(false)
+    expect(hasOption(/noopSmoke/i)).toBe(false)
   })
 })
 
@@ -992,7 +1007,7 @@ describe('SignInMethodSection — read-out + Change opt-out', () => {
     expect(screen.getByText('Using Login.gov')).toBeTruthy()
     expect(screen.getByRole('button', { name: /change/i })).toBeTruthy()
     // The raw picker is hidden until the operator clicks Change.
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByLabelText('How OttoTester signs in')).toBeNull()
   })
 
   it('reveals the picker when Change is clicked (visible opt-out)', () => {
@@ -1008,13 +1023,13 @@ describe('SignInMethodSection — read-out + Change opt-out', () => {
     )
     expect(screen.getByText('Looks like Login.gov')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /change/i }))
-    expect(screen.getByRole('combobox')).toBeTruthy()
+    expect(picker()).toBeTruthy()
     // The opt-out paths are all reachable in the revealed picker.
-    expect(screen.getByRole('option', { name: /Let OttoTester figure it out/ })).toBeTruthy()
-    expect(screen.getByRole('option', { name: /My own login form \(username \+ password\)/ })).toBeTruthy()
+    expect(hasOption(/Let OttoTester figure it out/)).toBe(true)
+    expect(hasOption(/My own login form \(username \+ password\)/)).toBe(true)
   })
 
-  it('emits the picker selection through onChange (opt-out to a built-in helper)', () => {
+  it('emits the picker selection through onChange (opt-out to a built-in helper)', async () => {
     const onChange = vi.fn()
     render(
       <SignInMethodSection
@@ -1027,7 +1042,7 @@ describe('SignInMethodSection — read-out + Change opt-out', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: /change/i }))
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'library:okta' } })
+    await chooseOption(picker(), 'library:okta')
     expect(onChange).toHaveBeenCalledWith({
       method: 'basic',
       binding: { mode: 'library', libraryId: 'okta', libraryVersion: 1 },

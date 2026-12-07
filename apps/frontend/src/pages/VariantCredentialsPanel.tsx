@@ -32,7 +32,7 @@
  */
 import { useState, useEffect, useRef } from 'react'
 import { Plus, Trash2, Copy, ChevronDown, ChevronRight, Info } from 'lucide-react'
-import { badgeVariants, Button, Chip, Input, PasswordInput, Label, Tooltip } from '@/components/ui'
+import { badgeVariants, Button, Chip, Input, PasswordInput, Label, Tooltip, Select } from '@/components/ui'
 import { testDataAPI, systemFixturesAPI, LoginInUseError, type SystemFixtureSummary, type DetectedSignInMethod, type LoginUse, type CredentialReadDTO } from '@/lib/api'
 import type { LoginFixtureBinding } from '@/types'
 import { parseRoleList, foldRoleName, describeSavedLogin, duplicateRoleMessage, loginUseWording } from '@ottotester/shared-types'
@@ -1052,8 +1052,8 @@ export type CredentialAuthSelection = {
 }
 
 /** Editable per-credential dropdown that subsumes the Step-1 method
- * choice. Three logical groups, rendered as <optgroup> in the
- * native <select> so the section structure is screen-reader-friendly:
+ * choice. Three groups, each drawn under its own header in the
+ * drop-down's list, so a screen reader hears which group a row is in:
  *
  *   1. Custom flows  — one row per AuthMethod with plain-language
  *      labels. Maps to (method=<chosen>, binding={mode:'none'}).
@@ -1127,45 +1127,22 @@ export function CredentialAuthPicker({ credentialId, step1Method, binding, syste
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={selectId} className="text-xs">How OttoTester signs in</Label>
-      <div className="relative">
-        <select
-          id={selectId}
-          className="flex h-9 w-full appearance-none rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring pr-8"
-          value={selectedValue}
-          onChange={e => handleChange(e.target.value)}
-        >
-          <optgroup label="Your own login form">
-            {CUSTOM_FLOW_ROWS.map(row => (
-              <option key={`custom:${row.method}`} value={`custom:${row.method}`} className="bg-popover text-popover-foreground">
-                {row.label}
-              </option>
-            ))}
-          </optgroup>
-          {/* Always render the middle optgroup so the dropdown's
-           * three-section structure is stable across the catalog
-           * fetch lifecycle (empty → disabled placeholder). */}
-          <optgroup label="Pre-built sign-in flows">
-            {systemFixtures.length === 0 ? (
-              <option value="__no-library__" disabled className="bg-popover text-muted-foreground">
-                No pre-built sign-in flows available
-              </option>
-            ) : (
-              systemFixtures.map(f => (
-                <option key={`library:${f.id}`} value={`library:${f.id}`} className="bg-popover text-popover-foreground">
-                  {`${f.name}    v${f.version}`}
-                </option>
-              ))
-            )}
-          </optgroup>
-          <optgroup label="Or">
-            <option value="auto" className="bg-popover text-popover-foreground">
-              Let OttoTester figure it out when it explores the app
-            </option>
-          </optgroup>
-        </select>
-        <ChevronDown className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50 pointer-events-none" />
-      </div>
+      {/* Always shows the middle group, so the list's three sections stay
+          the same while the catalog loads (empty → a disabled row). */}
+      <Select
+        label="How OttoTester signs in"
+        labelClassName="mb-1.5 text-xs"
+        id={selectId}
+        value={selectedValue}
+        onChange={v => handleChange(v)}
+        options={[
+          ...CUSTOM_FLOW_ROWS.map(row => ({ value: `custom:${row.method}`, label: row.label, group: 'Your own login form' })),
+          ...(systemFixtures.length === 0
+            ? [{ value: '__no-library__', label: 'No pre-built sign-in flows available', disabled: true, group: 'Pre-built sign-in flows' }]
+            : systemFixtures.map(f => ({ value: `library:${f.id}`, label: `${f.name}    v${f.version}`, group: 'Pre-built sign-in flows' }))),
+          { value: 'auto', label: 'Let OttoTester figure it out when it explores the app', group: 'Or' },
+        ]}
+      />
       {selectedFixture && selectedFixture.requiredFields.length > 0 && (
         <p className="text-[11px] text-muted-foreground">
           {selectedFixture.name} needs the {joinForProse(selectedFixture.requiredFields.map(f => FIELD_LABEL[f]))} in the login details below.
@@ -1288,17 +1265,17 @@ export function StepCard({ step, stepNumber, canRemove, showMethodDropdown = tru
         <span className="text-xs font-medium text-muted-foreground">Step {stepNumber}</span>
         <div className="flex-1" />
         {showMethodDropdown && (
-          <select
-            className="h-8 text-xs bg-transparent border border-border rounded px-1"
+          <Select
+            aria-label={`Step ${stepNumber} sign-in method`}
+            className="h-8 w-auto px-1 text-xs bg-transparent shadow-none"
             value={step.method}
-            onChange={e => onChange({
-              method: e.target.value as AuthMethod,
+            onChange={v => onChange({
+              method: v as AuthMethod,
               username: undefined, password: undefined, token: undefined,
               totpSecret: undefined, clientId: undefined, clientSecret: undefined, tokenEndpoint: undefined,
             })}
-          >
-            {METHOD_OPTIONS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-          </select>
+            options={METHOD_OPTIONS.map(m => ({ value: m.value, label: m.label }))}
+          />
         )}
         <Button
           variant="ghost"

@@ -13,7 +13,7 @@
  * them to full ISO instants when calling the API.
  */
 import { useState, type ReactNode } from 'react'
-import { Button, Card, CardContent, Combobox, DateField } from '@/components/ui'
+import { Button, Card, CardContent, Combobox, DateField, Select } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { ComparisonAxis } from '@/types'
 import { compareBlocker, SIDE_LABEL } from '../compareBlocker'
@@ -143,18 +143,21 @@ export function ComparisonControls({
         {/* Suite filter + apply */}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <Field label="Suite filter (optional)">
-            <select
+            <Select
+              aria-label="Suite filter (optional)"
               value={suiteId}
-              onChange={(e) => setSuiteId(e.target.value)}
-              className="h-9 rounded-md border bg-background px-3 text-sm"
-            >
-              <option value="">All suites</option>
-              {suites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setSuiteId(v)}
+              options={[
+                { value: '', label: 'All suites' },
+                ...suites.map((s) => ({ value: s.id, label: s.name })),
+                // A saved link can name a suite since deleted. Show it, so the
+                // filter Apply sends is never hidden behind a blank picker.
+                ...(suiteId && !suites.some((s) => s.id === suiteId)
+                  ? [{ value: suiteId, label: 'Unavailable suite' }]
+                  : []),
+              ]}
+              className="w-auto"
+            />
           </Field>
           <div className="flex items-center gap-3">
             {blocker && (
