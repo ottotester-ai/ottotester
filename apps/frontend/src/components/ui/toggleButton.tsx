@@ -9,13 +9,17 @@
  * In a `ToggleButtonGroup`, each button takes a `value` instead, and the
  * group keeps which are pressed:
  * - `selectionMode="single"`: one at a time, like tabs or a segmented
- *   control. React Aria reads the row out as radio buttons (`role="radio"`,
- *   `aria-checked`); the arrow keys move along it, and Tab leaves it.
+ *   control. This row is React Aria's `RadioGroup` with each choice drawn as
+ *   a button, so it reads out as radio buttons and works like them: Tab
+ *   lands on the picked one, the arrow keys move and pick, and Tab leaves.
+ *   Style the picked one with `data-[selected]:`, as on a lone button.
  * - `selectionMode="multiple"`: any number at once, such as filters. Each
  *   button keeps `aria-pressed`.
  */
 import * as React from 'react'
 import {
+  Radio as AriaRadio,
+  RadioGroup as AriaRadioGroup,
   ToggleButton as AriaToggleButton,
   ToggleButtonGroup as AriaToggleButtonGroup,
   type Key,
@@ -36,21 +40,42 @@ export interface ToggleButtonProps {
   'data-testid'?: string
 }
 
+/** Set inside a one-at-a-time group, whose buttons are radio choices. */
+const SingleRowContext = React.createContext(false)
+
+const FOCUS_RING = 'outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring'
+
 export const ToggleButton = React.forwardRef<HTMLButtonElement, ToggleButtonProps>(
-  ({ pressed, onPressedChange, value, children, disabled, className, ...rest }, ref) => (
-    <AriaToggleButton
-      ref={ref}
-      id={value ?? rest.id}
-      isSelected={value === undefined ? pressed : undefined}
-      onChange={value === undefined ? onPressedChange : undefined}
-      isDisabled={disabled}
-      aria-label={rest['aria-label']}
-      data-testid={rest['data-testid']}
-      className={cn('outline-hidden data-[focus-visible]:ring-2 data-[focus-visible]:ring-ring', className)}
-    >
-      {children}
-    </AriaToggleButton>
-  )
+  ({ pressed, onPressedChange, value, children, disabled, className, ...rest }, ref) => {
+    const inSingleRow = React.useContext(SingleRowContext)
+    if (inSingleRow && value !== undefined) {
+      return (
+        <AriaRadio
+          value={value}
+          isDisabled={disabled}
+          aria-label={rest['aria-label']}
+          data-testid={rest['data-testid']}
+          className={cn('cursor-default', FOCUS_RING, className)}
+        >
+          {children}
+        </AriaRadio>
+      )
+    }
+    return (
+      <AriaToggleButton
+        ref={ref}
+        id={value ?? rest.id}
+        isSelected={value === undefined ? pressed : undefined}
+        onChange={value === undefined ? onPressedChange : undefined}
+        isDisabled={disabled}
+        aria-label={rest['aria-label']}
+        data-testid={rest['data-testid']}
+        className={cn(FOCUS_RING, className)}
+      >
+        {children}
+      </AriaToggleButton>
+    )
+  }
 )
 ToggleButton.displayName = 'ToggleButton'
 
@@ -70,21 +95,28 @@ export type ToggleButtonGroupProps = GroupBase &
 
 export function ToggleButtonGroup(props: ToggleButtonGroupProps) {
   const { children, disabled, className } = props
-  const selected = props.selectionMode === 'single' ? [props.value] : props.value
+  if (props.selectionMode === 'single') {
+    const onChange = props.onChange
+    return (
+      <AriaRadioGroup
+        value={props.value}
+        onChange={onChange}
+        isDisabled={disabled}
+        orientation="horizontal"
+        aria-label={props['aria-label']}
+        aria-labelledby={props['aria-labelledby']}
+        className={className}
+      >
+        <SingleRowContext.Provider value>{children}</SingleRowContext.Provider>
+      </AriaRadioGroup>
+    )
+  }
+  const onChange = props.onChange
   return (
     <AriaToggleButtonGroup
-      selectionMode={props.selectionMode}
-      // One-at-a-time rows always have one pressed, as radio buttons do.
-      disallowEmptySelection={props.selectionMode === 'single'}
-      selectedKeys={selected}
-      onSelectionChange={(keys: Set<Key>) => {
-        const values = [...keys].map(String)
-        if (props.selectionMode === 'single') {
-          if (values[0] !== undefined) props.onChange(values[0])
-        } else {
-          props.onChange(values)
-        }
-      }}
+      selectionMode="multiple"
+      selectedKeys={props.value}
+      onSelectionChange={(keys: Set<Key>) => onChange([...keys].map(String))}
       isDisabled={disabled}
       aria-label={props['aria-label']}
       aria-labelledby={props['aria-labelledby']}

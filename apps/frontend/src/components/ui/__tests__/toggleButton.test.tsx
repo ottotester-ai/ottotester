@@ -43,15 +43,36 @@ describe('ToggleButtonGroup', () => {
     expect(screen.getByRole('radiogroup', { name: 'Compare by' })).toBeInTheDocument()
     const release = screen.getByRole('radio', { name: 'Release' })
     const date = screen.getByRole('radio', { name: 'Date' })
-    expect(release).toHaveAttribute('aria-checked', 'true')
+    expect(release).toBeChecked()
     await user.click(date)
     expect(onChange).toHaveBeenLastCalledWith('date')
-    expect(date).toHaveAttribute('aria-checked', 'true')
+    expect(date).toBeChecked()
     // Clicking the picked one again leaves it picked.
     await user.click(date)
-    expect(date).toHaveAttribute('aria-checked', 'true')
+    expect(date).toBeChecked()
+    // The arrow keys move and pick, as radio buttons do.
     await user.keyboard('{ArrowLeft}')
     expect(release).toHaveFocus()
+    expect(onChange).toHaveBeenLastCalledWith('release')
+    expect(release).toBeChecked()
+    expect(date).not.toBeChecked()
+  })
+
+  it('one at a time: Tab lands on the picked button without changing the pick', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <ToggleButtonGroup selectionMode="single" aria-label="Compare by" value="date" onChange={onChange}>
+        <ToggleButton value="release">Release</ToggleButton>
+        <ToggleButton value="date">Date</ToggleButton>
+      </ToggleButtonGroup>,
+    )
+    await user.tab()
+    expect(screen.getByRole('radio', { name: 'Date' })).toHaveFocus()
+    // Tab leaves the row in one press, and leaving changes nothing.
+    await user.tab()
+    expect(document.body).toHaveFocus()
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('many at a time: each keeps aria-pressed, and onChange gets every pressed value', async () => {
