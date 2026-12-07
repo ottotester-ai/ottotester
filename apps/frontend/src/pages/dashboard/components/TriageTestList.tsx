@@ -126,7 +126,7 @@ export function TriageTestList({
           <Button
             variant="outline"
             size="sm"
-            onClick={onLoadMore}
+            onPress={onLoadMore}
             disabled={isLoading}
           >
             {isLoading ? 'Loading…' : `Load more (${meta.total - entries.length} remaining)`}

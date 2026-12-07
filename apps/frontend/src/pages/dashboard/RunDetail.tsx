@@ -681,35 +681,38 @@ export function SummaryRow({
       {cards.map((c) => {
         const numericDelta = c.numericDelta
         const clickable = !!c.onClick
+        // A button holds only inline content, so inside the Issues tile's
+        // button the lines are spans drawn as blocks; elsewhere they're divs.
+        const Line = clickable ? 'span' : 'div'
         const body = (
-          <CardContent className="p-4">
-            <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+          <Line className="block p-4">
+            <Line className="block text-xs font-medium text-muted-foreground uppercase tracking-wide">
               {c.label}
-            </div>
-            <div className="mt-1 text-2xl font-bold leading-tight tabular-nums">
+            </Line>
+            <Line className="block mt-1 text-2xl font-bold leading-tight tabular-nums">
               {c.display}
-            </div>
+            </Line>
             {numericDelta ? (
-              <div
+              <Line
                 className={cn(
-                  'mt-1 text-xs',
+                  'block mt-1 text-xs',
                   numericDelta.direction === 'good' && 'text-success',
                   numericDelta.direction === 'bad' && 'text-destructive',
                   numericDelta.direction === 'flat' && 'text-muted-foreground',
                 )}
               >
                 vs prior: {numericDelta.text}
-              </div>
+              </Line>
             ) : c.subText ? (
-              <div className="mt-1 text-xs text-muted-foreground">
+              <Line className="block mt-1 text-xs text-muted-foreground">
                 {c.subText}
-              </div>
+              </Line>
             ) : (
-              <div className="mt-1 text-xs text-muted-foreground">
+              <Line className="block mt-1 text-xs text-muted-foreground">
                 {prior ? '' : 'no prior run'}
-              </div>
+              </Line>
             )}
-          </CardContent>
+          </Line>
         )
         return (
           clickable ? (
