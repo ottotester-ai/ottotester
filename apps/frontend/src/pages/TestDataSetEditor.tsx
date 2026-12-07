@@ -79,6 +79,7 @@ import {
   TabsTrigger,
   Select,
 } from '@/components/ui'
+import { FileDropArea } from '@/components/FileDropArea'
 import { TestDataBoundTestsPanel } from '@/pages/TestDataBoundTestsPanel'
 import { TestDataFormSchemaDialog, formSchemaSourceLine } from '@/pages/TestDataFormSchemaDialog'
 import {
@@ -1940,24 +1941,19 @@ export function CsvUploadModal({ open, setId, setName, columns, onClose, onUploa
         </DialogHeader>
         <DialogBody>
           <div className="mb-4">
-            <Label>File</Label>
+            <span className="text-sm font-medium leading-none">File</span>
             {!filename ? (
-              <label className="block border-2 border-dashed rounded p-6 text-center text-sm cursor-pointer hover:bg-muted/30 transition">
-                <Upload className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
-                <div>Drop a CSV here or <span className="text-primary">browse files</span></div>
-                <div className="text-xs text-muted-foreground mt-1">
-                  First row must be column headers matching the Set's columns.
-                </div>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0]
-                    if (f) void handleFile(f)
-                  }}
-                />
-              </label>
+              <FileDropArea
+                multiple={false}
+                accept=".csv,text/csv"
+                title="Drop a CSV here or"
+                linkText="browse files"
+                detail="First row must be column headers matching the Set's columns."
+                onFiles={(files) => {
+                  const f = files[0]
+                  if (f) void handleFile(f)
+                }}
+              />
             ) : (
               <div className="text-sm flex items-center gap-2">
                 <strong>{filename}</strong>

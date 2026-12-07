@@ -55,7 +55,8 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronRight, FileArchive, FileText, Link2, Loader2, Plus, RotateCw, Upload, X } from 'lucide-react'
-import { Button, Chip, Tooltip, Checkbox, Disclosure, DisclosureTrigger, DisclosurePanel, useSplitDisclosure, SPLIT_PANEL_CLASS } from '@/components/ui'
+import { Button, Chip, Tooltip, Checkbox, DropZone, FileTrigger, Disclosure, DisclosureTrigger, DisclosurePanel, useSplitDisclosure, SPLIT_PANEL_CLASS } from '@/components/ui'
+import { cn } from '@/lib/utils'
 import { applicationsAPI } from '@/lib/api'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useWorkspacePath } from '@/hooks/useWorkspacePath'
@@ -642,14 +643,12 @@ export function ReferenceDocsSection({
     },
     [wp, appId, selectedVariantId],
   )
-  const inputRef = useRef<HTMLInputElement>(null)
   // Gate the row-level X-button delete behind a themed confirm.
   // The previous one-click delete had no undo affordance — an accidental
   // click on a doc the operator wanted to keep cost the upload + the
   // proposer run.
   const confirm = useConfirm()
   const [uploading, setUploading] = useState(false)
-  const [dragOver, setDragOver] = useState(false)
   // Whether Upload document has been pressed, which is what shows the
   // empty drop box when embedded. Kept after the file picker is
   // canceled, so files can still be dropped on the box. Resets when the
@@ -873,11 +872,6 @@ export function ReferenceDocsSection({
     } finally {
       uploadingRef.current = false
       setUploading(false)
-      // Reset the input so re-uploading the same file (after a
-      // failure or a delete + replay) fires the change handler
-      // again — input value-change events otherwise don't refire
-      // on the same selection.
-      if (inputRef.current) inputRef.current.value = ''
     }
   }, [appId, onChange])
 
@@ -1038,18 +1032,24 @@ export function ReferenceDocsSection({
             </Button>
           </Tooltip>
           <Tooltip wrap align="start" content={UPLOAD_TIP}>
-            <Button
+            {/* `multiple` allows selecting several files at once; the
+                OS picker honors `accept` to restrict to the supported
+                formats. The server cross-checks MIME + extension
+                authoritatively. */}
+            <FileTrigger
               variant="outline"
               size="sm"
               disabled={uploading}
-              onClick={() => {
-                setUploadAsked(true)
-                inputRef.current?.click()
+              multiple
+              accept={ACCEPT_ATTRIBUTE}
+              onPress={() => setUploadAsked(true)}
+              onFiles={(files) => {
+                if (files.length > 0) void handleFiles(files)
               }}
             >
               <Upload className="h-3 w-3 mr-1" />
               {uploading ? 'Uploading…' : 'Upload document'}
-            </Button>
+            </FileTrigger>
           </Tooltip>
           {moreActions}
         </div>
@@ -1102,32 +1102,15 @@ export function ReferenceDocsSection({
       )}
       </div>
 
-      {/* Hidden file input — the Upload button programmatically
-          clicks this. `multiple` allows selecting several files at
-          once; the OS picker honors `accept` to restrict to the
-          supported formats. The server cross-checks MIME +
-          extension authoritatively. */}
-      <input
-        ref={inputRef}
-        type="file"
-        multiple
-        // `.feature` (Cucumber/Gherkin) is in the allowlist — no
-        // standard MIME exists for it, so OS pickers fall back to
-        // text/plain or octet-stream. The server's extension check
-        // is the authoritative signal.
-        // `.pdf` is also allowed — machine-readable PDFs only; the
-        // server returns 400 with an `empty-extraction` message
-        // for scanned / image-only PDFs. `.csv` is plain text too.
-        // `.xlsx` is read sheet by sheet; old `.xls` and macro-enabled
-        // `.xlsm` are not.
-        accept={ACCEPT_ATTRIBUTE}
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files && e.target.files.length > 0) {
-            void handleFiles(e.target.files)
-          }
-        }}
-      />
+      {/* About ACCEPT_ATTRIBUTE, used by the Upload button above:
+          `.feature` (Cucumber/Gherkin) is in the allowlist — no
+          standard MIME exists for it, so OS pickers fall back to
+          text/plain or octet-stream. The server's extension check is
+          the authoritative signal. `.pdf` is also allowed —
+          machine-readable PDFs only; the server returns 400 with an
+          `empty-extraction` message for scanned / image-only PDFs.
+          `.csv` is plain text too. `.xlsx` is read sheet by sheet; old
+          `.xls` and macro-enabled `.xlsm` are not. */}
 
       {/* Drop-target panel. Border styling has three states:
             - Empty + idle:  1px dashed `border-border`. Signals
@@ -1150,23 +1133,14 @@ export function ReferenceDocsSection({
           Embedded with no documents, the box waits for Upload document
           (see `uploadAsked`). */}
       {showDropBox && (
-      <div
-        className={`rounded-lg transition-colors ${
-          dragOver
-            ? 'border-2 border-primary border-dashed bg-primary/10'
-            : docs.length === 0
-              ? 'border border-dashed border-border bg-card'
-              : 'border border-border bg-card'
-        }`}
-        onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setDragOver(false)
-          if (e.dataTransfer.files.length > 0) {
-            void handleFiles(e.dataTransfer.files)
-          }
-        }}
+      <DropZone
+        aria-label="Drop reference documents here"
+        onFiles={(files) => void handleFiles(files)}
+        className={cn(
+          'block rounded-lg transition-colors',
+          docs.length === 0 ? 'border border-dashed border-border bg-card' : 'border border-border bg-card',
+          'data-[drop-target]:border-2 data-[drop-target]:border-dashed data-[drop-target]:border-primary data-[drop-target]:bg-primary/10',
+        )}
       >
         {docs.length === 0 ? (
           /* Empty-state shape. We can't use the shared
@@ -1498,7 +1472,7 @@ export function ReferenceDocsSection({
             })}
           </div>
         )}
-      </div>
+      </DropZone>
       )}
 
       {/* Footer line — visible budget so users see how close they

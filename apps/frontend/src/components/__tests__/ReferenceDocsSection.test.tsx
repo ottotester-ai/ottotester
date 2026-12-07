@@ -19,6 +19,7 @@
  *     once at the end, and surfaces per-file failures in the error
  *     panel.
  */
+import { dropFiles } from '@/__tests__/dropFiles'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -259,12 +260,12 @@ describe('ReferenceDocsSection — concurrent-upload guard', () => {
     const dropTarget = screen.getByText(/Drop files here/i).closest('div')!.parentElement!
     const file1 = new File(['a'], 'first.txt', { type: 'text/plain' })
     const file2 = new File(['b'], 'second.txt', { type: 'text/plain' })
-    fireEvent.drop(dropTarget, { dataTransfer: { files: [file1] } })
+    await dropFiles(dropTarget, [file1])
     await waitFor(() => {
       expect(applicationsAPI.uploadReferenceDoc).toHaveBeenCalledTimes(1)
     })
     // Second drop while the first is still in flight — must be ignored.
-    fireEvent.drop(dropTarget, { dataTransfer: { files: [file2] } })
+    await dropFiles(dropTarget, [file2])
     // Give React a tick to schedule any (incorrect) follow-up call.
     await new Promise((r) => setTimeout(r, 0))
     expect(applicationsAPI.uploadReferenceDoc).toHaveBeenCalledTimes(1)
@@ -292,9 +293,7 @@ describe('ReferenceDocsSection — drag-drop', () => {
     // cleanest way to reach it without coupling to class names.
     const dropTarget = screen.getByText(/Drop files here/i).closest('div')!.parentElement!
     const file = new File(['md'], 'dropped.md', { type: 'text/markdown' })
-    fireEvent.drop(dropTarget, {
-      dataTransfer: { files: [file] },
-    })
+    await dropFiles(dropTarget, [file])
     await waitFor(() => {
       expect(applicationsAPI.uploadReferenceDoc).toHaveBeenCalledWith('app-1', file)
     })
@@ -322,7 +321,7 @@ describe('ReferenceDocsSection — drag-drop', () => {
     const dropTarget = screen.getByText(/Drop files here/i).closest('div')!.parentElement!
     const file1 = new File(['a'], 'one.md', { type: 'text/markdown' })
     const file2 = new File(['b'], 'two.md', { type: 'text/markdown' })
-    fireEvent.drop(dropTarget, { dataTransfer: { files: [file1, file2] } })
+    await dropFiles(dropTarget, [file1, file2])
     await waitFor(() => {
       expect(applicationsAPI.uploadReferenceDoc).toHaveBeenCalledTimes(2)
     })
@@ -351,7 +350,7 @@ describe('ReferenceDocsSection — drag-drop', () => {
     const dropTarget = screen.getByText(/Drop files here/i).closest('div')!.parentElement!
     const file1 = new File(['a'], 'small.md', { type: 'text/markdown' })
     const file2 = new File(['b'.repeat(1024)], 'huge.md', { type: 'text/markdown' })
-    fireEvent.drop(dropTarget, { dataTransfer: { files: [file1, file2] } })
+    await dropFiles(dropTarget, [file1, file2])
     await screen.findByText(/1 of 2 uploaded/)
     expect(screen.getByText(/huge\.md: Total file-size cap exceeded/)).toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -376,7 +375,7 @@ describe('ReferenceDocsSection — drag-drop', () => {
     renderSection({ onChange })
     const dropTarget = screen.getByText(/Drop files here/i).closest('div')!.parentElement!
     const file = new File(['ok'], 'ok.md', { type: 'text/markdown' })
-    fireEvent.drop(dropTarget, { dataTransfer: { files: [file] } })
+    await dropFiles(dropTarget, [file])
     await screen.findByText(/Uploaded 1 file but failed to refresh: Network down/)
     // The upload itself completed so the in-flight guard should
     // have been released — verify by ensuring the button is no
@@ -393,7 +392,7 @@ describe('ReferenceDocsSection — drag-drop', () => {
     const dropTarget = screen.getByText(/Drop files here/i).closest('div')!.parentElement!
     const file1 = new File(['a'], 'bad1.bin', { type: 'application/octet-stream' })
     const file2 = new File(['b'], 'bad2.bin', { type: 'application/octet-stream' })
-    fireEvent.drop(dropTarget, { dataTransfer: { files: [file1, file2] } })
+    await dropFiles(dropTarget, [file1, file2])
     await screen.findByText(/0 of 2 uploaded/)
     expect(onChange).not.toHaveBeenCalled()
   })
@@ -1058,7 +1057,7 @@ describe('ReferenceDocsSection — embedded mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Upload document' }))
     const dropTarget = screen.getByText(/Drop files here/i).closest('div')!.parentElement!
     const file = new File(['md'], 'dropped.md', { type: 'text/markdown' })
-    fireEvent.drop(dropTarget, { dataTransfer: { files: [file] } })
+    await dropFiles(dropTarget, [file])
     await waitFor(() => {
       expect(applicationsAPI.uploadReferenceDoc).toHaveBeenCalledWith('app-1', file)
     })
@@ -1081,7 +1080,7 @@ describe('ReferenceDocsSection — the button row and its slots', () => {
     vi.mocked(applicationsAPI.uploadReferenceDoc).mockReturnValueOnce(new Promise(() => {}))
     renderSection()
     const dropTarget = screen.getByText(/Drop files here/i).closest('div')!.parentElement!
-    fireEvent.drop(dropTarget, { dataTransfer: { files: [new File(['a'], 'a.md', { type: 'text/markdown' })] } })
+    await dropFiles(dropTarget, [new File(['a'], 'a.md', { type: 'text/markdown' })])
     const button = await screen.findByRole('button', { name: 'Uploading…' })
     expect(button).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Upload document' })).toBeNull()

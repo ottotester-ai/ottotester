@@ -319,7 +319,10 @@ If a job isn't listed, look in `apps/frontend/src/components/ui/` and `apps/fron
 | A short "done" or "failed" message | `useToast` | |
 | Something is loading | `Loader2` from lucide, spinning | |
 | A link to help | `DOCS_BASE_URL` plus the page's path, opening in a new tab | |
-| Let someone drop or pick a file | `FileDropArea` | Pass the file types it accepts. |
+| Let someone drop or pick a file | `FileDropArea` | Pass the file types it accepts. A click anywhere in it opens the picker, and so do Tab and Enter. |
+| A button that opens the file picker | `FileTrigger` | `onFiles` gets the chosen files; `accept` and `multiple` as on an `<input type="file">`. Style it with `variant` and `size`, as on `Button`, or `className` alone for a link-like one. Never a hidden `<input type="file">` clicked through a ref, or a `<label>` around one: the keyboard can't reach either. |
+| An area that takes dropped files | `DropZone` | `onFiles` gets the dropped files, and `aria-label` names it. Dropping needs a mouse, so put a `FileTrigger` inside or beside it for the keyboard. Draw the drag-over look with `data-[drop-target]:` classes. Never hand-made `onDragOver` and `onDrop` handlers. |
+| Pick a number on a scale by dragging | `Slider` | `onChange` gets the number. Name it with `label`. The arrow keys, Page Up and Page Down, Home and End move it. Never a bare `<input type="range">`. |
 | Rows of data | `Table` (`components/ui/table`) with `TableHeader`, `TableBody`, `TableRow`, `TableHead` and `TableCell` | Never a hand-made `<table>`. Columns are sortable by default: put `@tanstack/react-table` on top. `QualityReportTable` shows the sorting and expanding setup, but still draws its own table, so copy only that part. Leave sorting off only where the order is the point (a timeline, steps in order) or there are a handful of fixed rows. A few older screens still hand-make theirs; move one to `Table` when you change it. |
 
 `ConfirmDeleteDialog` and `TypedConfirmDialog` overlap: both make the person type to confirm. Merging them into one that names any action is a follow-up. Until then, pick by the rows above.

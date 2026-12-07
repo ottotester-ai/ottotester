@@ -297,7 +297,12 @@ describe('making Sets from form schemas', () => {
     renderImport()
     chooseFiles(['a.json'])
     await screen.findByDisplayValue('First')
-    const more = screen.getByText('Add more files').querySelector('input') as HTMLInputElement
+    // Add more files is a real button now; its picker input sits right
+    // after it, and is the only file input left once a file is chosen.
+    const moreButton = screen.getByRole('button', { name: 'Add more files' })
+    const more = moreButton.nextElementSibling as HTMLInputElement
+    expect(more).toHaveAttribute('type', 'file')
+    expect(document.querySelectorAll('input[type="file"]')).toHaveLength(1)
     chooseFiles(['b.json'], more)
 
     await screen.findByDisplayValue('Second')

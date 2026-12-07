@@ -32,7 +32,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { Upload, X, FileText, RefreshCw } from 'lucide-react'
 
-import { Button } from '@/components/ui'
+import { Button, DropZone, FileTrigger } from '@/components/ui'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 import type { FileRef, UploadFileCellResult } from '@/lib/api'
@@ -163,9 +163,7 @@ export function FileCellUploader({
   disabled = false,
   columnName,
 }: FileCellUploaderProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const [dragOver, setDragOver] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [progressFraction, setProgressFraction] = useState(0)
   const [error, setError] = useState<{
@@ -248,10 +246,6 @@ export function FileCellUploader({
         setUploading(false)
         setProgressFraction(0)
         abortRef.current = null
-        // Reset the input so re-picking the same file (after a
-        // rejection) fires the change handler again. Same pattern
-        // ReferenceDocsSection uses.
-        if (inputRef.current) inputRef.current.value = ''
       }
     },
     [disabled, uploading, onUpload, onUploaded],
@@ -263,12 +257,9 @@ export function FileCellUploader({
     }
   }
 
-  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault()
-    setDragOver(false)
+  function handleDrop(dropped: File[]) {
     if (disabled || uploading) return
-    const dropped = e.dataTransfer.files
-    if (!dropped || dropped.length === 0) return
+    if (dropped.length === 0) return
     // Multi-file rejection: file cells are
     // single-file in v1 (`files: [FileRef]` with max-1 schema
     // validator). Silently taking only the first dropped file would
@@ -283,6 +274,12 @@ export function FileCellUploader({
     }
     const picked = dropped[0]
     if (picked) void handleFile(picked)
+  }
+
+  /** The picker offers one file; take it. */
+  function pickFirst(files: File[]) {
+    const f = files[0]
+    if (f) void handleFile(f)
   }
 
   // ── Populated state ────────────────────────────────────────────────
@@ -313,27 +310,18 @@ export function FileCellUploader({
               )}
             </div>
           </div>
-          <Button
+          <FileTrigger
             size="sm"
             variant="outline"
             className="h-6 px-2 text-[10px] shrink-0"
             disabled={disabled}
-            onClick={() => inputRef.current?.click()}
+            accept={FILE_PICKER_ACCEPT}
+            onFiles={pickFirst}
           >
             <RefreshCw className="h-3 w-3 mr-1" />
             Replace
-          </Button>
+          </FileTrigger>
         </div>
-        <input
-          ref={inputRef}
-          type="file"
-          className="hidden"
-          accept={FILE_PICKER_ACCEPT}
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) void handleFile(f)
-          }}
-        />
         {error && (
           <div className="mt-2 text-[10px] text-destructive" role="alert">
             {error.headline && <div className="font-medium">{error.headline}</div>}
@@ -370,20 +358,16 @@ export function FileCellUploader({
 
   // ── Empty state ────────────────────────────────────────────────────
   return (
-    <div
+    <DropZone
+      aria-label={columnName ? `Drop a file for ${columnName}` : 'Drop a file here'}
+      disabled={disabled}
+      onFiles={handleDrop}
       className={cn(
-        'rounded-md border border-dashed p-3 text-xs transition-colors',
-        dragOver
-          ? 'border-primary bg-primary/10'
-          : 'border-border bg-muted/10 hover:bg-muted/20',
+        'block rounded-md border border-dashed p-3 text-xs transition-colors',
+        'border-border bg-muted/10 hover:bg-muted/20',
+        'data-[drop-target]:border-primary data-[drop-target]:bg-primary/10',
         disabled && 'opacity-50 pointer-events-none',
       )}
-      onDragOver={(e) => {
-        e.preventDefault()
-        if (!disabled && !uploading) setDragOver(true)
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={handleDrop}
       data-testid="file-cell-empty"
     >
       <div className="flex items-center gap-2">
@@ -394,14 +378,14 @@ export function FileCellUploader({
               ? <>Drop a file for <span className="font-medium">{columnName}</span> or </>
               : <>Drop a file here or </>
             }
-            <button
-              type="button"
+            <FileTrigger
               className="underline text-foreground hover:text-primary"
-              onClick={() => inputRef.current?.click()}
               disabled={disabled}
+              accept={FILE_PICKER_ACCEPT}
+              onFiles={pickFirst}
             >
               choose one
-            </button>
+            </FileTrigger>
           </div>
           <div className="text-[10px] text-muted-foreground mt-1">
             Up to {humanizeBytes(maxBytes)} ·{' '}
@@ -411,22 +395,12 @@ export function FileCellUploader({
           </div>
         </div>
       </div>
-      <input
-        ref={inputRef}
-        type="file"
-        className="hidden"
-        accept={FILE_PICKER_ACCEPT}
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) void handleFile(f)
-        }}
-      />
       {error && (
         <div className="mt-2 text-[10px] text-destructive" role="alert">
           {error.headline && <div className="font-medium">{error.headline}</div>}
           <div>{error.message}</div>
         </div>
       )}
-    </div>
+    </DropZone>
   )
 }
