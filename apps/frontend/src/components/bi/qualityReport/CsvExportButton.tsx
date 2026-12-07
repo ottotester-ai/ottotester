@@ -40,6 +40,7 @@ export function CsvExportButton({
   const [error, setError] = useState<string | null>(null)
 
   async function run(mode: CsvMode) {
+    if (busy) return
     setBusy(true)
     setError(null)
     try {
@@ -88,11 +89,13 @@ export function CsvExportButton({
           trigger={face}
           triggerClassName={buttonClass}
           triggerTitle="Export / save as CSV"
-          triggerDisabled={busy}
+          // The button stays enabled while a download runs: disabling it as
+          // the menu closes would drop keyboard focus to the page. The
+          // choices are disabled instead, and the button says Exporting….
           menuClassName="w-64"
           items={[
-            { key: 'scores', label: 'Scores only', detail: scoresDescription, onClick: () => void run('scores') },
-            { key: 'full', label: 'Full', detail: fullDescription, onClick: () => void run('full') },
+            { key: 'scores', label: 'Scores only', detail: scoresDescription, disabled: busy, onClick: () => void run('scores') },
+            { key: 'full', label: 'Full', detail: fullDescription, disabled: busy, onClick: () => void run('full') },
           ]}
         />
       )}

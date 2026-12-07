@@ -23,7 +23,7 @@
 import { useMemo, useState } from 'react'
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from 'react-aria-components'
 import { ChevronDown, Plus, X } from 'lucide-react'
-import { Chip, Menu } from '@/components/ui'
+import { Chip, DialogError, Menu } from '@/components/ui'
 import { useTitle } from '@/components/ui/useTitle'
 import { testSuitesAPI } from '@/lib/api'
 import type { TestSuite } from '@/types'
@@ -57,6 +57,10 @@ export function MultiSuiteChips({
 }: MultiSuiteChipsProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  // A failure shown inside the open pop-up too: the page behind it is hidden
+  // from screen readers while it is open, so an error only there is never
+  // read out.
+  const [popupError, setPopupError] = useState<string | null>(null)
   // React Aria's button drops a title, so the compact chip's hover text is
   // set on it directly.
   const chipTitle = useTitle<HTMLButtonElement>('Suites this test is in')
@@ -77,13 +81,16 @@ export function MultiSuiteChips({
   async function addToSuite(suite: TestSuite) {
     if (busy) return
     setBusy(true)
+    setPopupError(null)
     try {
       await testSuitesAPI.update(suite.id, {
         testCaseIds: [...suite.testCaseIds, testCaseId],
       })
       await onChanged()
     } catch (e) {
-      onError?.(e instanceof Error ? e.message : 'Failed to add to suite')
+      const message = e instanceof Error ? e.message : 'Failed to add to suite'
+      setPopupError(message)
+      onError?.(message)
     } finally {
       setBusy(false)
     }
@@ -92,13 +99,16 @@ export function MultiSuiteChips({
   async function removeFromSuite(suite: TestSuite) {
     if (busy) return
     setBusy(true)
+    setPopupError(null)
     try {
       await testSuitesAPI.update(suite.id, {
         testCaseIds: suite.testCaseIds.filter((id) => id !== testCaseId),
       })
       await onChanged()
     } catch (e) {
-      onError?.(e instanceof Error ? e.message : 'Failed to remove from suite')
+      const message = e instanceof Error ? e.message : 'Failed to remove from suite'
+      setPopupError(message)
+      onError?.(message)
     } finally {
       setBusy(false)
     }
@@ -110,7 +120,13 @@ export function MultiSuiteChips({
     // next to the chip, so the row-2 strip can scroll without clipping it,
     // and closes it on Escape or a press outside.
     return (
-      <DialogTrigger isOpen={menuOpen} onOpenChange={setMenuOpen}>
+      <DialogTrigger
+        isOpen={menuOpen}
+        onOpenChange={(open) => {
+          setMenuOpen(open)
+          if (!open) setPopupError(null)
+        }}
+      >
         <Chip asChild>
           <AriaButton ref={chipTitle}>
             <span className="text-muted-foreground font-normal">Suites</span>
@@ -179,6 +195,7 @@ export function MultiSuiteChips({
                   </div>
                 </>
               )}
+            <DialogError className="mt-2 text-xs">{popupError}</DialogError>
           </Dialog>
         </Popover>
       </DialogTrigger>

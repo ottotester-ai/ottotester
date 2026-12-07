@@ -52,6 +52,16 @@ describe('MultiSuiteChips, compact', () => {
     await waitFor(() => expect(dialog()).toBeNull())
   })
 
+  it('shows a failed remove inside the open pop-up, where a screen reader reads it', async () => {
+    const { testSuitesAPI } = await import('@/lib/api')
+    vi.mocked(testSuitesAPI.update).mockRejectedValueOnce(new Error('The suite is locked'))
+    await renderOpen()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from Smoke' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The suite is locked')
+    expect(dialog()!.contains(alert)).toBe(true)
+  })
+
   it('closes on Escape, and gives focus back to the chip', async () => {
     const chip = await renderOpen()
     await closeLayerWithEscape(dialog)
