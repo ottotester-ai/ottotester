@@ -4,9 +4,10 @@
  * list the app draws, not the browser's own `<select>`, so a test can't set
  * its value directly.
  *
- * - `chooseOption(button, value)` picks the option whose value is `value`.
+ * - `chooseOption(button, value)` picks the option whose value is `value`,
+ *   waiting for the open list to take focus (`popupLayer`) first.
  * - `chooseOptionAsUser(user, button, value)` does the same with
- *   user-event, waiting for the list to take focus (`popupLayer`).
+ *   user-event.
  *
  * - `selectedValue(button)` reads the value picked now ('' for none), and
  *   `selectedLabel(button)` the label the button shows.
@@ -39,12 +40,13 @@ function optionFor(value: string): HTMLElement {
 
 const isNative = (el: HTMLElement): el is HTMLSelectElement => el.tagName === 'SELECT'
 
-export function chooseOption(button: HTMLElement, value: string): void {
+export async function chooseOption(button: HTMLElement, value: string): Promise<void> {
   if (isNative(button)) {
     fireEvent.change(button, { target: { value } })
     return
   }
   fireEvent.click(button)
+  await waitForLayerFocus(() => screen.queryByRole('listbox'))
   fireEvent.click(optionFor(value))
 }
 

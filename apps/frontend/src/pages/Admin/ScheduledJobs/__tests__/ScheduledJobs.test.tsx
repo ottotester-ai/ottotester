@@ -302,7 +302,7 @@ describe('the failure alert setting', () => {
       'Silent (only the run record carries the failure)',
       'Notify Global Admins',
     ])
-    chooseOption(screen.getByLabelText('Status'), 'paused')
+    await chooseOption(screen.getByLabelText('Status'), 'paused')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(apiState.patch).toHaveBeenCalled())
     expect(apiState.patch.mock.calls[0][1]).not.toHaveProperty('onFailure')
@@ -312,7 +312,7 @@ describe('the failure alert setting', () => {
     renderDialog('silent')
     const select = await screen.findByLabelText('On failure')
     await waitFor(() => expect(selectedValue(select)).toBe('silent'))
-    chooseOption(select, 'notify')
+    await chooseOption(select, 'notify')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(apiState.patch).toHaveBeenCalledWith('a', { onFailure: 'email' }))
   })

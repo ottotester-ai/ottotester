@@ -166,7 +166,7 @@ describe('OrgDanger — a failed transfer', () => {
     render(<OrgDanger org={ORG} onDeleted={vi.fn()} />)
     const select = await screen.findByLabelText('New owner')
     await waitFor(() => expect(optionValues(select)).toContain('m-sam'))
-    chooseOption(select, 'm-sam')
+    await chooseOption(select, 'm-sam')
     fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership' }))
     const dialog = screen.getByRole('dialog', { name: 'Transfer organization ownership' })
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Acme QA' } })

@@ -128,7 +128,7 @@ describe('InvitationsPage — filters', () => {
     renderPage()
     await screen.findByText('inv-1@invitee.example')
     apiState.list.mockClear()
-    chooseOption(screen.getByLabelText('Status'), 'expired')
+    await chooseOption(screen.getByLabelText('Status'), 'expired')
     await waitFor(() =>
       expect(apiState.list).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'expired' }),
