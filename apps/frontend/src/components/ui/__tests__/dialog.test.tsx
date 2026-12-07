@@ -194,3 +194,31 @@ describe('Dialog with a toast showing', () => {
     }
   })
 })
+
+describe('Dialog scrolling', () => {
+  /** Every element in the dialog whose own classes or style let it scroll. */
+  const scrollAreas = (root: HTMLElement) =>
+    [root, ...root.querySelectorAll<HTMLElement>('*')].filter(
+      (el) => /\boverflow(-y)?-(auto|scroll)\b/.test(el.className) && el.style.overflow !== 'hidden',
+    )
+
+  it('has one scroll area, the body, even when a screen asks the panel to scroll', () => {
+    render(
+      <Dialog open onOpenChange={() => {}}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Long form</DialogTitle>
+          </DialogHeader>
+          <DialogBody>Long content</DialogBody>
+          <DialogFooter>Save</DialogFooter>
+        </DialogContent>
+      </Dialog>,
+    )
+    const panel = screen.getByRole('dialog').parentElement as HTMLElement
+    // The panel's inline style wins over any class a screen passes.
+    expect(panel.style.overflow).toBe('hidden')
+    const areas = scrollAreas(panel)
+    expect(areas).toHaveLength(1)
+    expect(areas[0]).toHaveTextContent('Long content')
+  })
+})

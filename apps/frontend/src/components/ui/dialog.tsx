@@ -66,6 +66,9 @@ function DialogTrigger({ children, asChild }: { children: React.ReactNode; asChi
 /** `closeDisabled` turns off the close button while the dialog is busy,
  * such as during a save that must not be cut short. Pair it with
  * `closeOnEscape={false}` on `Dialog` for the key. */
+/** The panel's own overflow, out of reach of a screen's classes. */
+export const PANEL_NO_SCROLL: React.CSSProperties = { overflow: 'hidden' }
+
 function DialogContent({ children, className, closeDisabled = false }: { children: React.ReactNode; className?: string; closeDisabled?: boolean }) {
   const context = React.useContext(DialogContext)
   if (!context) throw new Error('DialogContent must be used within Dialog')
@@ -84,10 +87,16 @@ function DialogContent({ children, className, closeDisabled = false }: { childre
           'animate-in fade-in-0 zoom-in-95',
           className
         )}
+        // Only DialogBody scrolls, between a header and footer that stay
+        // put. The panel itself never does: set inline, so no class a
+        // screen passes (`overflow-y-auto`) can add a second scrollbar.
+        style={PANEL_NO_SCROLL}
       >
         <AriaDialog
           aria-labelledby={context.titleId}
-          className="relative flex min-h-0 flex-1 flex-col outline-hidden"
+          // A screen's <form> around the body and footer joins the column,
+          // so the body inside it still scrolls and the footer stays put.
+          className="relative flex min-h-0 flex-1 flex-col outline-hidden [&>form]:flex [&>form]:min-h-0 [&>form]:flex-1 [&>form]:flex-col"
         >
           {children}
           <button

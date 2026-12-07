@@ -161,7 +161,7 @@ export function NewAppWizard({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange} closeOnEscape={!saving}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" closeDisabled={saving}>
+      <DialogContent className="max-w-2xl" closeDisabled={saving}>
         <DialogHeader>
           <DialogTitle>New Application</DialogTitle>
           <ol className="flex items-center gap-2 pt-2 text-xs text-muted-foreground" aria-label={`Step ${step} of 2`}>

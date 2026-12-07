@@ -503,7 +503,7 @@ export function TestAuthoringTemplateDialog({ template, allTemplates: _allTempla
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>{title ?? (template ? 'Edit Test Authoring Template' : 'New Test Authoring Template')}</DialogTitle>
         </DialogHeader>
