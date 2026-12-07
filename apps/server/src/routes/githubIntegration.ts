@@ -796,7 +796,7 @@ router.post('/webhook', raw({ type: '*/*', limit: '5mb' }), async (req: Request,
       originating = await findRunByExternalCheckRunId('github', checkRunId)
     } catch (err) {
       console.error(
-        `[github webhook check_run] failed to resolve run for checkRunId=${checkRunId}:`,
+        '[github webhook check_run] failed to resolve run for checkRunId=%s:', checkRunId,
         err,
       )
       return res.status(204).end()
