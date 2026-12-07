@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react'
 import { testScriptsAPI, type FixTry } from '@/lib/api'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { formatLocalDateTime } from '@/lib/utils'
+import { Button } from '@/components/ui'
 
 /** Attempts shown before "Show N earlier tries". Most tests have one or
  * two; a test tried ten times should not push the newest off the screen. */
@@ -71,14 +72,14 @@ export function FixHistoryPanel({ scriptId, onClose }: FixHistoryPanelProps) {
             {tries ? fixSummary(tries.length, worked) : ' '}
           </div>
         </div>
-        <button
+        <Button variant="bare"
           type="button"
-          onClick={onClose}
+          onPress={onClose}
           className="text-xs text-muted-foreground hover:text-foreground"
           aria-label="Close fix history"
         >
           ✕
-        </button>
+        </Button>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto">
@@ -100,9 +101,9 @@ export function FixHistoryPanel({ scriptId, onClose }: FixHistoryPanelProps) {
           {hidden > 0 && (
             <li className="px-2 py-1.5 text-xs text-muted-foreground">
               {hidden === 1 ? '1 earlier try' : `${hidden} earlier tries`}{' '}
-              <button type="button" className="text-primary hover:underline" onClick={() => setShowAll(true)}>
+              <Button variant="bare" type="button" className="text-primary hover:underline" onPress={() => setShowAll(true)}>
                 Show
-              </button>
+              </Button>
             </li>
           )}
         </ul>
@@ -142,13 +143,13 @@ function FixTryItem({ fixTry }: { fixTry: FixTry }) {
         {errorText}
       </pre>
       {long && (
-        <button
+        <Button variant="bare"
           type="button"
           className="text-[11px] text-primary hover:underline"
-          onClick={() => setFullError((v) => !v)}
+          onPress={() => setFullError((v) => !v)}
         >
           {fullError ? 'Show less' : 'Show full error'}
-        </button>
+        </Button>
       )}
       <div className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">What it changed</div>
       <p className="mt-0.5 whitespace-pre-wrap break-words">{fixTry.changesDescription}</p>

@@ -129,10 +129,10 @@ export function SaveCommitDialog({
           <DialogError>{error}</DialogError>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button variant="outline" onPress={() => onOpenChange(false)} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={() => void handleSubmit()} disabled={!canSubmit}>
+          <Button onPress={() => void handleSubmit()} disabled={!canSubmit}>
             {saving ? 'Saving…' : 'Save'}
           </Button>
         </DialogFooter>

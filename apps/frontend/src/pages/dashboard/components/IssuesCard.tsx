@@ -29,7 +29,7 @@ import {
   MinusCircle,
   XCircle,
 } from 'lucide-react'
-import { Badge, Card, CardContent, CardHeader, CardTitle, Chip } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Chip, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui'
 import { CopyIconButton } from '@/components/CopyIconButton'
 import { cn } from '@/lib/utils'
 import type { ConsoleLogEntry, NetworkLogEntry, RunIssueTest } from '@/lib/api'
@@ -157,15 +157,15 @@ export function IssuesCard({ tests, isLoading }: IssuesCardProps) {
         <div className="flex items-center gap-2 shrink-0">
           <CountPill kind="console" count={totalConsole} />
           <CountPill kind="network" count={totalNetwork} />
-          <button
+          <Button variant="bare"
             type="button"
-            onClick={toggleAll}
+            onPress={toggleAll}
             title={allExpanded ? 'Collapse all' : 'Expand all'}
             aria-label={allExpanded ? 'Collapse all' : 'Expand all'}
             className="inline-flex h-7 w-7 items-center justify-center rounded border text-muted-foreground hover:bg-muted/50 hover:text-foreground"
           >
             <ToggleIcon className="h-3.5 w-3.5" />
-          </button>
+          </Button>
           <CopyIconButton
             value={allText}
             title="Copy all issues"
@@ -181,48 +181,49 @@ export function IssuesCard({ tests, isLoading }: IssuesCardProps) {
           const isCollapsed = collapsed.has(test.testId)
           const passedWithIssues = test.status === 'passed'
           return (
-            <div key={test.testId} className="border-t">
-              {/* Group header — click toggles, but not when hitting copy. */}
-              <div
-                className="flex cursor-pointer items-center gap-2 px-4 py-3 hover:bg-muted/40"
-                onClick={() => toggleOne(test.testId)}
-              >
-                <span className="text-muted-foreground">
-                  {isCollapsed ? '▸' : '▾'}
-                </span>
-                <StatusIcon status={test.status} />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                  {test.testName}
-                  {test.testFile && (
-                    <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
-                      {test.testFile}
-                    </span>
+            <Disclosure
+              key={test.testId}
+              expanded={!isCollapsed}
+              onExpandedChange={() => toggleOne(test.testId)}
+              className="border-t"
+            >
+              {/* Group header: the trigger toggles; the copy button beside
+                  it only copies. */}
+              <div className="flex items-center gap-2 pr-4 hover:bg-muted/40">
+                <DisclosureTrigger className="flex flex-1 min-w-0 items-center gap-2 text-left cursor-pointer pl-4 py-3 outline-hidden data-[focus-visible]:ring-1 data-[focus-visible]:ring-inset data-[focus-visible]:ring-ring">
+                  <span className="text-muted-foreground">
+                    {isCollapsed ? '▸' : '▾'}
+                  </span>
+                  <StatusIcon status={test.status} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                    {test.testName}
+                    {test.testFile && (
+                      <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
+                        {test.testFile}
+                      </span>
+                    )}
+                  </span>
+                  {passedWithIssues && (
+                    <Badge variant="statusWarn" className="text-[10px]">
+                      passed, but…
+                    </Badge>
                   )}
-                </span>
-                {passedWithIssues && (
-                  <Badge variant="statusWarn" className="text-[10px]">
-                    passed, but…
-                  </Badge>
-                )}
-                <CountPill kind="console" count={test.console.length} />
-                <CountPill kind="network" count={test.network.length} />
-                <span onClick={(e) => e.stopPropagation()}>
-                  <CopyIconButton
-                    value={testToText(test, timeline)}
-                    title="Copy this test's issues"
-                    ariaLabel={`Copy issues for ${test.testName}`}
-                  />
-                </span>
+                  <CountPill kind="console" count={test.console.length} />
+                  <CountPill kind="network" count={test.network.length} />
+                </DisclosureTrigger>
+                <CopyIconButton
+                  value={testToText(test, timeline)}
+                  title="Copy this test's issues"
+                  ariaLabel={`Copy issues for ${test.testName}`}
+                />
               </div>
 
-              {!isCollapsed && (
-                <div className="space-y-1 px-4 pb-3 pl-10">
-                  {timeline.map((ev, i) => (
-                    <EventRow key={i} ev={ev} />
-                  ))}
-                </div>
-              )}
-            </div>
+              <DisclosurePanel className="space-y-1 px-4 pb-3 pl-10">
+                {timeline.map((ev, i) => (
+                  <EventRow key={i} ev={ev} />
+                ))}
+              </DisclosurePanel>
+            </Disclosure>
           )
         })}
       </CardContent>
@@ -242,9 +243,7 @@ export function IssuesCard({ tests, isLoading }: IssuesCardProps) {
 function CountPill({ kind, count }: { kind: 'console' | 'network'; count: number }) {
   if (count <= 0) return null
   return (
-    <Chip asChild className="text-[10px] px-2 py-0.5 hover:bg-transparent">
-      <span>{`${count} ${kind}`}</span>
-    </Chip>
+    <Chip className="text-[10px] px-2 py-0.5 hover:bg-transparent">{`${count} ${kind}`}</Chip>
   )
 }
 
@@ -304,7 +303,7 @@ function EventRow({ ev }: { ev: TimelineEvent }) {
           </>
         )}
       </div>
-      <span onClick={(e) => e.stopPropagation()} className="justify-self-end">
+      <span className="justify-self-end">
         <CopyIconButton value={eventToText(ev)} title="Copy event" />
       </span>
     </div>

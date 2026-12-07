@@ -6,6 +6,7 @@
  * Hand-rolled flex-based bar (no chart library); the dataset is at
  * most ~6 categories.
  */
+import { ToggleButton } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { FailureSummaryResponse, FailureSummaryCategory } from '@/types'
 
@@ -50,11 +51,12 @@ export function FailureCategoryBars({
           const width = (cat.count / total) * 100
           const isSelected = selected === cat.errorType
           return (
-            <button
+            // The bar clips what's outside it, so focus draws inside.
+            <ToggleButton
               key={cat.errorType}
-              onClick={() =>
-                onSelect(isSelected ? null : cat.errorType)
-              }
+              pressed={isSelected}
+              onPressedChange={() => onSelect(isSelected ? null : cat.errorType)}
+              insetFocus
               aria-label={`Filter by ${cat.errorType}: ${cat.count} failures`}
               title={`${cat.errorType}: ${cat.count}`}
               style={{ width: `${width}%` }}
@@ -63,7 +65,9 @@ export function FailureCategoryBars({
                 colorFor(cat.errorType),
                 selected && !isSelected && 'opacity-30',
               )}
-            />
+            >
+              {null}
+            </ToggleButton>
           )
         })}
       </div>
@@ -74,7 +78,7 @@ export function FailureCategoryBars({
             key={cat.errorType}
             cat={cat}
             isSelected={selected === cat.errorType}
-            onClick={() => onSelect(selected === cat.errorType ? null : cat.errorType)}
+            onPress={() => onSelect(selected === cat.errorType ? null : cat.errorType)}
           />
         ))}
       </ul>
@@ -85,14 +89,15 @@ export function FailureCategoryBars({
 interface CategoryLegendItemProps {
   cat: FailureSummaryCategory
   isSelected: boolean
-  onClick: () => void
+  onPress: () => void
 }
 
-function CategoryLegendItem({ cat, isSelected, onClick }: CategoryLegendItemProps) {
+function CategoryLegendItem({ cat, isSelected, onPress }: CategoryLegendItemProps) {
   return (
     <li>
-      <button
-        onClick={onClick}
+      <ToggleButton
+        pressed={isSelected}
+        onPressedChange={onPress}
         className={cn(
           'flex items-center gap-1.5 px-1.5 py-0.5 rounded transition-colors',
           'hover:bg-muted',
@@ -105,7 +110,7 @@ function CategoryLegendItem({ cat, isSelected, onClick }: CategoryLegendItemProp
         />
         <span className="font-mono">{cat.errorType}</span>
         <span className="text-muted-foreground tabular-nums">{cat.count}</span>
-      </button>
+      </ToggleButton>
     </li>
   )
 }

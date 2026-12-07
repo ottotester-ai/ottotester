@@ -327,13 +327,9 @@ export function SuiteDetail({
       {/* Toolbar */}
       <div className="flex-none px-5 py-2 border-b flex items-center gap-2 text-xs">
         {/* The suite's kind, as a passive tag. */}
-        <Chip asChild className="hover:bg-transparent">
-          <span>{suite.isWorkflow ? 'Workflow' : 'Suite'}</span>
-        </Chip>
+        <Chip className="hover:bg-transparent">{suite.isWorkflow ? 'Workflow' : 'Suite'}</Chip>
         {suite.ciProtected && (
-          <Chip asChild className="hover:bg-transparent" title="This suite is marked as a CI/CD entry point. Deletion requires name-typed confirmation.">
-            <span>CI</span>
-          </Chip>
+          <Chip className="hover:bg-transparent" title="This suite is marked as a CI/CD entry point. Deletion requires name-typed confirmation.">CI</Chip>
         )}
         <span className="text-muted-foreground">
           {members.length} {suite.isWorkflow ? 'test' : 'member'}{members.length !== 1 ? 's' : ''}
@@ -343,7 +339,7 @@ export function SuiteDetail({
           <Button
             size="sm"
             variant="outline"
-            onClick={toggleCiProtected}
+            onPress={toggleCiProtected}
             title={
               suite.ciProtected
                 ? 'Remove the CI/CD entry-point marker. Deletion will no longer require name-typed confirmation.'
@@ -355,7 +351,7 @@ export function SuiteDetail({
           {canRunSuite && (
             <Button
               size="sm"
-              onClick={() => setRunDialogOpen(true)}
+              onPress={() => setRunDialogOpen(true)}
               title="Choose how this run behaves, then run this suite."
             >
               <PlayCircle className="h-3 w-3 mr-1" /> Run Suite
@@ -366,7 +362,7 @@ export function SuiteDetail({
               Not written yet
             </span>
           )}
-          <Button variant="outline" size="sm" className="text-destructive" onClick={() => setConfirmingDelete(true)}>
+          <Button variant="outline" size="sm" className="text-destructive" onPress={() => setConfirmingDelete(true)}>
             <Trash2 className="h-3 w-3 mr-1" /> Delete
           </Button>
         </div>
@@ -396,7 +392,7 @@ export function SuiteDetail({
       {error && (
         <div className="flex-none border-b bg-destructive/10 text-destructive text-xs px-5 py-2 flex items-start gap-3" role="alert">
           <span className="flex-1"><strong>Error:</strong> {error}</span>
-          <button type="button" className="underline" onClick={() => setError(null)}>Dismiss</button>
+          <Button variant="bare" type="button" className="underline" onPress={() => setError(null)}>Dismiss</Button>
         </div>
       )}
 
@@ -482,15 +478,15 @@ export function SuiteDetail({
             ) : (
               <div className="divide-y">
                 {nonMembers.slice(0, 50).map((c) => (
-                  <button
+                  <Button variant="bare"
                     key={c.id}
-                    onClick={() => void addMember(c.id)}
+                    onPress={() => void addMember(c.id)}
                     className="w-full text-left px-3 py-2 hover:bg-muted/50 flex items-center gap-2"
                   >
                     <Plus className="h-3 w-3 shrink-0 text-muted-foreground" />
                     <span className="text-sm flex-1 truncate" title={c.name}>{c.name}</span>
                     <span className="text-[10px] text-muted-foreground">{c.priority}</span>
-                  </button>
+                  </Button>
                 ))}
                 {nonMembers.length > 50 && (
                   <p className="text-[10px] text-muted-foreground italic p-2 text-center">
@@ -552,7 +548,7 @@ export function SuiteDetail({
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => {
+              onPress={() => {
                 setConfirmingDelete(false)
                 setConfirmName('')
               }}
@@ -561,7 +557,7 @@ export function SuiteDetail({
             </Button>
             <Button
               variant="destructive"
-              onClick={doDelete}
+              onPress={doDelete}
               disabled={!canConfirmDelete}
             >
               Delete
@@ -665,9 +661,9 @@ function SortableMemberRow({
         <span className="flex-1 text-xs font-mono text-destructive italic">
           {id.slice(0, 8)}… (missing — case deleted)
         </span>
-        <button onClick={onRemove} className="text-destructive hover:text-destructive/80" aria-label="Remove missing reference">
+        <Button variant="bare" onPress={onRemove} className="text-destructive hover:text-destructive/80" aria-label="Remove missing reference">
           <X className="h-3 w-3" />
-        </button>
+        </Button>
       </div>
     )
   }
@@ -684,9 +680,9 @@ function SortableMemberRow({
       </button>
       <span className="text-[10px] text-muted-foreground w-6">{index}.</span>
       <HealthIcon className={`h-3.5 w-3.5 shrink-0 ${healthCls}`} />
-      <button onClick={onOpen} className="flex-1 text-left text-sm truncate hover:text-primary" title={planCase.name}>
+      <Button variant="bare" onPress={onOpen} className="flex-1 text-left text-sm truncate hover:text-primary" title={planCase.name}>
         {planCase.name}
-      </button>
+      </Button>
       {workflowMode ? (
         <TextField
           value={draftLabel}
@@ -701,13 +697,13 @@ function SortableMemberRow({
       ) : (
         <span className="text-[10px] text-muted-foreground">{planCase.priority}</span>
       )}
-      <button
-        onClick={onRemove}
+      <Button variant="bare"
+        onPress={onRemove}
         className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
         aria-label={`Remove ${planCase.name} from suite`}
       >
         <X className="h-3.5 w-3.5" />
-      </button>
+      </Button>
     </div>
   )
 }

@@ -112,15 +112,7 @@ export function TriageTestList({
             key={`${entry.testCaseId ?? entry.testName}-${i}`}
             entry={entry}
             href={href}
-            onCellSelect={(runId, e) => {
-              // Pattern A — the outer row is wrapped in <Link>, so we
-              // stop the cell click from bubbling up and triggering
-              // the row navigation, then navigate to the per-cell run
-              // detail page.
-              e.stopPropagation()
-              e.preventDefault()
-              navigate(buildRunHref(runId))
-            }}
+            onCellSelect={(runId) => navigate(buildRunHref(runId))}
           />
         )
       })}
@@ -148,33 +140,44 @@ export function TriageTestList({
 interface TriageRowProps {
   entry: TriageEntry
   href: string | null
-  onCellSelect: (
-    runId: string,
-    event: React.MouseEvent | React.KeyboardEvent,
-  ) => void
+  onCellSelect: (runId: string) => void
 }
 
 function TriageRow({ entry, href, onCellSelect }: TriageRowProps) {
-  const content = (
+  // The test's name is the row's link, stretched over the whole row by
+  // its ::after, so a click anywhere opens the test. The sparkline's
+  // cells sit above it: a link can't hold buttons, and a cell's press
+  // opens its own run.
+  return (
     <div
       className={cn(
-        'flex items-center gap-3 px-3 py-2.5 rounded-lg border bg-card transition-colors',
+        'relative flex items-center gap-3 px-3 py-2.5 rounded-lg border bg-card transition-colors',
         href && 'hover:bg-muted/50 hover:border-primary/40 cursor-pointer',
       )}
     >
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-sm truncate" title={entry.testName}>
-            {entry.testName}
-          </span>
+          {href ? (
+            <Link
+              to={href}
+              className="font-mono text-sm truncate rounded-sm outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              title={entry.testName}
+            >
+              {entry.testName}
+            </Link>
+          ) : (
+            <span className="font-mono text-sm truncate" title={entry.testName}>
+              {entry.testName}
+            </span>
+          )}
           {entry.errorType && (
-            <Chip asChild className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent">
-              <span>{entry.errorType}</span>
+            <Chip className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent">
+              {entry.errorType}
             </Chip>
           )}
           {entry.scriptRewrites && entry.scriptRewrites > 1 && (
-            <Chip asChild className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent" title="Healer rewrote the script">
-              <span>{entry.scriptRewrites}× rewrites</span>
+            <Chip className="text-[10px] px-1.5 py-0 shrink-0 hover:bg-transparent" title="Healer rewrote the script">
+              {entry.scriptRewrites}× rewrites
             </Chip>
           )}
         </div>
@@ -206,16 +209,9 @@ function TriageRow({ entry, href, onCellSelect }: TriageRowProps) {
         outcomes={entry.last12Outcomes}
         runIds={entry.last12RunIds}
         onCellSelect={onCellSelect}
-        className="shrink-0"
+        className="relative z-10 shrink-0"
       />
       <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
     </div>
-  )
-  return href ? (
-    <Link to={href} className="block">
-      {content}
-    </Link>
-  ) : (
-    <div>{content}</div>
   )
 }

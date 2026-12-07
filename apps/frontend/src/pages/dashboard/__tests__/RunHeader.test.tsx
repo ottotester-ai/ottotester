@@ -88,3 +88,10 @@ describe('the run page title for a run the trends list doesn\'t cover', () => {
     expect(renderHeader({ current: null, suiteIsLoading: true })).toBe('Loading suite…')
   })
 })
+
+describe('the detailed test results action', () => {
+  it("is a link to the run's report", () => {
+    renderHeader({ runType: 'replay' })
+    expect(screen.getByRole('link', { name: /Detailed test results/ })).toHaveAttribute('href', '/runs/run-1/report')
+  })
+})

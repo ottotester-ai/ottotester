@@ -5,6 +5,7 @@
  * and what the drawer shows for the plan, the script as written and a
  * repair.
  */
+import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -112,10 +113,45 @@ describe("the badges on a test's row", () => {
       </MemoryRouter>,
     )
     expect(screen.getAllByText('● Plan')).toHaveLength(PREREQUISITE_CASES.length)
-    const row = screen.getByTitle(first.name).closest('button')!
-    fireEvent.click(within(row).getByRole('button', { name: 'Script: Script review, as written. Covers test objective 1 out of 4' }))
+    const row = screen.getByTitle(first.name).closest('[id^="test-row-"]')! as HTMLElement
+    const script = within(row).getByRole('button', { name: 'Script: Script review, as written. Covers test objective 1 out of 4' })
+    // The badge is a button of its own, never inside the row's button.
+    expect(script.parentElement!.closest('button')).toBeNull()
+    fireEvent.click(script)
     expect(onOpenReview).toHaveBeenCalledWith(first.id, 'script')
     expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it("the row is still picked as one: its button by keyboard, and a click anywhere on it but the badges", async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    const onOpenReview = vi.fn()
+    const first = PREREQUISITE_CASES[0]!
+    render(
+      <MemoryRouter>
+        <TestsSidebar
+          cases={PREREQUISITE_CASES} suites={[] as never} scriptByCaseId={{}} selection={null} groupBy="none" sortBy="priority"
+          onSelect={onSelect} onGroupByChange={vi.fn()} onSortChange={vi.fn()} onRenameSuite={vi.fn()} onDeleteSuite={vi.fn()}
+          reviewsByCaseId={{ [first.id]: { plan: { tone: 'good', score: 4, kind: 'plan', scores: [{ id: 'oracleQuality', score: 4, setsColour: true }] }, script: { tone: 'poor', score: 1, kind: 'written', scores: [{ id: 'behaviorCorrectness', score: 1, setsColour: true }] } } }}
+          onOpenReview={onOpenReview}
+        />
+      </MemoryRouter>,
+    )
+    // The row's button carries the test's name and says whether it's picked.
+    const pick = screen.getByRole('button', { name: first.name })
+    expect(pick).toHaveAttribute('aria-pressed', 'false')
+    pick.focus()
+    await user.keyboard('{Enter}')
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect(onSelect).toHaveBeenLastCalledWith({ kind: 'test', id: first.id })
+    // A click on the row's text picks it too, once.
+    await user.click(screen.getByTitle(first.name))
+    expect(onSelect).toHaveBeenCalledTimes(2)
+    // A press on a badge opens the review and picks nothing.
+    const row = screen.getByTitle(first.name).closest('[id^="test-row-"]')! as HTMLElement
+    await user.click(within(row).getByRole('button', { name: /^Plan:/ }))
+    expect(onOpenReview).toHaveBeenCalledWith(first.id, 'plan')
+    expect(onSelect).toHaveBeenCalledTimes(2)
   })
 })
 

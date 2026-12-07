@@ -65,9 +65,7 @@ export function TriageTabs({ active, bucketMeta, onChange }: TriageTabsProps) {
             <span>{tab.label}</span>
             {/* A count, so a passive chip: one look whether or not the
                 tab is open, since the underline already says which is. */}
-            <Chip asChild className="text-[10px] px-1.5 py-0 hover:bg-transparent">
-              <span>{count}</span>
-            </Chip>
+            <Chip className="text-[10px] px-1.5 py-0 hover:bg-transparent">{count}</Chip>
             {isActive && (
               <span
                 aria-hidden

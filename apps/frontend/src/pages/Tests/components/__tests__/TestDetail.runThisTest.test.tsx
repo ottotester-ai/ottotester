@@ -131,10 +131,10 @@ describe('TestDetail — the script pane before the test is generated', () => {
   it('blocks script editing on a not-yet-generated test — the placeholder shows in Edit mode', async () => {
     // Planned test, no script row (scriptId absent, empty scriptCode).
     render(detailFor({ status: 'planned', scriptCode: '' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Test Script' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Test Script' }))
     // Scope to the Mode toggle — "Edit" also appears elsewhere on the screen.
-    const modeGroup = screen.getByRole('button', { name: 'Read' }).parentElement as HTMLElement
-    await userEvent.click(within(modeGroup).getByRole('button', { name: 'Edit' }))
+    const modeGroup = screen.getByRole('radiogroup', { name: 'Mode' })
+    await userEvent.click(within(modeGroup).getByRole('radio', { name: 'Edit' }))
     // The script pane shows "not written yet", not a writable editor — so a
     // script cannot be typed and then silently dropped on save.
     expect(screen.getByText(/has not been written yet/i)).toBeTruthy()
@@ -241,7 +241,7 @@ describe('TestDetail — Run this test', () => {
     expect(await screen.findByRole('button', { name: /Write this test/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Run this test/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /Run and fix/i })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Test Script' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Test Script' }))
     expect(screen.getByText(/Steps changed\. This script will be rewritten on the next run that writes tests\./)).toBeInTheDocument()
   })
 

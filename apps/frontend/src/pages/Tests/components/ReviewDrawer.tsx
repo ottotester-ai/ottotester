@@ -180,7 +180,7 @@ export function ReviewDrawer({ open, onClose }: ReviewDrawerProps) {
           </>
         )}
         <DrawerFooter>
-          <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button variant="outline" onPress={onClose}>Close</Button>
         </DrawerFooter>
       </DrawerContent>
     </Drawer>

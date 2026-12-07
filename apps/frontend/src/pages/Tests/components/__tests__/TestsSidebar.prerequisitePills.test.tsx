@@ -31,7 +31,7 @@ function renderSidebar() {
 
 /** The pill texts on one test's row, in order. */
 function pillsOf(name: string): string[] {
-  const row = screen.getByTitle(name).closest('button')!
+  const row = screen.getByTitle(name).closest('[id^="test-row-"]')! as HTMLElement
   return within(row).queryAllByText(/^Needs \d+$|^Needed by \d+$/).map((el) => el.textContent ?? '')
 }
 
@@ -52,7 +52,7 @@ describe('TestsSidebar — prerequisite pills', () => {
 
   it('names the tests in the tooltip', () => {
     renderSidebar()
-    const row = screen.getByTitle('Make the employee active').closest('button')!
+    const row = screen.getByTitle('Make the employee active').closest('[id^="test-row-"]')! as HTMLElement
     expect(within(row).getByText('Needs 1')).toHaveAttribute('title', 'Needs Create an employee to run first.')
     expect(within(row).getByText('Needed by 2')).toHaveAttribute('title', 'Needed by Terminate an employee and Apply for leave.')
   })

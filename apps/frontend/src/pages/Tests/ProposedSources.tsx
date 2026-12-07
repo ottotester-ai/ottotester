@@ -158,7 +158,7 @@ export function ProposedSources({
           </Button>
         </Tooltip>
         <Tooltip wrap align="start" content={ADD_EXISTING_TESTS_TIP}>
-          <Button variant="outline" size="sm" onClick={onAddExistingTests}>
+          <Button variant="outline" size="sm" onPress={onAddExistingTests}>
             <FileArchive className="h-3 w-3 mr-1" />
             {ADD_EXISTING_TESTS_LABEL}
           </Button>
@@ -233,7 +233,7 @@ function LinkedIssueList({
           >
             This app's issue settings
           </h4>
-          <Button size="sm" variant="outline" onClick={() => setChanging(true)}>
+          <Button size="sm" variant="outline" onPress={() => setChanging(true)}>
             Change
           </Button>
         </div>

@@ -294,10 +294,15 @@ describe('health badge on the Reports page', () => {
       `Based on the last 5 runs: 2 had failed tests, and the 5 runs averaged a 64% pass rate. ${RULE}`,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: '7d' }))
+    // Each filter is a one-at-a-time row of radio choices.
+    const windowGroup = screen.getByRole('radiogroup', { name: 'Window' })
+    expect(within(windowGroup).getByRole('radio', { name: '30d' })).toBeChecked()
+    fireEvent.click(within(windowGroup).getByRole('radio', { name: '7d' }))
+    expect(within(windowGroup).getByRole('radio', { name: '7d' })).toBeChecked()
+    expect(within(windowGroup).getByRole('radio', { name: '30d' })).not.toBeChecked()
     expect(titleOf('Healthy')).toBe(`Based on the last 2 runs: none had failed tests. ${RULE}`)
 
-    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Type' })).getByRole('radio', { name: 'All' }))
     expect(titleOf('Attention needed')).toBe(
       `Based on the last 3 runs: 2 had failed tests, and the 3 runs averaged a 66% pass rate. ${RULE}`,
     )

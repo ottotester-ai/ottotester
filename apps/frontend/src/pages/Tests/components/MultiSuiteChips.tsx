@@ -22,7 +22,7 @@
  */
 import { useMemo, useState } from 'react'
 import { ChevronDown, Plus, X } from 'lucide-react'
-import { Chip, chipClassName, DialogError, Menu, PopoverPanel } from '@/components/ui'
+import { Button, Chip, chipClassName, DialogError, Menu, PopoverPanel } from '@/components/ui'
 import { testSuitesAPI } from '@/lib/api'
 import type { TestSuite } from '@/types'
 
@@ -152,18 +152,16 @@ export function MultiSuiteChips({
         ) : (
           <div className="flex flex-wrap gap-1.5 mb-1">
             {memberOf.map((s) => (
-              <Chip key={s.id} asChild className="hover:bg-transparent">
-                <span>
-                  {s.name}
-                  <button
-                    onClick={() => removeFromSuite(s)}
-                    disabled={busy}
-                    className="hover:text-destructive disabled:opacity-50"
-                    aria-label={`Remove from ${s.name}`}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
+              <Chip key={s.id} className="hover:bg-transparent">
+                {s.name}
+                <Button variant="bare"
+                  onPress={() => removeFromSuite(s)}
+                  disabled={busy}
+                  className="hover:text-destructive disabled:opacity-50"
+                  aria-label={`Remove from ${s.name}`}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
               </Chip>
             ))}
           </div>
@@ -176,9 +174,9 @@ export function MultiSuiteChips({
             </div>
             <div className="max-h-48 overflow-y-auto">
               {notMemberOf.map((s) => (
-                <button
+                <Button variant="bare"
                   key={s.id}
-                  onClick={() => addToSuite(s)}
+                  onPress={() => addToSuite(s)}
                   disabled={busy}
                   className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted/50 disabled:opacity-50 truncate"
                   title={s.name}
@@ -187,7 +185,7 @@ export function MultiSuiteChips({
                   <span className="ml-2 text-[10px] text-muted-foreground">
                     {s.testCaseIds.length} tests
                   </span>
-                </button>
+                </Button>
               ))}
             </div>
           </>
@@ -206,24 +204,22 @@ export function MultiSuiteChips({
         <span className="text-xs text-muted-foreground italic">none</span>
       )}
       {memberOf.map((s) => (
-        <Chip key={s.id} asChild className="hover:bg-transparent">
-          <span>
-            {s.name}
-            <button
-              onClick={() => removeFromSuite(s)}
-              disabled={busy}
-              className="hover:text-destructive disabled:opacity-50"
-              aria-label={`Remove from ${s.name}`}
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
+        <Chip key={s.id} className="hover:bg-transparent">
+          {s.name}
+          <Button variant="bare"
+            onPress={() => removeFromSuite(s)}
+            disabled={busy}
+            className="hover:text-destructive disabled:opacity-50"
+            aria-label={`Remove from ${s.name}`}
+          >
+            <X className="h-3 w-3" />
+          </Button>
         </Chip>
       ))}
       {notMemberOf.length === 0 ? (
         // A menu with no items draws nothing, so the full state draws its
         // disabled button here, with the hover text saying why.
-        <button
+        <Button variant="bare"
           type="button"
           disabled
           title="Already in every suite"
@@ -231,7 +227,7 @@ export function MultiSuiteChips({
         >
           <Plus className="h-3 w-3" />
           all suites
-        </button>
+        </Button>
       ) : (
         <Menu
           ariaLabel="Add to a suite"

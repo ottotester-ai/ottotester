@@ -94,12 +94,8 @@ function Counter({ label, n, tone }: { label: string; n: number; tone?: 'green' 
  * so the shared Chip on a plain span; the judge keeps its violet tint. */
 function ModeBadge({ mode }: { mode: 'cosine' | 'judge' }) {
   return mode === 'judge' ? (
-    <Chip asChild className="border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-700 hover:bg-violet-50 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-300">
-      <span>judge</span>
-    </Chip>
+    <Chip className="border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-700 hover:bg-violet-50 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-300">judge</Chip>
   ) : (
-    <Chip asChild className="bg-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground hover:bg-muted">
-      <span>score only</span>
-    </Chip>
+    <Chip className="bg-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground hover:bg-muted">score only</Chip>
   )
 }

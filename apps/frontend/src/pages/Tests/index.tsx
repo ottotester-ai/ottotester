@@ -722,7 +722,7 @@ function WorkspaceTestsPage() {
                   {/* Grayed out while the tests load and while a run is
                       starting, and when there is nothing to run. */}
                   <Button size="sm"
-                    onClick={() => setRunTestsOpen(true)}
+                    onPress={() => setRunTestsOpen(true)}
                     disabled={loading || startRun.starting || testCount === 0}>
                     <Play className="h-3.5 w-3.5 mr-1.5" />
                     Run Tests
@@ -742,7 +742,7 @@ function WorkspaceTestsPage() {
                         variant switch, so the count is never the previous
                         variant's. */}
                     <Button variant="outline" size="sm"
-                      onClick={() => setResumeOpen(true)}
+                      onPress={() => setResumeOpen(true)}
                       disabled={!selectedVariantId || loading || unfinishedCount === 0}>
                       <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
                       Resume Tests
@@ -764,11 +764,11 @@ function WorkspaceTestsPage() {
                 on hover or keyboard focus, in place of the browser's slow
                 hover label, even while it is grayed out. */}
             <ToolbarIconButton label="New Suite" unavailable={counts.total === 0}
-              onClick={() => setNewSuiteOpen(true)}>
+              onPress={() => setNewSuiteOpen(true)}>
               <FolderPlus className="h-4 w-4" />
             </ToolbarIconButton>
             <ToolbarIconButton label="New Test" unavailable={!selectedVariantId || !manualTemplates.generation}
-              onClick={() => setNewTestOpen(true)}>
+              onPress={() => setNewTestOpen(true)}>
               <FilePlus2 className="h-4 w-4" />
             </ToolbarIconButton>
             <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
@@ -777,7 +777,7 @@ function WorkspaceTestsPage() {
             <ToolbarIconButton label="Export Tests"
               tip={canExportTests ? undefined : "Reviewers can't export tests."}
               unavailable={!canExportTests || repoDownload.loading || !selectedAppId || !selectedVariantId}
-              onClick={() => setExportTestsOpen(true)}>
+              onPress={() => setExportTestsOpen(true)}>
               <FolderDown className="h-4 w-4" />
             </ToolbarIconButton>
             {/* Import Tests opens the import dialog, into the variant shown.
@@ -785,7 +785,7 @@ function WorkspaceTestsPage() {
             <ToolbarIconButton label="Import Tests"
               tip={canImportTests ? 'Import tests from another app, workspace or OttoTester install' : "Reviewers can't import tests."}
               unavailable={!canImportTests || !selectedAppId || !selectedVariantId}
-              onClick={() => setImportTestsOpen(true)}>
+              onPress={() => setImportTestsOpen(true)}>
               <FolderUp className="h-4 w-4" />
             </ToolbarIconButton>
             {/* Copies tests and their scripts to another variant of this
@@ -793,12 +793,12 @@ function WorkspaceTestsPage() {
                 tests to copy. */}
             <ToolbarIconButton label="Copy Tests to another variant"
               unavailable={!selectedAppId || !selectedVariantId || testCount === 0 || variants.length < 2}
-              onClick={() => setCopyTestsOpen(true)}>
+              onPress={() => setCopyTestsOpen(true)}>
               <Folders className="h-4 w-4" />
             </ToolbarIconButton>
             <ToolbarIconButton label="Delete all Tests" className="text-destructive hover:text-destructive"
               unavailable={counts.total === 0}
-              onClick={() => setConfirmingDeleteAll(true)}>
+              onPress={() => setConfirmingDeleteAll(true)}>
               <DeleteAllIcon className="h-4 w-4" />
             </ToolbarIconButton>
             </div>
@@ -1106,12 +1106,12 @@ function WorkspaceTestsPage() {
  * Tooltip. When it can't be used it is grayed out with `aria-disabled`, not
  * `disabled`: a disabled button takes no focus or hover, so its tip would
  * never show. A click on it then does nothing. */
-function ToolbarIconButton({ label, tip, unavailable, className, onClick, children }: {
+function ToolbarIconButton({ label, tip, unavailable, className, onPress, children }: {
   label: string
   tip?: string
   unavailable: boolean
   className?: string
-  onClick: () => void
+  onPress: () => void
   children: ReactNode
 }) {
   return (
@@ -1119,8 +1119,8 @@ function ToolbarIconButton({ label, tip, unavailable, className, onClick, childr
       <Button variant="ghost" size="icon-sm" aria-label={label}
         aria-disabled={unavailable || undefined}
         className={cn(unavailable && 'opacity-50 cursor-default hover:bg-transparent hover:text-foreground', className)}
-        onClick={() => {
-          if (!unavailable) onClick()
+        onPress={() => {
+          if (!unavailable) onPress()
         }}>
         {children}
       </Button>

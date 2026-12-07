@@ -19,8 +19,8 @@
  * inside the row, which is itself a button. Its press doesn't reach the
  * row.
  */
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
-import { Tooltip, badgeVariants } from '@/components/ui'
+import type { ReactNode } from 'react'
+import { Button, Tooltip, badgeVariants } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { ReviewBadgeInfo, ReviewKind, ReviewTone } from '@/lib/api'
 import { getDimensionDefinition } from '@/components/bi/qualityCharts/dimensionDefinitions'
@@ -101,23 +101,22 @@ export interface ReviewBadgeProps {
 
 export function ReviewBadge({ label, badge, onOpen }: ReviewBadgeProps) {
   const open = badge.kind && onOpen ? onOpen : undefined
-  const press = (e: MouseEvent | KeyboardEvent) => {
-    e.stopPropagation()
-    e.preventDefault()
-    open?.()
-  }
+  const look = cn(badgeVariants({ variant: VARIANT[badge.tone] }), open && 'cursor-pointer')
+  const name = `${label}: ${spokenOf(badge)}`
   return (
     <Tooltip wrap content={tipContent(badge)}>
-      <span
-        className={cn(badgeVariants({ variant: VARIANT[badge.tone] }), open && 'cursor-pointer')}
-        role={open ? 'button' : undefined}
-        tabIndex={open ? 0 : undefined}
-        aria-label={`${label}: ${spokenOf(badge)}`}
-        onClick={open ? press : undefined}
-        onKeyDown={open ? (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') press(e) } : undefined}
-      >
-        ● {label}
-      </span>
+      {open ? (
+        // A real button: Enter and Space open the review, and a press
+        // stays with it. Never put it inside another button: a row that
+        // can be picked sets it beside its own button.
+        <Button variant="bare" type="button" aria-label={name} onPress={open} className={look}>
+          ● {label}
+        </Button>
+      ) : (
+        <span className={look} aria-label={name}>
+          ● {label}
+        </span>
+      )}
     </Tooltip>
   )
 }
