@@ -2226,7 +2226,7 @@ describe('AgentModelsPage — capability guidance', () => {
     // a fine choice there: no tool warning, whatever the catalog says.
     await renderLoaded()
     const listbox = await openModelPicker('auditor')
-    const bar = listbox.parentElement as HTMLElement
+    const bar = listbox.closest('[role=dialog]') as HTMLElement
     expect(within(bar).getByRole('button', { name: /Fits the Auditor/i })).toBeInTheDocument()
     fireEvent.click(within(bar).getByRole('button', { name: /All Models/i }))
     pickOption(await screen.findByRole('listbox'), 'gpt-4o-mini')
@@ -2512,7 +2512,7 @@ describe('AgentModelsPage — only models this install can use', () => {
     await screen.findByText('Agent models')
 
     const listbox = await openModelPicker('generator')
-    fireEvent.click(within(listbox.parentElement as HTMLElement).getByRole('button', { name: /All Models/i }))
+    fireEvent.click(within(listbox.closest('[role=dialog]') as HTMLElement).getByRole('button', { name: /All Models/i }))
 
     const labels = within(listbox).getAllByRole('option').map((o) => o.textContent ?? '')
     expect(labels.some((t) => t.includes('ottocloud:anthropic/claude-haiku-4-5'))).toBe(true)

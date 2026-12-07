@@ -582,6 +582,14 @@ describe('SearchableSelect — keyboard picks and the page around it', () => {
     expect(screen.getByTestId('current-value').textContent).toBe('anthropic:claude-3-5-sonnet')
   })
 
+  it('marks each option with its value as data-key, which Enter reads', async () => {
+    const user = userEvent.setup()
+    render(<Harness options={PROVIDER_OPTIONS} />)
+    const listbox = await openPicker(user)
+    const keys = within(listbox).getAllByRole('option').map((o) => o.getAttribute('data-key'))
+    expect(keys).toEqual(PROVIDER_OPTIONS.map((o) => o.value))
+  })
+
   it('closes on Enter over the option already chosen, keeping it', async () => {
     const user = userEvent.setup()
     render(<Harness options={[{ value: 'a', label: 'alpha' }, { value: 'b', label: 'beta' }]} initialValue="b" />)
@@ -595,14 +603,22 @@ describe('SearchableSelect — keyboard picks and the page around it', () => {
   // the page is not hidden or blocked while the list is open.
   it('leaves the page around it usable while the list is open', async () => {
     const user = userEvent.setup()
-    render(
-      <div>
-        <Harness options={PROVIDER_OPTIONS} />
-        <button type="button">Save</button>
-      </div>,
-    )
+    function Page() {
+      const [saved, setSaved] = useState(false)
+      return (
+        <div>
+          <Harness options={PROVIDER_OPTIONS} />
+          <button type="button" onClick={() => setSaved(true)}>Save</button>
+          <output data-testid="saved">{saved ? 'saved' : ''}</output>
+        </div>
+      )
+    }
+    render(<Page />)
     await openPicker(user)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    // One click both closes the list and reaches Save.
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByTestId('saved')).toHaveTextContent('saved')
   })
 })
 
