@@ -787,7 +787,12 @@ describe('ResultsReporter', () => {
   it('skips the write + warns when a test fires without a manifest entry', async () => {
     writeManifest({ 'some-other-test': 'script-x' })
     const reporter = new ResultsReporter()
-    await reporter.onTestEnd(makeTest({ title: 'unknown test' }), makeResult({ status: 'passed' }))
+    // In a file the manifest has no entry for. A different title in a file
+    // with one entry is that entry's (`scriptIdForReportedResult`).
+    await reporter.onTestEnd(
+      makeTest({ title: 'unknown test', location: { file: '/runs/r1/tests/unknown.spec.ts', line: 1, column: 1 } }),
+      makeResult({ status: 'passed' }),
+    )
     // No TestExecution write happened — the manifest didn't carry this test.
     expect(createSpy).not.toHaveBeenCalled()
     // But the counter MUST be bumped — the test really ran, so the

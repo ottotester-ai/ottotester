@@ -96,6 +96,35 @@ export function scriptIdByResultKey(
   return byKey
 }
 
+/** The scripts this run just wrote, keyed as the results reporter looks a
+ * result up (`resultKeyOf`). A Create Tests run adds these to the run's
+ * results manifest: without them the manifest is empty, the reporter finds
+ * no script for any result, and no per-test result is saved. A test that
+ * couldn't be written has no saved script, so it gets no entry. */
+export async function writtenScriptIdsByKey(
+  runId: string,
+  writtenTestCaseIds: readonly string[],
+  cases: ReadonlyArray<{ _id: string; file?: string }>,
+  findScripts: (runId: string, ids: string[]) => Promise<Pick<ITestScript, '_id' | 'name' | 'testCaseId'>[]> = testScriptRepo.findGeneratedScriptsByRunForCases,
+): Promise<Map<string, string>> {
+  if (writtenTestCaseIds.length === 0) return new Map()
+  const scripts = await findScripts(runId, [...writtenTestCaseIds])
+  const fileByTestCaseId = new Map<string, string>()
+  for (const tc of cases) if (tc.file) fileByTestCaseId.set(tc._id, tc.file)
+  return scriptIdByResultKey(scripts, fileByTestCaseId)
+}
+
+/** Write the run's results manifest, `{ [resultKey]: testScriptId }`, and
+ * return its path. The results reporter reads it in the Playwright process
+ * (`OTTOTESTER_MANIFEST_PATH`) to tie each result to its saved script. */
+export function writeResultsManifest(runDir: string, scriptIdByKey: ReadonlyMap<string, string>): string {
+  writeFileInFolder(runDir, RESULTS_MANIFEST_FILE, JSON.stringify(Object.fromEntries(scriptIdByKey), null, 2))
+  return path.join(runDir, RESULTS_MANIFEST_FILE)
+}
+
+/** The results manifest's file name in the run folder. */
+export const RESULTS_MANIFEST_FILE = '_ottotester-manifest.json'
+
 /** A suite run that can't start as it is set up. Its message is plain and
  * says what to change, so the run page shows it. */
 export class SuiteNotRunnableError extends Error {

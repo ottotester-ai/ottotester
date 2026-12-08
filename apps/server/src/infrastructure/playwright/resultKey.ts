@@ -37,16 +37,46 @@ export function titleOfResultKey(key: string): string {
   return key.slice(key.indexOf('\u0000') + 1)
 }
 
+type ScriptIdMap = { get(key: string): string | undefined; keys(): Iterable<string> } | Readonly<Record<string, string>>
+
 /** The script a result belongs to, by its file and title. Undefined when
  * it isn't in the map. */
-export function scriptIdForResult(
-  scriptIdByKey: { get(key: string): string | undefined } | Readonly<Record<string, string>>,
-  file: string,
-  title: string,
-): string | undefined {
-  const get = (key: string): string | undefined =>
-    typeof (scriptIdByKey as { get?: unknown }).get === 'function'
-      ? (scriptIdByKey as { get(key: string): string | undefined }).get(key)
-      : Object.prototype.hasOwnProperty.call(scriptIdByKey, key) ? (scriptIdByKey as Record<string, string>)[key] : undefined
-  return get(resultKeyOf(file, title))
+export function scriptIdForResult(scriptIdByKey: ScriptIdMap, file: string, title: string): string | undefined {
+  return entryOf(scriptIdByKey, resultKeyOf(file, title))
+}
+
+/** The script a result the reporter saves belongs to. As
+ * `scriptIdForResult`, and when no entry has both the file and the title,
+ * the file's entry if the map has exactly one for it: a written test's
+ * title can differ from its saved name, and the title Playwright reports
+ * is the one that ran. A file with several entries, such as a bundled
+ * suite's, still needs the exact title, so one test's result never lands
+ * on another's script.
+ *
+ * For the reporter only. The health write keeps to exact titles, where a
+ * data row's tagged result (`Name [row 2]`) must not count as its test's. */
+export function scriptIdForReportedResult(scriptIdByKey: ScriptIdMap, file: string, title: string): string | undefined {
+  const exact = scriptIdForResult(scriptIdByKey, file, title)
+  if (exact !== undefined) return exact
+  const prefix = resultKeyOf(file, '')
+  let only: string | undefined
+  for (const key of keysOf(scriptIdByKey)) {
+    if (!key.startsWith(prefix)) continue
+    if (only !== undefined) return undefined
+    only = key
+  }
+  return only === undefined ? undefined : entryOf(scriptIdByKey, only)
+}
+
+function isMap(m: ScriptIdMap): m is { get(key: string): string | undefined; keys(): Iterable<string> } {
+  return typeof (m as { get?: unknown }).get === 'function'
+}
+
+function entryOf(m: ScriptIdMap, key: string): string | undefined {
+  if (isMap(m)) return m.get(key)
+  return Object.prototype.hasOwnProperty.call(m, key) ? (m as Record<string, string>)[key] : undefined
+}
+
+function keysOf(m: ScriptIdMap): Iterable<string> {
+  return isMap(m) ? m.keys() : Object.keys(m)
 }
