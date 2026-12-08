@@ -96,3 +96,51 @@ describe('the streaming reporter', () => {
     expect(sent[1].error).toBeUndefined()
   })
 })
+
+describe('the failing step and kind of failure', () => {
+  it("sends the title of the test's own first failing step, not a hook's or a passing one's", () => {
+    const lines: string[] = []
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      lines.push(String(chunk))
+      return true
+    })
+    try {
+      const mod = { exports: {} as unknown }
+      new Function('module', 'require', STREAMING_REPORTER_CODE)(mod, require)
+      const Reporter = mod.exports as new () => { onTestEnd(test: unknown, result: unknown): void }
+      const r = new Reporter()
+      const test = { title: 'Filter loans', id: 't2', location: { file: '/runs/z/tests/loans.spec.ts' } }
+      r.onTestEnd(test, {
+        status: 'failed', duration: 5, attachments: [], error: { message: 'boom' },
+        steps: [
+          { category: 'hook', title: 'Before Hooks', error: { message: 'x' } },
+          { category: 'test.step', title: 'Open the loans page' },
+          { category: 'test.step', title: 'Pick "Returned" in Status', error: { message: 'boom' } },
+          { category: 'test.step', title: 'Click Search', error: { message: 'later' } },
+        ],
+      })
+      r.onTestEnd(test, { status: 'failed', duration: 5, attachments: [], error: { message: 'boom' }, steps: [{ category: 'hook', title: 'After Hooks', error: { message: 'x' } }] })
+      r.onTestEnd(test, { status: 'passed', duration: 5, attachments: [], steps: [{ category: 'test.step', title: 'Open the loans page' }] })
+    } finally {
+      write.mockRestore()
+    }
+    const sent = lines.filter(l => l.startsWith('TEST_RESULT:')).map(l => JSON.parse(l.slice('TEST_RESULT:'.length)))
+    expect(sent.map(s => s.failedStep)).toEqual(['Pick "Returned" in Status', undefined, undefined])
+  })
+
+  it('carries the failing step and reads the kind of failure from the error, for a test that failed only', () => {
+    const failed = streamedResultToTestResult(
+      { title: 'T', status: 'failed', duration: 1, error: "\u001b[31mlocator.click: Timeout 5000ms exceeded.\nwaiting for selector 'x'\u001b[39m", failedStep: 'Click Search' },
+      'run-1', '/runs/x')
+    expect(failed.failedStep).toBe('Click Search')
+    expect(failed.failureKind).toBe('selector-not-found')
+    const passed = streamedResultToTestResult({ title: 'T', status: 'passed', duration: 1 }, 'run-1', '/runs/x')
+    expect(passed.failedStep).toBeUndefined()
+    expect(passed.failureKind).toBeUndefined()
+  })
+
+  it('reads a time-out with no error as a time-out, and any other failure with none as unknown', () => {
+    expect(streamedResultToTestResult({ title: 'T', status: 'timedOut', duration: 1 }, 'r', '/runs/x').failureKind).toBe('timeout')
+    expect(streamedResultToTestResult({ title: 'T', status: 'interrupted', duration: 1 }, 'r', '/runs/x').failureKind).toBe('unknown')
+  })
+})

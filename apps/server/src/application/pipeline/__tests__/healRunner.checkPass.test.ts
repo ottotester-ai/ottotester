@@ -1,7 +1,7 @@
 /**
  * The heal loop's check pass: it names itself to the Playwright run, so
  * the tests it re-runs get their own "new value each run" values, and its
- * "Healer verified X/Y fixes" line counts the healed tests by their own
+ * "the re-run passed for X of Y changed tests" line counts the healed tests by their own
  * check result.
  *
  * Drives the REAL `runHealLoop`, with the healer, the result parser and
@@ -156,7 +156,7 @@ describe('the heal check pass', () => {
     expect(logs).toContainEqual(expect.stringContaining("the fixes weren't checked and none was saved"))
   })
 
-  it('says "Healer verified 2/2 fixes" when both healed tests pass, though another test failed the check', async () => {
+  it('says the re-run passed for 2 of 2 changed tests when both healed tests pass, though another test failed the check', async () => {
     hoisted.runMcpHealer
       .mockResolvedValueOnce({ attempts: [claimedFix('B'), claimedFix('D')] })
       .mockResolvedValueOnce({ attempts: [] })
@@ -165,7 +165,7 @@ describe('the heal check pass', () => {
 
     await runHealLoop(buildCtx(logs))
 
-    expect(logs).toContain('Healer verified 2/2 fixes')
+    expect(logs).toContain('repair · done · the re-run passed for 2 of 2 changed tests')
   })
 
   it('keeps the count of tests that were not written through the summary it rebuilds', async () => {
@@ -197,7 +197,7 @@ describe('the heal check pass', () => {
 
     await runHealLoop(buildCtx(logs))
 
-    expect(logs).toContain('Healer verified 1/2 fixes')
+    expect(logs).toContain('repair · done · the re-run passed for 1 of 2 changed tests')
   })
 
   // The orchestrator works the issue counts out again after each check,

@@ -65,6 +65,7 @@ import {
 import { testCaseRepo, isSignInStep, providesState, chainOf, linksFromRows, orderByLinks } from '@server/domain/testCases/index.js'
 import { appAddressesOf, runAppAddress, stepsWithFullAddresses } from '@server/domain/testCases/appAddress.js'
 import { loadChainRows, runsSignedIn } from '@server/application/pipeline/runArtifacts.js'
+import { runLogLine } from '@server/application/pipeline/runLogLines.js'
 import {
   loadTraceNeighborhood,
   resolveHealerTraceNeighborhoodEnabled,
@@ -927,8 +928,9 @@ export async function runMcpHealer(
                   attempt.postHealCode = null
                 }
                 attempt.healerClaimedFix = true
+                // Kept for the repair's audit, but not logged: the run log
+                // says what changed from the scripts themselves.
                 attempt.changesDescription = doneResult.changes
-                log('info', `Healed: ${failure.file} — ${doneResult.changes}`)
               } else if (doneResult.preconditionConsumed === true && failure.plan?.intent !== 'negative') {
                 // The AI found what the fast-path's error-text rule can't:
                 // the thing this test creates already exists, shown on the
@@ -1071,7 +1073,11 @@ export async function runMcpHealer(
   }
 
   const healedCount = attempts.filter(a => a.healerClaimedFix).length
-  log('info', `Healer fixed ${healedCount}/${failures.length} failing tests`)
+  // Not "fixed": only the re-run after this says whether a change holds.
+  log('info', runLogLine({
+    stage: 'repair', result: 'done',
+    said: [`changed ${healedCount} of ${failures.length} failing test${failures.length === 1 ? '' : 's'}, running them again to check`],
+  }))
   // Patch the accumulated iteration total onto the execution record
   // (initialized on first iteration with 0; every failure's run
   // accumulated into `totalIterationsConsumed`).
