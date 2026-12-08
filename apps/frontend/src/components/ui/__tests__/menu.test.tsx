@@ -28,6 +28,24 @@ describe('Menu', () => {
     expect(onPick).toHaveBeenCalledWith('full')
   })
 
+  it('picks an item with Enter, and with Space, running it once each time', async () => {
+    const user = userEvent.setup()
+    for (const key of ['{Enter}', ' ']) {
+      const onPick = vi.fn()
+      const { unmount } = render(<Menu ariaLabel="Export" trigger="CSV" items={items(onPick)} />)
+      screen.getByRole('button', { name: 'CSV' }).focus()
+      // The keyboard opens it on its first item; ArrowDown moves to Full.
+      await user.keyboard('{ArrowDown}')
+      const menu = await screen.findByRole('menu')
+      await user.keyboard('{ArrowDown}')
+      expect(within(menu).getByRole('menuitem', { name: /^Full/ })).toHaveFocus()
+      await user.keyboard(key)
+      expect(onPick).toHaveBeenCalledTimes(1)
+      expect(onPick).toHaveBeenCalledWith('full')
+      unmount()
+    }
+  })
+
   it('names each item with its parts apart', async () => {
     const user = userEvent.setup()
     render(<Menu ariaLabel="Export" trigger="CSV" items={items(vi.fn())} />)
