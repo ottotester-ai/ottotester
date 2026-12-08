@@ -36,7 +36,7 @@ const mockListOrgs = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]))
 const mockListWorkspaces = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]))
 const mockListApplications = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]))
 const mockListVariants = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]))
-const mockListTestCases = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]))
+const mockListTestCases = vi.fn<(...args: unknown[]) => Promise<unknown[]>>(() => Promise.resolve([]))
 const mockListRuns = vi.fn<(opts?: unknown) => Promise<unknown[]>>(() => Promise.resolve([]))
 const mockListModels = vi.fn<(opts?: unknown) => Promise<string[]>>(() => Promise.resolve([]))
 
@@ -51,7 +51,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
     listWorkspaces: () => mockListWorkspaces(),
     listApplications: () => mockListApplications(),
     listVariants: () => mockListVariants(),
-    listTestCases: () => mockListTestCases(),
+    listTestCases: (...args: unknown[]) => mockListTestCases(...args),
     listRuns: (opts: unknown) => mockListRuns(opts),
     listModels: (opts: unknown) => mockListModels(opts),
   },
@@ -148,6 +148,51 @@ describe('FilterBar — admin cross-org cascade', () => {
       ),
     )
     expect(screen.getByText('Test case')).toBeInTheDocument()
+  })
+})
+
+describe('FilterBar — test case picker', () => {
+  const VARIANT_FILTER = {
+    orgId: 'org-1', workspaceId: 'ws-1', applicationId: 'app-1', variantId: 'v-1', sinceDays: 30,
+  }
+
+  it('is the shared combobox: the arrow keys and Enter pick a case, and "All test cases" clears it', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    mockListTestCases.mockResolvedValue([
+      { id: 'tc-1', name: 'Checkout' },
+      { id: 'tc-2', name: 'Login' },
+    ])
+    render(wrap(<AnalyticsScopeProvider scope={{ orgId: null }}><FilterBar filter={VARIANT_FILTER} onChange={onChange} /></AnalyticsScopeProvider>))
+    const box = screen.getByRole('combobox', { name: 'Test case' })
+    await user.click(box)
+    await screen.findByRole('option', { name: 'Login' })
+    // First is "All test cases", then the cases.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    expect(onChange).toHaveBeenLastCalledWith({ ...VARIANT_FILTER, testCaseId: 'tc-2' })
+    expect(box).toHaveFocus()
+    await user.click(screen.getByRole('option', { name: 'All test cases' }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...VARIANT_FILTER, testCaseId: undefined })
+  })
+
+  it('searches once typing pauses, not once per key', async () => {
+    const user = userEvent.setup()
+    mockListTestCases.mockResolvedValue([])
+    render(wrap(<AnalyticsScopeProvider scope={{ orgId: null }}><FilterBar filter={VARIANT_FILTER} onChange={() => {}} /></AnalyticsScopeProvider>))
+    await user.click(screen.getByRole('combobox', { name: 'Test case' }))
+    await waitFor(() => expect(mockListTestCases).toHaveBeenCalled())
+    mockListTestCases.mockClear()
+    await user.keyboard('check')
+    await waitFor(() => expect(mockListTestCases).toHaveBeenCalledWith('v-1', 'check'))
+    // The four shorter words typed on the way weren't each searched.
+    expect(mockListTestCases.mock.calls.filter(([, q]) => q !== '' && q !== 'check')).toHaveLength(0)
+  })
+
+  it("keeps the chosen case's name in the box, even when it sorts past the first 50", async () => {
+    mockListTestCases.mockImplementation((_v: unknown, _q: unknown, pinned?: unknown) =>
+      Promise.resolve(pinned === 'tc-77' ? [{ id: 'tc-77', name: 'Zebra export' }] : []))
+    render(wrap(<AnalyticsScopeProvider scope={{ orgId: null }}><FilterBar filter={{ ...VARIANT_FILTER, testCaseId: 'tc-77' }} onChange={() => {}} /></AnalyticsScopeProvider>))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Test case' })).toHaveValue('Zebra export'))
   })
 })
 
@@ -302,9 +347,9 @@ describe('FilterBar — run picker (with drill-down drawer)', () => {
     const box = screen.getByPlaceholderText('Search recent runs…')
     await user.click(box)
     const optionText = await screen.findByText('✓ 12/12')
-    // A real click: focus stays in the box, so the list doesn't close
-    // before the pick lands.
-    await user.click(optionText.closest('button')!)
+    // An option of the shared combobox: a real click picks it, and focus
+    // stays in the box.
+    await user.click(optionText.closest('[role=option]')!)
     expect(box).toHaveFocus()
     // Hands the runId to the host, which opens the drawer via `?run=`
     // without leaving the (filtered) dashboard.
@@ -323,17 +368,20 @@ describe('FilterBar — run picker (with drill-down drawer)', () => {
         </AnalyticsScopeProvider>,
       ),
     )
-    fireEvent.focus(screen.getByPlaceholderText('Search recent runs…'))
+    await userEvent.setup().click(screen.getByPlaceholderText('Search recent runs…'))
     // Read each run's row, not the page: the Run type filter beside the
     // picker has its own "Generation" and "Replay" choices.
-    const genRow = (await screen.findByText('✓ 4/4')).closest('button')!
-    const repRow = screen.getByText('✕ 17/19').closest('button')!
-    expect(genRow.firstElementChild?.textContent).toBe('Generation')
-    expect(repRow.firstElementChild?.textContent).toBe('Replay')
+    const genRow = (await screen.findByText('✓ 4/4')).closest('[role=option]')!
+    const repRow = screen.getByText('✕ 17/19').closest('[role=option]')!
+    expect(genRow.firstElementChild?.firstElementChild?.textContent).toBe('Generation')
+    expect(repRow.firstElementChild?.firstElementChild?.textContent).toBe('Replay')
     expect(genRow.textContent).not.toMatch(/discovery/i)
+    // What a screen reader hears for the row says it in words.
+    expect(genRow).toHaveAccessibleName(/^Generation, 4 of 4 passed, .+, run-gen0$/)
   })
 
-  it('opens directly when a run id is pasted and Enter is pressed (paste fallback)', () => {
+  it('opens directly when a run id is pasted and Enter is pressed (paste fallback)', async () => {
+    const user = userEvent.setup()
     const onOpenRun = vi.fn()
     render(
       wrap(
@@ -343,10 +391,36 @@ describe('FilterBar — run picker (with drill-down drawer)', () => {
       ),
     )
     const input = screen.getByPlaceholderText('Search recent runs…')
-    fireEvent.focus(input)
-    fireEvent.change(input, { target: { value: 'pasted-run-id-9000' } })
-    fireEvent.keyDown(input, { key: 'Enter' })
-    expect(onOpenRun).toHaveBeenCalledWith('pasted-run-id-9000')
+    await user.click(input)
+    await user.paste('pasted-run-id-9000')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(onOpenRun).toHaveBeenCalledWith('pasted-run-id-9000'))
+    expect(onOpenRun).toHaveBeenCalledTimes(1)
+  })
+
+  it('picks a run with the arrow keys and Enter, opening it once', async () => {
+    const user = userEvent.setup()
+    const onOpenRun = vi.fn()
+    mockListRuns.mockResolvedValue([
+      { runId: 'run-first001', completedAt: '2026-06-19T14:00:00Z', runType: 'replay', testsPassed: 1, testsFailed: 0, testsSkipped: 0 },
+      { runId: 'run-second02', completedAt: '2026-06-19T13:00:00Z', runType: 'replay', testsPassed: 2, testsFailed: 0, testsSkipped: 0 },
+    ])
+    render(
+      wrap(
+        <AnalyticsScopeProvider scope={{ orgId: null }}>
+          <FilterBar filter={{ sinceDays: 30 }} onChange={() => {}} onOpenRun={onOpenRun} />
+        </AnalyticsScopeProvider>,
+      ),
+    )
+    const input = screen.getByPlaceholderText('Search recent runs…')
+    await user.click(input)
+    expect(await screen.findByRole('combobox', { name: 'Run' })).toBe(input)
+    await screen.findByText('✓ 2/2')
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    // Enter picked from the list, so the paste fallback stays out of it.
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onOpenRun).toHaveBeenCalledTimes(1)
+    expect(onOpenRun).toHaveBeenCalledWith('run-second02')
   })
 
   it('scopes the recent-runs fetch to the custom date range (from/to) when set', async () => {

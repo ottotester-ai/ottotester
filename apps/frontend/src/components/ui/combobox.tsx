@@ -27,12 +27,17 @@
  *   - `loading` while it waits, which shows "Searching…".
  * To offer the typed text itself, add it as one more option, such as
  * `{ value: text, label: 'Add "text"' }`.
+ *
+ * `label` shows a name above the box, tied to it. An option's `content`
+ * draws it richer than its `label` (colored marks, a time); the `label`
+ * stays what a screen reader hears and what typing matches.
  */
-import { forwardRef, useContext, useEffect, useRef, type InputHTMLAttributes } from 'react'
+import { forwardRef, useContext, useEffect, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
 import {
   ComboBox as AriaComboBox,
   ComboBoxStateContext,
   Input as AriaInput,
+  Label as AriaLabel,
   ListBox,
   ListBoxItem,
   Popover,
@@ -43,6 +48,9 @@ import { cn } from '@/lib/utils'
 export interface ComboboxOption {
   value: string
   label: string
+  /** Drawn in place of `label` in the list; `label` is still what is
+   * read out and matched. */
+  content?: ReactNode
 }
 
 export interface ComboboxProps
@@ -68,6 +76,10 @@ export interface ComboboxProps
   inputClassName?: string
   /** Classes for the list, such as a width wider than the box. */
   listClassName?: string
+  /** A name shown above the box, tied to it. */
+  label?: string
+  /** Classes for that name. */
+  labelClassName?: string
   /** Maximum number of suggestions to render. Defaults to 50; keep
    * the dropdown short enough to scan visually. */
   maxOptions?: number
@@ -77,7 +89,7 @@ export interface ComboboxProps
  * helpers) can drive the combobox like the other ui primitives
  * (`Input`, `Textarea`, `Select`). */
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
-  { value, onChange, options, onPick, filter = true, loading = false, maxOptions = 50, className, inputClassName, listClassName, id, disabled, 'aria-label': ariaLabel, ...inputProps },
+  { value, onChange, options, onPick, filter = true, loading = false, maxOptions = 50, className, inputClassName, listClassName, label, labelClassName, id, disabled, 'aria-label': ariaLabel, ...inputProps },
   ref,
 ) {
   const justPicked = useRef(false)
@@ -120,6 +132,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
       // Filtering is done above, so the list React Aria gets is final.
       defaultFilter={() => true}
     >
+      {label && <AriaLabel className={labelClassName}>{label}</AriaLabel>}
       <OpenWhenReady ready={visible.length > 0 || loading} />
       <SuggestionsInput
         {...inputProps}
@@ -145,13 +158,15 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
               key={opt.value}
               id={opt.value}
               textValue={opt.label}
+              // Drawn richer than its label: the label is what's read out.
+              aria-label={opt.content ? opt.label : undefined}
               className={({ isFocused, isSelected }) => cn(
                 'w-full cursor-default px-3 py-1.5 text-left font-mono text-xs outline-hidden',
                 (isFocused || isSelected) && 'bg-muted/60',
                 !onPick && opt.value === value && 'font-semibold',
               )}
             >
-              {opt.label}
+              {opt.content ?? opt.label}
             </ListBoxItem>
           ))}
         </ListBox>

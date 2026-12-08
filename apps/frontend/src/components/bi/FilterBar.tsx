@@ -23,9 +23,9 @@
  * This component is controlled — every `onChange` is bidirectional
  * with the URL.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Select, TextField } from '@/components/ui'
+import { Combobox, Select } from '@/components/ui'
 import { useAnalyticsScope } from './scope'
 import {
   adminBiPickersAPI,
@@ -347,13 +347,12 @@ function VariantPicker({ filter, onChange }: Props) {
   )
 }
 
-/** Typeahead test-case picker. Empty input shows the first 50
- * alphabetically (typical pattern for "tell me what's here without
- * committing to a search"). The chosen case's name is shown in the
- * input even after the dropdown closes; backspace + retype filters
- * again. */
+/** Typeahead test-case picker, on the shared `Combobox`: the arrow keys
+ * move through the list and Enter picks. An empty box shows the first 50
+ * alphabetically. The chosen case's name stays in the box after the list
+ * closes; focusing the box empties it to search again. */
 function TestCasePickerTypeahead({ filter, onChange }: Props) {
-  const [open, setOpen] = useState(false)
+  const [focused, setFocused] = useState(false)
   const [q, setQ] = useState('')
   // Debounce the regex query so a fast typist doesn't fan out N
   // Mongo regex queries per word — and so out-of-order responses
@@ -367,7 +366,7 @@ function TestCasePickerTypeahead({ filter, onChange }: Props) {
   const optionsQuery = useQuery({
     queryKey: ['admin-bi-pickers', 'test-cases', filter.variantId, debouncedQ],
     queryFn: () => adminBiPickersAPI.listTestCases(filter.variantId!, debouncedQ),
-    enabled: !!filter.variantId && open,
+    enabled: !!filter.variantId && focused,
   })
   // Resolve the chosen id to its display name. Passes `pinnedId` so
   // the server pins the chosen case to the response even when it
@@ -383,62 +382,47 @@ function TestCasePickerTypeahead({ filter, onChange }: Props) {
         ?? filter.testCaseId.slice(0, 8)
     : ''
 
+  const cases = optionsQuery.data ?? []
+  const options = [
+    { value: ALL_TEST_CASES, label: 'All test cases', content: <span className="font-sans italic text-muted-foreground">All test cases</span> },
+    ...cases.map(c => ({ value: c.id, label: c.name, content: <span className="font-sans">{c.name}</span> })),
+  ]
+
   return (
-    <div className="flex flex-col gap-1 relative">
-      <TextField
+    <div className="flex flex-col gap-1">
+      <Combobox
         label="Test case"
         labelClassName="block mb-1 text-xs font-normal leading-normal text-muted-foreground"
-        value={open ? q : chosenName}
+        value={focused ? q : chosenName}
         onChange={setQ}
+        options={options}
+        // The server already narrowed the list to what's typed.
+        filter={false}
+        loading={focused && optionsQuery.isFetching && cases.length === 0}
+        onPick={(id) => {
+          onChange({ ...filter, testCaseId: id === ALL_TEST_CASES ? undefined : id })
+          // Focus stays in the box, which now shows the picked name.
+          setQ(id === ALL_TEST_CASES ? '' : cases.find(c => c.id === id)?.name ?? '')
+        }}
         onFocus={() => {
-          setOpen(true)
+          setFocused(true)
           setQ('')
         }}
-        onBlur={() => {
-          // Defer to allow click-to-pick handlers below to fire first.
-          setTimeout(() => setOpen(false), 150)
-        }}
+        onBlur={() => setFocused(false)}
         placeholder={filter.testCaseId ? '' : 'All test cases'}
-        className="text-xs h-8 w-56"
+        inputClassName="text-xs h-8"
+        className="w-56"
+        listClassName="w-72"
       />
-      {open && (
-        <div className="absolute top-full left-0 z-10 mt-1 w-72 max-h-72 overflow-y-auto bg-card border rounded-md shadow-lg">
-          <Button
-            variant="bare"
-            type="button"
-            className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50 italic text-muted-foreground"
-            // Keeps focus in the box, so its blur doesn't close the list first.
-            preventFocusOnPress
-            onPress={() => {
-              onChange({ ...filter, testCaseId: undefined })
-              setOpen(false)
-            }}
-          >
-            All test cases
-          </Button>
-          {(optionsQuery.data ?? []).map(c => (
-            <Button
-              variant="bare"
-              key={c.id}
-              type="button"
-              className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50"
-              preventFocusOnPress
-              onPress={() => {
-                onChange({ ...filter, testCaseId: c.id })
-                setOpen(false)
-              }}
-            >
-              {c.name}
-            </Button>
-          ))}
-          {optionsQuery.data?.length === 0 && (
-            <p className="px-3 py-2 text-xs text-muted-foreground italic">No matches</p>
-          )}
-        </div>
+      {focused && optionsQuery.isSuccess && cases.length === 0 && (
+        <p className="text-[11px] text-muted-foreground italic">No matches</p>
       )}
     </div>
   )
 }
+
+/** The "All test cases" choice in the test case picker; not an id. */
+const ALL_TEST_CASES = '__all-test-cases__'
 
 /** Run picker. A searchable dropdown of recent runs scoped to
  * the active filter — replaces the old "paste a runId" field so an
@@ -454,7 +438,10 @@ function TestCasePickerTypeahead({ filter, onChange }: Props) {
 function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId: string) => void }) {
   const tz = useUserTimezone()
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState(false)
+  const [focused, setFocused] = useState(false)
+  // Set when a list pick handles Enter, so the paste fallback below
+  // doesn't also open what is typed.
+  const pickedRef = useRef(false)
 
   const runsQuery = useQuery({
     queryKey: [
@@ -474,7 +461,7 @@ function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId
       to: filter.to,
       sinceDays: filter.sinceDays,
     }),
-    enabled: open,
+    enabled: focused,
   })
 
   // The BI store has no run name to match on, so typing filters the
@@ -489,64 +476,71 @@ function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId
     // via the host's `?run=<id>` handler — no navigation, so the
     // operator's filters survive.
     onOpenRun?.(runId)
-    setOpen(false)
     setQ('')
   }
 
+  const options = visible.map(r => {
+    const total = r.testsPassed + r.testsFailed + r.testsSkipped
+    const ok = r.testsFailed === 0
+    const kind = r.runType ? runTypeDisplayLabel(r.runType) : 'Run'
+    const when = formatRelativeTime(new Date(r.completedAt), tz)
+    return {
+      value: r.runId,
+      // What a screen reader hears, and what typing matches.
+      label: `${kind}, ${r.testsPassed} of ${total} passed, ${when}, ${r.runId.slice(0, 8)}`,
+      content: (
+        <span className="flex items-center gap-2 font-sans">
+          <span className="font-medium">{kind}</span>
+          <span className={ok ? 'text-success' : 'text-destructive'}>
+            {ok ? '✓' : '✕'} {r.testsPassed}/{total}
+          </span>
+          <span className="text-muted-foreground">{when}</span>
+          <span className="ml-auto font-mono text-muted-foreground">{r.runId.slice(0, 8)}</span>
+        </span>
+      ),
+    }
+  })
+
   return (
-    <div className="flex flex-col gap-1 relative">
-      <TextField
+    <div className="flex flex-col gap-1">
+      <Combobox
         label="Run"
         labelClassName="block mb-1 text-xs font-normal leading-normal text-muted-foreground"
         value={q}
         onChange={setQ}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        options={options}
+        // Narrowed above, by run id.
+        filter={false}
+        loading={focused && runsQuery.isLoading}
+        onPick={(runId) => {
+          pickedRef.current = true
+          go(runId)
+        }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onKeyDown={e => {
           if (e.key !== 'Enter') return
-          // Paste fallback: a full id typed/pasted navigates directly.
-          // Reject obvious garbage (whitespace, > 64 chars) so a stray
-          // paste doesn't break the destination route match.
+          // Paste fallback: a full id typed or pasted opens directly, when
+          // Enter didn't pick from the list. Reject obvious garbage
+          // (whitespace, > 64 chars) so a stray paste doesn't break the
+          // destination route match.
           const trimmed = q.trim()
-          if (!trimmed || trimmed.length > 64 || /\s/.test(trimmed)) return
-          go(trimmed)
+          pickedRef.current = false
+          setTimeout(() => {
+            if (pickedRef.current) return
+            if (!trimmed || trimmed.length > 64 || /\s/.test(trimmed)) return
+            go(trimmed)
+          }, 0)
         }}
         placeholder="Search recent runs…"
-        className="text-xs h-8 w-56 font-mono"
+        inputClassName="text-xs h-8 font-mono"
+        className="w-56"
+        listClassName="w-80"
       />
-      {open && (
-        <div className="absolute top-full left-0 z-10 mt-1 w-80 max-h-72 overflow-y-auto bg-card border rounded-md shadow-lg">
-          {runsQuery.isLoading && (
-            <p className="px-3 py-2 text-xs text-muted-foreground italic">Loading…</p>
-          )}
-          {!runsQuery.isLoading && visible.length === 0 && (
-            <p className="px-3 py-2 text-xs text-muted-foreground italic">
-              {needle ? 'No matching recent run — press Enter to open this id' : 'No recent runs'}
-            </p>
-          )}
-          {visible.map(r => {
-            const total = r.testsPassed + r.testsFailed + r.testsSkipped
-            const ok = r.testsFailed === 0
-            return (
-              <Button
-                variant="bare"
-                key={r.runId}
-                type="button"
-                className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted/50 flex items-center gap-2"
-                // Keeps focus in the box, so its blur doesn't close the list first.
-                preventFocusOnPress
-                onPress={() => go(r.runId)}
-              >
-                <span className="font-medium">{r.runType ? runTypeDisplayLabel(r.runType) : 'Run'}</span>
-                <span className={ok ? 'text-success' : 'text-destructive'}>
-                  {ok ? '✓' : '✕'} {r.testsPassed}/{total}
-                </span>
-                <span className="text-muted-foreground">{formatRelativeTime(new Date(r.completedAt), tz)}</span>
-                <span className="ml-auto font-mono text-muted-foreground">{r.runId.slice(0, 8)}</span>
-              </Button>
-            )
-          })}
-        </div>
+      {focused && !runsQuery.isLoading && visible.length === 0 && (
+        <p className="text-[11px] text-muted-foreground italic">
+          {needle ? 'No matching recent run — press Enter to open this id' : 'No recent runs'}
+        </p>
       )}
     </div>
   )
