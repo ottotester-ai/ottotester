@@ -38,7 +38,7 @@ import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain/testScripts/scriptWriter.js'
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
-import { logRunLine, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
+import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
 import {
@@ -3165,6 +3165,8 @@ export async function runGeneratorPhase(
             // this run, like the hint save below.
             usageSink: ctx.tokenTracker.asUsageSink(),
           })
+          // Learning that didn't happen says so, once a run, in fixed words.
+          if (extracted.failedWith !== undefined) logRunLineOnce(log, 'warn', learningSkippedParts(skippedWhyOf(extracted.failedWith)))
           if (extracted.candidates.length > 0) {
             // Group by sourceTestName so per-test provenance reaches
             // the persisted hint doc — same shape as the orchestrator's
@@ -3230,7 +3232,7 @@ export async function runGeneratorPhase(
          })
         } catch (err) {
           extractorError = err instanceof Error ? err.message : String(err)
-          log('warn', `Mid-run hint extraction failed for "${testCase.name}": ${extractorError}`)
+          logRunLineOnce(log, 'warn', learningSkippedParts(skippedWhyOf(err)))
         } finally {
           endAndRecordAgentSpan(extractorStarted, 'extractor', {
             success: extractorSuccess,
@@ -3492,6 +3494,8 @@ export async function runPostVerifyGeneratorHintExtraction(
         // gen-hints extraction's spend lands in RunMetrics.
         usageSink: ctx.usageSink,
       })
+      // Learning that didn't happen says so, in fixed words.
+      if (extracted.failedWith !== undefined) logRunLineOnce(ctx.log, 'warn', learningSkippedParts(skippedWhyOf(extracted.failedWith)))
       if (extracted.candidates.length > 0) {
         // Partial-failure semantics preserved from the inline version:
         // each `upsertHints` group commits independently; a later group

@@ -229,12 +229,17 @@ describe('extractFromFailures', () => {
   })
 
   it('returns empty candidates when the LLM throws (degrades gracefully)', async () => {
-    hoisted.callLlmMock.mockRejectedValueOnce(new Error('LLM exploded'))
+    const exploded = new Error('LLM exploded')
+    hoisted.callLlmMock.mockRejectedValueOnce(exploded)
+    const logs: string[] = []
     const result = await extractFromFailures(
       [{ phase: 'execution', error: 'novel failure' }],
-      baseContext,
+      { ...baseContext, log: (_level: string, msg: string) => { logs.push(msg) } },
     )
     expect(result.candidates).toEqual([])
+    // Handed back for the caller's fixed line; the supplier's words aren't logged.
+    expect(result.failedWith).toBe(exploded)
+    expect(logs.join('\n')).not.toContain('LLM exploded')
   })
 
   it('returns empty candidates when the LLM returns no done tool call', async () => {
@@ -852,9 +857,11 @@ describe('extractFromHeals', () => {
   })
 
   it('returns empty candidates when the LLM throws (degrades gracefully)', async () => {
-    hoisted.callLlmMock.mockRejectedValueOnce(new Error('LLM exploded'))
+    const exploded = new Error('LLM exploded')
+    hoisted.callLlmMock.mockRejectedValueOnce(exploded)
     const r = await extractFromHeals([makeHeal()], baseContext)
     expect(r.candidates).toEqual([])
+    expect(r.failedWith).toBe(exploded)
   })
 
   it('renders the healer plan into the user prompt when present, with status/category tagging', async () => {
@@ -1006,9 +1013,11 @@ describe('extractFromGenerationPlans', () => {
   })
 
   it('returns empty candidates when the LLM throws (degrades gracefully)', async () => {
-    hoisted.callLlmMock.mockRejectedValueOnce(new Error('LLM exploded'))
+    const exploded = new Error('LLM exploded')
+    hoisted.callLlmMock.mockRejectedValueOnce(exploded)
     const r = await extractFromGenerationPlans([makeAttempt()], baseContext)
     expect(r.candidates).toEqual([])
+    expect(r.failedWith).toBe(exploded)
   })
 })
 

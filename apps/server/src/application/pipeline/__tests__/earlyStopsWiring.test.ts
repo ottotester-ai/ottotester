@@ -1,0 +1,54 @@
+/**
+ * Runs that stop early, and reviews and learning that are skipped: the
+ * lines the run writes for them, in fixed words. Driving a whole run needs a
+ * browser and an app, so these read the source, in the style of
+ * `setupStepSummaryWiring.test.ts`; the lines' words are tested in
+ * `runLogLines.test.ts`.
+ */
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'fs'
+import { fileURLToPath } from 'url'
+import { dirname, resolve } from 'path'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const src = (rel: string) => readFileSync(resolve(here, '..', '..', '..', rel), 'utf-8')
+const orchestrator = src('application/pipeline/orchestrator.ts')
+const generator = src('application/agents/generator.ts')
+const startup = src('index.ts')
+
+describe('a run that stops', () => {
+  it('ends with its stopped line, in both of the run\'s failure catches', () => {
+    expect(orchestrator.match(/progress\.status = 'failed'\s*logRunStopped\(progress, (err|error)\)/g)).toHaveLength(2)
+    // The error's own text is only at debug.
+    expect(orchestrator).not.toMatch(/log\(progress, 'error', 'Test run failed'/)
+  })
+
+  it('ends with its canceled line when its person cancels it', () => {
+    expect(orchestrator).toMatch(/progress\.status = 'cancelled'\s*logRunLine\([^\n]*runCanceledParts\(\)\)/)
+  })
+
+  it('is reaped at startup with its reason and last line', () => {
+    expect(startup).toMatch(/await reapRunsCutOffByRestart\(\)/)
+    expect(startup).not.toMatch(/runRepo\.reapOrphanedRunningRuns\(/)
+  })
+})
+
+describe('a review that fails', () => {
+  it('never stops the run, and says it was skipped', () => {
+    expect(orchestrator).not.toMatch(/rethrowSetupRefusal/)
+    for (const kind of ['plan-quality', 'gen-quality', 'generator-hint-adoption', 'heal-quality']) {
+      expect(orchestrator).toContain(`reviewSkippedParts('${kind}', skippedWhyOf(err))`)
+    }
+    expect(orchestrator).not.toMatch(/Auditor \((generator|healer|generator hint adoption)\) failed: \$\{/)
+  })
+})
+
+describe('learning that fails', () => {
+  it('says it was skipped, at the end of the run and in the writer', () => {
+    expect(orchestrator).toMatch(/const learningFailed = failureResult\.failedWith \?\? healResult\.failedWith\s*if \(learningFailed !== undefined\) logLearningSkipped\(progress, learningFailed\)/)
+    expect(orchestrator).toMatch(/logLearningSkipped\(progress, extractErr\)/)
+    expect(orchestrator).not.toMatch(/Hint extraction failed: \$\{/)
+    expect(generator.match(/logRunLineOnce\([^\n]*learningSkippedParts\(skippedWhyOf\(/g)).toHaveLength(3)
+    expect(generator).not.toMatch(/Mid-run hint extraction failed/)
+  })
+})

@@ -327,6 +327,8 @@ function recordPromptVersionOnActiveSpan(prompt: ComposedPrompt): void {
 export interface ExtractionLlmResult {
   candidates: ExtractedCandidate[]
   reasoning?: string
+  /** The error when the call failed: no candidates came of it. */
+  failedWith?: unknown
 }
 
 /** Generic LLM-call core. Builds nothing itself — the caller hands
@@ -418,8 +420,9 @@ async function runExtractionLlmCall(args: {
       ...(result.reasoning ? { reasoning: result.reasoning } : {}),
     }
   } catch (err) {
-    args.log?.('warn', `Hint extractor (${agentLabel}) failed: ${err instanceof Error ? err.message : String(err)}`)
-    return { candidates: [] }
+    // Handed back, not logged: the caller says it in fixed words. The
+    // supplier's own text never goes in the run log.
+    return { candidates: [], failedWith: err }
   }
 }
 
@@ -500,6 +503,9 @@ export interface ExtractionResult {
   /** Analyzer's reasoning string — convenience accessor;
    * mirrors `executionRecord.reasoning` when present. */
   reasoning?: string
+  /** The error when its model call failed, so learning from this run
+   * didn't happen. The caller logs a fixed line for it. */
+  failedWith?: unknown
   /** Per-call provenance — populated whenever the LLM was actually
    * invoked (i.e. anything other than the "no failures" /
    * "all pattern-matched" / "no eligible heals" short-circuits).
@@ -740,6 +746,7 @@ ${retryAddendum}`,
   return {
     candidates: finalized.candidates,
     ...(finalized.reasoning ? { reasoning: finalized.reasoning } : {}),
+    ...(firstPass.failedWith !== undefined ? { failedWith: firstPass.failedWith } : {}),
     executionRecord: buildExecutionRecord(
       context.config,
       composedSystemPrompt,
@@ -1014,6 +1021,7 @@ export async function extractFromHeals(
   return {
     candidates: finalized.candidates,
     ...(finalized.reasoning ? { reasoning: finalized.reasoning } : {}),
+    ...(llmResult.failedWith !== undefined ? { failedWith: llmResult.failedWith } : {}),
     // Heal-side has no `ComposedPrompt` (the system prompt builder
     // returns a bare string today). Construct a minimal-record using
     // a synthetic name + version=0 so AgentExecution capture still
@@ -1149,6 +1157,7 @@ export async function extractFromGenerationPlans(
   return {
     candidates: finalized.candidates,
     ...(finalized.reasoning ? { reasoning: finalized.reasoning } : {}),
+    ...(llmResult.failedWith !== undefined ? { failedWith: llmResult.failedWith } : {}),
     executionRecord: buildExecutionRecord(
       context.config,
       composedSystemPrompt,

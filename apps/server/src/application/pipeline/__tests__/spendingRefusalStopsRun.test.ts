@@ -23,10 +23,10 @@ const orchestrator = read('../orchestrator.ts')
 const generator = read('../../agents/generator.ts')
 
 /** The run-level catch: the one that opens by marking the run failed and
- * logging "Test run failed", up to its `finally`. */
+ * logging its stopped line, up to its `finally`. */
 function runLevelCatch(): string {
   const start = orchestrator.search(
-    /\} catch \(err\) \{\s*progress\.status = 'failed'\s*log\(progress, 'error', 'Test run failed'/,
+    /\} catch \(err\) \{\s*progress\.status = 'failed'\s*logRunStopped\(progress, err\)/,
   )
   expect(start).toBeGreaterThan(-1)
   const end = orchestrator.indexOf('} finally {', start)
