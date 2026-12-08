@@ -20,7 +20,7 @@ import ReactECharts from 'echarts-for-react'
 import { biAPI, type BiFilter, type AgentMemoryChartsPayload, type AgentMemoryHintRow } from '@/lib/api'
 import { useAnalyticsScopeKey } from './scope'
 import { ChartShell } from './ChartShell'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, withSortArrow } from '@/components/ui'
 
 /** Display label for a hint row in the analytics views.
  *
@@ -195,10 +195,10 @@ function EffectivenessTable({
         <TableHeader className="text-xs">
           <TableRow>
             <TableHead className="h-auto py-2 pl-0 pr-4">Hint</TableHead>
-            <TableHead id="shownCount" sortable className={headClass('shownCount')}>{withArrow('Shown')}</TableHead>
-            <TableHead id="meanTqiWhenShown" sortable className={headClass('meanTqiWhenShown')}>{withArrow('Mean TQI shown')}</TableHead>
-            <TableHead id="meanTqiBaseline" sortable className={headClass('meanTqiBaseline')}>{withArrow('Mean TQI baseline')}</TableHead>
-            <TableHead id="passRateWhenShown" sortable className={headClass('passRateWhenShown')}>{withArrow('Pass rate shown')}</TableHead>
+            <TableHead id="shownCount" sortable className={headClass('shownCount')}>{withSortArrow('Shown')}</TableHead>
+            <TableHead id="meanTqiWhenShown" sortable className={headClass('meanTqiWhenShown')}>{withSortArrow('Mean TQI shown')}</TableHead>
+            <TableHead id="meanTqiBaseline" sortable className={headClass('meanTqiBaseline')}>{withSortArrow('Mean TQI baseline')}</TableHead>
+            <TableHead id="passRateWhenShown" sortable className={headClass('passRateWhenShown')}>{withSortArrow('Pass rate shown')}</TableHead>
             <TableHead className="h-auto py-2 pl-4 pr-0 text-right">Pass rate baseline</TableHead>
           </TableRow>
         </TableHeader>
@@ -235,13 +235,6 @@ function EffectivenessTable({
       setDirection('desc')
     }
   }
-}
-
-/** A sortable head's label, with ▲ or ▼ after it while it is the sorted
- * column. */
-function withArrow(label: string) {
-  return ({ sortDirection }: { sortDirection?: 'ascending' | 'descending' }) =>
-    `${label}${sortDirection ? (sortDirection === 'ascending' ? ' ▲' : ' ▼') : ''}`
 }
 
 function SectionGrid({ children }: { children: React.ReactNode }) {

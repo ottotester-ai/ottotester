@@ -41,7 +41,7 @@ import {
 import { useAnalyticsScopeKey } from './scope'
 import { ChartShell } from './ChartShell'
 import { getDimensionDefinition } from './qualityCharts/dimensionDefinitions'
-import { Select, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, ToggleButton, ToggleButtonGroup } from '@/components/ui'
+import { Select, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, ToggleButton, ToggleButtonGroup, withSortArrow } from '@/components/ui'
 
 interface Props { filter: BiFilter }
 
@@ -342,13 +342,6 @@ function AgentPicker({
 /** A numeric column's head, matched to its right-aligned cells. */
 const HEAD = 'h-auto py-2 px-2 text-right'
 
-/** A sortable head's label, with ▲ or ▼ after it while it is the sorted
- * column. */
-function withArrow(label: string) {
-  return ({ sortDirection }: { sortDirection?: 'ascending' | 'descending' }) =>
-    `${label}${sortDirection ? (sortDirection === 'ascending' ? ' ▲' : ' ▼') : ''}`
-}
-
 function LeaderboardTable({
   rows,
   compositeLabel,
@@ -408,14 +401,14 @@ function LeaderboardTable({
         <TableHeader className="text-xs">
           <TableRow>
             <TableHead className="h-auto py-2 pl-0 pr-4">Model</TableHead>
-            <TableHead id="scoreCount" sortable className={headClass('scoreCount')}>{withArrow('Scores')}</TableHead>
+            <TableHead id="scoreCount" sortable className={headClass('scoreCount')}>{withSortArrow('Scores')}</TableHead>
             <TableHead className={HEAD}>{hasPass ? 'Proposals' : 'Runs'}</TableHead>
-            <TableHead id="meanQuality" sortable className={headClass('meanQuality')}>{withArrow(`Mean ${compositeLabel}`)}</TableHead>
-            <TableHead id="tokensPerRun" sortable className={headClass('tokensPerRun')}>{withArrow(hasPass ? 'Tokens / cand.' : 'Tokens / run')}</TableHead>
-            <TableHead id="durationMsPerRun" sortable className={headClass('durationMsPerRun')}>{withArrow('Time / run')}</TableHead>
-            <TableHead id="itersPerRun" sortable className={headClass('itersPerRun')}>{withArrow('Iters / run')}</TableHead>
-            <TableHead id="costCentsPerTest" sortable className={headClass('costCentsPerTest')}>{withArrow(hasPass ? '¢ / cand.' : '¢ / test')}</TableHead>
-            <TableHead id="qualityPerDollar" sortable className={headClass('qualityPerDollar')}>{withArrow(`${compositeLabel} / $`)}</TableHead>
+            <TableHead id="meanQuality" sortable className={headClass('meanQuality')}>{withSortArrow(`Mean ${compositeLabel}`)}</TableHead>
+            <TableHead id="tokensPerRun" sortable className={headClass('tokensPerRun')}>{withSortArrow(hasPass ? 'Tokens / cand.' : 'Tokens / run')}</TableHead>
+            <TableHead id="durationMsPerRun" sortable className={headClass('durationMsPerRun')}>{withSortArrow('Time / run')}</TableHead>
+            <TableHead id="itersPerRun" sortable className={headClass('itersPerRun')}>{withSortArrow('Iters / run')}</TableHead>
+            <TableHead id="costCentsPerTest" sortable className={headClass('costCentsPerTest')}>{withSortArrow(hasPass ? '¢ / cand.' : '¢ / test')}</TableHead>
+            <TableHead id="qualityPerDollar" sortable className={headClass('qualityPerDollar')}>{withSortArrow(`${compositeLabel} / $`)}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

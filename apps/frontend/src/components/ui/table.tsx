@@ -281,4 +281,11 @@ function TableCell({ children, className, colSpan, title, id }: TableCellProps) 
   )
 }
 
-export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell }
+/** A sortable head's label with ` ▲` or ` ▼` after it while it's the
+ * sorted column: pass as the `TableHead`'s children. */
+function withSortArrow(label: string) {
+  return ({ sortDirection }: { sortDirection?: 'ascending' | 'descending' }) =>
+    `${label}${sortDirection ? (sortDirection === 'ascending' ? ' ▲' : ' ▼') : ''}`
+}
+
+export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, withSortArrow }
