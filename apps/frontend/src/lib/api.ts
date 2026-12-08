@@ -359,6 +359,8 @@ export interface TestRunProgress {
     message: string
     details?: string
     agent?: 'planner' | 'generator' | 'executor' | 'healer' | 'extractor' | 'auditor' | 'rag' | 'system'
+    /** The line's stage and result words, when the server gave it them. */
+    words?: RunLogWords
   }>
   summary?: {
     total: number

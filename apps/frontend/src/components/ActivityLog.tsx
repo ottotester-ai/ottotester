@@ -355,6 +355,23 @@ function LogRow({
   )
 }
 
+/** Most lines one request reads; the server's own most. */
+const LOG_PAGE = 5000
+
+/**
+ * Every line of a saved run, read a page at a time, so a line past the
+ * first page is counted and shown too. Stops at the total the server
+ * gives, or at a page that comes back empty.
+ */
+async function allLogsOf(runId: string) {
+  const rows: Awaited<ReturnType<typeof testRunsAPI.getLogs>>['logs'] = []
+  for (;;) {
+    const page = await testRunsAPI.getLogs(runId, { offset: rows.length, limit: LOG_PAGE })
+    rows.push(...page.logs)
+    if (page.logs.length === 0 || rows.length >= page.total) return rows
+  }
+}
+
 export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = true }: ActivityLogProps) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [filter, setFilter] = useState('')
@@ -397,10 +414,10 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
       return
     }
     let cancelled = false
-    testRunsAPI.getLogs(runId)
-      .then((resp) => {
+    allLogsOf(runId)
+      .then((rows) => {
         if (cancelled) return
-        setFetched(resp.logs.map((l) => ({
+        setFetched(rows.map((l) => ({
           timestamp: new Date(l.timestamp),
           level: l.level,
           message: l.message,
@@ -415,7 +432,12 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
     return () => { cancelled = true }
   }, [logs, runId])
 
-  const displayLogs: TestLog[] = logs ?? fetched ?? []
+  // Debug lines never show, for a live run or a saved one: they're for
+  // whoever runs the server, and the filters count only what's shown.
+  const displayLogs: TestLog[] = useMemo(
+    () => (logs ?? fetched ?? []).filter((l) => l.level !== 'debug'),
+    [logs, fetched],
+  )
 
   // Distinct agents that have acted, in fixed order — drives the pill
   // row, so a pill "appears" the first time its agent emits a line.

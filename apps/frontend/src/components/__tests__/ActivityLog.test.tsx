@@ -471,3 +471,14 @@ describe('ActivityLog — plain filters on the words saved with each line', () =
     expect(screen.getByText('No log entries match the current filter.')).toBeInTheDocument()
   })
 })
+
+describe('ActivityLog — debug lines', () => {
+  it('never shows or counts them, for a live run or a saved one', () => {
+    render(<ActivityLog logs={[
+      { timestamp: new Date('2026-12-08T10:00:01Z'), level: 'info', message: 'Planned 3 tests', agent: 'planner' },
+      { timestamp: new Date('2026-12-08T10:00:02Z'), level: 'debug', message: 'Playwright stderr: noise', agent: 'executor' },
+    ]} />)
+    expect(screen.queryByText('Playwright stderr: noise')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('radiogroup', { name: 'Show' })).getByRole('radio', { name: /All lines\s*1/ })).toBeInTheDocument()
+  })
+})
