@@ -4,8 +4,11 @@
  * list the app draws, not the browser's own `<select>`, so a test can't set
  * its value directly.
  *
- * - `chooseOption(button, value)` picks the option whose value is `value`,
- *   waiting for the open list to take focus (`popupLayer`) first.
+ * - `chooseOption(button, value)` picks the option whose value is `value`.
+ *   It waits for the open list to take focus first. After the pick, it
+ *   waits for that list to close and for focus's hand-back to its button
+ *   (`popupLayer`), so whatever the test opens next isn't robbed of focus a
+ *   frame later.
  * - `chooseOptionAsUser(user, button, value)` does the same with
  *   user-event.
  *
@@ -22,13 +25,18 @@
  * button for forms, which always holds the value and the options.
  */
 import { expect } from 'vitest'
-import { fireEvent, screen } from '@testing-library/react'
-import { waitForLayerFocus } from './popupLayer'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { waitForFocusBack, waitForLayerFocus } from './popupLayer'
 import { optionKey as toKey, valueOfKey as fromKey } from '@/components/ui/select'
 
-/** The open list's option with this value. */
-function optionFor(value: string): HTMLElement {
-  const option = screen
+/** The list this drop-down opened: the one holding focus. Another list
+ * already on the page is left alone. */
+const openList = (): HTMLElement | null =>
+  screen.queryAllByRole('listbox', { hidden: true }).find((list) => list.contains(document.activeElement)) ?? null
+
+/** The option with this value in the open list. */
+function optionFor(list: HTMLElement, value: string): HTMLElement {
+  const option = within(list)
     .getAllByRole('option', { hidden: true })
     .find((el) => el.getAttribute('data-key') === toKey(value))
   expect(option, `no option with value "${value}" in the open list`).toBeDefined()
@@ -37,14 +45,22 @@ function optionFor(value: string): HTMLElement {
 
 const isNative = (el: HTMLElement): el is HTMLSelectElement => el.tagName === 'SELECT'
 
+/** After a pick: the list that opened has left the page, and focus's
+ * hand-back is over. */
+async function listClosed(list: HTMLElement, button: HTMLElement): Promise<void> {
+  await waitFor(() => expect(list.isConnected, 'the open list is still on the page').toBe(false))
+  await waitForFocusBack(button)
+}
+
 export async function chooseOption(button: HTMLElement, value: string): Promise<void> {
   if (isNative(button)) {
     fireEvent.change(button, { target: { value } })
     return
   }
   fireEvent.click(button)
-  await waitForLayerFocus(() => screen.queryByRole('listbox'))
-  fireEvent.click(optionFor(value))
+  const list = await waitForLayerFocus(openList)
+  fireEvent.click(optionFor(list, value))
+  await listClosed(list, button)
 }
 
 export async function chooseOptionAsUser(
@@ -57,8 +73,9 @@ export async function chooseOptionAsUser(
     return
   }
   await user.click(button)
-  await waitForLayerFocus(() => screen.queryByRole('listbox'))
-  await user.click(optionFor(value))
+  const list = await waitForLayerFocus(openList)
+  await user.click(optionFor(list, value))
+  await listClosed(list, button)
 }
 
 /** The hidden `<select>` React Aria keeps beside the drop-down's button. */
