@@ -116,14 +116,30 @@ function Table({ children, className, containerClassName, sort, onSort, ...rest 
 function useKeepSidewaysScroll() {
   const boxRef = React.useRef<HTMLDivElement>(null)
   const pending = React.useRef<{ left: number } | null>(null)
+  // The frame and the timer the check waits on, so a table that goes away
+  // first can cancel them: one that ran after its page was gone would read
+  // a page that no longer exists.
+  const frame = React.useRef<number | null>(null)
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  React.useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current)
+    if (timer.current !== null) clearTimeout(timer.current)
+    frame.current = null
+    timer.current = null
+    pending.current = null
+  }, [])
   const onFocusCapture = React.useCallback(() => {
     const box = boxRef.current
     if (!box || pending.current) return
     pending.current = { left: box.scrollLeft }
     const restore = () => {
       const p = pending.current
-      const el = box.ownerDocument.activeElement
-      if (!p || !(el instanceof HTMLElement) || !box.contains(el)) return
+      if (!p || !box.isConnected) return
+      const found = box.ownerDocument.activeElement
+      // An element, checked through the box rather than the window's
+      // `HTMLElement`, which a page that is going away may no longer have.
+      if (!found || found.nodeType !== box.ELEMENT_NODE || !box.contains(found)) return
+      const el = found as HTMLElement
       const shift = box.scrollLeft - p.left
       if (shift === 0) return
       // A whole row is wider than the box anyway; scrolling sideways
@@ -138,9 +154,11 @@ function useKeepSidewaysScroll() {
       if (r.left + shift >= b.left && r.right + shift <= b.right) box.scrollLeft = p.left
     }
     // React Aria scrolls in an effect after the focus; check after it.
-    requestAnimationFrame(() => {
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null
       restore()
-      setTimeout(() => {
+      timer.current = setTimeout(() => {
+        timer.current = null
         restore()
         pending.current = null
       }, 50)
