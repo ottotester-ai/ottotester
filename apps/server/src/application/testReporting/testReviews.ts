@@ -38,7 +38,7 @@ import { fingerprintTestSteps } from '@server/domain/testCases/stepsFingerprint.
 import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { fingerprintScriptSource } from '@server/domain/testScripts/scriptFingerprint.js'
 import { getCredentialSecretValues, maskSecretValues } from '@server/domain/credentials/index.js'
-import { faultCheckSaysNoneCatches, healerCapReasons, planCheckMissReason } from '@server/application/agents/auditor/index.js'
+import { faultCheckSaysNoneCatches, healerCapReasons, planCheckMissReason, testPositionIn } from '@server/application/agents/auditor/index.js'
 import { SCRIPT_CHECKS, ANTI_PATTERN_IDS, type AntiPatternId } from '@server/application/scriptProcessing/antiPatterns.js'
 import { scriptFindingsSaid } from '@server/application/scriptProcessing/outputChecks.js'
 
@@ -111,6 +111,9 @@ export function toneOf(score: number): Exclude<ReviewTone, 'none'> {
   return score >= 3 ? 'good' : score === 2 ? 'fair' : 'poor'
 }
 
+/** The first test's label when its name can't be masked. */
+export const FIRST_TEST = 'First test'
+
 const NOT_REVIEWED = {
   plan: "Plan not reviewed yet. OttoTester reviews a test's plan when it plans the test.",
   script: 'Script not reviewed yet. OttoTester reviews a script when it writes or repairs it.',
@@ -141,6 +144,20 @@ function groupMatches(group: ScriptReviewGroup, scriptCode: string): boolean {
   return group.rows.every(r => !r.scriptFingerprint || r.scriptFingerprint === fingerprint)
 }
 
+/** A script's review rows in the script's order, the same on every read:
+ * by each row's saved place (`testIndex`) when every row has one; else, for
+ * older rows while the code is the code they judged, by where each test
+ * sits in it; else by test name. A test whose place is unknown goes after
+ * the rest, by name. */
+export function orderedRows<G extends ScriptReviewGroup>(group: G, scriptCode: string): G['rows'] {
+  const rows = [...group.rows] as Array<G['rows'][number]>
+  const saved = rows.every(r => typeof r.testIndex === 'number')
+  const fromCode = !saved && groupMatches(group, scriptCode)
+  const placeOf = (r: G['rows'][number]) =>
+    saved ? r.testIndex! : fromCode ? testPositionIn(scriptCode, r.testName) ?? Infinity : 0
+  return rows.sort((a, b) => placeOf(a) - placeOf(b) || a.testName.localeCompare(b.testName)) as G['rows']
+}
+
 /** The script badge: the newest group, while no row's fingerprint differs
  * from the code. Its color is the average of every score of every test in
  * the script, or red for a failed repair. It lists the first test's scores;
@@ -151,13 +168,14 @@ export function scriptBadge(group: ScriptReviewGroup | undefined, scriptCode: st
   if (!group) return { tone: 'none', tip: NOT_REVIEWED.script }
   const kind: ReviewKind = group.source
   if (!groupMatches(group, scriptCode)) return { tone: 'none', kind, tip: CHANGED.script }
-  const perTest = group.rows.map(r => scoresOf(kind, r as unknown as Record<string, unknown>))
+  const rows = orderedRows(group, scriptCode)
+  const perTest = rows.map(r => scoresOf(kind, r as unknown as Record<string, unknown>))
   const failedRepair = failedRepairOf(group)
   return {
     tone: failedRepair ? 'poor' : averageTone(perTest.flat()),
     kind,
     scores: perTest[0] ?? [],
-    ...(group.rows.length > 1 ? { tests: group.rows.length, testName: name(group.rows[0]!.testName) } : {}),
+    ...(rows.length > 1 ? { tests: rows.length, testName: name(rows[0]!.testName) } : {}),
     ...(failedRepair ? { failedRepair } : {}),
   }
 }
@@ -196,10 +214,19 @@ export async function reviewBadgesFor(workspaceId: string, variantId: string): P
   const codeOf = new Map(scripts.map(s => [String(s.testCaseId), s.scriptCode ?? '']))
   const reviews = await getMetricsRepository().findReviewsForTests({ workspaceId, variantId, testCaseIds: tests.map(t => t._id) })
   // Read only when a script holds several tests, whose first test's name
-  // the badge shows.
+  // the badge shows. A saved sign-in that can't be read must not take
+  // every badge with it: the name is then left out for a fixed label, and
+  // the scores and the review stay.
   const severalTests = [...reviews.values()].some(r => (r.script?.rows.length ?? 0) > 1)
-  const secrets = severalTests ? await getCredentialSecretValues(variantId) : []
-  const name = (text: string) => maskSecretValues(text, secrets)
+  let name: (text: string) => string = () => FIRST_TEST
+  if (severalTests) {
+    try {
+      const secrets = await getCredentialSecretValues(variantId)
+      name = text => maskSecretValues(text, secrets)
+    } catch (err) {
+      console.warn(`[testReviews] Showing "${FIRST_TEST}" for the first test's name: the variant's saved sign-in values couldn't be read. ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
   const out: Record<string, TestReviewBadges> = {}
   for (const t of tests) {
     const r = reviews.get(t._id)
@@ -363,8 +390,8 @@ export async function reviewOf(workspaceId: string, testCaseId: string, which: '
   if (!group || !script || script.workspaceId !== workspaceId) return null
   const code = script.scriptCode ?? ''
   const blocks: ReviewBlock[] = group.source === 'written'
-    ? group.rows.map(r => writtenBlock(r, masked, name))
-    : group.rows.map(r => repairBlock(r, masked, name))
+    ? orderedRows(group, code).map(r => writtenBlock(r, masked, name))
+    : orderedRows(group, code).map(r => repairBlock(r, masked, name))
   const detail: ReviewDetail = {
     kind: group.source,
     testName: name(test.name),

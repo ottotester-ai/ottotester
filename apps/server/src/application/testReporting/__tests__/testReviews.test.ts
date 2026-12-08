@@ -6,7 +6,7 @@
  * of the newest review is `findReviewsForTests`, tested against real Mongo.
  */
 import { describe, expect, it } from 'vitest'
-import { averageTone, planBadge, scriptBadge, toneOf } from '../testReviews.js'
+import { FIRST_TEST, averageTone, orderedRows, planBadge, scriptBadge, toneOf } from '../testReviews.js'
 import { fingerprintScriptSource } from '@server/domain/testScripts/scriptFingerprint.js'
 import { fingerprintTestSteps } from '@server/domain/testCases/stepsFingerprint.js'
 import { faultCheckSaysNoneCatches, reviewedTestOf } from '@server/application/agents/auditor/stages/planner.js'
@@ -128,7 +128,7 @@ describe("the badge's average", () => {
   const group = (...rows: ReturnType<typeof row>[]): ScriptReviewGroup => ({ source: 'written', runId: 'r', createdAt: new Date(), rows: rows as never })
 
   it('averages every score of every test in a script, and gives the first test by name with the count', () => {
-    const badge = scriptBadge(group(row('two', [3, 0, 0, 0, 0]), row('one', [1, 4, 4, 4, 4])), CODE, t => `<${t}>`)
+    const badge = scriptBadge(group({ ...row('two', [3, 0, 0, 0, 0]), testIndex: 0 } as never, { ...row('one', [1, 4, 4, 4, 4]), testIndex: 1 } as never), CODE, t => `<${t}>`)
     expect(badge).toMatchObject({ tone: 'fair', tests: 2, testName: '<two>' })
     expect(badge.scores!.map(s => s.score)).toEqual([3, 0, 0, 0, 0])
   })
@@ -164,6 +164,39 @@ describe("the badge's average", () => {
   it('never marks a score as setting the color', () => {
     const badge = scriptBadge(group(row('t', [2, 4, 4, 4, 4])), CODE)
     for (const s of badge.scores!) expect(Object.keys(s).sort()).toEqual(['id', 'score'])
+  })
+})
+
+describe("a script's tests, in order", () => {
+  const SCRIPT = "test('Zeta', async ({ page }) => {})\ntest('Alpha', async ({ page }) => {})\ntest('Mid', async ({ page }) => {})\n"
+  const row = (testName: string, extra: Record<string, unknown> = {}) => ({ testName, behaviorCorrectness: 3, scriptFingerprint: fingerprintScriptSource(SCRIPT), evidence: {}, ...extra })
+  const group = (...rows: ReturnType<typeof row>[]): ScriptReviewGroup => ({ source: 'written', runId: 'r', createdAt: new Date(), rows: rows as never })
+  const names = (g: ScriptReviewGroup, code: string) => orderedRows(g, code).map(r => r.testName)
+
+  it("uses each row's saved place when every row has one", () => {
+    expect(names(group(row('Mid', { testIndex: 2 }), row('Zeta', { testIndex: 0 }), row('Alpha', { testIndex: 1 })), SCRIPT)).toEqual(['Zeta', 'Alpha', 'Mid'])
+  })
+
+  it('uses where each test sits in the code for older rows, while the code is unchanged', () => {
+    expect(names(group(row('Mid'), row('Alpha'), row('Zeta')), SCRIPT)).toEqual(['Zeta', 'Alpha', 'Mid'])
+  })
+
+  it('falls back to test name once the code changed, the same on every read', () => {
+    const edited = `${SCRIPT}// edited`
+    expect(names(group(row('Mid'), row('Zeta'), row('Alpha')), edited)).toEqual(['Alpha', 'Mid', 'Zeta'])
+    expect(names(group(row('Zeta'), row('Alpha'), row('Mid')), edited)).toEqual(['Alpha', 'Mid', 'Zeta'])
+  })
+
+  it("puts a test the code doesn't have after the rest, by name", () => {
+    expect(names(group(row('Gone'), row('Mid'), row('Zeta')), SCRIPT)).toEqual(['Zeta', 'Mid', 'Gone'])
+  })
+
+  it("the badge shows the script's first test, whatever order the rows came in", () => {
+    expect(scriptBadge(group(row('Mid', { testIndex: 2 }), row('Zeta', { testIndex: 0 })), SCRIPT)).toMatchObject({ tests: 2, testName: 'Zeta' })
+  })
+
+  it('has a fixed label for the first test when its name cannot be masked', () => {
+    expect(FIRST_TEST).toBe('First test')
   })
 })
 

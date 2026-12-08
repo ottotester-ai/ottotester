@@ -57,6 +57,16 @@ const planScoreInput = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => updateOne.mockClear())
 
+describe("a test's place in its script reaches the run-score write", () => {
+  it('is $set when known, a 0 included, and $unset when not', () => {
+    const first = buildRunScoreUpdate(runScoreInput({ testIndex: 0 })) as { $set: Record<string, unknown> }
+    expect(first.$set.testIndex).toBe(0)
+    const unknown = buildRunScoreUpdate(runScoreInput()) as { $set: Record<string, unknown>; $unset: Record<string, unknown> }
+    expect(unknown.$unset.testIndex).toBe('')
+    expect(unknown.$set).not.toHaveProperty('testIndex')
+  })
+})
+
 describe('generationDurationMs reaches the run-score write', () => {
   it('is $set when captured', () => {
     const doc = buildRunScoreUpdate(runScoreInput({ generationDurationMs: 4_200 })) as {

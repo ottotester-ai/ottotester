@@ -244,7 +244,7 @@ describe('the test-reviews route', () => {
       testName, behaviorCorrectness: s[0], assertionQuality: s[1], locatorStrategy: s[2], flakeResistance: s[3], maintainability: s[4],
       scriptFingerprint: fingerprintScriptSource(CODE), evidence: { behaviorEvidence: 'x' },
     })
-    extraReviews = [['tc-1', { script: { source: 'written', runId: 'run-8', createdAt: new Date(), rows: [row(`Filter as ${SECRET}`, [3, 0, 0, 0, 0]), row('Approve', [1, 4, 4, 4, 4])] } }]]
+    extraReviews = [['tc-1', { script: { source: 'written', runId: 'run-8', createdAt: new Date(), rows: [{ ...row(`Filter as ${SECRET}`, [3, 0, 0, 0, 0]), testIndex: 0 }, { ...row('Approve', [1, 4, 4, 4, 4]), testIndex: 1 }] } }]]
     try {
       const text = await (await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)).text()
       expect(text).not.toContain(SECRET)
@@ -256,6 +256,31 @@ describe('the test-reviews route', () => {
       expect(detail.blocks.map(b => b.testName)).toEqual(['Filter as [redacted]', 'Approve'])
     } finally {
       extraReviews = []
+    }
+  })
+
+  it("keeps every badge when the saved sign-in can't be decrypted, naming the first test with a fixed label", async () => {
+    const row = (testName: string, s: number[]) => ({
+      testName, behaviorCorrectness: s[0], assertionQuality: s[1], locatorStrategy: s[2], flakeResistance: s[3], maintainability: s[4],
+      scriptFingerprint: fingerprintScriptSource(CODE), evidence: { behaviorEvidence: 'x' },
+    })
+    extraReviews = [['tc-1', { script: { source: 'written', runId: 'run-9', createdAt: new Date(), rows: [row(`Filter as ${SECRET}`, [3, 0, 0, 0, 0]), row('Approve', [1, 4, 4, 4, 4])] } }]]
+    secretLookup.mockRejectedValueOnce(new Error('Unsupported state or unable to authenticate data'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const res = await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)
+      expect(res.status).toBe(200)
+      const text = await res.text()
+      expect(text).not.toContain(SECRET)
+      const body = JSON.parse(text) as Record<string, { plan: { tone: string }; script: { tone: string; tests?: number; testName?: string; scores?: unknown[] } }>
+      expect(body['tc-1']!.script).toMatchObject({ tone: 'fair', tests: 2, testName: 'First test' })
+      expect(body['tc-1']!.script.scores).toHaveLength(5)
+      // The other tests' badges are all still there.
+      expect(Object.keys(body).length).toBeGreaterThan(1)
+      expect(body['tc-5']!.plan.tone).toBe('good')
+    } finally {
+      extraReviews = []
+      warn.mockRestore()
     }
   })
 })

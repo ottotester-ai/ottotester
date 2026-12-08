@@ -69,6 +69,7 @@ function fullInput(overrides: Partial<RunHealScoreInput> = {}): RunHealScoreInpu
     // What the Tests page reads: the code this review judged, and the code
     // before the repair.
     scriptFingerprint: 'fp-1',
+    testIndex: 1,
     sourceBeforeHeal: 'the code before',
     schemaVersion: 2,
     ...overrides,
@@ -128,6 +129,7 @@ describe('buildRunHealScoreUpdate', () => {
     expect(doc.$set.auditorExecutionId).toBe('exec-9')
     expect(doc.$set.testCaseId).toBe('tc-1')
     expect(doc.$set.scriptFingerprint).toBe('fp-1')
+    expect(doc.$set.testIndex).toBe(1)
     expect(doc.$set.sourceBeforeHeal).toBe('the code before')
     // No optional field absent → no $unset clause at all.
     expect(doc.$unset).toBeUndefined()
@@ -149,6 +151,7 @@ describe('buildRunHealScoreUpdate', () => {
         auditorExecutionId: undefined,
         testCaseId: undefined,
         scriptFingerprint: undefined,
+        testIndex: undefined,
         sourceBeforeHeal: undefined,
       }),
     ) as { $set: Record<string, unknown>; $unset: Record<string, unknown> }
@@ -162,6 +165,7 @@ describe('buildRunHealScoreUpdate', () => {
       auditorExecutionId: '',
       testCaseId: '',
       scriptFingerprint: '',
+      testIndex: '',
       sourceBeforeHeal: '',
     })
     // ...and none of them leaked into $set.

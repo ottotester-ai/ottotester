@@ -133,15 +133,15 @@ describe.skipIf(!mongoReachable)('findReviewsForTests (real Mongo)', () => {
     expect(group?.rows.map(r => r.testName).sort()).toEqual(['Block one', 'Block two'])
   })
 
-  it("keeps a script's tests in one fixed order: saved together by name, else by when each was saved", async () => {
+  it("saves each test's place in its script, and reads it back", async () => {
     const repo = getMetricsRepository()
-    await repo.writeRunScores([written('run-o1', 'tc-o', 'Zeta', 1, 'fp-o'), written('run-o1', 'tc-o', 'Alpha', 3, 'fp-o'), written('run-o1', 'tc-o', 'Mid', 2, 'fp-o')])
-    await savedAt(getRunScoreModel(), 'run-o1', minute(5))
-    const order = async () => (await repo.findReviewsForTests({ ...scope, testCaseIds: ['tc-o'] })).get('tc-o')?.script?.rows.map(r => r.testName)
-    expect(await order()).toEqual(['Alpha', 'Mid', 'Zeta'])
-    // Saved first, Zeta comes first whatever its name.
-    await getRunScoreModel().updateMany({ workspaceId: WS, runId: 'run-o1', testName: 'Zeta' }, { $set: { createdAt: minute(4) } }).exec()
-    expect(await order()).toEqual(['Zeta', 'Alpha', 'Mid'])
+    await repo.writeRunScores([
+      { ...written('run-o1', 'tc-o', 'Zeta', 1, 'fp-o'), testIndex: 0 },
+      { ...written('run-o1', 'tc-o', 'Alpha', 3, 'fp-o'), testIndex: 2 },
+      written('run-o1', 'tc-o', 'Mid', 2, 'fp-o'),
+    ])
+    const rows = (await repo.findReviewsForTests({ ...scope, testCaseIds: ['tc-o'] })).get('tc-o')?.script?.rows ?? []
+    expect(Object.fromEntries(rows.map(r => [r.testName, r.testIndex]))).toEqual({ Zeta: 0, Alpha: 2, Mid: undefined })
   })
 
   it('unsets a fingerprint a later write of the same run leaves out', async () => {

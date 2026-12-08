@@ -620,6 +620,12 @@ export async function auditGeneratorBatch(
           // The code this review judged, so the Tests page can tell when
           // the script has changed since.
           scriptFingerprint: fingerprintScriptSource(script.scriptCode),
+          // Where the test sits in the script, so the Tests page lists a
+          // script's tests in order. Left out when its call isn't found.
+          ...(() => {
+            const at = blocks.findIndex(b => b.testName === test.testName)
+            return at === -1 ? {} : { testIndex: at }
+          })(),
           behaviorCorrectness: test.behaviorCorrectness,
           assertionQuality: test.assertionQuality,
           flakeResistance: test.flakeResistance,
