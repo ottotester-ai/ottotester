@@ -15,7 +15,9 @@ import { fileURLToPath } from 'node:url'
 import { AGENT_MODEL_SETTINGS, numberedProviders } from '../_lib/providers.mjs'
 import {
   agentModelsLine,
+  agentModelsNotice,
   agentModelsSavedLine,
+  LEGACY_MODEL_SETTINGS,
   doneScreenLines,
   applyProvider,
   askOttoCloudPicks,
@@ -286,12 +288,21 @@ describe('each agent\'s own model', () => {
   test('with no model the key can use, no default line is written, and an old one goes', () => {
     const r = suggestModel({ provider: ottocloud, check: okCheck(['a/b']), picks: PICKS })
     assert.equal(r.model, null)
-    const before = 'DEFAULT_MODEL=openai:gpt-old\n'
+    const before = 'DEFAULT_MODEL=openai:gpt-old\nOPENAI_MODEL=gpt-older\n'
     const { text, written } = applyProvider(before, ottocloud, { key: 'k', model: r.model, agents: r.agents })
     assert.equal(readSetting(text, 'DEFAULT_MODEL'), null)
+    // The default's old name, which the server still reads, goes too.
+    assert.equal(readSetting(text, 'OPENAI_MODEL'), null)
     assert.ok(!written.includes('DEFAULT_MODEL'))
     // A write with no model given at all leaves the line as it was.
     assert.equal(readSetting(applyProvider(before, ottocloud, { key: 'k' }).text, 'DEFAULT_MODEL'), 'openai:gpt-old')
+  })
+
+  test("setup's old names for the default are the server's", () => {
+    const src = readFileSync(path.join(REPO_ROOT, 'apps/server/src/infrastructure/llm/supplierSettings.ts'), 'utf8')
+    const m = /export const DEFAULT_MODEL_NAMES[^=]*=\s*\{[^}]*legacy:\s*\[([^\]]*)\]/.exec(src)
+    assert.ok(m, 'DEFAULT_MODEL_NAMES not found')
+    assert.deepEqual(LEGACY_MODEL_SETTINGS, [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]))
   })
 
   test('a failed read writes the fallback model and no agent line', () => {
@@ -354,6 +365,11 @@ describe('each agent\'s own model', () => {
       "This key can't use any of the suggested models. Before your first run, pick a model for each agent under " +
         'Global Admin > AI Models > Assignments.',
     )
+    // No usable default, but every agent has a model of its own: nothing
+    // to fix, so the usual line.
+    assert.equal(agentModelsLine(null, all), line)
+    assert.equal(agentModelsNotice(null, all).warns, false)
+    assert.equal(agentModelsNotice(null, some).warns, true)
     assert.equal(
       agentModelsLine(null, some),
       'Some agents have no model this key can use. Before your first run, pick one for each of them under ' +

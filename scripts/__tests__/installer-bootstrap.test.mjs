@@ -220,6 +220,10 @@ const OC_PICKS = ['default', ...Object.keys(AGENT_MODEL_SETTINGS)].map((role) =>
 const OC_LIST = { data: OC_PICKS.map((p) => ({ id: p.model.slice('ottocloud:'.length), pricing: { prompt: '0.000001', completion: '0.000001' } })) }
 const PICKS_ANSWER = { [PICKS_PATH]: { status: 200, body: { recommendations: OC_PICKS } } }
 const FALLBACK = numberedProviders().find((p) => p.id === 'ottocloud').fallbackModel
+/** The key's list with setup's fallback model on it too. */
+const OC_LIST_WITH_FALLBACK = {
+  data: [...OC_LIST.data, { id: FALLBACK.slice('ottocloud:'.length), pricing: { prompt: '0.000001', completion: '0.000001' } }],
+}
 
 /** An install folder with only the two secrets in its example, so picking
  * OttoCloud goes straight to the key prompt. */
@@ -383,7 +387,7 @@ describe('the wizard entry', { skip: tsxAvailable ? false : 'tsx not installed' 
 
   test('OttoCloud\'s picks unreadable: the fallback model is saved with no question, and the failure line shows', async () => {
     for (const picksAnswer of [{ status: 500, body: {} }, { status: 200, body: { not: 'a reply' } }]) {
-      const { server, address } = await standInOttoCloud(200, OC_LIST, { [PICKS_PATH]: picksAnswer })
+      const { server, address } = await standInOttoCloud(200, OC_LIST_WITH_FALLBACK, { [PICKS_PATH]: picksAnswer })
       try {
         const { envPath, examplePath } = freshInstall()
         // The example's commented-out line is a note, not a setting.
@@ -402,7 +406,37 @@ describe('the wizard entry', { skip: tsxAvailable ? false : 'tsx not installed' 
     }
   })
 
-  test('an OttoCloud key that lists no models and whose picks fail still finishes, on the fallback', async () => {
+  test('picks unreadable and the fallback not on the key\'s list: no default is saved, and the failure line shows', async () => {
+    const { server, address } = await standInOttoCloud(200, OC_LIST, { [PICKS_PATH]: { status: 500, body: {} } })
+    try {
+      const { envPath, examplePath } = freshInstall()
+      const r = await runWizardAsync([envPath, examplePath], '1\nocc_test_key\n', { OTTOCLOUD_API_URL: address })
+      assert.equal(r.status, 0, r.stdout)
+      assert.ok(r.stdout.includes(`! ${PICKS_FAILED_LINE}`), r.stdout)
+      assert.doesNotMatch(readFileSync(envPath, 'utf8'), /^DEFAULT_MODEL=/m)
+    } finally {
+      server.close()
+    }
+  })
+
+  test('a key that can use neither the default pick nor the fallback: agents keep their usable picks, no default is saved, and it says so', async () => {
+    const list = { data: OC_LIST.data.filter((m) => m.id !== 'vendor/default' && m.id !== 'vendor/healer') }
+    const { server, address } = await standInOttoCloud(200, list, PICKS_ANSWER)
+    try {
+      const { envPath, examplePath } = freshInstall()
+      const r = await runWizardAsync([envPath, examplePath], '1\nocc_test_key\n', { OTTOCLOUD_API_URL: address })
+      assert.equal(r.status, 0, r.stdout)
+      assert.ok(r.stdout.includes('! Some agents have no model this key can use.'), r.stdout)
+      const saved = readFileSync(envPath, 'utf8')
+      assert.doesNotMatch(saved, /^DEFAULT_MODEL=/m)
+      assert.match(saved, /^GENERATOR_MODEL=ottocloud:vendor\/generator$/m)
+      assert.doesNotMatch(saved, /^HEALER_MODEL=/m)
+    } finally {
+      server.close()
+    }
+  })
+
+  test('an OttoCloud key that lists no models and whose picks fail still finishes, with no default', async () => {
     const { server, address } = await standInOttoCloud(200, { data: [] }, { [PICKS_PATH]: { status: 500, body: {} } })
     try {
       const { envPath, examplePath } = freshInstall()
@@ -412,7 +446,7 @@ describe('the wizard entry', { skip: tsxAvailable ? false : 'tsx not installed' 
       assert.doesNotMatch(r.stdout, /listed no models/)
       const saved = readFileSync(envPath, 'utf8')
       assert.match(saved, /^MODEL_API_KEY_OTTOCLOUD=occ_test_key$/m)
-      assert.ok(saved.includes(`\nDEFAULT_MODEL=${FALLBACK}\n`), saved)
+      assert.doesNotMatch(saved, /^DEFAULT_MODEL=/m)
     } finally {
       server.close()
     }

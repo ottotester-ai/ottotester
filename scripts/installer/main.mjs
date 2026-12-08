@@ -36,6 +36,7 @@ import {
   withSecrets,
   applyProvider,
   agentModelsLine,
+  agentModelsNotice,
   agentModelsSavedLine,
   withAccountAddressFromModelAddress,
   saveConfig,
@@ -142,7 +143,7 @@ async function runFallback() {
   if (suggestion.picksFailed) say(yellow(`! ${PICKS_FAILED_LINE}`))
   // A key that can use no default model is told so, as the terminal screen
   // does; a failed read already said to pick models.
-  else if (suggestion.model === null) say(yellow(`! ${agentModelsLine(null, suggestion.agents)}`))
+  else if (agentModelsNotice(suggestion.model, suggestion.agents).warns) say(yellow(`! ${agentModelsLine(suggestion.model, suggestion.agents)}`))
   if (suggestion.noList) {
     return {
       fatal: {

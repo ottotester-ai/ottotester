@@ -41,6 +41,7 @@ import {
   PICKS_FAILED_LINE,
   UNCONFIRMED_EMAIL,
   doneScreenLines,
+  agentModelsNotice,
   ASSIGNMENTS_PAGE,
 } from './steps.mjs'
 import { numberedProviders, GROUP_TITLES, signupLine } from '../_lib/providers.mjs'
@@ -511,7 +512,7 @@ export function InstallerApp({
         }).map((line, i) =>
           // No model this key can use: the first run would fail, so it
           // stands out like the other warnings.
-          chosen?.model === null ? (
+          chosen?.model === null && agentModelsNotice(null, chosen.agents).warns ? (
             <Text key={i} color="yellow">
               ! {line}
             </Text>

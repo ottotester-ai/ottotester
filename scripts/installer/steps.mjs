@@ -497,9 +497,11 @@ export function applyProvider(text, provider, { key, model, agents = {} }) {
     next = withSetting(next, MODEL_SETTING, model)
     written.push(MODEL_SETTING)
   } else if (model === null) {
-    // No model this key can use: a line left from another supplier would
-    // send every agent there, so it goes too.
+    // No model this key can use: a default left from another supplier
+    // would send every agent there, so it goes too, under its old name
+    // as well, which the server still reads as the default.
     next = withoutSetting(next, MODEL_SETTING)
+    for (const old of LEGACY_MODEL_SETTINGS) next = withoutSetting(next, old)
   }
   // Every live copy goes first. `withSetting` replaces only the first, and
   // when a name appears twice the later line wins as the server loads the
@@ -510,6 +512,10 @@ export function applyProvider(text, provider, { key, model, agents = {} }) {
   }
   return { text: next, written }
 }
+
+/** The default model's old names, which the server still reads when
+ * `DEFAULT_MODEL` is unset (its `DEFAULT_MODEL_NAMES`). */
+export const LEGACY_MODEL_SETTINGS = ['OPENAI_MODEL']
 
 /** Where a person sees and changes each agent's model, written the way the
  * app's own navigation names it. */
@@ -535,8 +541,20 @@ export const AGENT_MODELS_LINE = `A default model is assigned to each agent. Ver
  * this key can use, because then the first run would fail.
  */
 export function agentModelsLine(model, agents = {}) {
-  if (model) return AGENT_MODELS_LINE
-  const { own } = agentCounts(agents)
+  return agentModelsNotice(model, agents).line
+}
+
+/** The line, and whether it warns that some agent has no model this key
+ * can use, which the screen then shows in yellow. */
+export function agentModelsNotice(model, agents = {}) {
+  const line = agentModelsLineText(model, agents)
+  return { line, warns: line !== AGENT_MODELS_LINE }
+}
+
+function agentModelsLineText(model, agents) {
+  const { all, own } = agentCounts(agents)
+  // Every agent has a model of its own, so none needs the default.
+  if (model || own === all) return AGENT_MODELS_LINE
   if (own === 0) return `This key can't use any of the suggested models. Before your first run, pick a model for each agent under ${ASSIGNMENTS_PAGE}.`
   return `Some agents have no model this key can use. Before your first run, pick one for each of them under ${ASSIGNMENTS_PAGE}.`
 }
