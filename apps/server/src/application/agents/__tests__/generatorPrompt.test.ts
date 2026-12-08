@@ -297,12 +297,22 @@ describe('generator user prompt — fixture menu for authenticated tests', () =>
     expect(out).toMatch(/begin unauthenticated and explore live/i)
   })
 
-  it('tells a repair to stay signed in where it is, never to set the page up or sign in again', () => {
+  it('never asks a repair of a signed-in test its prerequisites set up to set the page up or sign in', () => {
+    const ctx = authedTestCtx({ availableFixtures: [subscriberFixture], repair: true })
+    const out = buildGeneratorUserPrompt({ ...ctx, testCase: { ...ctx.testCase, setUp: true } })
+    expect(out).toContain('This attempt repairs the script the last one wrote')
+    expect(out).toContain("this test's prerequisite tests set its page up")
+    expect(out).not.toContain('generator_setup_page({')
+    expect(out).not.toMatch(/set the page up again/)
+    expect(out).not.toMatch(/call `sign_in_resolver/)
+  })
+
+  it('tells a repair to stay signed in where it is, and to set the page up and sign in again only to reach a changed step', () => {
     const out = buildGeneratorUserPrompt(authedTestCtx({ availableFixtures: [subscriberFixture], repair: true }))
     expect(out).toContain('This attempt repairs the script the last one wrote')
     expect(out).not.toMatch(/Call `generator_setup_page` ONCE/)
-    expect(out).not.toMatch(/sign_in_resolver\(\{ role: "subscriber" \}\)/)
-    expect(out).not.toContain('generator_setup_page({')
+    expect(out).toContain("Don't sign in again while it is.")
+    expect(out).toMatch(/Only when a changed step can't be reached from there, or the browser was signed out, set the page up again .*sign_in_resolver\(\{ role: "subscriber" \}\)/)
   })
 
   it('forbids walking the login UI or emitting auth-time tools in the spec', () => {
@@ -759,17 +769,30 @@ describe('generator system prompt — what a reply holds, and what a target is',
     expect(prompt).toContain('Do NOT call `generator_setup_page`')
     expect(prompt).not.toContain('generator_setup_page({')
   })
-  it('ends a repair by saying to fix and write the script, not to set the page up and run the steps', () => {
+  const repairPrompt = (setUp: boolean) => buildGeneratorUserPrompt({
+    appName: 'app', baseUrl: 'https://example.test', projectName: 'Chromium', hints: [], verifiedExamples: [],
+    testCase: { name: 't', file: 't.spec.ts', mcpSteps: [], repair: true, ...(setUp ? { setUp } : {}) },
+  })
+  it('ends a repair by saying to fix and write the script, and to try a changed step, not to run the whole test', () => {
     for (const setUp of [false, true]) {
-      const prompt = buildGeneratorUserPrompt({
-        appName: 'app', baseUrl: 'https://example.test', projectName: 'Chromium', hints: [], verifiedExamples: [],
-        testCase: { name: 't', file: 't.spec.ts', mcpSteps: [], repair: true, ...(setUp ? { setUp } : {}) },
-      })
+      const prompt = repairPrompt(setUp)
       expect(prompt).toContain('This attempt only repairs the script quoted above')
-      expect(prompt).toContain('do NOT run the steps again')
-      expect(prompt).not.toContain('generator_setup_page({')
+      expect(prompt).toContain('Do NOT run the whole test again')
+      expect(prompt).toContain('When the fix changes what a step does or checks, try that step in the browser first and see it work')
+      expect(prompt).toContain('If the browser is not where a changed step starts')
       expect(prompt).not.toContain('Execute each step using browser tools')
     }
+  })
+  it('lets a repair set the page up again to reach a changed step, with the call filled in', () => {
+    const prompt = repairPrompt(false)
+    expect(prompt).toMatch(/If the browser is not where a changed step starts .*call `generator_setup_page\(\{/)
+    expect(prompt).toContain("Otherwise don't set the page up again.")
+  })
+  it("tells a repair of a test its prerequisites set up to reach a changed step from the start page instead", () => {
+    const prompt = repairPrompt(true)
+    expect(prompt).toContain("open the test's start page with the browser tools and do the steps before it")
+    expect(prompt).toContain('Do NOT call `generator_setup_page`')
+    expect(prompt).not.toContain('generator_setup_page({')
   })
 })
 

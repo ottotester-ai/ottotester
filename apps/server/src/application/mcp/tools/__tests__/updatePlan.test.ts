@@ -81,6 +81,14 @@ describe('getUpdatePlanTool (legacy ChatCompletionTool factory)', () => {
     expect(planSchema.required).toEqual(['summary', 'items'])
   })
 
+  it('shows the writer the step and what the app did, as optional item fields', () => {
+    const props = (tool.function.parameters.properties.plan as {
+      properties: { items: { items: { properties: Record<string, { type: string; minimum?: number }> } } }
+    }).properties.items.items.properties
+    expect(props.step).toMatchObject({ type: 'integer', minimum: 1 })
+    expect(props.seenInApp).toMatchObject({ type: 'string' })
+  })
+
   it('renders item required fields without outcomeNotes (optional)', () => {
     const items = (tool.function.parameters.properties.plan as {
       properties: { items: { items: { required: string[] } } }

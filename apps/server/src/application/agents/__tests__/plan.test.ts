@@ -609,3 +609,36 @@ describe('a step that hands a value on (ADR 0041)', () => {
     expect(generatorAgentEmittedPlanSchema.safeParse(plan).error?.message).toContain('and this test has none')
   })
 })
+
+describe('the step an item not seen working is for', () => {
+  const seenItem = validAgentItem({ id: 'p1', status: 'tried', mcpVerifiedDuringExploration: true })
+  const unseenAt = (step?: number) => validAgentItem({
+    id: 'viewer', status: 'tried', mcpVerifiedDuringExploration: false,
+    outcomeNotes: 'Preview only shows a thumbnail.', ...(step !== undefined ? { step } : {}),
+  })
+  const forThree = generatorAgentEmittedPlanSchemaFor(new Set(), 3)
+
+  it('is required on the final report, naming the item, but not mid-loop', () => {
+    const r = forThree.safeParse(validAgentPlan({ items: [seenItem, unseenAt()], finalVerdict: 'partial' }))
+    expect(r.error?.message).toContain('needs step: the number of the test step it is for, from 1. Missing on: viewer.')
+    expect(forThree.safeParse(validAgentPlan({ items: [seenItem, unseenAt()] })).success).toBe(true)
+  })
+
+  it("must be one of the test's steps, a whole number from 1", () => {
+    expect(forThree.safeParse(validAgentPlan({ items: [seenItem, unseenAt(3)], finalVerdict: 'partial' })).success).toBe(true)
+    expect(forThree.safeParse(validAgentPlan({ items: [seenItem, unseenAt(4)], finalVerdict: 'partial' })).error?.message)
+      .toContain("step must be one of this test's steps, 1 to 3. Wrong on: viewer (4).")
+    expect(forThree.safeParse(validAgentPlan({ items: [seenItem, unseenAt(0)], finalVerdict: 'partial' })).success).toBe(false)
+    expect(forThree.safeParse(validAgentPlan({ items: [seenItem, unseenAt(1.5)], finalVerdict: 'partial' })).success).toBe(false)
+  })
+
+  it('is not required when the number of steps is not known', () => {
+    expect(generatorAgentEmittedPlanSchema.safeParse(validAgentPlan({ items: [seenItem, unseenAt()], finalVerdict: 'partial' })).success).toBe(true)
+  })
+
+  it('carries the plain sentence on what the app did', () => {
+    const item = { ...unseenAt(2), seenInApp: 'Preview only shows a thumbnail.' }
+    const plan = forThree.parse(validAgentPlan({ items: [seenItem, item], finalVerdict: 'partial' }))
+    expect(itemsNotSeenWorking(plan)[0]).toMatchObject({ step: 2, seenInApp: 'Preview only shows a thumbnail.' })
+  })
+})
