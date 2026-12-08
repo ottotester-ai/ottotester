@@ -22,7 +22,7 @@ const orchestrator = fs.readFileSync(path.resolve(here, '..', 'orchestrator.ts')
 describe('the run fills its results map from the scripts it wrote', () => {
   it('after generation returns and before the manifest is written', () => {
     const generated = orchestrator.indexOf('const generatorResult = await runGeneratorPhase(')
-    const filled = orchestrator.indexOf('await writtenScriptIdsByKey(agentCtx.runId, runTestCaseIds, casesToGenerate)')
+    const filled = orchestrator.indexOf('await writtenScriptIdsByKey(agentCtx.runId, runTestCaseIds, generatorResult.writtenFileByTestCaseId ?? {})')
     const manifest = orchestrator.indexOf('writeResultsManifest(runDir, replayScriptIdByKey)')
     expect(generated).toBeGreaterThan(-1)
     expect(filled).toBeGreaterThan(generated)

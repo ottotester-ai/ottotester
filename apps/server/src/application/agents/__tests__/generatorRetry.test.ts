@@ -666,6 +666,16 @@ function queueRun(opts: {
 
 // ── Tests ──────────────────────────────────────────────────────────────
 
+describe('runGeneratorPhase — what it wrote', () => {
+  it('returns each written test with the spec file it was saved with, for the results manifest', async () => {
+    const tc: TestCaseRow = { ...makeTestCase(), file: 'tests/loans/sort-and-paginate.spec.ts' }
+    queueRun({ writeFileForTestCase: tc })
+    const result = await runGeneratorPhase(makeCtx(), [tc], 'variant-1', makeCheckpoint())
+    expect(result.writtenTestCaseIds).toEqual(['tc-1'])
+    expect(result.writtenFileByTestCaseId).toEqual({ 'tc-1': 'tests/loans/sort-and-paginate.spec.ts' })
+  })
+})
+
 describe('runGeneratorPhase — planned-value parameterization', () => {
   it('runs the deterministic swap with the test\'s plannedDataFields BEFORE the contract gate', async () => {
     const tc: TestCaseRow = {

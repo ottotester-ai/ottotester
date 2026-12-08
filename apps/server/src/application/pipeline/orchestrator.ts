@@ -2036,7 +2036,7 @@ async function executeTestRun(
             // The written tests' saved scripts join the results manifest,
             // so each test's result is saved as it finishes, as on a re-run.
             // A Resume adds its retries to the same map below.
-            for (const [key, id] of await writtenScriptIdsByKey(agentCtx.runId, runTestCaseIds, casesToGenerate)) {
+            for (const [key, id] of await writtenScriptIdsByKey(agentCtx.runId, runTestCaseIds, generatorResult.writtenFileByTestCaseId ?? {})) {
               replayScriptIdByKey.set(key, id)
             }
 

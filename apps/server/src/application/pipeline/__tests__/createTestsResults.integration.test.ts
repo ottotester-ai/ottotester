@@ -48,11 +48,13 @@ if (!mongoReachable) {
   const { TestScript } = await import('@server/db/models/TestScript.js')
   const { resultKeyOf } = await import('@server/infrastructure/playwright/resultKey.js')
   const { writtenScriptIdsByKey, writeResultsManifest } = await import('@server/application/pipeline/runArtifacts.js')
+  const { getDetailedRunTests } = await import('@server/application/testReporting/detailedRun.js')
+  const { getTriage } = await import('@server/application/testReporting/triage.js')
   const server = await startResultsServer()
 
   const PROJECT = { name: 'Chromium', metadata: {}, dependencies: [] }
 
-  /** The plan's tests. The writer wrote the first three; it couldn't write
+  /** The batch's tests. The writer wrote the first three; it couldn't write
    * "Renew a loan", so it has no saved script. "Return a loan" runs under
    * a title that differs from its saved name. */
   const planned = [
@@ -61,7 +63,12 @@ if (!mongoReachable) {
     { _id: 'tc-return', name: 'Return a loan', file: 'tests/return-a-loan.spec.ts' },
     { _id: 'tc-renew', name: 'Renew a loan', file: 'tests/renew-a-loan.spec.ts' },
   ]
-  const written = ['tc-search', 'tc-borrow', 'tc-return']
+  /** A test the writer picked up from an earlier plan, not in the batch,
+   * saved in a subfolder. */
+  const pickedUp = { _id: 'tc-overdue', name: 'List overdue loans', file: 'tests/loans/list-overdue-loans.spec.ts' }
+  const written = ['tc-search', 'tc-borrow', 'tc-return', 'tc-overdue']
+  /** What generation returns: the file each written test was saved with. */
+  const writtenFiles = Object.fromEntries([...planned, pickedUp].filter((t) => written.includes(t._id)).map((t) => [t._id, t.file]))
 
   let runDir = ''
   beforeAll(async () => {
@@ -80,7 +87,7 @@ if (!mongoReachable) {
   /** Step 1, writing: the writer saves a script for each test it wrote. */
   async function saveScripts(runId: string): Promise<Map<string, string>> {
     const idByTestCase = new Map<string, string>()
-    for (const tc of planned.filter((t) => written.includes(t._id))) {
+    for (const tc of [...planned, pickedUp].filter((t) => written.includes(t._id))) {
       const doc = await TestScript.create({
         workspaceId: 'ws-1', applicationId: 'app-1', variantId: 'variant-1', testCaseId: tc._id, name: tc.name,
         scriptCode: `// testCaseId=${tc._id}\n`, hash: `h-${runId}-${tc._id}`, createdByRunId: runId,
@@ -105,6 +112,7 @@ if (!mongoReachable) {
       [testOf('tests/search-books-by-title.spec.ts', 'Search books by title'), resultOf('passed')],
       [testOf('tests/borrow-a-book.spec.ts', 'Borrow a book'), resultOf('failed', { error: { message: 'waiting for selector "#borrow"' } })],
       [testOf('tests/return-a-loan.spec.ts', 'returns a loan'), resultOf('passed')],
+      [testOf('tests/loans/list-overdue-loans.spec.ts', 'List overdue loans'), resultOf('passed')],
     ] as const
     Object.assign(process.env, { OTTOTESTER_RUN_ID: runId }, await server.envFor(runId))
     const reporter = make()
@@ -126,7 +134,7 @@ if (!mongoReachable) {
       // Step 2: the run fills its results map from the scripts it wrote,
       // beside a Resume retry already in it, and writes the manifest.
       const scriptIdByKey = new Map([[resultKeyOf('tests/retried.spec.ts', 'A retried test'), 'script-retried']])
-      for (const [key, id] of await writtenScriptIdsByKey(runId, written, planned)) scriptIdByKey.set(key, id)
+      for (const [key, id] of await writtenScriptIdsByKey(runId, written, writtenFiles)) scriptIdByKey.set(key, id)
       process.env.OTTOTESTER_MANIFEST_PATH = writeResultsManifest(runDir, scriptIdByKey)
       const manifest = JSON.parse(fs.readFileSync(process.env.OTTOTESTER_MANIFEST_PATH, 'utf-8')) as Record<string, string>
       expect(Object.values(manifest).sort()).toEqual([...scriptIds.values(), 'script-retried'].sort())
@@ -137,13 +145,27 @@ if (!mongoReachable) {
       // outcome, against its own script.
       const saved = await TestExecution.find({ runId }).lean<Array<{ testName: string; status: string; testScriptId: string | null }>>()
       const byScript = new Map(saved.map((e) => [e.testScriptId, e]))
-      expect(saved).toHaveLength(3)
+      expect(saved).toHaveLength(4)
       expect(byScript.get(scriptIds.get('tc-search')!)?.status).toBe('passed')
       expect(byScript.get(scriptIds.get('tc-borrow')!)?.status).toBe('failed')
       // Saved under the title it ran with, though its saved name differs.
       expect(byScript.get(scriptIds.get('tc-return')!)).toMatchObject({ status: 'passed', testName: 'returns a loan' })
+      // Keyed by the subfolder file generation saved it with.
+      expect(byScript.get(scriptIds.get('tc-overdue')!)?.status).toBe('passed')
       // The test that wasn't written has no script, so no result.
       expect(saved.some((e) => e.testName === 'Renew a loan')).toBe(false)
+
+      // The screens that read saved results show them: the run's results
+      // page (its detail reader) and the dashboard's Triage list with
+      // Type set to Generation.
+      const detail = await getDetailedRunTests({ workspaceId: 'ws-1', runId })
+      expect(detail.tests.map((t) => [t.testName, t.status]).sort()).toEqual([
+        ['Borrow a book', 'failed'], ['List overdue loans', 'passed'], ['Search books by title', 'passed'], ['returns a loan', 'passed'],
+      ])
+      const triage = await getTriage({ workspaceId: 'ws-1', variantId: 'variant-1', runType: 'discovery' })
+      const triaged = Object.values(triage.buckets).flat() as Array<{ testCaseId: string | null }>
+      for (const id of written) expect(triaged.map((t) => t.testCaseId)).toContain(id)
+      expect(triaged.map((t) => t.testCaseId)).not.toContain('tc-renew')
     })
   })
 }

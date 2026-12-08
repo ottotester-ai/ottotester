@@ -104,14 +104,14 @@ export function scriptIdByResultKey(
 export async function writtenScriptIdsByKey(
   runId: string,
   writtenTestCaseIds: readonly string[],
-  cases: ReadonlyArray<{ _id: string; file?: string }>,
+  /** Each written test's spec file, as generation saved it
+   * (`GeneratorPhaseResult.writtenFileByTestCaseId`). */
+  writtenFileByTestCaseId: Readonly<Record<string, string>>,
   findScripts: (runId: string, ids: string[]) => Promise<Pick<ITestScript, '_id' | 'name' | 'testCaseId'>[]> = testScriptRepo.findGeneratedScriptsByRunForCases,
 ): Promise<Map<string, string>> {
   if (writtenTestCaseIds.length === 0) return new Map()
   const scripts = await findScripts(runId, [...writtenTestCaseIds])
-  const fileByTestCaseId = new Map<string, string>()
-  for (const tc of cases) if (tc.file) fileByTestCaseId.set(tc._id, tc.file)
-  return scriptIdByResultKey(scripts, fileByTestCaseId)
+  return scriptIdByResultKey(scripts, new Map(Object.entries(writtenFileByTestCaseId)))
 }
 
 /** Write the run's results manifest, `{ [resultKey]: testScriptId }`, and
