@@ -73,6 +73,20 @@ export function apiFetch(
   }
   return fetch(input, { ...init, headers, credentials: 'include' })
 }
+/** A refused upload's words for the screen: the server's plain message
+ * (for example "This file is being cleaned up. Upload it again in a
+ * minute.") rather than raw JSON, or the text as it came. */
+function uploadErrorMessage(status: number, text: string): string {
+  let readable = text
+  try {
+    const body = JSON.parse(text) as { message?: string; error?: string }
+    readable = body.message || body.error || text
+  } catch {
+    // Not JSON: show the text as it came.
+  }
+  return readable || `Failed to upload file cell (${status})`
+}
+
 // ── CI/CD-protected DELETE: client helpers ──────────────────────
 //
 // When an entity has `ciProtected: true`, the backend requires both a
@@ -3594,28 +3608,55 @@ export const testDataSetsAPI = {
     }
   },
 
-  async uploadFile(setId: string, rowId: string, columnName: string, file: File): Promise<FileRef> {
+  /** Upload a file into a cell. Sent with `XMLHttpRequest` rather than
+   * `apiFetch`, since only it reports bytes sent (`onProgress`, 0 to 1),
+   * but sent the same way: same address, cookies, and the Global Admin
+   * header when that mode is on. `signal` stops it, rejecting with an
+   * `AbortError`, until every byte is sent: from then on the server may
+   * save the file, so a cancel is ignored and the answer still comes back
+   * (`onProgress(1)` marks that moment). A refusal reads as the server's
+   * plain message. */
+  uploadFile(
+    setId: string,
+    rowId: string,
+    columnName: string,
+    file: File,
+    opts: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+  ): Promise<FileRef> {
     const form = new FormData()
     form.append('file', file)
-    const r = await apiFetch(
-      `${ws()}/test-data-sets/${setId}/rows/${rowId}/cells/${encodeURIComponent(columnName)}/file`,
-      { method: 'POST', body: form },
-    )
-    if (!r.ok) {
-      // Show the server's plain message (for example "This file is being
-      // cleaned up. Upload it again in a minute.") rather than raw JSON.
-      const text = await r.text()
-      let readable = text
-      try {
-        const body = JSON.parse(text) as { message?: string; error?: string }
-        readable = body.message || body.error || text
-      } catch {
-        // Not JSON: show the text as it came.
+    const url = `${ws()}/test-data-sets/${setId}/rows/${rowId}/cells/${encodeURIComponent(columnName)}/file`
+    return new Promise<FileRef>((resolve, reject) => {
+      const aborted = () => new DOMException('The upload was stopped.', 'AbortError')
+      if (opts.signal?.aborted) return reject(aborted())
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', url)
+      xhr.withCredentials = true
+      if (getSuperadminMode()) xhr.setRequestHeader(SUPERADMIN_HEADER, SUPERADMIN_HEADER_ON)
+      // Short of 1 until every byte is sent, which only `upload.onload` says.
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) opts.onProgress?.(Math.min(0.99, e.loaded / e.total))
       }
-      throw new Error(readable || `Failed to upload file cell (${r.status})`)
-    }
-    const data = await r.json()
-    return data.file as FileRef
+      const stop = () => xhr.abort()
+      opts.signal?.addEventListener('abort', stop, { once: true })
+      const done = () => opts.signal?.removeEventListener('abort', stop)
+      xhr.upload.onload = () => {
+        done()
+        opts.onProgress?.(1)
+      }
+      xhr.onabort = () => { done(); reject(aborted()) }
+      xhr.onerror = () => { done(); reject(new TypeError('Failed to upload file cell: the connection failed.')) }
+      xhr.onload = () => {
+        done()
+        if (xhr.status < 200 || xhr.status >= 300) return reject(new Error(uploadErrorMessage(xhr.status, xhr.responseText)))
+        try {
+          resolve((JSON.parse(xhr.responseText) as { file: FileRef }).file)
+        } catch {
+          reject(new Error(`Failed to upload file cell (${xhr.status})`))
+        }
+      }
+      xhr.send(form)
+    })
   },
 
   async clearFile(setId: string, rowId: string, columnName: string): Promise<void> {
