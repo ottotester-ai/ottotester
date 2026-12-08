@@ -30,7 +30,7 @@ const { fakeModel: http, fakeFetch, resetFakeModel } = await import('./_fakeMode
 
 const {
   AgentRunner, malformedToolCallNote, isMalformedToolCallRefusal,
-  MALFORMED_TOOL_CALLS_STOP, MALFORMED_TOOL_CALL_REFUSED,
+  MALFORMED_TOOL_CALLS_STOP, MALFORMED_TOOL_CALL_REFUSED, LLM_CALL_FAILED,
   cutOffToolCallNote, cutOffToolCallsStop,
 } = await import('@server/application/agents/agentRunner.js')
 const { resolveMaxOutputTokens } = await import('@server/infrastructure/llm/index.js')
@@ -432,7 +432,7 @@ describe('a supplier refusal over a malformed tool call', () => {
     expect(http.requests).toHaveLength(1)
   })
 
-  it('leaves any other 400 as it was, with the supplier’s own words', async () => {
+  it('leaves any other 400 as a refusal, with a fixed error', async () => {
     http.replies.push(() => new Response(JSON.stringify({ error: { message: 'Invalid model id', code: 400 } }), {
       status: 400, headers: { 'content-type': 'application/json' },
     }))
@@ -440,7 +440,8 @@ describe('a supplier refusal over a malformed tool call', () => {
 
     const result = await runner.run('go')
 
-    expect(result).toMatchObject({ failure: 'supplierRefused', error: 'Invalid model id' })
+    // The supplier's words stay in the debug line; the result carries the fixed one.
+    expect(result).toMatchObject({ failure: 'supplierRefused', error: LLM_CALL_FAILED })
   })
 })
 

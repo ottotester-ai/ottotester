@@ -391,6 +391,14 @@ Attach retrieval data as attributes on the consuming LLM-call span, not on a sib
 
 Prompt-version metadata goes on span EVENTS, not attributes — so `role=system` and `role=user` prompt versions can coexist on the same span without clobbering each other. The pattern is established in the scanner's prompt-version recording.
 
+#### The run log holds no AI text
+
+The run log is saved with the run and shown to everyone who can open it, Reviewers included. So no line at info, warn or error level holds the AI's own text. That covers its reasoning, its descriptions of what it saw or changed, page text it quotes, and an AI supplier's error text. The AI can repeat or reword a value the run hides, and masking only catches exact matches.
+
+- Build a line a tester reads from what the code knows: fixed reasons and counts, the test's name and its plan step's words. Use `logRunLine` in `application/pipeline/runLogLines.ts`, so the line carries its stage and result words.
+- Put the AI's text in the agent's debug file on the server's disk (`AgentRunner.diagnose`), never in a run log line at any level: the log routes return debug lines too. Retries and internal details with none of its text can go at debug level.
+- This widens the output checks' rule above, that logs get a check's fixed reason and counts, never its words, to the whole run log.
+
 #### Agent identifier convention
 
 `agent:<name>:<kind>` for agent-scoped traces. Examples: `agent:scanner:call1`, `agent:scanner:call1-retry`, `agent:scanner:call2`. The shared prefix lets dashboards group all calls for an agent in one click.

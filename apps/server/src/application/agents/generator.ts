@@ -2347,7 +2347,8 @@ export async function runGeneratorPhase(
       // Hidden values are hidden by the current attempt's runner, with the
       // same list and rule as every tool answer.
       let hideNow: (text: string) => string = (text) => text
-      const appUnavailableReport = appUnavailableForRun({ hide: (text) => hideNow(text), log: (level, msg) => log(level, msg) })
+      let diagnoseNow: (label: string, text: string) => void = () => {}
+      const appUnavailableReport = appUnavailableForRun({ hide: (text) => hideNow(text), diagnose: (label, text) => diagnoseNow(label, text), stage: 'write', log })
       let attempt = 0
       // Operator-tunable retry budget: AppSettings doc →
       // GENERATOR_RETRY_BUDGET env → built-in 3. Read per test case so a
@@ -2542,6 +2543,7 @@ export async function runGeneratorPhase(
         })
 
         hideNow = (text) => generator.hide(text)
+        diagnoseNow = (label, text) => generator.diagnose(label, text)
         // The corrective text quotes the script the last attempt wrote. The
         // model reads it; no log of this attempt does.
         if (correctiveAddendum) generator.doNotLog(correctiveAddendum)

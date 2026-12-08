@@ -57,7 +57,7 @@ import * as runRepo from '@server/domain/testRuns/runRepository.js'
 import * as notifications from '@server/application/notifications/index.js'
 import { getRegressionDelta, RegressionDeltaNotApplicableError, getRunIssueEntries } from '@server/application/testReporting/index.js'
 import { computeIssuesSummaryForRun } from '@server/application/testReporting/issuesSummaryComputation.js'
-import { maskWholeWords, sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
 import {
   ensureNodeModulesLink, runPlaywright,
   DEFAULT_VIEWPORT_WIDTH, DEFAULT_VIEWPORT_HEIGHT, STREAMING_REPORTER_CODE,
@@ -162,9 +162,6 @@ interface RunningTest {
    * before population are safe. See infrastructure/crypto/sanitizeBearers.ts
    * for the redaction contract. */
   bearers: ReadonlyArray<string>
-  /** The run's saved sign-in usernames. Masked in the run log only, not
-   * hidden from the agents (`signInValuesOf`). Empty until populated. */
-  logOnlyValues: ReadonlyArray<string>
   /** Workspace this run belongs to, resolved once via the variant.
    * Read by the route-layer auth resolver so endpoints
    * like `GET /api/runs/:runId/...` can gate by membership in the
@@ -373,13 +370,12 @@ async function buildRunDataEnv(opts: {
 }
 
 /** `text` as the run log may hold it: the run's secrets as `***` wherever
- * they appear, and its sign-in usernames as `***` where they stand as whole
- * words, so a username like "admin" leaves "administrator" readable. The
- * one rule `log()` applies to every line, for the saved log and the live
- * stream alike. */
-export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers' | 'logOnlyValues'> | undefined): string {
+ * they appear. Sign-in usernames are shown, since a test's result can
+ * depend on which username signed in. The one rule `log()` applies to every
+ * line, for the saved log and the live stream alike. */
+export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers'> | undefined): string {
   if (!run) return text
-  return maskWholeWords(sanitizeBearers(text, run.bearers), run.logOnlyValues)
+  return sanitizeBearers(text, run.bearers)
 }
 
 /** A line's words as the run log may hold them: its test and step words
@@ -387,7 +383,7 @@ export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers' | '
  * result, which are fixed words, as they are. */
 export function maskWordsForRunLog(
   words: RunLogWords | undefined,
-  run: Pick<RunningTest, 'bearers' | 'logOnlyValues'> | undefined,
+  run: Pick<RunningTest, 'bearers'> | undefined,
 ): RunLogWords | undefined {
   if (!words) return undefined
   return {
@@ -714,7 +710,6 @@ export async function startTestRun(
     // Empty until then makes the log-sanitizer a no-op for any early
     // log calls (none today, but defensive against future reordering).
     bearers: [],
-    logOnlyValues: [],
     // Set here synchronously so the WS auth resolver can read it the
     // instant the frontend opens /ws?runId=. The variant lookup inside
     // executeTestRun re-derives this and asserts they agree (defense
@@ -1127,12 +1122,10 @@ async function executeTestRun(
   // snapshot shows what was typed into a plain text field, which is how a
   // secret OttoTester typed would otherwise reach the model. Fails closed
   // like the credential read.
-  const signIn = signInValuesOf(credentials)
   runningTest.bearers = [
-    ...signIn.secrets,
+    ...signInValuesOf(credentials),
     ...await secretValuesOfPickedSets(workspaceId, variantId, request.testDataSetIds),
   ]
-  runningTest.logOnlyValues = signIn.usernames
 
   // Compose the AUTH_<ROLE>_<FIELD> env keys ONCE per run.
   // Single source of truth: agent-phase MCP subprocess
@@ -1245,7 +1238,7 @@ async function executeTestRun(
   }
 
   try {
-    log(progress, 'info', `Run artifacts: ${repoHandle.artifactsPath}`)
+    log(progress, 'debug', `Run artifacts: ${repoHandle.artifactsPath}`)
 
     // Link the worktree's node_modules now, at the top of the run, not only
     // before execute (further down). The planner and generator explore the
