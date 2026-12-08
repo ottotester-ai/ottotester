@@ -254,9 +254,10 @@ export function InstallerApp({
     agents?: Record<string, string | null>
   } | null>(null)
   const [chosen, setChosen] = useState<{
-    model: string | null
+    model: string
     agents?: Record<string, string | null>
     picksFailed?: boolean
+    defaultUnusable?: boolean
   } | null>(null)
   // Set when a fresh look found the OttoCloud email still unconfirmed, so the
   // pause can say the look happened.
@@ -366,7 +367,7 @@ export function InstallerApp({
       setChecked({ key: value, check, ids: suggestion.ids, agents: suggestion.agents })
       return setPhase('model')
     }
-    writeProvider(value, check, suggestion.model, suggestion.agents, suggestion.picksFailed)
+    writeProvider(value, check, suggestion.model, suggestion.agents, suggestion.picksFailed, suggestion.defaultUnusable)
   }
 
   /** Set the key, the default model and each agent's own model together,
@@ -374,12 +375,13 @@ export function InstallerApp({
   const writeProvider = (
     key: string,
     check: any,
-    model: string | null,
+    model: string,
     agents?: Record<string, string | null>,
     picksFailed = false,
+    defaultUnusable = false,
   ) => {
     const applied = deps.applyProvider(cfg!.text, provider, { key, model, agents })
-    setChosen({ model, agents, picksFailed })
+    setChosen({ model, agents, picksFailed, defaultUnusable })
     saveAndFinish(applied.text, { provider, written: applied.written, check, agents })
   }
 
@@ -509,10 +511,11 @@ export function InstallerApp({
           model: chosen?.model,
           agents: chosen?.agents,
           picksFailed: chosen?.picksFailed,
+          defaultUnusable: chosen?.defaultUnusable,
         }).map((line, i) =>
           // No model this key can use: the first run would fail, so it
           // stands out like the other warnings.
-          chosen?.model === null && agentModelsNotice(null, chosen.agents).warns ? (
+          agentModelsNotice(chosen?.defaultUnusable, chosen?.agents).warns ? (
             <Text key={i} color="yellow">
               ! {line}
             </Text>

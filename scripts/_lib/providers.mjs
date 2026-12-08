@@ -21,7 +21,7 @@
  * key picks from its key's list. A model written into a list went stale the
  * day its supplier retired it, and nothing noticed. The exception is
  * OttoCloud's `fallbackModel`, saved when OttoCloud's suggestions can't be
- * read and only when the key can use it.
+ * read or can't be used; setup says so when the key can't use it either.
  */
 
 /** Production OttoCloud, used unless the installer is told otherwise. Its
@@ -105,10 +105,11 @@ export const PROVIDERS = [
      * comes after these. */
     /** The default model setup saves when OttoCloud's suggestions can't be
      * read, or its default suggestion isn't one this key can use. Checked
-     * against the key's list like any suggestion (listed and priced): when
-     * the key can't use it either, setup saves no default and says so. The
-     * one exception is an account that hasn't finished paying, which lists
-     * no models to check against, so it is saved as it is. */
+     * against the key's list like any suggestion (listed and priced). When
+     * the key can't use it either, it is still saved, because the server
+     * won't start without a default model, and setup's last screen says to
+     * pick models. An account that hasn't finished paying lists no models,
+     * so there is nothing to check it against. */
     fallbackModel: 'ottocloud:openai/gpt-6-luna',
     help: [
       'One subscription covering lab-tested, cost-effective models for',

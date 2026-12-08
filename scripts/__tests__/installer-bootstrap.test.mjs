@@ -406,20 +406,20 @@ describe('the wizard entry', { skip: tsxAvailable ? false : 'tsx not installed' 
     }
   })
 
-  test('picks unreadable and the fallback not on the key\'s list: no default is saved, and the failure line shows', async () => {
+  test('picks unreadable and the fallback not on the key\'s list: the fallback is still saved, and the failure line shows', async () => {
     const { server, address } = await standInOttoCloud(200, OC_LIST, { [PICKS_PATH]: { status: 500, body: {} } })
     try {
       const { envPath, examplePath } = freshInstall()
       const r = await runWizardAsync([envPath, examplePath], '1\nocc_test_key\n', { OTTOCLOUD_API_URL: address })
       assert.equal(r.status, 0, r.stdout)
       assert.ok(r.stdout.includes(`! ${PICKS_FAILED_LINE}`), r.stdout)
-      assert.doesNotMatch(readFileSync(envPath, 'utf8'), /^DEFAULT_MODEL=/m)
+      assert.ok(readFileSync(envPath, 'utf8').includes(`\nDEFAULT_MODEL=${FALLBACK}\n`))
     } finally {
       server.close()
     }
   })
 
-  test('a key that can use neither the default pick nor the fallback: agents keep their usable picks, no default is saved, and it says so', async () => {
+  test('a key that can use neither the default pick nor the fallback: agents keep their usable picks, the fallback is saved, and it says so', async () => {
     const list = { data: OC_LIST.data.filter((m) => m.id !== 'vendor/default' && m.id !== 'vendor/healer') }
     const { server, address } = await standInOttoCloud(200, list, PICKS_ANSWER)
     try {
@@ -428,7 +428,7 @@ describe('the wizard entry', { skip: tsxAvailable ? false : 'tsx not installed' 
       assert.equal(r.status, 0, r.stdout)
       assert.ok(r.stdout.includes('! Some agents have no model this key can use.'), r.stdout)
       const saved = readFileSync(envPath, 'utf8')
-      assert.doesNotMatch(saved, /^DEFAULT_MODEL=/m)
+      assert.ok(saved.includes(`\nDEFAULT_MODEL=${FALLBACK}\n`), saved)
       assert.match(saved, /^GENERATOR_MODEL=ottocloud:vendor\/generator$/m)
       assert.doesNotMatch(saved, /^HEALER_MODEL=/m)
     } finally {
@@ -436,7 +436,7 @@ describe('the wizard entry', { skip: tsxAvailable ? false : 'tsx not installed' 
     }
   })
 
-  test('an OttoCloud key that lists no models and whose picks fail still finishes, with no default', async () => {
+  test('an OttoCloud key that lists no models and whose picks fail still finishes, on the fallback', async () => {
     const { server, address } = await standInOttoCloud(200, { data: [] }, { [PICKS_PATH]: { status: 500, body: {} } })
     try {
       const { envPath, examplePath } = freshInstall()
@@ -446,7 +446,7 @@ describe('the wizard entry', { skip: tsxAvailable ? false : 'tsx not installed' 
       assert.doesNotMatch(r.stdout, /listed no models/)
       const saved = readFileSync(envPath, 'utf8')
       assert.match(saved, /^MODEL_API_KEY_OTTOCLOUD=occ_test_key$/m)
-      assert.doesNotMatch(saved, /^DEFAULT_MODEL=/m)
+      assert.ok(saved.includes(`\nDEFAULT_MODEL=${FALLBACK}\n`), saved)
     } finally {
       server.close()
     }

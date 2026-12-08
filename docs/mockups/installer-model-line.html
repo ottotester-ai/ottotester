@@ -116,7 +116,7 @@
   </ul>
 
   <h2 class="sec">(c) No model this key can use</h2>
-  <p class="note">The key lists models, but none of the suggested ones, and not setup's own fallback model either. Today setup writes the fallback anyway, and the first run fails.</p>
+  <p class="note">The key lists models, but none of the suggested ones, and not setup's own fallback model either. Setup saves the fallback either way, because the app won't start without a default model. Today nothing says it won't work, and the first run fails.</p>
   <div class="pair">
     <div>
       <span class="tag today">Today</span>
@@ -143,7 +143,7 @@
   </div>
   <ul class="why">
     <li>Yellow with "!", like setup's other warnings, because the first run would fail until a model is picked.</li>
-    <li>Setup still finishes, and no model it can't use is written.</li>
+    <li>Setup still finishes, so the app starts and the person can pick models on the Assignments page.</li>
     <li>If some agents did get a model of their own but the rest have none, the line reads: "Some agents have no model this key can use. Before your first run, pick one for each of them under Global Admin &gt; AI Models &gt; Assignments."</li>
   </ul>
 </div>

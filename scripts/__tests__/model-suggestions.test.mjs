@@ -17,7 +17,6 @@ import {
   agentModelsLine,
   agentModelsNotice,
   agentModelsSavedLine,
-  LEGACY_MODEL_SETTINGS,
   doneScreenLines,
   applyProvider,
   askOttoCloudPicks,
@@ -124,27 +123,37 @@ describe('choosing the model', () => {
     assert.deepEqual(suggestModel({ provider: openrouter, check: okCheck(['a/b'], []) }), { noList: true })
   })
 
-  test('an OttoCloud key with an empty or unpriced list still finishes, with no model', () => {
+  test('an OttoCloud key with an empty or unpriced list still finishes, on the fallback, marked unusable', () => {
     for (const check of [okCheck([]), okCheck(['a/b'], [])]) {
-      assert.deepEqual(suggestModel({ provider: ottocloud, check, picks: null }), { model: null, agents: {}, picksFailed: true })
+      assert.deepEqual(suggestModel({ provider: ottocloud, check, picks: null }), { model: FALLBACK, agents: {}, picksFailed: true, defaultUnusable: true })
       const read = suggestModel({ provider: ottocloud, check, picks: PICKS })
-      assert.equal(read.model, null)
+      assert.equal(read.model, FALLBACK)
+      assert.equal(read.defaultUnusable, true)
       assert.equal(read.noList, undefined)
       for (const role of ROLES) assert.equal(read.agents[role], null, role)
     }
   })
 
   test('the fallback is checked against the key\'s list like any pick', () => {
-    // Listed: a default pick the key can't use falls back to it.
+    // Listed: a default pick the key can't use falls back to it, unmarked.
     const withFallback = PICK_IDS.filter((id) => id !== 'vendor/default').concat(FALLBACK_ID)
-    assert.equal(suggestModel({ provider: ottocloud, check: okCheck(withFallback), picks: PICKS }).model, FALLBACK)
-    assert.equal(suggestModel({ provider: ottocloud, check: okCheck(withFallback), picks: null }).model, FALLBACK)
-    // Not listed: no default at all, rather than one the key can't use.
+    for (const picks of [PICKS, null]) {
+      const r = suggestModel({ provider: ottocloud, check: okCheck(withFallback), picks })
+      assert.equal(r.model, FALLBACK)
+      assert.equal(r.defaultUnusable, undefined)
+    }
+    // Not listed, or listed but not priced: still saved, since the server
+    // won't start without a default, but marked so the screen says so.
     const without = PICK_IDS.filter((id) => id !== 'vendor/default')
-    assert.equal(suggestModel({ provider: ottocloud, check: okCheck(without), picks: PICKS }).model, null)
-    assert.equal(suggestModel({ provider: ottocloud, check: okCheck(without), picks: null }).model, null)
-    // Listed but not priced counts as not usable.
-    assert.equal(suggestModel({ provider: ottocloud, check: okCheck(withFallback, without), picks: PICKS }).model, null)
+    for (const check of [okCheck(without), okCheck(withFallback, without)]) {
+      for (const picks of [PICKS, null]) {
+        const r = suggestModel({ provider: ottocloud, check, picks })
+        assert.equal(r.model, FALLBACK)
+        assert.equal(r.defaultUnusable, true)
+      }
+    }
+    // A usable default pick needs no fallback, so nothing is marked.
+    assert.equal(suggestModel({ provider: ottocloud, check: okCheck(PICK_IDS), picks: PICKS }).defaultUnusable, undefined)
   })
 
   test('OttoCloud picks read: the default pick and each agent\'s own pick are saved', () => {
@@ -285,24 +294,11 @@ describe('each agent\'s own model', () => {
     assert.equal(twice, once)
   })
 
-  test('with no model the key can use, no default line is written, and an old one goes', () => {
+  test('with no model the key can use, the fallback is still saved, so the server starts', () => {
     const r = suggestModel({ provider: ottocloud, check: okCheck(['a/b']), picks: PICKS })
-    assert.equal(r.model, null)
-    const before = 'DEFAULT_MODEL=openai:gpt-old\nOPENAI_MODEL=gpt-older\n'
-    const { text, written } = applyProvider(before, ottocloud, { key: 'k', model: r.model, agents: r.agents })
-    assert.equal(readSetting(text, 'DEFAULT_MODEL'), null)
-    // The default's old name, which the server still reads, goes too.
-    assert.equal(readSetting(text, 'OPENAI_MODEL'), null)
-    assert.ok(!written.includes('DEFAULT_MODEL'))
-    // A write with no model given at all leaves the line as it was.
-    assert.equal(readSetting(applyProvider(before, ottocloud, { key: 'k' }).text, 'DEFAULT_MODEL'), 'openai:gpt-old')
-  })
-
-  test("setup's old names for the default are the server's", () => {
-    const src = readFileSync(path.join(REPO_ROOT, 'apps/server/src/infrastructure/llm/supplierSettings.ts'), 'utf8')
-    const m = /export const DEFAULT_MODEL_NAMES[^=]*=\s*\{[^}]*legacy:\s*\[([^\]]*)\]/.exec(src)
-    assert.ok(m, 'DEFAULT_MODEL_NAMES not found')
-    assert.deepEqual(LEGACY_MODEL_SETTINGS, [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]))
+    const { text, written } = applyProvider(ENV_EXAMPLE, ottocloud, { key: 'k', model: r.model, agents: r.agents })
+    assert.equal(readSetting(text, 'DEFAULT_MODEL'), FALLBACK)
+    assert.ok(written.includes('DEFAULT_MODEL'))
   })
 
   test('a failed read writes the fallback model and no agent line', () => {
@@ -358,20 +354,21 @@ describe('each agent\'s own model', () => {
     const none = Object.fromEntries(ROLES.map((role) => [role, null]))
     const line = 'A default model is assigned to each agent. Verify or change any of them under Global Admin > AI Models > Assignments.'
     // The same line whatever the agents got, while a default is usable.
-    for (const agents of [all, some, none, {}]) assert.equal(agentModelsLine('ottocloud:d', agents), line)
+    for (const agents of [all, some, none, {}]) assert.equal(agentModelsLine(false, agents), line)
     // No default the key can use: say so, plainly.
     assert.equal(
-      agentModelsLine(null, none),
+      agentModelsLine(true, none),
       "This key can't use any of the suggested models. Before your first run, pick a model for each agent under " +
         'Global Admin > AI Models > Assignments.',
     )
     // No usable default, but every agent has a model of its own: nothing
     // to fix, so the usual line.
-    assert.equal(agentModelsLine(null, all), line)
-    assert.equal(agentModelsNotice(null, all).warns, false)
-    assert.equal(agentModelsNotice(null, some).warns, true)
+    assert.equal(agentModelsLine(true, all), line)
+    assert.equal(agentModelsNotice(true, all).warns, false)
+    assert.equal(agentModelsNotice(true, some).warns, true)
+    assert.equal(agentModelsNotice(false, some).warns, false)
     assert.equal(
-      agentModelsLine(null, some),
+      agentModelsLine(true, some),
       'Some agents have no model this key can use. Before your first run, pick one for each of them under ' +
         'Global Admin > AI Models > Assignments.',
     )
@@ -386,7 +383,7 @@ describe('each agent\'s own model', () => {
       'A default model is assigned to each agent. Verify or change any of them under Global Admin > AI Models > Assignments.',
     ])
     // A key that can use no model is told so on the last screen.
-    assert.match(doneScreenLines({ providerId: 'ottocloud', model: null, agents: {} })[0], /^This key can't use any of the suggested models\./)
+    assert.match(doneScreenLines({ providerId: 'ottocloud', model: FALLBACK, agents: {}, defaultUnusable: true })[0], /^This key can't use any of the suggested models\./)
     // A kept OttoCloud key saved no model, so nothing is said about one.
     assert.deepEqual(doneScreenLines({ providerId: 'ottocloud' }), [])
     // A failed read gets its own warning line instead of the agents line.
