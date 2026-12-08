@@ -118,14 +118,22 @@ function Table({ children, className, containerClassName, sort, onSort, ...rest 
 function useKeepSidewaysScroll() {
   const boxRef = React.useRef<HTMLDivElement>(null)
   const pending = React.useRef<{ left: number } | null>(null)
+  // The frame and timer waiting to check, cancelled when the table goes,
+  // so a check never runs on a page that's gone.
+  const waits = React.useRef<{ frame?: number; timer?: ReturnType<typeof setTimeout> }>({})
+  React.useEffect(() => () => {
+    if (waits.current.frame !== undefined) cancelAnimationFrame(waits.current.frame)
+    if (waits.current.timer !== undefined) clearTimeout(waits.current.timer)
+  }, [])
   const onFocusCapture = React.useCallback(() => {
     const box = boxRef.current
     if (!box || pending.current) return
     pending.current = { left: box.scrollLeft }
     const restore = () => {
       const p = pending.current
+      const win = box.ownerDocument.defaultView
       const el = box.ownerDocument.activeElement
-      if (!p || !(el instanceof HTMLElement) || !box.contains(el)) return
+      if (!p || !win || !(el instanceof win.HTMLElement) || !box.contains(el)) return
       const shift = box.scrollLeft - p.left
       if (shift === 0) return
       // A whole row is wider than the box anyway; scrolling sideways
@@ -140,9 +148,11 @@ function useKeepSidewaysScroll() {
       if (r.left + shift >= b.left && r.right + shift <= b.right) box.scrollLeft = p.left
     }
     // React Aria scrolls in an effect after the focus; check after it.
-    requestAnimationFrame(() => {
+    waits.current.frame = requestAnimationFrame(() => {
+      waits.current.frame = undefined
       restore()
-      setTimeout(() => {
+      waits.current.timer = setTimeout(() => {
+        waits.current.timer = undefined
         restore()
         pending.current = null
       }, 50)
