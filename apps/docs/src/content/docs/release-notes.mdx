@@ -13,6 +13,44 @@ If you use OttoTester at ottotester.ai, you are always on the newest release. If
 
 {/* Newest release first. New sections go below this line. */}
 
+<a id="v1.1.51"></a>
+
+## v1.1.51 (December 8, 2026)
+
+Every screen now works the same way with a keyboard and a screen reader, review badges are easier to read, Test Data uploads show their progress, and script reviews cover every test in a file.
+
+### New
+
+- **The same controls on every screen.** Buttons, text and date boxes, drop-downs, checkboxes, switches, menus, dialogs, tooltips and tables now share one set of controls. Each works with the keyboard and tells a screen reader what it is and what state it's in.
+- **Tables:** move between rows with the arrow keys, and sort by clicking a column header where the table can be sorted. On the Test Data page, the headers and the Sort picker stay in step.
+- **Date and time fields** take typing, not only picking from a calendar.
+- **Split panels** have a drag bar you can also move with the arrow keys.
+- **Upload progress for Test Data files.** A file cell shows how much of the file has been sent, and you can cancel until the file is saved.
+
+### Fixed
+
+- **Review badges** on the Tests page take their color from the average of the review's scores, with no dot and no headline score. A script with several tests shows the first test's scores and says how many tests it has. The review shows every test under its own name.
+- **Script reviews of imported files with several tests** now find every test, however it's written, including tests inside `test.describe`, tests with options such as tags, and skipped tests.
+- In a plan review, "Steps can run" now shows the step the review quoted for it.
+- On the Compare runs screen, when Compare is off, a line beside the button says what it's waiting for.
+- Runs started with the Run button now save their suite, so filtering runs by suite finds them.
+- When a retry is refused for not keeping your team's own checks, OttoTester now repairs the script instead of starting over and often ending with no script.
+- A resume where no test it aimed at is ready now stops before the final run, and the run log says why, instead of running only a sign-in step.
+- Setup with an OttoCloud key ends with one plain line about agent models, pointing to Global Admin > AI Models > Assignments. If the key can't use any suggested model, it warns you to pick models there before your first run.
+- Security: a few inputs are checked more strictly, and two libraries are updated.
+
+### Self-hosted installs
+
+- `TEST_CONNECTIONS_PER_SECOND` limits how fast one run's tests may open new connections. [More in the self-hosting guide](/your-own-copy/#how-your-tests-are-kept-apart).
+- Behind a proxy, set `TRUSTED_PROXIES` to the proxy's address, so sign-in limits and your active sessions use each person's own address, not the proxy's. [How to set it](/your-own-copy/#behind-a-proxy).
+- The setting `ENTITLEMENT_SOURCE` is now called `PLAN_ENTITLEMENT_SOURCE`. The old name still works, with a warning at startup. [How to move to the new name](/your-own-copy/#plans-and-limits).
+
+### Other
+
+- The docs describe OttoTester more accurately: your tests can be read, changed and exported, and the code is source available.
+
+{/* Release cut: d8853929d4bdff3cf925257f8e695d79322037c0 */}
+
 <a id="v1.1.50"></a>
 
 ## v1.1.50 (December 4, 2026)
