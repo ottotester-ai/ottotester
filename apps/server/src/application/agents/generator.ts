@@ -25,7 +25,7 @@ import { appAddressesOf, runAppAddress, stepsWithFullAddresses } from '@server/d
 import * as candidateTestRepo from '@server/domain/candidateTests/index.js'
 import { TestPlanRepository } from '@server/domain/testPlans/index.js'
 import { openSavedSuites } from '@server/application/candidateProposer/savedSuites.js'
-import { analyzeStepStructure, resolveAssertionRatioMax, checkStepsOf, checksMadeSometimes, inProposedSteps, deriveAssertionInputContext, evaluateSpecContract, keptTestOfSaved, applySourceRewrites, extractUrlsFromSteps, planStartUrl, findValuesOutsideTestData, addedFieldsReadBy, fixProblemsMessage, scriptCheckContextOf } from '@server/application/scriptProcessing/index.js'
+import { analyzeStepStructure, resolveAssertionRatioMax, checkStepsOf, checksMadeSometimes, proposedStepOf, deriveAssertionInputContext, evaluateSpecContract, keptTestOfSaved, applySourceRewrites, extractUrlsFromSteps, planStartUrl, findValuesOutsideTestData, addedFieldsReadBy, fixProblemsMessage, scriptCheckContextOf } from '@server/application/scriptProcessing/index.js'
 import { findMissingFixtureSpecsOnDisk, findSignInBlocksForTests, withLinkedSignInSteps } from '@server/application/fixtures/service.js'
 import { hasRoleTaggedTests } from '@server/application/fixtures/signInPreflight.js'
 import { createBlockTestCase } from '@server/application/checkpoint/blockTestCase.js'
@@ -564,7 +564,8 @@ const TYPECHECK_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, diagnost
  * often wrote nothing. So the attempt gets the script itself, quoted as
  * outside text (it holds what pages said), and is told to fix it rather
  * than run the steps again. The browser is left where the last attempt
- * left it, and `generator_setup_page` is refused (`REPAIR_SETUP_PAGE_REFUSAL`).
+ * left it. A step the fix changes is tried in the browser, from the page
+ * set up again when it has to be (`REPAIR_SETUP_PAGE_REFUSAL`).
  */
 const CONTRACT_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, violation: string, draft?: string) =>
   fixProblemsMessage({
@@ -579,15 +580,33 @@ const CONTRACT_CORRECTIVE_ADDENDUM = (attempt: number, budget: number, violation
 /**
  * What every retry message says to do once its problems are fixed. One
  * place, so a repair attempt, which gets several messages at once, is never
- * told by one of them to run the steps again.
+ * told by one of them to run the steps again. A repair still tries each
+ * step it changes in the browser: a changed step nobody saw work is not
+ * saved, so a repair told not to look could never be saved.
  */
 function nextStepAfterFix(repair: boolean): string {
   return repair
     ? 'write the whole fixed script with `generator_write_test` to the same file and call `done`. ' +
-      'This attempt only repairs that script. Do NOT re-run the test steps, and do NOT call `generator_setup_page`: ' +
-      'the browser is still open where the last attempt left it. Use a browser tool only to look up something the fix needs'
+      'This attempt only repairs that script. Do NOT run the whole test again: ' +
+      'the browser is still open where the last attempt left it. When the fix changes what a step does or checks, ' +
+      'try that step in the browser first and see it work. If the browser is not where that step starts, get it there ' +
+      "first, as the test's instructions say. Then call `update_plan` again before `done`, setting " +
+      '`mcpVerifiedDuringExploration` on each changed step from what you saw just now. A step you did not change keeps what was seen before, as the last report says'
     : 're-run the test steps and call `done` again'
 }
+
+/**
+ * The report the last attempt sent with `update_plan`, for a repair to
+ * send again. `update_plan` replaces the whole report, and a fresh runner
+ * starts without it, so without this a repair's report would lose what
+ * was seen on every step it didn't change. Quoted as outside text: the
+ * notes say what pages showed.
+ */
+export const REPAIR_REPORT_ADDENDUM = (plan: AgentEmittedPlan) =>
+  'The report the last attempt sent with `update_plan` is below. When you call `update_plan`, send all of it again: ' +
+  'keep each item for a step you did not change as it is, and change only the items for steps you changed, ' +
+  'from what you saw just now.\n\n' +
+  quoteOutsideText("the last attempt's report", JSON.stringify(plan, null, 2))
 
 /** The most of a rejected script a repair attempt is shown. A generated
  * spec is far shorter; the cap only keeps a runaway file from filling the
@@ -600,11 +619,12 @@ function clipDraft(draft: string): string {
     : `${draft.slice(0, REPAIR_DRAFT_MAX_CHARS)}\n// (The rest of the script is cut here.)`
 }
 
-/** What a repair attempt's own `generator_setup_page` call gets: setting
- * the page up again would start the test over, which the repair is there
- * to avoid. */
+/** What a repair's own `generator_setup_page` call gets for a test its
+ * prerequisite tests set up (ADR 0041): setting it up again would run them
+ * again and make new values, which the script doesn't use. A repair of any
+ * other test may set the page up again, to reach a step it changed. */
 export const REPAIR_SETUP_PAGE_REFUSAL =
-  'This attempt only repairs the script the last attempt wrote, and the browser is still open where it left off. Don\'t call generator_setup_page; fix the script and write it with generator_write_test.'
+  "This test's prerequisite tests set its page up, and running them again would make new values the script doesn't use. Don't call generator_setup_page. To reach a step you changed, open the test's start page with the browser tools in this session and do the steps before it."
 
 /** Added to the check's summary when a repair attempt wrote nothing. */
 export const REPAIR_NOT_WRITTEN = 'No repaired script was written.'
@@ -1062,6 +1082,35 @@ export async function setUpForExploration(opts: {
   return { ok: true, client: client!, pass, values: values.values }
 }
 
+/** Most words of what the writer tried that a step it can't name is
+ * quoted by. */
+const TRIED_WORDS_SHOWN = 8
+
+/** A field of an item as text, or '' when it isn't text: an item read out
+ * of a refused report was never checked against the schema. */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+
+/** What a bullet says when the writer gave no plain words on the app. */
+export const NOT_SEEN_IN_APP = "OttoTester couldn't see this step working in the app."
+
+/**
+ * How the person knows the step an item not seen working is for: the
+ * proposed test's own step, by number and first words, when the writer's
+ * step maps to one; else what the writer tried for it, which says what
+ * was done better than the plan's own wording does.
+ */
+function notSeenStepName(
+  item: ReturnType<typeof itemsNotSeenWorking>[number],
+  planSteps: NonNullable<TestCaseRow['mcpSteps']>,
+  proposed: Parameters<typeof proposedStepOf>[2],
+): string {
+  const step = typeof item.step === 'number' ? proposedStepOf(item.step, planSteps, proposed) : undefined
+  if (step?.number !== undefined) return step.words ? `Step ${step.number} ("${step.words}")` : `Step ${step.number}`
+  const tried = (textOf(item.approach) || textOf(item.hypothesis)).split(/\s+/).filter(Boolean)
+  const said = tried.length > TRIED_WORDS_SHOWN ? `${tried.slice(0, TRIED_WORDS_SHOWN).join(' ').replace(/[,;:.]+$/, '')}…` : tried.join(' ')
+  return `The step where OttoTester tried "${said}"`
+}
+
 export async function sendBackNotSeenWorking(opts: {
   testCase: TestCaseRow
   notSeen: ReturnType<typeof itemsNotSeenWorking>
@@ -1071,7 +1120,8 @@ export async function sendBackNotSeenWorking(opts: {
   log: (level: 'info' | 'warn' | 'error', msg: string) => void
 }): Promise<void> {
   const { testCase, notSeen, hadScript, scriptPath, runId, log } = opts
-  const steps = notSeen.map(i => (i.outcomeNotes?.trim() || i.hypothesis).trim())
+  // The writer's own words, for the saved test and the log.
+  const notes = notSeen.map(i => textOf(i.outcomeNotes) || textOf(i.hypothesis))
   const count = notSeen.length === 1 ? 'one step' : `${notSeen.length} steps`
   const reason = `OttoTester couldn't see ${count} working in the app, so it didn't save a test with guessed checks.`
   try { fs.unlinkSync(scriptPath) } catch { /* not on disk is fine */ }
@@ -1079,19 +1129,27 @@ export async function sendBackNotSeenWorking(opts: {
   // require it link to it by id.
   const keep = hadScript || testCase.type === 'fixture' || providesState(testCase)
   try {
-    if (keep) await testCaseRepo.markBlocked(testCase._id, `${reason} ${steps.join(' ')}`, 'generation')
+    if (keep) await testCaseRepo.markBlocked(testCase._id, `${reason} ${notes.join(' ')}`, 'generation')
     else await testCaseRepo.deleteById(testCase._id)
   } catch (err: any) {
     log('warn', `Failed to set aside "${testCase.name}": ${err?.message ?? err}`)
   }
+  // The writer numbered this test's steps, and the person reads the
+  // proposed test's, which a plan often splits. A proposed test that can't
+  // be read leaves the writer's own steps.
+  const proposed = testCase.candidateTestId
+    ? await candidateTestRepo.findById(testCase.candidateTestId).catch(() => null)
+    : null
+  const nameAll = (from: typeof proposed) => notSeen.map(i => notSeenStepName(i, testCase.mcpSteps ?? [], from))
+  let names: string[]
+  try { names = nameAll(proposed) } catch { names = nameAll(null) }
   if (testCase.candidateTestId) {
     try {
-      // The writer numbered this test's steps, and the person reads the
-      // proposed test's, which a plan often splits. Its blocked reason and
-      // the log keep the writer's numbers, which are right for this test.
-      const proposed = await candidateTestRepo.findById(testCase.candidateTestId).catch(() => null)
-      const shown = proposed ? steps.map(s => inProposedSteps(s, testCase.mcpSteps ?? [], proposed)) : steps
-      await candidateTestRepo.recordWriteProblem(testCase.candidateTestId, { reason, steps: shown, runId })
+      // Each bullet is the step, then what the app did instead. The
+      // writer's notes are about its own work as often as the app's, so
+      // they stay out of it.
+      const steps = notSeen.map((i, n) => `${names[n]}: ${textOf(i.seenInApp) || NOT_SEEN_IN_APP}`)
+      await candidateTestRepo.recordWriteProblem(testCase.candidateTestId, { reason, steps, runId })
     } catch (err: any) {
       log('warn', `Failed to record why "${testCase.name}" was not written: ${err?.message ?? err}`)
     }
@@ -1105,7 +1163,7 @@ export async function sendBackNotSeenWorking(opts: {
         : isPrerequisiteTest(testCase)
         ? 'Kept this prerequisite test and marked it blocked, so the tests that require it can be written once it works.'
         : testCase.candidateTestId ? 'Sent back to Proposed tests with the reason.' : 'Removed the test.') +
-    ` ${steps.join(' ')}`)
+    ` ${notSeen.map((_, n) => `${names[n]}: ${notes[n]}`).join(' ')}`)
 }
 
 export async function runGeneratorPhase(
@@ -1665,7 +1723,7 @@ export async function runGeneratorPhase(
     const handOnKeys: ReadonlySet<string> = new Set(
       (testCase.plannedDataFields ?? []).filter(f => f.source === 'handOn').map(f => f.key),
     )
-    const updatePlanInputSchema = generatorUpdatePlanInputSchemaFor(handOnKeys)
+    const updatePlanInputSchema = generatorUpdatePlanInputSchemaFor(handOnKeys, testCase.mcpSteps?.length || undefined)
 
     // The test's run group when it has a Requires (ADR 0041). Such a test
     // gets its browser tool session from each attempt's setup, with that
@@ -2394,10 +2452,11 @@ export async function runGeneratorPhase(
             generator_write_test: buildGeneratorWriteTestPrecondition(writeRejectionRecorder, testCase.file, { keepsAllChecks: testCase.keepsAllChecks === true }),
             // The pipeline already set this test up, so the chain doesn't
             // run twice (ADR 0041).
-            // A repair keeps the page where the last attempt left it.
-            ...(repairing
-              ? { generator_setup_page: () => REPAIR_SETUP_PAGE_REFUSAL }
-              : setupGroup ? { generator_setup_page: () => SETUP_PAGE_REFUSAL } : {}),
+            // A repair may set the page up again to reach a step it
+            // changed, except for a test its prerequisites set up.
+            ...(setupGroup
+              ? { generator_setup_page: (refusal => () => refusal)(repairing ? REPAIR_SETUP_PAGE_REFUSAL : SETUP_PAGE_REFUSAL) }
+              : {}),
           },
           log: (level, msg, details) => log(level, msg, details),
           // A report that the app isn't there stops the loop like a cancel,
@@ -2559,6 +2618,7 @@ export async function runGeneratorPhase(
               `Generated ${testCase.file}: ${contract.summary} ` +
               `(attempt ${attempt}/${retryBudget}); retrying with corrective prompt`)
             addenda.push(CONTRACT_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, contract.error, draft))
+            if (draft !== undefined && latestPlan) addenda.push(REPAIR_REPORT_ADDENDUM(latestPlan))
           }
           if (outside.length > 0 && !outsideRetried) {
             outsideRetried = true

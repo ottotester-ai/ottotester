@@ -553,6 +553,28 @@ function firstWordsOf(step: { perform?: string; expect?: unknown } | undefined, 
 const STEP_NUMBER = /(?<![\w-])(step) (\d+)\b(?!\s*(?:[-–—]\s*\d|to\s+\d|through\s+\d|of\s+\d|and\s+\d|or\s+\d|,\s*\d))/gi
 
 /**
+ * Planned step `n`, from 1, as the person knows it: the proposed test's own
+ * step it is part of, with that step's first words, or, where no step of
+ * the proposed test is known (or there is no proposed test), no number and
+ * the planned step's own first words. Undefined when `n` isn't one of
+ * `planSteps`. `mapped` is `proposedStepsOf`, when it is already worked
+ * out. Pure.
+ */
+export function proposedStepOf(
+  n: number,
+  planSteps: readonly PlannedStep[],
+  proposed: ProposedSteps | null | undefined,
+  mapped: ReadonlyArray<number | undefined> = proposed ? proposedStepsOf(planSteps, proposed) : [],
+): { number?: number; words: string } | undefined {
+  if (!Number.isInteger(n) || n < 1 || n > planSteps.length) return undefined
+  const to = mapped[n - 1]
+  if (to !== undefined && proposed) {
+    return { number: to, words: firstWordsOf(proposed.steps?.[to - 1], clause => (clause as { description: string }).description) }
+  }
+  return { words: firstWordsOf(planSteps[n - 1], wordsOf) }
+}
+
+/**
  * A reason a model or a check wrote, with each "step N" in it, where N is one
  * of `planSteps` as they were numbered for it, named as the proposed test's
  * own step and its first words: `step 5 ("Open the filter drawer and…")`.
@@ -563,14 +585,10 @@ const STEP_NUMBER = /(?<![\w-])(step) (\d+)\b(?!\s*(?:[-–—]\s*\d|to\s+\d|thr
 export function inProposedSteps(text: string, planSteps: readonly PlannedStep[], proposed: ProposedSteps): string {
   const mapped = proposedStepsOf(planSteps, proposed)
   return text.replace(STEP_NUMBER, (whole: string, word: string, digits: string, at: number) => {
-    const n = Number(digits)
-    if (n < 1 || n > planSteps.length) return whole
-    const to = mapped[n - 1]
-    if (to !== undefined) {
-      const words = firstWordsOf(proposed.steps?.[to - 1], clause => (clause as { description: string }).description)
-      return words ? `${word} ${to} ("${words}")` : `${word} ${to}`
-    }
-    const words = firstWordsOf(planSteps[n - 1], wordsOf)
+    const step = proposedStepOf(Number(digits), planSteps, proposed, mapped)
+    if (!step) return whole
+    const { number: to, words } = step
+    if (to !== undefined) return words ? `${word} ${to} ("${words}")` : `${word} ${to}`
     if (!words) return whole
     // After "the", only the number goes.
     return /\bthe\s+$/i.test(text.slice(0, at)) ? `${word} "${words}"` : `${word[0] === 'S' ? 'The' : 'the'} ${word.toLowerCase()} "${words}"`
