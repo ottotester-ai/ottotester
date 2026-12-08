@@ -101,6 +101,14 @@ function Table({ children, className, containerClassName, sort, onSort, ...rest 
  * can hide the start of a wide table's first column. So the box's sideways
  * scroll from before the focus is noted, and once React Aria has scrolled,
  * put back for a row, or for a cell or head that shows fully there too.
+ *
+ * Not dead code. The centering is React Aria's `scrollIntoViewport`: when
+ * its own scroll moves the focused element at all, it calls
+ * `scrollIntoView({ block: 'center', inline: 'center' })` on the whole
+ * table first. Without this, tabbing into a 14-column table that starts
+ * below the window shifted it 997px sideways in Chromium; with it, 0.
+ * Main's plain `<table>` never scrolled sideways. jsdom does no layout, so
+ * only a browser shows it.
  */
 function useKeepSidewaysScroll() {
   const boxRef = React.useRef<HTMLDivElement>(null)
