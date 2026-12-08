@@ -9,6 +9,9 @@ import { RUN_LOG_RESULTS, RUN_LOG_STAGES, runLogWordsOfOldLine } from '@ottotest
 import {
   failedTestLine, failedTestParts, logRunLine, notRepairedLine, notRepairedParts, repairedLine, repairedParts,
   runLogLine, runLogWordsFor, type RunLogParts,
+  sentBackLine, sentBackParts, writeStoppedLine, writeStoppedParts, stillNotCompilingLine, stillNotCompilingParts,
+  refusedNotWrittenLine, refusedNotWrittenParts, notSeenLine, notSeenParts, notWrittenLine, notWrittenParts,
+  skippedNotWrittenLine, skippedNotWrittenParts, writeDoneLine, writeDoneParts,
 } from '../runLogLines.js'
 
 const failing = { name: 'Filter loans by date', status: 'failed', failedStep: 'Open the loans page', failureKind: 'navigation-error' as const }
@@ -59,6 +62,24 @@ describe("each builder's parts", () => {
     expect(runLogLine(repairedParts('D'))).toBe(repairedLine('D'))
     const notRepaired = { test: 'B', failedStep: 'Open the loans page', failureKind: 'timeout' as const, planSteps: plan, tries: ['changed a wait'] }
     expect(runLogLine(notRepairedParts(notRepaired))).toBe(notRepairedLine(notRepaired))
+
+  })
+
+  it('build the same write lines the builders do', () => {
+    const step = { number: 3, words: 'page 2 keeps the sort' }
+    const t = 'Sort loans (signed in)'
+    const pairs: Array<[string, RunLogParts]> = [
+      [sentBackLine(t, { check: 'types', errors: 2 }, 'repair'), sentBackParts(t, { check: 'types', errors: 2 }, 'repair')],
+      [writeStoppedLine(t, 'same-checks'), writeStoppedParts(t, 'same-checks')],
+      [stillNotCompilingLine(t, 3, 1), stillNotCompilingParts(t, 3, 1)],
+      [refusedNotWrittenLine(t, undefined), refusedNotWrittenParts(t, undefined)],
+      [notSeenLine(t, step), notSeenParts(t, step)],
+      [notWrittenLine(t, 'proposed', step), notWrittenParts(t, 'proposed', step)],
+      [skippedNotWrittenLine(t, 'sign-in'), skippedNotWrittenParts(t, 'sign-in')],
+      [writeDoneLine(2, 3, 1), writeDoneParts(2, 3, 1)],
+    ]
+    for (const [line, parts] of pairs) expect(runLogLine(parts)).toBe(line)
+    expect(runLogWordsFor(notSeenParts(t, step))).toEqual({ stage: 'write', result: 'not-seen', test: t, stepNumber: 3, stepWords: 'page 2 keeps the sort' })
   })
 })
 

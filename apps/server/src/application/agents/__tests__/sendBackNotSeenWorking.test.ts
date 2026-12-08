@@ -141,6 +141,15 @@ describe("the step a sent-back reason names", () => {
       'write · not-written · test: Finds a stopword · step 2: Open the first result and read the highlighted… · kept its saved script and marked the test blocked · check step 2 in the app, then run again',
     ])
   })
+  it('logs each line with its words as data, after its other arguments', async () => {
+    const log = vi.fn()
+    await sendBackNotSeenWorking({ testCase, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE }), hadScript: true, scriptPath: specFile(), runId: 'run-1', log })
+    const step = { stepNumber: 2, stepWords: 'Open the first result and read the highlighted…' }
+    expect(log.mock.calls.map(c => c[5])).toEqual([
+      { stage: 'write', result: 'not-seen', test: 'Finds a stopword', ...step },
+      { stage: 'write', result: 'not-written', test: 'Finds a stopword', ...step },
+    ])
+  })
 
   it('names the same step in the run log as on the proposed test, from one lookup', async () => {
     const log = vi.fn()
@@ -200,7 +209,7 @@ describe('sendBackNotSeenWorking', () => {
       steps: [`The step where OttoTester tried "click Preview": OttoTester couldn't see this step working in the app.`],
       runId: 'run-1',
     })
-    expect(log).toHaveBeenLastCalledWith('warn', 'write · not-written · test: Open a result · a step not in the plan · sent back to Proposed tests with the reason · edit that step of the proposed test, then create it again')
+    expect(log.mock.lastCall?.slice(0, 2)).toEqual(['warn', 'write · not-written · test: Open a result · a step not in the plan · sent back to Proposed tests with the reason · edit that step of the proposed test, then create it again'])
   })
 
   it('keeps a test that already had a script, marking it blocked with the reason', async () => {
@@ -220,7 +229,7 @@ describe('sendBackNotSeenWorking', () => {
     })
     expect(repo.deleteById).not.toHaveBeenCalled()
     expect(repo.markBlocked).toHaveBeenCalledWith('fx-1', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
-    expect(log).toHaveBeenLastCalledWith('warn', 'write · not-written · test: Login as Workspace Admin · a step not in the plan · kept this setup step, marked blocked, so the tests that use it can be written once it works · check that step in the app, then run again')
+    expect(log.mock.lastCall?.slice(0, 2)).toEqual(['warn', 'write · not-written · test: Login as Workspace Admin · a step not in the plan · kept this setup step, marked blocked, so the tests that use it can be written once it works · check that step in the app, then run again'])
   })
 
   it('keeps a prerequisite test with no saved script, marking it blocked, since tests that require it link to it', async () => {

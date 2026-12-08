@@ -331,12 +331,17 @@ export type SentBackFor =
  * back, and whether the next try repairs this script or writes it again.
  */
 export function sentBackLine(test: string, whys: SentBackFor | readonly SentBackFor[], next: 'repair' | 'rewrite'): string {
+  return runLogLine(sentBackParts(test, whys, next))
+}
+
+/** What `sentBackLine` is built from, for `logRunLine`. */
+export function sentBackParts(test: string, whys: SentBackFor | readonly SentBackFor[], next: 'repair' | 'rewrite'): RunLogParts {
   // One line for a try, however many checks sent it back.
   const said = (Array.isArray(whys) ? whys : [whys] as readonly SentBackFor[]).map(why => why.check === 'contract' ? checksSaid(why.summary)
     : why.check === 'types' ? `the script doesn't compile (${why.errors} error${why.errors === 1 ? '' : 's'})`
       : why.check === 'values' ? `the script uses ${why.count} value${why.count === 1 ? '' : 's'} not in its plan or Test Data`
         : WRITE_TOOL_REFUSED[why.refused ?? ''] ?? 'the try ended without writing a script')
-  return runLogLine({ stage: 'write', result: 'refused', test, said: [...said, next === 'repair' ? 'trying a repair of this script' : 'writing it again'] })
+  return ({ stage: 'write', result: 'refused', test, said: [...said, next === 'repair' ? 'trying a repair of this script' : 'writing it again'] })
 }
 
 /** The write tool's own fixed reasons for refusing a script
@@ -356,7 +361,12 @@ const checksSaid = (summary: string | undefined): string =>
  * for the same checks, or a repair that wrote no script. Another try would
  * end the same way. */
 export function writeStoppedLine(test: string, why: 'same-checks' | 'repair-wrote-nothing'): string {
-  return runLogLine({
+  return runLogLine(writeStoppedParts(test, why))
+}
+
+/** What `writeStoppedLine` is built from, for `logRunLine`. */
+export function writeStoppedParts(test: string, why: 'same-checks' | 'repair-wrote-nothing'): RunLogParts {
+  return ({
     stage: 'write', result: 'refused', test,
     said: [why === 'same-checks' ? 'sent back again for the same checks' : 'the repair wrote no script', 'no more tries'],
   })
@@ -366,7 +376,12 @@ export function writeStoppedLine(test: string, why: 'same-checks' | 'repair-wrot
  * over. It is run anyway, so its test is expected to fail. The compiler's
  * own words quote the script, so they never go in this line. */
 export function stillNotCompilingLine(test: string, tries: number, errors: number): string {
-  return runLogLine({
+  return runLogLine(stillNotCompilingParts(test, tries, errors))
+}
+
+/** What `stillNotCompilingLine` is built from, for `logRunLine`. */
+export function stillNotCompilingParts(test: string, tries: number, errors: number): RunLogParts {
+  return ({
     stage: 'write', result: 'error', test,
     said: [
       `the script still doesn't compile after ${tries} tr${tries === 1 ? 'y' : 'ies'} (${errors} error${errors === 1 ? '' : 's'})`,
@@ -378,7 +393,12 @@ export function stillNotCompilingLine(test: string, tries: number, errors: numbe
 /** The line for a test whose script the write check refused once the tries
  * were over: the check's fixed summary, and what to do next. */
 export function refusedNotWrittenLine(test: string, summary: string | undefined): string {
-  return runLogLine({
+  return runLogLine(refusedNotWrittenParts(test, summary))
+}
+
+/** What `refusedNotWrittenLine` is built from, for `logRunLine`. */
+export function refusedNotWrittenParts(test: string, summary: string | undefined): RunLogParts {
+  return ({
     stage: 'write', result: 'not-written', test,
     said: [checksSaid(summary), "run it again, and if it's refused again, edit the test's plan"],
   })
@@ -386,7 +406,12 @@ export function refusedNotWrittenLine(test: string, summary: string | undefined)
 
 /** The line for one step of a test the writer couldn't see working. */
 export function notSeenLine(test: string, step: LineStep | undefined): string {
-  return runLogLine({ stage: 'write', result: 'not-seen', test, step: step ?? 'not-in-plan', said: ["OttoTester couldn't see this step working in the app"] })
+  return runLogLine(notSeenParts(test, step))
+}
+
+/** What `notSeenLine` is built from, for `logRunLine`. */
+export function notSeenParts(test: string, step: LineStep | undefined): RunLogParts {
+  return ({ stage: 'write', result: 'not-seen', test, step: step ?? 'not-in-plan', said: ["OttoTester couldn't see this step working in the app"] })
 }
 
 /** What became of a test that couldn't be written. */
@@ -406,12 +431,17 @@ const NOT_WRITTEN_SAID: Readonly<Record<NotWrittenKept, string>> = {
  * couldn't see working.
  */
 export function notWrittenLine(test: string, kept: NotWrittenKept, step: LineStep | undefined): string {
+  return runLogLine(notWrittenParts(test, kept, step))
+}
+
+/** What `notWrittenLine` is built from, for `logRunLine`. */
+export function notWrittenParts(test: string, kept: NotWrittenKept, step: LineStep | undefined): RunLogParts {
   const which = step && typeof step === 'object' && step.number !== undefined ? `step ${step.number}` : 'that step'
   const next = kept === 'proposed'
     ? `edit ${which} of the proposed test, then create it again`
     : `check ${which} in the app, then run again`
   // The step it's about is on this line too, so the line reads on its own.
-  return runLogLine({ stage: 'write', result: 'not-written', test, step: step ?? 'not-in-plan', said: [NOT_WRITTEN_SAID[kept], next] })
+  return ({ stage: 'write', result: 'not-written', test, step: step ?? 'not-in-plan', said: [NOT_WRITTEN_SAID[kept], next] })
 }
 
 /** Why a test was stopped before it was written: its sign-in isn't ready, a
@@ -428,15 +458,25 @@ const SKIPPED_SAID: Readonly<Record<SkippedFor, [string, string]>> = {
 /** The line for a test stopped before it was written. The reason saved on
  * the test can quote other text, so the line gives only fixed words. */
 export function skippedNotWrittenLine(test: string, why: SkippedFor): string {
+  return runLogLine(skippedNotWrittenParts(test, why))
+}
+
+/** What `skippedNotWrittenLine` is built from, for `logRunLine`. */
+export function skippedNotWrittenParts(test: string, why: SkippedFor): RunLogParts {
   const [said, next] = SKIPPED_SAID[why]
-  return runLogLine({ stage: 'write', result: 'not-written', test, said: [said, next] })
+  return ({ stage: 'write', result: 'not-written', test, said: [said, next] })
 }
 
 /** The write stage's last line: how many tests were written, of how many,
  * and how many weren't. */
 export function writeDoneLine(written: number, total: number, notWritten: number): string {
+  return runLogLine(writeDoneParts(written, total, notWritten))
+}
+
+/** What `writeDoneLine` is built from, for `logRunLine`. */
+export function writeDoneParts(written: number, total: number, notWritten: number): RunLogParts {
   const tests = (n: number) => `${n} test${n === 1 ? '' : 's'}`
-  return runLogLine({
+  return ({
     stage: 'write', result: 'done',
     said: [`wrote ${written} of ${tests(total)}`, ...(notWritten > 0 ? [`${tests(notWritten)} not written`] : [])],
   })
