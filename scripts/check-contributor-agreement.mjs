@@ -259,10 +259,31 @@ export function commentBody({ repo, agreement, unreadable, unsigned, notSaved, p
 export const signaturePath = (version, account) => `signatures/version-${version}/${account}.json`
 export const textsPath = (version) => `texts/version-${version}`
 
+/** The fields GitHub is asked for about a pull request's opener and a
+ * commit's authors, and how its answer is read. Shared with the release
+ * notes, which thank the same people this check asks to sign. */
+export const OPENER_FIELDS = 'author{__typename login ... on User{databaseId} ... on Bot{databaseId}}'
+export const AUTHORS_FIELDS = 'authors(first:100){totalCount nodes{email user{login databaseId}}}'
+
+/** A pull request's opener from GitHub's answer, or null when its account
+ * is gone. */
+export function readOpener(author) {
+  return author && { account: author.databaseId, login: author.login, isPerson: author.__typename === 'User' }
+}
+
+/** A commit from GitHub's answer: its short id and its authors. */
+export function readCommit(commit) {
+  return {
+    short: commit.abbreviatedOid,
+    authorCount: commit.authors.totalCount,
+    authors: commit.authors.nodes.map((a) => ({ email: a.email ?? '', account: a.user?.databaseId ?? null, login: a.user?.login ?? '' })),
+  }
+}
+
 const COMMITS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){
   state baseRefName headRefOid
-  author{__typename login ... on User{databaseId} ... on Bot{databaseId}}
-  commits(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{commit{abbreviatedOid authors(first:100){totalCount nodes{email user{login databaseId}}}}}}
+  ${OPENER_FIELDS}
+  commits(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{commit{abbreviatedOid ${AUTHORS_FIELDS}}}}
 }}}`
 
 const COMMENTS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){
@@ -318,20 +339,14 @@ function client({ repo, token, signaturesRepo, signaturesToken, fetchImpl, sleep
     do {
       const page = await graphql(COMMITS_QUERY, { number, after }, "read the pull request's commits")
       first ??= page
-      for (const { commit } of page.commits.nodes) {
-        commits.push({
-          short: commit.abbreviatedOid,
-          authorCount: commit.authors.totalCount,
-          authors: commit.authors.nodes.map((a) => ({ email: a.email ?? '', account: a.user?.databaseId ?? null, login: a.user?.login ?? '' })),
-        })
-      }
+      for (const { commit } of page.commits.nodes) commits.push(readCommit(commit))
       after = page.commits.pageInfo.hasNextPage ? page.commits.pageInfo.endCursor : null
     } while (after)
     return {
       open: first.state === 'OPEN' && first.baseRefName === BASE,
       // The first page's, so a commit pushed while reading is checked by its own run.
       head: first.headRefOid,
-      opener: first.author && { account: first.author.databaseId, login: first.author.login, isPerson: first.author.__typename === 'User' },
+      opener: readOpener(first.author),
       commits,
       commitCount: first.commits.totalCount,
     }

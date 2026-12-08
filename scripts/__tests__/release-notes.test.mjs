@@ -19,7 +19,9 @@ import {
   NOTES_PAGE,
   PLACEHOLDER_SUMMARY,
   checkRelease,
+  checkTag,
   codeOwners,
+  commitsQuery,
   compareVersions,
   cutComment,
   draft,
@@ -32,6 +34,7 @@ import {
   summaryOf,
   thanksLine,
 } from '../release-notes.mjs'
+import { AUTHORS_FIELDS, OPENER_FIELDS } from '../check-contributor-agreement.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -255,18 +258,27 @@ describe('thanking contributors', () => {
     git('init', '-q', '-b', 'main')
     mkdirSync(path.join(dir, '.github'))
     writeFileSync(path.join(dir, '.github', 'CODEOWNERS'), `* @${MAINTAINER.login}\n`)
+    const notesPage = path.join(dir, 'release-notes.mdx')
+    writeFileSync(notesPage, SKELETON)
     let n = 0
     const commit = (subject) => {
       writeFileSync(path.join(dir, 'file.txt'), String(++n))
-      git('add', '-A')
+      git('add', 'file.txt')
       git('commit', '-q', '-m', subject)
       return git('rev-parse', 'HEAD')
     }
+    git('add', '-A')
     commit('chore: start')
     git('tag', 'v1.0.0')
-    const notesPage = path.join(dir, 'release-notes.mdx')
-    writeFileSync(notesPage, SKELETON)
-    return { dir, notesPage, commit, tag: (name) => git('tag', name) }
+    /** Write the summary into the drafted section and commit the page alone,
+     * as the notes pull request does. */
+    const commitNotes = (version) => {
+      writeFileSync(notesPage, readFileSync(notesPage, 'utf8').replace(PLACEHOLDER_SUMMARY, `What ${version} gives you.`))
+      git('add', 'release-notes.mdx')
+      git('commit', '-q', '-m', `docs: release notes for ${version}`)
+      return git('rev-parse', 'HEAD')
+    }
+    return { dir, notesPage, commit, commitNotes, tag: (name) => git('tag', name) }
   }
 
   /** A `gh` that answers from `answers`, or fails every question to GitHub's
@@ -393,6 +405,52 @@ describe('thanking contributors', () => {
     // The release workflow publishes that text.
     const workflow = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'release.yml'), 'utf8')
     assert.match(workflow, /node scripts\/release-notes\.mjs notes "\$TAG" > release-summary\.txt/)
+  })
+
+  test('the release check passes when only the notes changed after the cut', () => {
+    const repo = repository()
+    const sha = repo.commit('fix: a change')
+    const answers = { [sha]: commitNode(sha.slice(0, 7), [person('dana', 40)]) }
+    draftOf(repo, 'v1.1.0', fakeGh(answers))
+    repo.commitNotes('v1.1.0')
+    repo.tag('v1.1.0')
+    const result = checkTag('v1.1.0', { cwd: repo.dir, notesPage: repo.notesPage })
+    assert.equal(result.ok, true, result.reason)
+  })
+
+  test('the release check fails, naming the change and what to do, when something else went in after the cut', () => {
+    const repo = repository()
+    const sha = repo.commit('fix: a change')
+    const answers = { [sha]: commitNode(sha.slice(0, 7), [person('dana', 40)]) }
+    draftOf(repo, 'v1.1.0', fakeGh(answers))
+    const late = repo.commit('fix: merged after the draft')
+    const notes = repo.commitNotes('v1.1.0')
+    // Before the tag is made, the check reads the current commit.
+    let result = checkTag('v1.1.0', { cwd: repo.dir, notesPage: repo.notesPage })
+    assert.equal(result.ok, false)
+    const listed = /\): ([^.]*)\./.exec(result.reason)[1]
+    assert.equal(listed, late.slice(0, 7), 'only the late change is listed; the notes-only commit is allowed')
+    assert.ok(result.reason.endsWith(`update the thank-you line in the v1.1.0 section, and change its cut comment to ${notes}.`), result.reason)
+    // And once it is tagged, the tag's commit.
+    repo.tag('v1.1.0')
+    result = checkTag('v1.1.0', { cwd: repo.dir, notesPage: repo.notesPage })
+    assert.equal(result.ok, false)
+    assert.ok(result.reason.includes(late.slice(0, 7)))
+  })
+
+  test('the release check passes a section drafted before cuts were recorded', () => {
+    const repo = repository()
+    repo.commit('fix: a change')
+    const page = insertSection(SKELETON, 'v1.1.0', draftSection('v1.1.0', new Date(), { new: [], fixed: ['A change'], other: [] }).replace(PLACEHOLDER_SUMMARY, 'What v1.1.0 gives you.'))
+    writeFileSync(repo.notesPage, page)
+    repo.commit('fix: another change')
+    assert.equal(checkTag('v1.1.0', { cwd: repo.dir, notesPage: repo.notesPage }).ok, true)
+  })
+
+  test("asks GitHub with the agreement check's own fields, so both read the same answer", () => {
+    const query = commitsQuery(['a'.repeat(40)])
+    assert.ok(query.includes(AUTHORS_FIELDS) && query.includes(OPENER_FIELDS))
+    assert.match(AUTHORS_FIELDS, /authors\(first:100\)/)
   })
 
   test('names three or more people with commas and "and"', () => {

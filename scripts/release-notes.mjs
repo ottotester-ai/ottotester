@@ -44,7 +44,9 @@
  * version from GitHub, never this text.
  *
  * **check** is what both release workflows run before they make or build
- * a tag. A prerelease (`v1.2.0-rc.1`) or anything that is not exactly
+ * a tag. When the section records a release cut, it also fails if anything
+ * but the notes went in between the cut and the commit being released, so
+ * nobody whose change came later ships unthanked. A prerelease (`v1.2.0-rc.1`) or anything that is not exactly
  * `vX.Y.Z` passes without a section: only exact releases are published
  * to customers.
  *
@@ -56,11 +58,11 @@
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { classifyCommit } from './build-metadata.mjs'
-import { authorKind, lists as agreementLists, whoMustSign } from './check-contributor-agreement.mjs'
+import { AUTHORS_FIELDS, OPENER_FIELDS, authorKind, lists as agreementLists, readCommit, readOpener, whoMustSign } from './check-contributor-agreement.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -216,6 +218,12 @@ export function thanksOf(section) {
 /** The comment that records a section's release cut. */
 export const cutComment = (sha) => `{/* Release cut: ${sha} */}`
 
+/** The release cut a section records, or undefined for one drafted before
+ * cuts were recorded. */
+export function cutOf(section) {
+  return /\{\/\* Release cut: ([0-9a-f]{40}) \*\/\}/.exec(section)?.[1]
+}
+
 /**
  * A drafted section, with the placeholder summary and a heading dated
  * `date` (a `Date`). Empty groups are left out. Then the thank-you line,
@@ -349,9 +357,9 @@ function issueTitles(gh, subjects) {
   return titles
 }
 
-const AUTHORS = 'authors(first:50){totalCount nodes{email user{login databaseId}}}'
 /** Commits asked about in one question, kept small so GitHub's limit on
- * one answer's size is never reached. */
+ * one answer's size is never reached: 5 commits, each with up to 5 pull
+ * requests of 100 commits of 100 authors, is about 250,000 of its 500,000. */
 const BATCH = 5
 
 /** One question about several commits: each one's authors, and the merged
@@ -359,18 +367,10 @@ const BATCH = 5
 export function commitsQuery(shas) {
   const each = shas.map((sha, i) => {
     if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`Not a full commit id: ${sha}`)
-    return `c${i}:object(oid:"${sha}"){... on Commit{abbreviatedOid ${AUTHORS} associatedPullRequests(first:5){nodes{merged baseRefName author{__typename login ... on User{databaseId} ... on Bot{databaseId}}
-      commits(first:100){totalCount nodes{commit{abbreviatedOid ${AUTHORS}}}}}}}}`
+    return `c${i}:object(oid:"${sha}"){... on Commit{abbreviatedOid ${AUTHORS_FIELDS} associatedPullRequests(first:5){nodes{merged baseRefName ${OPENER_FIELDS}
+      commits(first:100){totalCount nodes{commit{abbreviatedOid ${AUTHORS_FIELDS}}}}}}}}`
   })
   return `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${each.join('\n')}}}`
-}
-
-function readCommit(node) {
-  return {
-    short: node.abbreviatedOid,
-    authorCount: node.authors.totalCount,
-    authors: node.authors.nodes.map((a) => ({ email: a.email ?? '', account: a.user?.databaseId ?? null, login: a.user?.login ?? '' })),
-  }
 }
 
 /** One commit as `contributors` reads it, from GitHub's answer about it. */
@@ -383,7 +383,7 @@ export function readChanges(node) {
       const commits = [own, ...pr.commits.nodes.map((n) => readCommit(n.commit))]
       return {
         fromPull: true,
-        opener: pr.author && { account: pr.author.databaseId, login: pr.author.login, isPerson: pr.author.__typename === 'User' },
+        opener: readOpener(pr.author),
         commits,
         commitCount: pr.commits.totalCount + 1,
       }
@@ -493,6 +493,41 @@ export function releaseText(page, tag) {
   return [summaryOf(section), ...(thanks ? [plainText(thanks)] : [])].join('\n\n')
 }
 
+/**
+ * The release check, with the section's cut: `checkRelease`, and then, when
+ * the section records a cut, whether anything but the notes page changed
+ * between the cut and the commit being released (the tag's, or the current
+ * one before the tag is made). The options are for the tests.
+ */
+export function checkTag(tag, { cwd = ROOT, notesPage = NOTES_PAGE } = {}) {
+  const page = readFileSync(notesPage, 'utf8')
+  const result = checkRelease(page, tag)
+  if (!result.ok || !isExactRelease(tag)) return result
+  const cut = cutOf(sectionFor(page, tag))
+  if (!cut) return result
+  const git = (args) => runIn(cwd, GIT, args)
+  let head
+  try {
+    head = git(['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`])
+  } catch {
+    head = git(['rev-parse', 'HEAD'])
+  }
+  const short = cut.slice(0, 7)
+  const refresh = `Check them for anyone outside the team to thank, update the thank-you line in the ${tag} section, and change its cut comment to ${head}.`
+  try {
+    git(['merge-base', '--is-ancestor', cut, head])
+  } catch {
+    return { ok: false, reason: `The release cut recorded in the ${tag} section (${short}) is not in the history of the commit being released, so the changes since it can't be listed. ${refresh}` }
+  }
+  const notesFile = relative(cwd, notesPage).split('\\').join('/')
+  const later = git(['log', '--no-merges', '--format=%H', `${cut}..${head}`]).split('\n').filter(Boolean)
+    .filter((sha) => git(['diff-tree', '--no-commit-id', '--name-only', '-r', sha]).split('\n').some((file) => file && file !== notesFile))
+  if (later.length > 0) {
+    return { ok: false, reason: `Changes went in after the release cut recorded in the ${tag} section (${short}): ${later.map((sha) => sha.slice(0, 7)).join(', ')}. ${refresh}` }
+  }
+  return { ok: true, reason: `${result.reason} Nothing but the notes changed after its release cut.` }
+}
+
 function main(argv) {
   const [command, tag] = argv
   if (!['draft', 'check', 'summary', 'notes'].includes(command) || !tag) {
@@ -505,7 +540,7 @@ function main(argv) {
   }
   const page = readFileSync(NOTES_PAGE, 'utf8')
   if (command === 'check') {
-    const result = checkRelease(page, tag)
+    const result = checkTag(tag)
     if (result.ok) console.log(result.reason)
     else console.error(`::error::${result.reason}`)
     return result.ok ? 0 : 1
