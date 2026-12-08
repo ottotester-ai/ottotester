@@ -823,7 +823,7 @@ describe("runGeneratorPhase — the team's own code", () => {
     }
   })
 
-  it('is followed by what the writer says of where the plan and the code differ, and only for a test it was shown', async () => {
+  it("keeps the writer's summary of where the plan and the code differ out of the run log", async () => {
     hoisted.teamCodeOf.mockResolvedValueOnce({ text: CODE, leftOut: [] }).mockResolvedValueOnce({ text: CODE, leftOut: [] }).mockResolvedValue(undefined)
     const logs: string[] = []
     const ctx = makeCtx()
@@ -834,10 +834,7 @@ describe("runGeneratorPhase — the team's own code", () => {
     queueRun({ writeFileForTestCase: tests[1] })
     queueRun({ writeFileForTestCase: tests[2], result: { success: true, message: JSON.stringify({ summary: 'A test.' }) } })
     await runGeneratorPhase(ctx, tests, 'variant-1', makeCheckpoint())
-    expect(logs.filter(l => l.includes('differ, as the writer says'))).toEqual([
-      'info: Where the plan and the team\'s code of "T1" differ, as the writer says: The plan says "Who", the code "Eligibility": the code.',
-      'info: Where the plan and the team\'s code of "T2" differ, as the writer says: nothing said',
-    ])
+    expect(logs.filter(l => l.includes('Eligibility') || l.includes('A test.') || l.includes('as the writer says'))).toEqual([])
   })
 
   it('counts none whose own code says it runs only sometimes, and none of a script that was not kept', async () => {
@@ -2261,7 +2258,7 @@ describe('runGeneratorPhase — values outside the plan and Test Data', () => {
     expect(result.scriptsGenerated).toBe(1)
   })
 
-  it('keeps the script after the one retry, and logs the value and the test', async () => {
+  it('keeps the script after the one retry, and logs how many values, not what they are', async () => {
     const tc = makeTestCase()
     queueRun({ writeFileForTestCase: tc, code: byName })
     queueRun({ writeFileForTestCase: tc, code: byName })
@@ -2276,8 +2273,9 @@ describe('runGeneratorPhase — values outside the plan and Test Data', () => {
     expect(result.scriptsGenerated).toBe(1)
     expect(logs).toContainEqual({
       level: 'warn',
-      msg: `Kept ${tc.file} for "${tc.name}", though it still uses values that aren't in its plan or Test Data: "Pat Kim"`,
+      msg: `Kept ${tc.file} for "${tc.name}", though it still uses 1 value(s) that aren't in its plan or Test Data`,
     })
+    expect(logs.filter(l => l.msg.includes('Pat Kim'))).toEqual([])
   })
 
   it("does not retry for a name the team's own code looks for", async () => {

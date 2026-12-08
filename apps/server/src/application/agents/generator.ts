@@ -2569,8 +2569,9 @@ export async function runGeneratorPhase(
         if (contract.ok && contract.keptOutcomes) log('info', `Kept ${contract.keptOutcomes} check(s) of the team's own in ${testCase.file} as written, though they expect the opposite of their plan step`)
         // A value the typed-value rewrite couldn't swap, or a record
         // picked by a name in neither the plan nor Test Data, gets ONE
-        // retry that names it, then the script is kept and the value
-        // logged: retrying until it is gone can burn the whole budget.
+        // retry that names it, then the script is kept and the count
+        // logged, never the values, which can be typed sign-in values:
+        // retrying until it is gone can burn the whole budget.
         const outside = dataTestCaseId === undefined ? [] : findValuesOutsideTestData(readSpecAt(runDir, scriptPath) ?? '', {
           // A name the team's own code looks for is the plan's too.
           planText: teamCode ? `${planText}\n${teamCode}` : planText,
@@ -2649,8 +2650,8 @@ export async function runGeneratorPhase(
         if (typeCheck.ok) {
           if (contract.ok && outside.length > 0) {
             log('warn',
-              `Kept ${testCase.file} for "${testCase.name}", though it still uses values that aren't in its plan ` +
-              `or Test Data: ${outside.map(o => JSON.stringify(o.value)).join(', ')}`)
+              `Kept ${testCase.file} for "${testCase.name}", though it still uses ${outside.length} value(s) ` +
+              `that aren't in its plan or Test Data`)
           }
           break
         }
@@ -2999,7 +3000,8 @@ export async function runGeneratorPhase(
           // were never adopted by any agent.
           try {
             const doneResult = JSON.parse(result.message || '{}')
-            if (teamCode) log('info', `Where the plan and the team's code of "${testCase.name}" differ, as the writer says: ${doneResult.summary ?? 'nothing said'}`)
+            // The writer's summary isn't logged: it's the AI's own text, which
+            // can repeat or reword a value the run log must not show.
             const reported: GeneratorLearning[] = []
             if (doneResult.learnings?.length > 0) reported.push(...doneResult.learnings)
             if (doneResult.selectorLearnings?.length > 0) {
