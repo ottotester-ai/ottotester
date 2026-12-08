@@ -1,12 +1,12 @@
 /**
  * The rules behind a test's Plan and Script badge (`testReviews.ts`): the
- * color bands, when a review is still current, which block a script with
- * several test blocks shows, and that a current badge carries its scores
- * and no sentence. The reading
+ * color bands, the average that sets the color across every test of a
+ * script, the failed-repair rule, when a review is still current, and that
+ * a current badge carries its scores and no sentence. The reading
  * of the newest review is `findReviewsForTests`, tested against real Mongo.
  */
 import { describe, expect, it } from 'vitest'
-import { planBadge, scriptBadge, toneOf } from '../testReviews.js'
+import { averageTone, planBadge, scriptBadge, toneOf } from '../testReviews.js'
 import { fingerprintScriptSource } from '@server/domain/testScripts/scriptFingerprint.js'
 import { fingerprintTestSteps } from '@server/domain/testCases/stepsFingerprint.js'
 import { faultCheckSaysNoneCatches, reviewedTestOf } from '@server/application/agents/auditor/stages/planner.js'
@@ -35,6 +35,9 @@ function perTestPlanRow(objectiveCompletion: number, oracleQuality: number, obje
   return { ...plan, row: { ...plan.row, objectiveCompletion, evidence: { ...plan.row.evidence, ...(objectiveEvidence ? { objectiveEvidence } : {}) } } }
 }
 
+const NONE = (...ids: string[]) => ids.map(id => ({ id, score: null }))
+const WRITTEN_IDS = ['assertionQuality', 'locatorStrategy', 'flakeResistance', 'maintainability']
+
 describe('toneOf', () => {
   it('is green for 3 and 4, amber for 2, red for 0 and 1', () => {
     expect([0, 1, 2, 3, 4].map(toneOf)).toEqual(['poor', 'poor', 'fair', 'good', 'good'])
@@ -42,14 +45,10 @@ describe('toneOf', () => {
 })
 
 describe('the Script badge', () => {
-  it('shows the score and the scores, with no sentence, while the code is the code it judged', () => {
+  it('lists every score in order, a missing one as null, with no sentence, while the code is the code it judged', () => {
     const badge = scriptBadge(written([['t', 1, 'Its only check passes on any page that loads.']]), CODE)
-    expect(badge).toEqual({ tone: 'poor', score: 1, kind: 'written', scores: [{ id: 'behaviorCorrectness', score: 1, setsColour: true }], blocks: 1 })
+    expect(badge).toEqual({ tone: 'poor', kind: 'written', scores: [{ id: 'behaviorCorrectness', score: 1 }, ...NONE(...WRITTEN_IDS)] })
     expect(badge).not.toHaveProperty('tip')
-  })
-
-  it('takes the lowest score of a script with several test blocks', () => {
-    expect(scriptBadge(written([['one', 4, 'Fine.'], ['two', 2, 'Weak check.']]), CODE)).toMatchObject({ tone: 'fair', score: 2, blocks: 2 })
   })
 
   it('is gray when the code changed since, and says why', () => {
@@ -61,7 +60,7 @@ describe('the Script badge', () => {
     const older = written([['t', 3, 'Reads the total. More.']], undefined as never)
     for (const r of older.rows) delete (r as { scriptFingerprint?: string }).scriptFingerprint
     const badge = scriptBadge(older, CODE)
-    expect(badge).toMatchObject({ tone: 'good', score: 3, kind: 'written' })
+    expect(badge).toMatchObject({ tone: 'good', kind: 'written' })
     expect(badge).not.toHaveProperty('tip')
   })
 
@@ -76,26 +75,37 @@ describe('the Script badge', () => {
     expect(scriptBadge(undefined, undefined).kind).toBeUndefined()
   })
 
-  it("scores a repair by Checks not weakened and says it is a repair, with no sentence, even when a rule capped it", () => {
-    const group: ScriptReviewGroup = {
-      source: 'repair', runId: 'run-2', createdAt: new Date(),
-      rows: [{ testName: 't', oraclePreservation: 1, scriptFingerprint: FP, deltaFlags: { testRemovedOrSkipped: true }, evidence: { oracleEvidence: 'The repair removed the check.' } }] as never,
-    }
-    const badge = scriptBadge(group, CODE)
-    expect(badge).toEqual({ tone: 'poor', score: 1, kind: 'repair', scores: [{ id: 'oraclePreservation', score: 1, setsColour: true }], blocks: 1 })
+  const repair = (deltaFlags: Record<string, unknown> | undefined): ScriptReviewGroup => ({
+    source: 'repair', runId: 'run-2', createdAt: new Date(),
+    rows: [{ testName: 't', intentPreservation: 4, patchMinimality: 3, oraclePreservation: 3, repairCorrectness: 4, scriptFingerprint: FP, deltaFlags, evidence: { oracleEvidence: 'Kept the check.' } }] as never,
+  })
+
+  it('is red for a repair that removed or skipped a test, or whose test still failed, whatever its average', () => {
+    expect(scriptBadge(repair({ testRemovedOrSkipped: true }), CODE)).toEqual({
+      tone: 'poor', kind: 'repair', failedRepair: 'The latest repair removed or skipped a test.',
+      scores: [{ id: 'intentPreservation', score: 4 }, { id: 'patchMinimality', score: 3 }, { id: 'oraclePreservation', score: 3 }, { id: 'repairCorrectness', score: 4 }],
+    })
+    expect(scriptBadge(repair({ healedTestPassed: false }), CODE)).toMatchObject({ tone: 'poor', failedRepair: 'The test still failed after the latest repair.' })
+  })
+
+  it('takes the average for any other repair, a missing flag included', () => {
+    expect(scriptBadge(repair({ healedTestPassed: true, testRemovedOrSkipped: false }), CODE)).toMatchObject({ tone: 'good' })
+    const badge = scriptBadge(repair(undefined), CODE)
+    expect(badge.tone).toBe('good')
+    expect(badge).not.toHaveProperty('failedRepair')
   })
 })
 
 describe('the Plan badge', () => {
   const FPS = fingerprintTestSteps(STEPS)
-  it('shows the score and the scores, with no sentence', () => {
+  it('lists every score, the per-test objective missing on an older row, with no sentence', () => {
     const badge = planBadge(planRow(2, FPS, { faultCheck: 'If the order kept the old address, no check would fail.', strongestExpect: 'x' }), STEPS)
-    expect(badge).toEqual({ tone: 'fair', score: 2, kind: 'plan', scores: [{ id: 'oracleQuality', score: 2, setsColour: true }, { id: 'stepExecutability', score: 3 }] })
+    expect(badge).toEqual({ tone: 'good', kind: 'plan', scores: [{ id: 'objectiveCompletion', score: null }, { id: 'oracleQuality', score: 2 }, { id: 'stepExecutability', score: 3 }] })
   })
 
   it('shows a review saved before reviews had fingerprints like any other, with no sentence', () => {
     const badge = planBadge(planRow(4, undefined, { strongestExpect: 'The total shows $27.00.' }), STEPS)
-    expect(badge).toMatchObject({ tone: 'good', score: 4, kind: 'plan' })
+    expect(badge).toMatchObject({ tone: 'good', kind: 'plan' })
     expect(badge).not.toHaveProperty('tip')
   })
 
@@ -104,10 +114,56 @@ describe('the Plan badge', () => {
     expect(planBadge(planRow(4, FPS, { strongestExpect: 'x' }), changed)).toMatchObject({ tone: 'none', kind: 'plan', tip: expect.stringContaining('Plan changed') })
   })
 
-  it("takes its color from the test's own objective score when the row has one, 0 included", () => {
-    expect(planBadge(perTestPlanRow(1, 4, 'Checks a report the app does not have.'), STEPS)).toMatchObject({ tone: 'poor', score: 1 })
-    expect(planBadge(perTestPlanRow(0, 4, 'Off target.'), STEPS)).toMatchObject({ tone: 'poor', score: 0 })
-    expect(planBadge(perTestPlanRow(4, 0, 'On target.'), STEPS)).toMatchObject({ tone: 'good', score: 4 })
+  it('takes its color from the average of its scores: 4, 1 and 1 is amber', () => {
+    const plan = perTestPlanRow(4, 1)
+    expect(planBadge({ ...plan, row: { ...plan.row, stepExecutability: 1 } }, STEPS)).toMatchObject({ tone: 'fair' })
+  })
+})
+
+describe("the badge's average", () => {
+  const row = (testName: string, s: Array<number | undefined>) => ({
+    testName, behaviorCorrectness: s[0], assertionQuality: s[1], locatorStrategy: s[2], flakeResistance: s[3], maintainability: s[4],
+    scriptFingerprint: FP, evidence: { behaviorEvidence: 'x' },
+  })
+  const group = (...rows: ReturnType<typeof row>[]): ScriptReviewGroup => ({ source: 'written', runId: 'r', createdAt: new Date(), rows: rows as never })
+
+  it('averages every score of every test in a script, and gives the first test by name with the count', () => {
+    const badge = scriptBadge(group(row('two', [3, 0, 0, 0, 0]), row('one', [1, 4, 4, 4, 4])), CODE, t => `<${t}>`)
+    expect(badge).toMatchObject({ tone: 'fair', tests: 2, testName: '<two>' })
+    expect(badge.scores!.map(s => s.score)).toEqual([3, 0, 0, 0, 0])
+  })
+
+  it('names no test and gives no count for a script with one test', () => {
+    const badge = scriptBadge(group(row('t', [4, 4, 4, 4, 4])), CODE)
+    expect(badge).not.toHaveProperty('tests')
+    expect(badge).not.toHaveProperty('testName')
+  })
+
+  it('rounds a half up, counts a 0, and leaves out a missing score', () => {
+    expect(averageTone([{ id: 'a', score: 3 }, { id: 'b', score: 2 }])).toBe('good')
+    expect(averageTone([{ id: 'a', score: 2 }, { id: 'b', score: 1 }])).toBe('fair')
+    expect(averageTone([{ id: 'a', score: 4 }, { id: 'b', score: 0 }, { id: 'c', score: 0 }])).toBe('poor')
+    expect(averageTone([{ id: 'a', score: 4 }, { id: 'b', score: null }, { id: 'c', score: null }])).toBe('good')
+    expect(scriptBadge(group(row('t', [4, 0, 0, 0, 0])), CODE)).toMatchObject({ tone: 'poor' })
+  })
+
+  it('treats a score that is not a number as missing', () => {
+    const r = { ...row('t', [3, 3, 3, 3, 3]), maintainability: undefined, flakeResistance: Number.NaN }
+    expect(scriptBadge(group(r as never), CODE).scores!.map(s => s.score)).toEqual([3, 3, 3, null, null])
+  })
+
+  it('is gray but current, with its scores to open, when no score is usable', () => {
+    const badge = scriptBadge(group(row('t', [undefined, undefined, undefined, undefined, undefined])), CODE)
+    expect(badge).toEqual({ tone: 'none', kind: 'written', scores: NONE('behaviorCorrectness', ...WRITTEN_IDS) })
+  })
+
+  it('has no scores on a gray badge whose code changed', () => {
+    expect(scriptBadge(group(row('t', [4, 4, 4, 4, 4])), `${CODE}\n// edited`).scores).toBeUndefined()
+  })
+
+  it('never marks a score as setting the color', () => {
+    const badge = scriptBadge(group(row('t', [2, 4, 4, 4, 4])), CODE)
+    for (const s of badge.scores!) expect(Object.keys(s).sort()).toEqual(['id', 'score'])
   })
 })
 
@@ -130,70 +186,11 @@ describe('reviewedTestOf', () => {
   })
 })
 
-describe("the badge's scores", () => {
-  const row = (testName: string, s: [number, number, number, number, number], behaviorEvidence: string) => ({
-    testName, behaviorCorrectness: s[0], assertionQuality: s[1], locatorStrategy: s[2], flakeResistance: s[3], maintainability: s[4],
-    scriptFingerprint: FP, evidence: { behaviorEvidence },
-  })
-  const group = (...rows: ReturnType<typeof row>[]): ScriptReviewGroup => ({ source: 'written', runId: 'r', createdAt: new Date(), rows: rows as never })
-  const ids = (b: ReturnType<typeof scriptBadge>) => b.scores?.map(s => [s.id, s.score])
-
-  it('takes every score from the one block with the lowest color score', () => {
-    // Block two is lowest on Covers test objective, block one on everything else.
-    const badge = scriptBadge(group(row('two', [3, 0, 0, 0, 0], 'Two is fine.'), row('one', [1, 4, 4, 4, 4], 'One is weak.')), CODE)
-    expect(badge).not.toHaveProperty('tip')
-    expect(ids(badge)).toEqual([['behaviorCorrectness', 1], ['assertionQuality', 4], ['locatorStrategy', 4], ['flakeResistance', 4], ['maintainability', 4]])
-    expect(badge.blocks).toBe(2)
-    expect(badge.scores!.filter(s => s.setsColour).map(s => s.id)).toEqual(['behaviorCorrectness'])
-  })
-
-  it('takes the first block on a tie of color scores', () => {
-    const badge = scriptBadge(group(row('one', [2, 3, 3, 3, 3], 'First.'), row('two', [2, 1, 1, 1, 1], 'Second.')), CODE)
-    expect(ids(badge)![1]).toEqual(['assertionQuality', 3])
-  })
-
-  it('stays green when another score is 0, since only one score sets the color', () => {
-    expect(scriptBadge(group(row('t', [4, 0, 0, 0, 0], 'Fine.')), CODE)).toMatchObject({ tone: 'good', score: 4 })
-  })
-
-  it('leaves out a score that is missing or not a number', () => {
-    const r = { ...row('t', [3, 3, 3, 3, 3], 'Fine.'), maintainability: undefined, flakeResistance: Number.NaN }
-    expect(ids(scriptBadge(group(r as never), CODE))).toEqual([['behaviorCorrectness', 3], ['assertionQuality', 3], ['locatorStrategy', 3]])
-  })
-
-  it('has no scores on a gray badge', () => {
-    expect(scriptBadge(group(row('t', [4, 4, 4, 4, 4], 'Fine.')), `${CODE}\n// edited`).scores).toBeUndefined()
-  })
-
-  it("lists a plan's three scores when the test has its own objective score, and only its two others on an older row", () => {
-    const newer = planBadge(perTestPlanRow(3, 2), STEPS)
-    expect(ids(newer)).toEqual([['objectiveCompletion', 3], ['oracleQuality', 2], ['stepExecutability', 3]])
-    expect(newer.scores!.filter(s => s.setsColour).map(s => s.id)).toEqual(['objectiveCompletion'])
-    const older = planBadge(planRow(2, undefined, { strongestExpect: 'x' }), STEPS)
-    expect(ids(older)).toEqual([['oracleQuality', 2], ['stepExecutability', 3]])
-    expect(older.scores!.filter(s => s.setsColour).map(s => s.id)).toEqual(['oracleQuality'])
-  })
-})
-
 describe('faultCheckSaysNoneCatches', () => {
   it('reads only a fault check that starts with the word none', () => {
     expect(faultCheckSaysNoneCatches('none: the filter is ignored')).toBe(true)
     expect(faultCheckSaysNoneCatches('NONE: x')).toBe(true)
     expect(faultCheckSaysNoneCatches('  none')).toBe(true)
     for (const no of [undefined, '', '   ', 'nonetheless the total is checked', 'The total check fails.']) expect(faultCheckSaysNoneCatches(no)).toBe(false)
-  })
-})
-
-describe('the score marked as setting the color', () => {
-  it("is the badge's own score for every kind of review", () => {
-    const plan = planBadge(perTestPlanRow(1, 4), STEPS)
-    const olderPlan = planBadge(planRow(1, undefined, { strongestExpect: 'x' }), STEPS)
-    const written = scriptBadge({ source: 'written', runId: 'r', createdAt: new Date(), rows: [{ testName: 't', behaviorCorrectness: 2, assertionQuality: 4, locatorStrategy: 4, flakeResistance: 4, maintainability: 4, scriptFingerprint: FP, evidence: { behaviorEvidence: 'x' } }] as never }, CODE)
-    const repair = scriptBadge({ source: 'repair', runId: 'r', createdAt: new Date(), rows: [{ testName: 't', intentPreservation: 4, patchMinimality: 4, oraclePreservation: 1, repairCorrectness: 4, scriptFingerprint: FP, evidence: { oracleEvidence: 'x' } }] as never }, CODE)
-    for (const badge of [plan, olderPlan, written, repair]) {
-      const marked = badge.scores!.filter(s => s.setsColour)
-      expect(marked).toHaveLength(1)
-      expect(marked[0]!.score).toBe(badge.score)
-    }
   })
 })

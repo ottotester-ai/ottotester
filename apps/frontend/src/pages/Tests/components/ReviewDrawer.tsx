@@ -2,14 +2,17 @@
  * OttoTester's review behind one of a test's badges, in its own words: the
  * shared `Drawer`, beside the Tests page.
  *
- * It names the review (of the plan, of the script as written, or of the
- * latest repair), its score as "Scored N out of 4" and its date. Then, for
- * each test block, the words that set the scene, every score the review
- * gave with its own words for it (named as Analytics names them, the one
- * that sets the badge's color marked), a fixed rule's reason under the
- * score it marked down, and what OttoTester's fixed rules found. A repair
- * also shows the lines it changed, in the existing `DiffPane`, from the
- * code before it as the review saved it to the code now.
+ * It is titled "Plan review" or "Script review", with no score in its
+ * header, and says when the review was made: when the test was planned,
+ * when the script was written, or after the latest repair. A failed repair
+ * says why it is red. Then, for each test block (under the test's name
+ * when a script holds several), the words that set the scene, every score
+ * in its own section with its own words for it (named as Analytics names
+ * them, none singled out, a missing one as "Not scored for this test"), a
+ * fixed rule's reason under the score it marked down, and what
+ * OttoTester's fixed rules found. A repair also shows the lines it
+ * changed, in the existing `DiffPane`, from the code before it as the
+ * review saved it to the code now.
  *
  * The labels for each saved field live here, the one place the screen
  * words them. The text under them is the review's.
@@ -18,16 +21,10 @@ import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button, Drawer, DrawerBody, DrawerContent, DrawerFooter, DrawerHeader, badgeVariants } from '@/components/ui'
 import { testReviewsAPI, type ReviewBlock, type ReviewDetail, type ReviewKind } from '@/lib/api'
-import { scoreName } from './ReviewBadge'
+import { NOT_SCORED, REVIEW_TITLE, scoreName } from './ReviewBadge'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { formatLocalDateTime } from '@/lib/utils'
 import { DiffPane } from './DiffPane'
-
-const EYEBROW: Record<ReviewKind, string> = {
-  plan: "OttoTester's review of the plan",
-  written: "OttoTester's review of the script as written",
-  repair: "OttoTester's review of the latest repair",
-}
 
 /** Each saved field's label. A score's own words that need no label of
  * their own read "Review". */
@@ -67,9 +64,9 @@ function Block({ block }: { block: ReviewBlock }) {
         <section key={s.id} className="rounded-md border px-3 py-2.5 space-y-2" aria-label={scoreName(s.id)}>
           <h4 className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-semibold">{scoreName(s.id)}</span>
-            <span className={badgeVariants({ variant: tone(s.score) })}>● {s.score} out of 4</span>
-            {s.setsColour && <span className="text-[10.5px] text-muted-foreground border rounded px-1.5">Sets the badge color</span>}
+            {s.score !== null && <span className={badgeVariants({ variant: tone(s.score) })}>● {s.score} out of 4</span>}
           </h4>
+          {s.score === null && <p className="text-xs text-muted-foreground italic">{NOT_SCORED}</p>}
           {Object.keys(s.fields).length > 0 && <Fields fields={s.fields} />}
           {Object.keys(s.fields).length === 0 && <p className="text-xs text-muted-foreground">The review saves no words for this score.</p>}
           {s.capReason && (
@@ -92,7 +89,7 @@ function Block({ block }: { block: ReviewBlock }) {
 const WHEN: Record<ReviewKind, string> = {
   plan: 'when the test was planned',
   written: 'when the script was written',
-  repair: 'after the repair',
+  repair: 'after the latest repair',
 }
 
 function tone(score: number): 'statusOk' | 'statusWarn' | 'statusBad' {
@@ -128,16 +125,16 @@ export function ReviewDrawer({ open, onClose }: ReviewDrawerProps) {
         {detail ? (
           <>
             <DrawerHeader
-              eyebrow={EYEBROW[detail.kind]}
+              eyebrow={REVIEW_TITLE[detail.kind]}
               title={detail.testName}
-              subtitle={
-                <span className="inline-flex items-center gap-2 flex-wrap">
-                  <span className={badgeVariants({ variant: tone(detail.score) })}>● Scored {detail.score} out of 4</span>
-                  <span>Reviewed {formatLocalDateTime(detail.reviewedAt, tz)}, {WHEN[detail.kind]}</span>
-                </span>
-              }
+              subtitle={`Reviewed ${formatLocalDateTime(detail.reviewedAt, tz)}, ${WHEN[detail.kind]}`}
             />
             <DrawerBody className="space-y-5">
+              {detail.failedRepair && (
+                <p className="text-sm rounded-md border px-3 py-2 bg-red-50 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300 dark:border-red-900">
+                  {detail.failedRepair} This review shows red whatever its scores.
+                </p>
+              )}
               {!detail.current && (
                 <p className="text-sm rounded-md border bg-muted/40 px-3 py-2">
                   {detail.kind === 'plan'
@@ -145,14 +142,9 @@ export function ReviewDrawer({ open, onClose }: ReviewDrawerProps) {
                     : 'The script has changed since this review, so it no longer describes it.'}
                 </p>
               )}
-              {detail.blocks.map(block => (
-                <section key={block.testName} className="space-y-3">
-                  {detail.blocks.length > 1 && (
-                    <h3 className="text-sm font-semibold flex items-center gap-2">
-                      {block.testName}
-                      <span className={badgeVariants({ variant: tone(block.score) })}>● Scored {block.score} out of 4</span>
-                    </h3>
-                  )}
+              {detail.blocks.map((block, i) => (
+                <section key={i} className="space-y-3">
+                  {detail.blocks.length > 1 && <h3 className="text-sm font-semibold">{block.testName}</h3>}
                   <Block block={block} />
                 </section>
               ))}

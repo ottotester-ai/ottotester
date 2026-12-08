@@ -20,14 +20,17 @@
  * shown like any other: it is the last review OttoTester made, and nothing
  * says it is out of date. Those reviews were also saved before their text
  * was masked, so every text the drawer shows is masked with the variant's
- * saved secret values now. A badge carries no review text, only scores,
- * so listing the badges reads no secret values.
+ * saved secret values now. A badge carries no review text, only scores and,
+ * for a script with several tests, the first test's name, masked the same
+ * way.
  *
- * A review scores several things, and the badge's color comes from one of
- * them (`COLOR`). The badge and the drawer list every score, in the order
- * `SCORE_ORDER` gives, so a reader can see which one is low. The scores are
- * the badge's whole summary; the review's words are in the drawer. The
- * screen names each score; this module sends only its id.
+ * A review scores several things. The badge's color comes from their
+ * average (`averageTone`), across every test a script holds, and a repair
+ * that failed is red whatever its scores (`failedRepairOf`). The badge and
+ * the drawer list every score, in the order `SCORE_ORDER` gives, with none
+ * singled out; a score the review didn't give is listed as missing. The
+ * scores are the badge's whole summary; the review's words are in the
+ * drawer. The screen names each score; this module sends only its id.
  */
 import { getMetricsRepository, type PlanReviewRow, type ScriptReviewGroup } from '@server/infrastructure/bi/index.js'
 import { testCaseRepo } from '@server/domain/testCases/caseRepository.js'
@@ -46,45 +49,30 @@ export type ReviewTone = 'good' | 'fair' | 'poor' | 'none'
 /** Which review a badge or drawer is about. */
 export type ReviewKind = 'plan' | 'written' | 'repair'
 
-/** One score of a review, by the id the audit saves it under. */
+/** One score of a review, by the id the audit saves it under. `null` when
+ * the review gave no readable score for it: the screen says "Not scored for
+ * this test", and the average leaves it out. */
 export interface ReviewScore {
   id: string
-  score: number
-  /** True for the score the badge takes its color from. */
-  setsColour?: true
+  score: number | null
 }
 
 export interface ReviewBadge {
   tone: ReviewTone
-  /** The review's score out of 4, when it is current. */
-  score?: number
   /** Which review it is, when there is one, current or not. */
   kind?: ReviewKind
-  /** Why the badge is gray, in two sentences at most. Only a gray badge
-   * has one: a current review's tooltip is its scores. */
+  /** Why the badge is gray, in two sentences at most. Only a badge with no
+   * current review has one: a current review's tooltip is its scores. */
   tip?: string
-  /** Every score of the review, when it is current, all from the one test
-   * block the badge's color comes from, in `SCORE_ORDER`. */
+  /** Every score of the review, when it is current, in `SCORE_ORDER`. For a
+   * script with several tests, the first test's. */
   scores?: ReviewScore[]
-  /** How many test blocks of the script were reviewed, when it is current.
-   * Plan reviews have none. */
-  blocks?: number
-}
-
-/** The score each review's badge takes its color from. A plan review
- * scored before "Covers test objective" was per test has none for the
- * test, so it takes its color from "Strong checks" (`colourOf`). */
-const COLOUR: Record<ReviewKind, string> = {
-  plan: 'objectiveCompletion',
-  written: 'behaviorCorrectness',
-  repair: 'oraclePreservation',
-}
-
-/** The id of the score a row's badge takes its color from. */
-function colourOf(kind: ReviewKind, row: Record<string, unknown>): string {
-  const id = COLOUR[kind]
-  const score = row[id]
-  return kind === 'plan' && !(typeof score === 'number' && Number.isFinite(score)) ? 'oracleQuality' : id
+  /** For a script with several tests, when it is current: how many, and the
+   * first one's name, whose scores `scores` are. Absent for one test. */
+  tests?: number
+  testName?: string
+  /** Why a failed repair's badge is red, when it is one. */
+  failedRepair?: string
 }
 
 /** Each review's scores, in the order the Tests page lists them. */
@@ -94,16 +82,23 @@ const SCORE_ORDER: Record<ReviewKind, readonly string[]> = {
   repair: ['intentPreservation', 'patchMinimality', 'oraclePreservation', 'repairCorrectness'],
 }
 
-/** Each score's id with its saved value, in order, leaving out one that is
- * missing or not a number (an unreadable score shows nothing, rather than
- * a made-up one). */
+/** Each score's id with its saved value, in order. One that is missing or
+ * not a number is `null`, rather than a made-up score. */
 function scoresOf(kind: ReviewKind, row: Record<string, unknown>): ReviewScore[] {
-  const colour = colourOf(kind, row)
-  return SCORE_ORDER[kind].flatMap(id => {
+  return SCORE_ORDER[kind].map(id => {
     const score = row[id]
-    if (typeof score !== 'number' || !Number.isFinite(score)) return []
-    return [{ id, score, ...(id === colour ? { setsColour: true as const } : {}) }]
+    return { id, score: typeof score === 'number' && Number.isFinite(score) ? score : null }
   })
+}
+
+/** The tone of a review from all its scores, across every test it holds:
+ * their average, rounded to the nearest whole number, a half rounding up.
+ * A missing score is left out; a 0 counts. With no score to average, the
+ * review is gray (`none`) but still current. */
+export function averageTone(scores: readonly ReviewScore[]): ReviewTone {
+  const given = scores.flatMap(s => (s.score === null ? [] : [s.score]))
+  if (given.length === 0) return 'none'
+  return toneOf(Math.floor(given.reduce((a, b) => a + b, 0) / given.length + 0.5))
 }
 
 export interface TestReviewBadges {
@@ -126,16 +121,15 @@ const CHANGED = {
   script: "Script changed since OttoTester's review. It is reviewed again when it is next written or repaired.",
 }
 
-/** One script review row's color score. */
-function scriptRowScore(group: ScriptReviewGroup, i: number): { i: number; score: number } {
-  return { i, score: group.source === 'written' ? group.rows[i]!.behaviorCorrectness : group.rows[i]!.oraclePreservation }
-}
-
-/** The row a script's badge is about: the one with the lowest color
- * score, the first of them on a tie. Every score the badge lists comes
- * from this one row, so the tooltip never mixes two blocks. */
-function lowestRow(group: ScriptReviewGroup): ReturnType<typeof scriptRowScore> {
-  return group.rows.map((_, i) => scriptRowScore(group, i)).sort((a, b) => a.score - b.score)[0]!
+/** Why a repair failed, when it did: it removed or skipped a test, or the
+ * test still failed after it. Such a review is red whatever its scores.
+ * Read only from saved flags; a missing flag says nothing. */
+export function failedRepairOf(group: ScriptReviewGroup): string | undefined {
+  if (group.source !== 'repair') return undefined
+  const flags = group.rows.map(r => r.deltaFlags as unknown as Record<string, unknown> | undefined)
+  if (flags.some(f => f?.testRemovedOrSkipped === true)) return 'The latest repair removed or skipped a test.'
+  if (flags.some(f => f?.healedTestPassed === false)) return 'The test still failed after the latest repair.'
+  return undefined
 }
 
 /** True while no row of the group has a fingerprint other than the code's.
@@ -147,18 +141,24 @@ function groupMatches(group: ScriptReviewGroup, scriptCode: string): boolean {
   return group.rows.every(r => !r.scriptFingerprint || r.scriptFingerprint === fingerprint)
 }
 
-/** The script badge: the newest group, its lowest-scoring row, while no
- * row's fingerprint differs from the code. */
-export function scriptBadge(group: ScriptReviewGroup | undefined, scriptCode: string | undefined): ReviewBadge {
+/** The script badge: the newest group, while no row's fingerprint differs
+ * from the code. Its color is the average of every score of every test in
+ * the script, or red for a failed repair. It lists the first test's scores;
+ * with several tests, it names that test and says how many there are.
+ * `name` masks the test's name. */
+export function scriptBadge(group: ScriptReviewGroup | undefined, scriptCode: string | undefined, name: (text: string) => string = t => t): ReviewBadge {
   if (scriptCode === undefined) return { tone: 'none', tip: NOT_REVIEWED.noScript }
   if (!group) return { tone: 'none', tip: NOT_REVIEWED.script }
   const kind: ReviewKind = group.source
   if (!groupMatches(group, scriptCode)) return { tone: 'none', kind, tip: CHANGED.script }
-  const lowest = lowestRow(group)
+  const perTest = group.rows.map(r => scoresOf(kind, r as unknown as Record<string, unknown>))
+  const failedRepair = failedRepairOf(group)
   return {
-    tone: toneOf(lowest.score), score: lowest.score, kind,
-    scores: scoresOf(kind, group.rows[lowest.i] as unknown as Record<string, unknown>),
-    blocks: group.rows.length,
+    tone: failedRepair ? 'poor' : averageTone(perTest.flat()),
+    kind,
+    scores: perTest[0] ?? [],
+    ...(group.rows.length > 1 ? { tests: group.rows.length, testName: name(group.rows[0]!.testName) } : {}),
+    ...(failedRepair ? { failedRepair } : {}),
   }
 }
 
@@ -176,24 +176,15 @@ function planScores(plan: PlanReviewRow): Record<string, unknown> {
   return plan.row as unknown as Record<string, unknown>
 }
 
-/** The score a plan row's badge is colored by: the test's "Covers test
- * objective", or "Strong checks" on a row saved before that was per test. */
-function planColourScore(plan: PlanReviewRow): number {
-  return colourOf('plan', planScores(plan)) === 'objectiveCompletion' ? plan.row.objectiveCompletion! : plan.row.oracleQuality
-}
-
 /** The plan badge: the newest plan row, while its fingerprint, if it has
- * one, matches the test's saved steps. Its color comes from the test's
- * "Covers test objective", or from "Strong checks" on a row saved before
- * that was scored per test. */
+ * one, matches the test's saved steps. Its color is the average of its
+ * scores. A row saved before "Covers test objective" was scored per test
+ * lists it as missing. */
 export function planBadge(plan: PlanReviewRow | undefined, steps: Steps): ReviewBadge {
   if (!plan) return { tone: 'none', tip: NOT_REVIEWED.plan }
   if (!planMatches(plan, steps)) return { tone: 'none', kind: 'plan', tip: CHANGED.plan }
-  const score = planColourScore(plan)
-  return {
-    tone: toneOf(score), score, kind: 'plan',
-    scores: scoresOf('plan', planScores(plan)),
-  }
+  const scores = scoresOf('plan', planScores(plan))
+  return { tone: averageTone(scores), kind: 'plan', scores }
 }
 
 /** Every test's two badges in a variant of the workspace, by test id. */
@@ -204,10 +195,15 @@ export async function reviewBadgesFor(workspaceId: string, variantId: string): P
     .filter(s => s.workspaceId === workspaceId)
   const codeOf = new Map(scripts.map(s => [String(s.testCaseId), s.scriptCode ?? '']))
   const reviews = await getMetricsRepository().findReviewsForTests({ workspaceId, variantId, testCaseIds: tests.map(t => t._id) })
+  // Read only when a script holds several tests, whose first test's name
+  // the badge shows.
+  const severalTests = [...reviews.values()].some(r => (r.script?.rows.length ?? 0) > 1)
+  const secrets = severalTests ? await getCredentialSecretValues(variantId) : []
+  const name = (text: string) => maskSecretValues(text, secrets)
   const out: Record<string, TestReviewBadges> = {}
   for (const t of tests) {
     const r = reviews.get(t._id)
-    out[t._id] = { plan: planBadge(r?.plan, t.mcpSteps ?? []), script: scriptBadge(r?.script, codeOf.get(t._id)) }
+    out[t._id] = { plan: planBadge(r?.plan, t.mcpSteps ?? []), script: scriptBadge(r?.script, codeOf.get(t._id), name) }
   }
   return out
 }
@@ -222,8 +218,6 @@ export interface ReviewScoreDetail extends ReviewScore {
 /** One test block's review in the drawer. */
 export interface ReviewBlock {
   testName: string
-  /** The block's color score. */
-  score: number
   /** Saved words that set the scene, scored by nothing: the failure a
    * repair answered and why it still fails. */
   context: Record<string, string>
@@ -236,12 +230,12 @@ export interface ReviewBlock {
 export interface ReviewDetail {
   kind: ReviewKind
   testName: string
-  /** The lowest score among its blocks. */
-  score: number
   reviewedAt: string
   /** False when what it judged has changed since. */
   current: boolean
   blocks: ReviewBlock[]
+  /** Why a failed repair's review is red, when it is one. */
+  failedRepair?: string
   /** For a repair: the code before it, as saved, and the code now. Both
    * masked with the variant's saved credential values. */
   diff?: { before: string; after: string }
@@ -309,7 +303,6 @@ function repairRules(row: RepairRow): string[] {
 function writtenBlock(row: WrittenRow, masked: Masked, name: (t: string) => string): ReviewBlock {
   return {
     testName: name(row.testName),
-    score: row.behaviorCorrectness,
     context: {},
     scores: scoreDetails('written', row as unknown as Record<string, unknown>, { ...row.evidence }, masked, {}),
     rules: writtenRules(row),
@@ -321,7 +314,6 @@ function repairBlock(row: RepairRow, masked: Masked, name: (t: string) => string
   const caps = row.deltaFlags ? healerCapReasons(row.deltaFlags, row.schemaVersion) : {}
   return {
     testName: name(row.testName),
-    score: row.oraclePreservation,
     context: masked({ failureContext: row.evidence.failureContext, postHealFailureDiagnosis: row.evidence.postHealFailureDiagnosis }),
     scores: scoreDetails('repair', row as unknown as Record<string, unknown>, { ...row.evidence }, masked, caps),
     rules: repairRules(row),
@@ -355,12 +347,10 @@ export async function reviewOf(workspaceId: string, testCaseId: string, which: '
     return {
       kind: 'plan',
       testName: name(test.name),
-      score: planColourScore(plan),
       reviewedAt: new Date(plan.createdAt).toISOString(),
       current: planMatches(plan, test.mcpSteps ?? []),
       blocks: [{
         testName: name(plan.row.testName),
-        score: planColourScore(plan),
         context: {},
         scores: scoreDetails('plan', planScores(plan), evidence, masked, caps),
         rules: [],
@@ -378,11 +368,12 @@ export async function reviewOf(workspaceId: string, testCaseId: string, which: '
   const detail: ReviewDetail = {
     kind: group.source,
     testName: name(test.name),
-    score: Math.min(...blocks.map(b => b.score)),
     reviewedAt: new Date(group.createdAt).toISOString(),
     current: groupMatches(group, code),
     blocks,
   }
+  const failedRepair = failedRepairOf(group)
+  if (failedRepair) detail.failedRepair = failedRepair
   if (group.source === 'repair') {
     const before = group.rows.find(r => r.sourceBeforeHeal !== undefined)?.sourceBeforeHeal
     if (before !== undefined) {

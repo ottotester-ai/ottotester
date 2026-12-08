@@ -865,8 +865,6 @@ function WorkspaceTestsPage() {
                     <TestDetail
                       testCase={selectedTest}
                       merged={scriptByCaseId[selectedTest.id]}
-                      reviews={reviewsByCaseId[selectedTest.id]}
-                      onOpenReview={(which) => setOpenReview({ testCaseId: selectedTest.id, which })}
                       allCases={cases}
                       allSuites={suites}
                       onReload={reload}

@@ -281,41 +281,43 @@ describe.skipIf(!mongoReachable)("the Tests page's Plan badge and drawer on save
     })
   })
 
-  const scoresOf = (scores: Array<{ id: string; score: number; setsColour?: true }> | undefined) => scores?.map(s => [s.id, s.score, s.setsColour ?? false])
+  const scoresOf = (scores: Array<{ id: string; score: number | null }> | undefined) => scores?.map(s => [s.id, s.score])
 
-  it("colors a per-test row's badge from its objective score, 0 included, and lists all three", async () => {
+  it("colors a per-test row's badge from the average of its three scores, 0 included", async () => {
     const badge = (await reviewBadgesFor(WS, VARIANT))['tc-newer']!.plan
-    expect(badge).toMatchObject({ tone: 'poor', score: 0 })
-    expect(scoresOf(badge.scores)).toEqual([['objectiveCompletion', 0, true], ['oracleQuality', 4, false], ['stepExecutability', 3, false]])
+    // (0 + 4 + 3) / 3 is 2.3, which rounds to 2.
+    expect(badge).toMatchObject({ tone: 'fair', kind: 'plan' })
+    expect(scoresOf(badge.scores)).toEqual([['objectiveCompletion', 0], ['oracleQuality', 4], ['stepExecutability', 3]])
   })
 
-  it("lists all three scores in a per-test row's drawer, each with its words, the objective setting the color", async () => {
+  it("lists all three scores in a per-test row's drawer, each with its words, none singled out", async () => {
     const detail = await reviewOf(WS, 'tc-newer', 'plan')
-    expect(detail?.score).toBe(0)
+    expect(detail).not.toHaveProperty('score')
     const [block] = detail!.blocks
-    expect(block!.scores.map(s => [s.id, s.score, s.setsColour ?? false, s.fields])).toEqual([
-      ['objectiveCompletion', 0, true, { objectiveEvidence: 'Checks a report nobody asked for. More.' }],
-      ['oracleQuality', 4, false, { strongestExpect: 'The total shows', faultCheck: 'If the total is wrong, "The total shows" would fail.' }],
-      ['stepExecutability', 3, false, { representativeStep: 's' }],
+    expect(block).not.toHaveProperty('score')
+    expect(block!.scores.map(s => [s.id, s.score, s.fields])).toEqual([
+      ['objectiveCompletion', 0, { objectiveEvidence: 'Checks a report nobody asked for. More.' }],
+      ['oracleQuality', 4, { strongestExpect: 'The total shows', faultCheck: 'If the total is wrong, "The total shows" would fail.' }],
+      ['stepExecutability', 3, { representativeStep: 's' }],
     ])
-    expect(JSON.stringify(detail)).not.toMatch(/whole plan/i)
+    expect(JSON.stringify(detail)).not.toMatch(/whole plan|setsColour/i)
   })
 
-  it("heads an out-of-date per-test review's drawer with the objective score, the one that sets its color", async () => {
+  it("shows an out-of-date per-test review's drawer as out of date, with its scores", async () => {
     expect((await reviewBadgesFor(WS, VARIANT))['tc-stale']!.plan).toMatchObject({ tone: 'none', kind: 'plan' })
     const detail = await reviewOf(WS, 'tc-stale', 'plan')
-    expect(detail).toMatchObject({ current: false, score: 1 })
-    expect(detail!.blocks[0]).toMatchObject({ score: 1 })
+    expect(detail).toMatchObject({ current: false })
+    expect(detail!.blocks[0]!.scores.find(s => s.id === 'objectiveCompletion')?.score).toBe(1)
   })
 
-  it("colors an older row's badge from its checks score and lists only its two per-test scores", async () => {
+  it("lists an older row's plan-wide objective as not scored for the test, and averages the other two", async () => {
     const badge = (await reviewBadgesFor(WS, VARIANT))['tc-older']!.plan
-    expect(badge).toMatchObject({ tone: 'poor', score: 1 })
-    expect(scoresOf(badge.scores)).toEqual([['oracleQuality', 1, true], ['stepExecutability', 3, false]])
+    // (1 + 3) / 2 is 2.
+    expect(badge).toMatchObject({ tone: 'fair', kind: 'plan' })
+    expect(scoresOf(badge.scores)).toEqual([['objectiveCompletion', null], ['oracleQuality', 1], ['stepExecutability', 3]])
 
     const detail = await reviewOf(WS, 'tc-older', 'plan')
-    expect(detail?.score).toBe(1)
-    expect(detail!.blocks[0]!.scores.map(s => [s.id, s.setsColour ?? false])).toEqual([['oracleQuality', true], ['stepExecutability', false]])
+    expect(detail!.blocks[0]!.scores.map(s => [s.id, s.score])).toEqual([['objectiveCompletion', null], ['oracleQuality', 1], ['stepExecutability', 3]])
     // The plan-wide score and words don't reach the Tests page at all.
     expect(JSON.stringify(detail)).not.toContain('The plan covers most of it.')
     expect(JSON.stringify(badge)).not.toContain('The plan covers most of it.')
