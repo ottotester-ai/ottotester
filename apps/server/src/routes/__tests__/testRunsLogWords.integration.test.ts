@@ -21,7 +21,7 @@ vi.mock('@server/domain/testRuns/runRepository.js', () => ({
 }))
 // The run's tests and proposed tests, by name, for older lines' links.
 vi.mock('@server/domain/testCases/index.js', () => ({
-  testCaseRepo: { findAllByVariant: async () => [{ _id: 'tc-filter', name: 'Filter loans by date' }, { _id: 'tc-a', name: 'Twin' }, { _id: 'tc-b', name: 'Twin' }] },
+  testCaseRepo: { findAllByVariant: async () => [{ _id: 'tc-filter', name: 'Filter loans by date' }, { _id: 'tc-a', name: 'Twin' }, { _id: 'tc-b', name: 'Twin' }, { _id: 'tc-shared', name: 'Shared plan' }] },
 }))
 vi.mock('@server/domain/candidateTests/candidateTestRepository.js', () => ({
   listNamesForApp: async () => [
@@ -30,6 +30,11 @@ vi.mock('@server/domain/candidateTests/candidateTestRepository.js', () => ({
     // Archived ones count too; an active one with the same name wins.
     { _id: 'cand-archived', name: 'Return a book', active: false },
     { _id: 'cand-sort-old', name: 'Sort loans (signed in)', active: false },
+    // A name two written tests share, found once among proposed tests, and
+    // the other way round.
+    { _id: 'cand-twin', name: 'Twin', active: true },
+    { _id: 'cand-shared-1', name: 'Shared plan', active: true },
+    { _id: 'cand-shared-2', name: 'Shared plan', active: true },
   ],
 }))
 vi.mock('@server/application/runs/customerRunView.js', () => ({ toCustomerRun: (r: unknown) => r }))
@@ -137,15 +142,19 @@ describe.skipIf(!mongoReachable)("a run log line's words, through the logs route
       { runId: 'run-names', workspaceId: WORKSPACE, sequence: 3, level: 'warn', message: 'run · failed · test: Twin' },
       { runId: 'run-names', workspaceId: WORKSPACE, sequence: 4, level: 'warn', message: 'run · failed · test: Nobody' },
       { runId: 'run-names', workspaceId: WORKSPACE, sequence: 5, level: 'warn', message: 'write · not-written · test: Return a book' },
+      { runId: 'run-names', workspaceId: WORKSPACE, sequence: 6, level: 'warn', message: 'write · not-written · test: Shared plan' },
     ])
     const refs = (await linesOf('run-names')).map(l => (l.words as { testRef?: unknown } | undefined)?.testRef)
     expect(refs).toEqual([
       { kind: 'proposed', id: 'cand-sort' },
       { kind: 'proposed', id: 'cand-filter' },
       { kind: 'test', id: 'tc-filter' },
+      // Two written tests share it: no link, though one proposed test has it.
       undefined,
       undefined,
       { kind: 'proposed', id: 'cand-archived' },
+      // Two proposed tests share it: no link, though one written test has it.
+      undefined,
     ])
   })
 })

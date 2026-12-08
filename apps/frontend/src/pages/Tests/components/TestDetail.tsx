@@ -205,15 +205,23 @@ export function TestDetail({
   // first thing the operator sees is the Playwright code that's
   // going to run (the English plan is the source spec; the script
   // is what gets executed and what fails).
-  const [viewMode, setViewMode] = usePersistedState<ViewMode>('tests-view-mode', 'script')
-  // A link that opened the test at a step shows the steps: the script-only
-  // view has none, so it switches to side by side, keeping the script.
+  const [savedViewMode, setSavedViewMode] = usePersistedState<ViewMode>('tests-view-mode', 'script')
+  const [savedEditMode, setSavedEditMode] = usePersistedState<EditMode>('tests-edit-mode', 'read')
+  // A link that opened the test at a step shows that step for this visit:
+  // the plan in read view, beside the script when the script-only view was
+  // picked. The saved choices are left alone, and come back once the person
+  // picks a view or mode, or opens the test without a step.
+  const linkVisitOf = (step: number | undefined) => (step !== undefined ? `${testCase.id}:${step}` : null)
+  const [linkVisit, setLinkVisit] = useState<string | null>(() => linkVisitOf(highlightStep))
   useEffect(() => {
-    if (highlightStep !== undefined && viewMode === 'script') setViewMode('side-by-side')
-    // Once per link: a later switch back to the script view stays.
+    setLinkVisit(linkVisitOf(highlightStep))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [highlightStep, testCase.id])
-  const [editMode, setEditMode] = usePersistedState<EditMode>('tests-edit-mode', 'read')
+  const followingLink = linkVisit !== null && linkVisit === linkVisitOf(highlightStep)
+  const viewMode: ViewMode = followingLink && savedViewMode === 'script' ? 'side-by-side' : savedViewMode
+  const editMode: EditMode = followingLink ? 'read' : savedEditMode
+  const setViewMode = (next: ViewMode) => { setLinkVisit(null); setSavedViewMode(next) }
+  const setEditMode = (next: EditMode) => { setLinkVisit(null); setSavedEditMode(next) }
   // Details drawer open/closed. Per-browser, same as the View
   // and Mode toggles above — a layout preference, not per-user state.
   const [detailsOpen, setDetailsOpen] = usePersistedState<boolean>('tests-details-open', false)

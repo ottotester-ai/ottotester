@@ -177,6 +177,38 @@ describe('TestDetail — Add as a proposed test', () => {
   })
 })
 
+describe('TestDetail — a link that opens a test at a step, over saved choices', () => {
+  const steps = [{ perform: 'Open the loans page', expect: [] }, { perform: 'Pick Returned in Status', expect: [] }]
+  const testCase = { id: 'tc-1', name: 'Filter loans by date', status: 'scripted', description: '', mcpSteps: steps }
+  const renderAt = (highlightStep?: number) => render(
+    <MemoryRouter>
+      <TestDetail testCase={testCase as never} merged={{ ...testCase, scriptCode: '' } as never} allCases={[]} allSuites={[]}
+        onReload={vi.fn()} onSelectTest={vi.fn()} suggestionsById={SUGGESTIONS} onOpenSuggestion={vi.fn()}
+        {...(highlightStep !== undefined ? { highlightStep } : {})} />
+    </MemoryRouter>,
+  )
+  beforeEach(() => {
+    localStorage.setItem('tests-view-mode', JSON.stringify('script'))
+    localStorage.setItem('tests-edit-mode', JSON.stringify('edit'))
+  })
+
+  it('shows the plan in read view with the step marked, for that visit only', () => {
+    renderAt(2)
+    const marked = document.querySelectorAll('[aria-current="step"]')
+    expect(marked).toHaveLength(1)
+    expect(marked[0]!.textContent).toContain('Pick Returned in Status')
+    // The saved choices are left as they were.
+    expect(JSON.parse(localStorage.getItem('tests-view-mode')!)).toBe('script')
+    expect(JSON.parse(localStorage.getItem('tests-edit-mode')!)).toBe('edit')
+  })
+
+  it('keeps the saved choices on an ordinary visit', () => {
+    renderAt()
+    expect(document.querySelectorAll('[aria-current="step"]')).toHaveLength(0)
+    expect(screen.queryByText('Pick Returned in Status')).toBeNull()
+  })
+})
+
 describe('TestDetail — a link that opens a test at a step', () => {
   it('points out that step, and no other', () => {
     const steps = [{ perform: 'Open the loans page', expect: [] }, { perform: 'Pick Returned in Status', expect: [] }]
