@@ -15,7 +15,7 @@ import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
-  AGREEMENT_FILE, AgreementUnreadable, CHECK_NAME, CheckStop, parseAiTools, parseSkippedAccounts, readAgreement, run, signaturePath, textsPath, whoMustSign,
+  AGREEMENT_FILE, AgreementUnreadable, CHECK_NAME, CheckStop, lists, parseAiTools, parseSkippedAccounts, readAgreement, run, signaturePath, textsPath, whoMustSign,
 } from '../check-contributor-agreement.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -991,15 +991,41 @@ describe('the contributing guide', () => {
   }
 })
 
+describe('the lists in the script', () => {
+  test("can be read, hold the update app's account and the AI tools, and don't overlap", () => {
+    const { skipped, aiTools } = lists()
+    assert.deepEqual([...skipped], [29139614])
+    assert.deepEqual([...aiTools.accounts], [198982749, 175728472, 81847, 209825114, 199175422, 199161495, 206951365, 161369871, 158243242, 176961590])
+    assert.equal(aiTools.addresses.size, 0)
+    for (const account of skipped) assert.ok(!aiTools.accounts.has(account))
+  })
+
+  test('skip the same accounts as before when a pull request is checked', () => {
+    const { people, problems } = whoMustSign(
+      {
+        opener: { account: 100, login: 'person', isPerson: true },
+        commitCount: 1,
+        commits: [{
+          short: 'abc1234',
+          authorCount: 3,
+          authors: [
+            { account: 100, login: 'person', email: 'p@example.com' },
+            { account: 29139614, login: 'renovate[bot]', email: 'bot@renovate.example' },
+            { account: 81847, login: 'claude', email: 'noreply@anthropic.com' },
+          ],
+        }],
+      },
+      lists(),
+    )
+    assert.deepEqual([...people], [[100, 'person']])
+    assert.deepEqual(problems, [])
+  })
+})
+
 describe('the workflow', () => {
   const workflow = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'contributor-agreement.yml'), 'utf8').replace(/\r\n/g, '\n')
-  const block = (name) => new RegExp(`          ${name}: \\|\\n((?:            .*\\n)+)`).exec(workflow)[1]
-
-  test("holds lists the script can read, and the update app's account", () => {
-    assert.ok(parseSkippedAccounts(block('SKIPPED_ACCOUNTS')).has(29139614))
-    const ai = parseAiTools(block('AI_TOOLS'))
-    assert.ok(ai.accounts.size > 0)
-    for (const account of parseSkippedAccounts(block('SKIPPED_ACCOUNTS'))) assert.ok(!ai.accounts.has(account))
+  test('leaves the lists to the script, so the release notes read the same ones', () => {
+    assert.doesNotMatch(workflow, /^\s+(SKIPPED_ACCOUNTS|AI_TOOLS):/m)
   })
 
   test("checks out only main's copy, and puts nothing a person wrote in a command", () => {

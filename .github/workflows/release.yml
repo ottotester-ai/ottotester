@@ -23,7 +23,8 @@
 # Release notes: nothing is built for a release with no section on the
 # release notes page, or whose summary is still the draft's placeholder
 # (scripts/release-notes.mjs). Once the images are published, a GitHub
-# release for the tag is published with that summary as its text.
+# release for the tag is published with that summary as its text, followed
+# by the section's line thanking outside contributors, when it has one.
 #
 # How: the app image's Intel and ARM halves are built at the same time, each
 # on its own kind of machine, and pushed without a tag. Once both halves and
@@ -512,16 +513,18 @@ jobs:
 
       - name: Publish the release with its summary
         # The release's text is the summary sentence from the release
-        # notes. In the public repository this is what each install reads
-        # to tell its admins a newer release is out. Only after the images
-        # are published, so a release never names images that are not
-        # there. Re-running updates the text rather than failing, and
-        # publishes a release someone left as a draft or a prerelease,
-        # since installs read only published, final releases. It is
-        # marked newest only when `latest` moved to it.
+        # notes, then the line thanking outside contributors, when the
+        # section has one. In the public repository each install reads the
+        # release's version to tell its admins a newer release is out; it
+        # never reads this text. Only after the images are published, so a
+        # release never names images that are not there. Re-running
+        # updates the text rather than failing, and publishes a release
+        # someone left as a draft or a prerelease, since installs read only
+        # published, final releases. It is marked newest only when `latest`
+        # moved to it.
         run: |
           set -euo pipefail
-          node scripts/release-notes.mjs summary "$TAG" > release-summary.txt
+          node scripts/release-notes.mjs notes "$TAG" > release-summary.txt
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "$TAG" --notes-file release-summary.txt --draft=false --prerelease=false --latest="$MOVE_LATEST"
           else
