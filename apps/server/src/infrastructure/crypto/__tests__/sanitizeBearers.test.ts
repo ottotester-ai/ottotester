@@ -6,7 +6,7 @@
  * "split + join" which is hard to break.
  */
 import { describe, expect, it } from 'vitest'
-import { logMaskedValuesOf, sanitizeBearers } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
 
 describe('sanitizeBearers', () => {
   it('replaces a single secret with ***', () => {
@@ -87,7 +87,7 @@ describe('sanitizeBearers', () => {
   })
 })
 
-describe('logMaskedValuesOf', () => {
+describe('signInValuesOf', () => {
   const credentials = [
     { steps: [{ username: 'librarian@example.test', password: 'hunter22', totpSecret: 'JBSWY3DP' }] },
     { steps: [{ username: 'reader-7', token: 'tok-abc123' }, { clientSecret: 'cs-999' }] },
@@ -95,14 +95,9 @@ describe('logMaskedValuesOf', () => {
     {},
   ]
 
-  it('lists each sign-in step\'s secrets and its username', () => {
-    expect(logMaskedValuesOf(credentials).sort()).toEqual(
-      ['JBSWY3DP', 'cs-999', 'hunter22', 'librarian@example.test', 'reader-7', 'tok-abc123'].sort(),
-    )
-  })
-
-  it('masks a username in a log line', () => {
-    const line = 'Signed in as librarian@example.test with hunter22'
-    expect(sanitizeBearers(line, logMaskedValuesOf(credentials))).toBe('Signed in as *** with ***')
+  it('gives each sign-in step\'s secrets in one list and its username in the other', () => {
+    const { secrets, usernames } = signInValuesOf(credentials)
+    expect(secrets.sort()).toEqual(['JBSWY3DP', 'cs-999', 'hunter22', 'tok-abc123'])
+    expect(usernames).toEqual(['librarian@example.test', 'reader-7'])
   })
 })

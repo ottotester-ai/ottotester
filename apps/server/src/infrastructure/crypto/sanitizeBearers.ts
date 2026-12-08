@@ -62,22 +62,25 @@ export function sanitizeBearers(text: string, secrets: ReadonlyArray<string>): s
 /** A sign-in step's fields, as far as masking needs them. */
 type SignInStep = { username?: string } & { [K in EncryptedBearerField]?: string }
 
-/** The values a run log masks for a run's saved sign-ins: each step's
- * password, token, TOTP secret and client secret, and its username.
+/** The values to mask for a run's saved sign-ins, in two lists. The one
+ * collector for both, so they can't drift apart.
  *
- * The username is masked in the log only. It isn't secret to the AIs: a
- * page that shows "Signed in as <name>" must still read that way to them,
- * or a test could end up checking for `***`. So it isn't on the agents'
- * hidden list, only on the log's. */
-export function logMaskedValuesOf(credentials: ReadonlyArray<{ steps?: ReadonlyArray<SignInStep> }>): string[] {
-  const out: string[] = []
+ * - `secrets`: each step's password, token, TOTP secret and client secret.
+ *   Masked everywhere: the run log, the traces and what the AIs see.
+ * - `usernames`: each step's username. Masked in the run log only. It isn't
+ *   secret to the AIs: a page that shows "Signed in as <name>" must still
+ *   read that way to them, or a test could end up checking for `***`. */
+export function signInValuesOf(credentials: ReadonlyArray<{ steps?: ReadonlyArray<SignInStep> }>): { secrets: string[]; usernames: string[] } {
+  const secrets: string[] = []
+  const usernames: string[] = []
   for (const cred of credentials) {
     for (const step of cred.steps ?? []) {
-      for (const field of [...ENCRYPTED_BEARER_FIELDS, 'username'] as const) {
+      for (const field of ENCRYPTED_BEARER_FIELDS) {
         const v = step[field]
-        if (typeof v === 'string' && v.length > 0) out.push(v)
+        if (typeof v === 'string' && v.length > 0) secrets.push(v)
       }
+      if (typeof step.username === 'string' && step.username.length > 0) usernames.push(step.username)
     }
   }
-  return out
+  return { secrets, usernames }
 }
