@@ -48,12 +48,14 @@ describe('appUnavailableForRun', () => {
   type Line = { level: string; message: string; words?: { stage: string; result: string } }
   const run = () => {
     const lines: Line[] = []
+    const diagnosed: string[] = []
     const r = appUnavailableForRun({
       hide: (t) => t.split('Shelf-Key-2291').join('***'),
       stage: 'write',
       log: (level, message, _d, _a, _m, words) => { lines.push({ level, message, ...(words ? { words } : {}) }) },
+      diagnose: (label, text) => { diagnosed.push(`${label}: ${text}`) },
     })
-    return { r, lines }
+    return { r, lines, diagnosed }
   }
 
   it('keeps the first report and ignores later ones', () => {
@@ -83,15 +85,17 @@ describe('appUnavailableForRun', () => {
     })
   })
 
-  it("keeps the agent's words out of every line but debug, and out of the saved reason", () => {
+  it("keeps the agent's words out of the run log at every level, and out of the saved reason", () => {
     const pageShows = 'Nothing — http://library-app:3000 refuses the connection; typed Shelf-Key-2291'
-    const { r, lines } = run()
+    const { r, lines, diagnosed } = run()
     r.handle({ seen: 'unreachable', pageShows })
-    const shown = lines.filter((l) => l.level !== 'debug').map((l) => l.message).join('\n') + r.error()!.message
-    expect(shown).not.toContain('library-app')
-    expect(shown).not.toContain('refuses')
-    expect(lines.filter((l) => l.level === 'debug').map((l) => l.message)).toEqual([
-      'What the agent said the page showed: "Nothing — http://library-app:3000 refuses the connection; typed ***"',
+    const saved = lines.map((l) => l.message).join('\n') + r.error()!.message
+    expect(saved).not.toContain('library-app')
+    expect(saved).not.toContain('refuses')
+    expect(lines.map((l) => l.level)).toEqual(['error'])
+    // Only in the agent's server-only debug file, masked.
+    expect(diagnosed).toEqual([
+      'WHAT THE AGENT SAID THE PAGE SHOWED: Nothing — http://library-app:3000 refuses the connection; typed ***',
     ])
   })
 })

@@ -143,6 +143,7 @@ vi.mock('@server/application/agents/agentRunner.js', async () => {
       charsBeside() { return 1_000 }
       doNotLog(text: string) { hoisted.doNotLogged.push(text) }
       hide(text: string) { return text }
+      diagnose() {}
       async run(userMessage: string, opts: { unlogged?: string } = {}) {
         hoisted.promptLog.push(userMessage)
         hoisted.unloggedLog.push(opts.unlogged)

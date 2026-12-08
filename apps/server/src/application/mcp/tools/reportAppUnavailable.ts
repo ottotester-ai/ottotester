@@ -134,14 +134,17 @@ export function cleanPageShows(raw: unknown, hide: (text: string) => string): st
  * error to throw for it, or null. Only the first report counts.
  *
  * The run log gets one line, `<stage> · app-down · <fixed reason>`. What
- * the agent said the page showed goes to a debug line only: it's the AI's
- * own words, and the run log is shown to everyone who can open the run.
+ * the agent said the page showed goes only to the agent's debug file on
+ * the server's disk (`diagnose`): it's the AI's own words, and every line
+ * of the run log, debug lines too, is returned to whoever can open the run.
  */
 export function appUnavailableForRun(opts: {
   hide: (text: string) => string
   /** The stage of the agent the tool is for: `plan` or `write`. */
   stage: 'plan' | 'write'
   log?: LogFn
+  /** Keep text in the agent's server-only debug file (`AgentRunner.diagnose`). */
+  diagnose?: (label: string, text: string) => void
 }): {
   tool: ReturnType<typeof getReportAppUnavailableTool>
   handle: (args: Record<string, unknown>) => string
@@ -154,11 +157,9 @@ export function appUnavailableForRun(opts: {
     handle: (args) => {
       if (first === null) {
         first = appUnavailableSeenOf(args.seen)
-        if (opts.log) {
-          logRunLine(opts.log, 'error', { stage: opts.stage, result: 'app-down', said: [APP_UNAVAILABLE_REASONS[first]] })
-          const pageShows = cleanPageShows(args.pageShows, opts.hide)
-          if (pageShows) opts.log('debug', `What the agent said the page showed: "${pageShows}"`)
-        }
+        if (opts.log) logRunLine(opts.log, 'error', { stage: opts.stage, result: 'app-down', said: [APP_UNAVAILABLE_REASONS[first]] })
+        const pageShows = cleanPageShows(args.pageShows, opts.hide)
+        if (pageShows) opts.diagnose?.('WHAT THE AGENT SAID THE PAGE SHOWED', pageShows)
       }
       return 'Stopped. The run ends here. Make no more calls.'
     },

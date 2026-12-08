@@ -72,6 +72,7 @@ const hoisted = vi.hoisted(() => ({
   teamCodeOf: vi.fn(),
   /** What the healer registered with `doNotLog`, in order. */
   notLogged: [] as string[],
+  diagnosed: [] as string[],
   /** What each mailbox tool was set up with. */
   mailboxSetups: [] as Array<{ workspaceId: string; since: Date }>,
 }))
@@ -90,6 +91,8 @@ vi.mock('@server/application/agents/agentRunner.js', () => ({
     charsBeside() { return 1_000 }
     /** What the heal asked to keep out of the logs. */
     doNotLog(text: string) { hoisted.notLogged.push(text) }
+    /** What went to the agent's server-only debug file. */
+    diagnose(label: string, text: string) { hoisted.diagnosed.push(`${label}: ${text}`) }
     async run(userMessage: string, opts: { unlogged?: string } = {}) {
       hoisted.promptLog.push(userMessage)
       hoisted.unloggedLog.push(opts.unlogged)
@@ -1146,12 +1149,14 @@ describe('the healer and a test that used up its setup', () => {
   describe('when the marker is not saved', () => {
     const conflict = () => ({ ...failure('tests/a.spec.ts'), error: 'Error: 409 Conflict: user already exists' })
 
-    it('keeps the AI decline ordinary for a script with no header', async () => {
+    it("keeps the marker's own code for a script with no header, and the AI's reason only in the debug file", async () => {
       seedSpec('tests/a.spec.ts')
+      hoisted.diagnosed.length = 0
       hoisted.runQueue = [{ write: null, fixed: false, reason: 'already exists', preconditionConsumed: true }]
       const { attempts } = await runMcpHealer(makeCtx(), [usedUp('happy-path')])
       expect(hoisted.markWasConsumed).not.toHaveBeenCalled()
-      expect(attempts[0]!.declineReason).toBe('already exists')
+      expect(attempts[0]!.declineReason).toBe(USED_UP_SETUP_UNMARKED)
+      expect(hoisted.diagnosed).toEqual(["THE REPAIR'S OWN REASON (tests/a.spec.ts): already exists"])
     })
 
     it('keeps the AI decline ordinary when the write fails, with a plain reason if it gave none', async () => {

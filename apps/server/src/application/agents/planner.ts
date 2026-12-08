@@ -1120,7 +1120,7 @@ export async function runPlannerPhase(
   // loop the same way as a refused login, and is thrown below. Its text
   // goes through the same hiding as every tool answer, read when the call
   // comes, so a value hidden late is hidden too.
-  const appUnavailable = appUnavailableForRun({ hide: (text) => planner.hide(text), stage: 'plan', log })
+  const appUnavailable = appUnavailableForRun({ hide: (text) => planner.hide(text), diagnose: (label, text) => planner.diagnose(label, text), stage: 'plan', log })
 
   // Reads the test mailbox for this run: only mail that arrived after the
   // planner started counts.

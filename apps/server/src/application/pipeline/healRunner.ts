@@ -759,10 +759,8 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         )
       } else if (a.declineReason) {
         // A fixed reason in the run log. The AI's own reason, when it gave
-        // one, goes to debug: it's the AI's words, shown to every reader.
-        const why = repairDeclinedFor(a.declineReason)
-        logRunLine(log, 'warn', repairDeclinedParts(a.testName, why))
-        if (why === 'declined') log('debug', `The repair's own reason for "${a.testName}": ${a.declineReason}`)
+        // one, is in the healer's debug file on the server's disk.
+        logRunLine(log, 'warn', repairDeclinedParts(a.testName, repairDeclinedFor(a.declineReason)))
         // A declined cleanup repair is no failed test step, so there is
         // nothing for hint extraction to draw on.
         if (repairKeyFor(a) !== undefined) continue

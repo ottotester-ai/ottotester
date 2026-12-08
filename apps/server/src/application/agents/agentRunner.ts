@@ -776,6 +776,16 @@ export class AgentRunner {
     return value
   }
 
+  /**
+   * Keep `text` in this agent's debug file only, masked as every entry is.
+   * For the AI's own words that a tester must not read: a page it
+   * described, a reason it gave. The debug file stays on the server's disk.
+   * A debug line of the run log doesn't: the log routes return it.
+   */
+  diagnose(label: string, text: string): void {
+    this.debugLog(label, text)
+  }
+
   /** Write to the debug file. A caller that cuts or encodes text masks it
    * with `forDebug` first; whatever arrives is masked again here. */
   private debugLog(label: string, data: unknown): void {
@@ -1071,7 +1081,7 @@ export class AgentRunner {
         // A fixed line for everyone; the supplier's own text, which can
         // quote the request, at debug only.
         this.log('error', LLM_CALL_FAILED)
-        this.log('debug', `LLM error: ${supplierMessage} [${describeLlmResponseError(err)}]`)
+        this.debugLog('LLM ERROR', `${supplierMessage} [${describeLlmResponseError(err)}]`)
         // Capture explicitly — this catch block is exactly the
         // "Failed to process successful response" / planner-LLM-error
         // path that surfaces in the activity log but goes unfiled
@@ -1339,11 +1349,8 @@ export class AgentRunner {
           throw err
         }
         if (attempt < maxRetries && isTransientLlmResponseError(err)) {
-          const msg = supplierErrorText(err)
-          this.log(
-            'debug',
-            `Transient LLM response error (${msg}) [${describeLlmResponseError(err)}] — re-asking ${attempt + 1}/${maxRetries} after ${backoffMs}ms`,
-          )
+          this.debugLog('LLM ERROR, ASKING AGAIN', `${supplierErrorText(err)} [${describeLlmResponseError(err)}]`)
+          this.log('debug', `The AI's reply couldn't be read — re-asking ${attempt + 1}/${maxRetries} after ${backoffMs}ms`)
           await this.waitBeforeRetry(backoffMs)
           continue
         }
@@ -1797,7 +1804,7 @@ export class AgentRunner {
       } else {
         result = `Unknown tool: ${name}`
         isError = true
-        this.log('debug', result)
+        this.debugLog('UNKNOWN TOOL', result)
       }
 
       // Every tool's answer, ours included, before it is logged or sent.

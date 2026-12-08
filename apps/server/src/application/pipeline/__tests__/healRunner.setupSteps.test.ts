@@ -430,7 +430,7 @@ describe('the heal loop and a test that used up its setup', () => {
     expect(logs.join('\n')).toContain('could not fix any of the 1 failing tests, and 1 more used up its setup')
   })
 
-  it("logs a declined repair with a fixed reason, and the AI's own reason only at debug", async () => {
+  it("logs a declined repair with a fixed reason, and the AI's own reason at no level", async () => {
     hoisted.parseFailuresFromResultsJson.mockReturnValue([failureOf(OTHER)])
     hoisted.runMcpHealer.mockResolvedValue({
       attempts: [{ ...usedUpAttempt(OTHER), declineReason: 'The row for librarian@example.test is gone from /loans' }],
@@ -440,9 +440,9 @@ describe('the heal loop and a test that used up its setup', () => {
 
     await runHealLoop(ctx)
 
-    const shown = logs.filter((l) => !l.startsWith('debug: '))
-    expect(shown).toContain(`repair · not-repaired · test: ${OTHER.name} · the repair left the test as it was · look at the failure in the app, then edit the test or its plan`)
-    expect(shown.join('\n')).not.toContain('librarian@example.test')
-    expect(logs).toContain(`debug: The repair's own reason for "${OTHER.name}": The row for librarian@example.test is gone from /loans`)
+    expect(logs).toContain(`repair · not-repaired · test: ${OTHER.name} · the repair left the test as it was · look at the failure in the app, then edit the test or its plan`)
+    // Not at debug either: the log routes return debug lines. The healer
+    // keeps the reason in its server-only debug file.
+    expect(logs.join('\n')).not.toContain('librarian@example.test')
   })
 })

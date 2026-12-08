@@ -940,15 +940,18 @@ export async function runMcpHealer(
                 // A negative test may be checking that very rejection, so
                 // it stays an ordinary decline. So does a test whose marker
                 // couldn't be saved: no next plan would hear of it.
-                // The AI's own words: debug only. The heal run logs the
-                // fixed line for a used-up setup.
-                log('debug', `The repair's own reason for ${failure.file}: ${doneResult.reason}`)
+                // The AI's own words go to the debug file only. The heal
+                // run logs the fixed line for the code kept here: a marker
+                // that couldn't be saved keeps its own code, never the AI's
+                // reason, so its line and the repair's record say so.
+                if (doneResult.reason) healer.diagnose(`THE REPAIR'S OWN REASON (${failure.file})`, String(doneResult.reason))
                 attempt.declineReason = (await markUsedUpSetup(scriptCode, failure.testName, log))
                   ? PRECONDITION_CONSUMED_DECLINE
-                  : doneResult.reason?.trim() || USED_UP_SETUP_UNMARKED
+                  : USED_UP_SETUP_UNMARKED
               } else {
-                // The heal run logs a fixed line for it, and the AI's
-                // reason at debug.
+                // Kept on the repair's record. The heal run logs a fixed
+                // line for it; the reason itself goes to the debug file.
+                if (doneResult.reason) healer.diagnose(`THE REPAIR'S OWN REASON (${failure.file})`, String(doneResult.reason))
                 attempt.declineReason = doneResult.reason
               }
             } catch {

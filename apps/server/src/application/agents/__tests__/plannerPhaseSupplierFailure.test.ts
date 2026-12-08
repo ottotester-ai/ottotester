@@ -86,8 +86,9 @@ describe('the planning phase when the AI supplier fails the call', () => {
     const err = await runPlannerPhase(context(), mcpClient).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(PlanningFailedError)
     expect(runFailureReason(err)).toBe(PLANNING_CALL_REFUSED)
-    expect(logs.filter((l) => !l.startsWith('debug: ')).join('\n')).not.toContain('thinking blocks')
-    expect(logs.some((l) => l.startsWith('debug: ') && l.includes('thinking blocks'))).toBe(true)
+    // At no level of the run log: the supplier's words are only in the
+    // planner's server-only debug file.
+    expect(logs.join('\n')).not.toContain('thinking blocks')
   })
 
   it('fails the run as a timeout when the supplier never answers', async () => {

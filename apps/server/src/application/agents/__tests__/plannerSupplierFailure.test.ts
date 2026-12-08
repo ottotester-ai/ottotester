@@ -30,6 +30,8 @@ const { planningFailureOf, PlanningFailedError, PLANNING_CALL_REFUSED } = await 
 const { supplierErrorText } = await import('@server/infrastructure/llm/index.js')
 
 let runDir: string
+/** The planner's server-only debug file. */
+const debugFile = () => fs.readFileSync(path.join(runDir, 'planner-agent.log'), 'utf-8')
 let logs: string[]
 let shown: string[]
 
@@ -73,7 +75,8 @@ describe('the supplier refuses the planning call', () => {
     const result = await runner().run('plan')
     expect(result).toMatchObject({ success: false, stopReason: 'error', failure: 'supplierRefused' })
     expect(result.error).toBe(LLM_CALL_FAILED)
-    expect(logs.some((l) => l.includes('LLM error: thinking blocks in the latest assistant message'))).toBe(true)
+    expect(debugFile()).toContain('thinking blocks in the latest assistant message')
+    expect(logs.join('\n')).not.toContain('thinking blocks')
     // The supplier's words at debug only; everyone sees a fixed line.
     expect(shown).toContain(`[planner] ${LLM_CALL_FAILED}`)
     expect(shown.join('\n')).not.toContain('thinking blocks')
@@ -88,11 +91,11 @@ describe('the supplier refuses the planning call', () => {
   it('falls back to the error message when the body has none, or is not JSON, in the debug line', async () => {
     calls.generateText.mockRejectedValue(supplierError({ message: 'Invalid model id', body: JSON.stringify({ other: 1 }) }))
     expect((await runner().run('plan')).error).toBe(LLM_CALL_FAILED)
-    expect(logs.some((l) => l.includes('LLM error: Invalid model id'))).toBe(true)
+    expect(debugFile()).toContain('Invalid model id')
     calls.generateText.mockRejectedValue(supplierError({ message: 'Bad gateway', body: '<html>oops</html>' }))
     expect((await runner().run('plan')).error).toBe(LLM_CALL_FAILED)
-    expect(logs.some((l) => l.includes('LLM error: Bad gateway'))).toBe(true)
-    expect(shown.join('\n')).not.toMatch(/Invalid model id|Bad gateway/)
+    expect(debugFile()).toContain('Bad gateway')
+    expect(logs.join('\n')).not.toMatch(/Invalid model id|Bad gateway/)
   })
 
   it('keeps the message whole, only cutting a runaway reply', () => {
