@@ -352,13 +352,20 @@ describe('AuditPage — meta expand/collapse', () => {
 
     const toggle = screen.getByRole('button', { name: /^show$/i })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // Closed, it names no panel, so it never points at something missing.
+    expect(toggle).not.toHaveAttribute('aria-controls')
     await user.click(toggle)
 
     // After expand, the formatted JSON is visible inside a <pre>.
     await waitFor(() => {
       expect(screen.getByText(/fieldGroups/)).toBeInTheDocument()
     })
-    expect(screen.getByRole('button', { name: /^hide$/i })).toHaveAttribute('aria-expanded', 'true')
+    const hide = screen.getByRole('button', { name: /^hide$/i })
+    expect(hide).toHaveAttribute('aria-expanded', 'true')
+    // Open, it names the panel that holds the details.
+    const panel = document.getElementById(hide.getAttribute('aria-controls')!)
+    expect(panel).not.toBeNull()
+    expect(panel).toHaveTextContent('fieldGroups')
 
     // Toggle back hides it.
     await user.click(screen.getByRole('button', { name: /^hide$/i }))
@@ -510,14 +517,9 @@ describe('AuditPage — Timestamp sort toggle', () => {
     renderAt()
     await waitFor(() => expect(apiState.list).toHaveBeenCalledTimes(1))
 
-    // `aria-sort` lives on the column
-    // header (`<th>`), not on the nested button. Assistive tech
-    // requires it on the columnheader role.
-    const header = screen.getByRole('button', { name: /Sort by timestamp/i })
-    const th = header.closest('th')!
-    expect(th).toHaveAttribute('aria-sort', 'descending')
-    // The button itself does NOT carry aria-sort.
-    expect(header).not.toHaveAttribute('aria-sort')
+    // The column head itself sorts, and says which way.
+    const header = screen.getByRole('columnheader', { name: /Timestamp/ })
+    expect(header).toHaveAttribute('aria-sort', 'descending')
 
     apiState.list.mockClear()
     await user.click(header)
@@ -525,9 +527,25 @@ describe('AuditPage — Timestamp sort toggle', () => {
     await waitFor(() => expect(apiState.list).toHaveBeenCalledTimes(1))
     const arg = apiState.list.mock.calls[0][0] as import('@/lib/api').AuditFilter
     expect(arg.sortDir).toBe('asc')
-    // Header now reflects the new state.
-    const thAfter = screen.getByRole('button', { name: /Sort by timestamp/i }).closest('th')!
-    expect(thAfter).toHaveAttribute('aria-sort', 'ascending')
+    expect(screen.getByRole('columnheader', { name: /Timestamp/ })).toHaveAttribute('aria-sort', 'ascending')
+  })
+
+  it('sorts from the keyboard, even when no event matches', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    await screen.findByText('No events match the filter.')
+    // Tab reaches the table, and the arrow keys reach the Timestamp head.
+    const header = screen.getByRole('columnheader', { name: /Timestamp/ })
+    for (let i = 0; i < 25 && !header.contains(document.activeElement); i++) {
+      if (document.activeElement?.closest('[role=grid]')) await user.keyboard('{ArrowUp}')
+      else await user.tab()
+    }
+    expect(header).toHaveFocus()
+    apiState.list.mockClear()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(apiState.list).toHaveBeenCalledTimes(1))
+    expect((apiState.list.mock.calls[0][0] as import('@/lib/api').AuditFilter).sortDir).toBe('asc')
+    expect(screen.getByRole('columnheader', { name: /Timestamp/ })).toHaveAttribute('aria-sort', 'ascending')
   })
 
   it('preloads sortDir=asc from the URL', async () => {

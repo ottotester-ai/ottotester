@@ -10,7 +10,7 @@
  * headers, the expand caret, the pager, the truncation banner, the
  * loading / error / empty states — lives here once.
  */
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import {
   useTable,
   tableFeatures,
@@ -28,7 +28,7 @@ import {
   type RowData,
   type SortingState,
 } from '@tanstack/react-table'
-import { Button, SPLIT_PANEL_CLASS, useSplitDisclosure } from '@/components/ui'
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
 
 /** The table features every report uses: sorting, paging and row
  * expansion. The library only turns on what is listed here. The three sort
@@ -80,6 +80,8 @@ interface QualityReportTableProps<TRow extends RowData> {
   emptyMessage: string
   /** Facets + CSV button, rendered in the report header strip. */
   toolbar: ReactNode
+  /** What the table holds, for a screen reader. */
+  ariaLabel?: string
 }
 
 const PAGE_SIZE = 50
@@ -99,6 +101,7 @@ export function QualityReportTable<TRow extends RowData>({
   totalLoaded,
   emptyMessage,
   toolbar,
+  ariaLabel = 'Quality report',
 }: QualityReportTableProps<TRow>) {
   const expandable = Boolean(renderExpanded)
   // Newest-audited first by default — the quality reports' date column is
@@ -123,6 +126,10 @@ export function QualityReportTable<TRow extends RowData>({
   const leafCount = table.getAllLeafColumns().length
   const colSpan = leafCount + (expandable ? 1 : 0) // + the leading expander column when present
   const pageRows = table.getRowModel().rows
+  // The first sorted column, which the shared header announces.
+  const primarySort = sorting[0]
+    ? { column: sorting[0].id, direction: sorting[0].desc ? 'descending' as const : 'ascending' as const }
+    : undefined
   // The table does no filtering of its own (the facet filters narrow `data`
   // before it arrives), so every row it holds counts.
   const filteredCount = table.getCoreRowModel().rows.length
@@ -153,85 +160,85 @@ export function QualityReportTable<TRow extends RowData>({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-input">
-        <table className="w-full border-collapse text-sm">
-          <thead className="bg-muted/50">
-            <tr>
-              {expandable && <th className="w-8 border-b border-input" />}
-              {table.getHeaderGroups()[0]?.headers.map(header => {
-                const sorted = header.column.getIsSorted()
-                const canSort = header.column.getCanSort()
-                return (
-                  <th
-                    key={header.id}
-                    aria-sort={canSort ? (sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none') : undefined}
-                    className={`border-b border-input text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground ${canSort ? 'p-0' : 'px-2.5 py-2'}`}
-                  >
-                    {canSort ? (
-                      // A real button filling the cell, padding and all, so
-                      // the whole header sorts and the keyboard does too.
-                      // Shift still adds a column to the sort, as it did.
-                      <Button
-                        variant="bare"
-                        type="button"
-                        onPress={(e) => header.column.getToggleSortingHandler()?.(e)}
-                        className="block w-full cursor-pointer select-none px-2.5 py-2 text-left uppercase hover:text-foreground"
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        <span className="ml-1 text-primary">
-                          {sorted === 'asc' ? '▲' : sorted === 'desc' ? '▼' : <span className="opacity-30">↕</span>}
-                        </span>
-                      </Button>
-                    ) : (
-                      flexRender(header.column.columnDef.header, header.getContext())
-                    )}
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && (
-              <tr>
-                <td colSpan={colSpan} className="px-3 py-10 text-center text-sm text-muted-foreground">
-                  Loading…
-                </td>
-              </tr>
-            )}
-            {isError && !isLoading && (
-              <tr>
-                <td colSpan={colSpan} className="px-3 py-10 text-center text-sm text-red-600">
-                  {errorMessage}
-                </td>
-              </tr>
-            )}
-            {!isLoading && !isError && pageRows.length === 0 && (
-              <tr>
-                <td colSpan={colSpan} className="px-3 py-10 text-center text-sm text-muted-foreground">
-                  {emptyMessage}
-                </td>
-              </tr>
-            )}
-            {!isLoading &&
-              !isError &&
-              pageRows.map(row => (
-                <FragmentRow
-                  key={row.id}
-                  expandable={expandable}
-                  expanded={row.getIsExpanded()}
-                  onToggle={() => row.toggleExpanded()}
-                  colSpan={colSpan}
-                  expandedContent={expandable ? renderExpanded!(row.original) : null}
-                  cells={row.getAllCells().map(cell => (
-                    <td key={cell.id} className="px-2.5 py-2 align-top">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                />
-              ))}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        aria-label={ariaLabel}
+        containerClassName="overflow-x-auto rounded-lg border border-input"
+        className="border-collapse"
+        // The shared header shows the sort and asks the table to change it;
+        // TanStack keeps the rules, so Shift still adds a second column.
+        sort={primarySort}
+        onSort={(column, { shiftKey }) => table.getColumn(column)?.getToggleSortingHandler()?.({ shiftKey })}
+      >
+        <TableHeader className="bg-muted/50 border-b-0">
+          <TableRow>
+            {expandable && <TableHead aria-label="Details" className="w-8 h-auto border-b border-input p-0" />}
+            {table.getHeaderGroups()[0]?.headers.map((header, index) => {
+              const sorted = header.column.getIsSorted()
+              const canSort = header.column.getCanSort()
+              return (
+                <TableHead
+                  key={header.id}
+                  id={header.column.id}
+                  sortable={canSort}
+                  // The first data column names each row, not the arrow's
+                  // column before it.
+                  isRowHeader={index === 0}
+                  className="h-auto border-b border-input px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wide"
+                >
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                  {canSort && (
+                    <span className="ml-1 text-primary">
+                      {sorted === 'asc' ? '▲' : sorted === 'desc' ? '▼' : <span className="opacity-30">↕</span>}
+                    </span>
+                  )}
+                </TableHead>
+              )
+            })}
+          </TableRow>
+        </TableHeader>
+        {/* The last data row keeps its line, as it did here before; a
+            message row alone doesn't. */}
+        <TableBody className={!isLoading && !isError && pageRows.length > 0 ? '[&>tr:last-child]:border-b' : undefined}>
+          {isLoading && (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={colSpan} className="px-3 py-10 text-center text-sm text-muted-foreground">
+                Loading…
+              </TableCell>
+            </TableRow>
+          )}
+          {isError && !isLoading && (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={colSpan} className="px-3 py-10 text-center text-sm text-red-600">
+                {errorMessage}
+              </TableCell>
+            </TableRow>
+          )}
+          {!isLoading && !isError && pageRows.length === 0 && (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={colSpan} className="px-3 py-10 text-center text-sm text-muted-foreground">
+                {emptyMessage}
+              </TableCell>
+            </TableRow>
+          )}
+          {!isLoading &&
+            !isError &&
+            pageRows.map(row => (
+              <FragmentRow
+                key={row.id}
+                expandable={expandable}
+                expanded={row.getIsExpanded()}
+                onToggle={() => row.toggleExpanded()}
+                colSpan={colSpan}
+                expandedContent={expandable ? renderExpanded!(row.original) : null}
+                cells={row.getAllCells().map(cell => (
+                  <TableCell key={cell.id} className="px-2.5 py-2 align-top">
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              />
+            ))}
+        </TableBody>
+      </Table>
 
       {pageCount > 1 && (
         <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
@@ -282,51 +289,39 @@ function FragmentRow({
   cells: ReactNode
   expandedContent: ReactNode
 }) {
-  // The details are a second table row, which nothing can wrap together
-  // with the arrow, so the two are linked through useSplitDisclosure.
-  const details = useSplitDisclosure<HTMLTableRowElement>({
-    expanded,
-    onExpandedChange: (open) => { if (open !== expanded) onToggle() },
-  })
+  const panelId = useId()
   if (!expandable) {
-    return <tr className="border-b border-input hover:bg-muted/40">{cells}</tr>
+    return <TableRow className="border-input hover:bg-muted/40">{cells}</TableRow>
   }
   return (
     <>
-      {/* A click anywhere on the row opens its details, as before; the
-          arrow is the button the keyboard reaches, and says whether the
-          details are open. A press on it stays with it. */}
-      <tr onClick={onToggle} className="cursor-pointer border-b border-input hover:bg-muted/40">
-        <td className="px-2 py-2 align-top text-xs text-muted-foreground">
+      {/* A click anywhere on the row, or Enter on it, opens its details;
+          the arrow is a button too, and says whether they're open. It
+          names the details panel only while it's there. */}
+      <TableRow onAction={onToggle} className="border-input hover:bg-muted/40">
+        <TableCell className="px-2 py-2 align-top text-xs text-muted-foreground">
           <Button
-            ref={details.triggerRef}
-            {...details.triggerProps}
             variant="bare"
+            type="button"
             aria-label="Details"
+            aria-expanded={expanded}
+            aria-controls={expanded ? panelId : undefined}
+            onPress={onToggle}
             className="rounded-sm"
           >
             <span className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true">▶</span>
           </Button>
-        </td>
+        </TableCell>
         {cells}
-      </tr>
-      {/* Always in the table, empty and hidden while closed; a table row
-          keeps its row role. */}
-      <tr
-        ref={details.panelRef}
-        {...details.panelProps}
-        role="row"
-        className={`border-b border-input bg-muted/20 ${SPLIT_PANEL_CLASS}`}
-      >
-        {expanded && (
-          <>
-            <td />
-            <td colSpan={colSpan - 1} className="px-3 pb-4 pt-1">
-              {expandedContent}
-            </td>
-          </>
-        )}
-      </tr>
+      </TableRow>
+      {expanded && (
+        <TableRow className="border-input bg-muted/20 hover:bg-muted/20">
+          <TableCell className="p-0" />
+          <TableCell colSpan={colSpan - 1} className="px-3 pb-4 pt-1">
+            <div id={panelId}>{expandedContent}</div>
+          </TableCell>
+        </TableRow>
+      )}
     </>
   )
 }

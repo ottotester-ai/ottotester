@@ -189,7 +189,7 @@ export function OrgAudit({ org }: { org: OrgWithRole }) {
       ) : rows.length > 0 || offset > 0 ? (
         <>
           <div className="rounded-lg border overflow-hidden">
-            <Table>
+            <Table aria-label="Audit log">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[140px]">When</TableHead>

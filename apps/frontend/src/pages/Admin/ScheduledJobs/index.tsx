@@ -209,7 +209,7 @@ export function ScheduledJobsPage() {
         <p className="text-sm text-muted-foreground">No scheduled jobs have been registered yet.</p>
       ) : rows ? (
         <div className="border rounded-md overflow-hidden">
-          <Table>
+          <Table aria-label="Scheduled jobs">
             <TableHeader>
               <TableRow>
                 <TableHead>Job</TableHead>

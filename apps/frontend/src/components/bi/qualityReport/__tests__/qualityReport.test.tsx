@@ -5,7 +5,7 @@
  * states).
  */
 import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ColumnDef } from '@tanstack/react-table'
 import {
@@ -104,6 +104,14 @@ function tableElement(over: Partial<TableProps> = {}) {
 }
 
 describe('QualityReportTable', () => {
+  it("names each row by its first data column, not the arrow's", () => {
+    renderTable({
+      data: [{ name: 'alpha', score: 1 }, { name: 'beta', score: 2 }],
+      totalLoaded: 2,
+    })
+    expect(screen.getAllByRole('rowheader').map((c) => c.textContent)).toEqual(['beta', 'alpha'])
+  })
+
   it('renders data rows', () => {
     renderTable()
     expect(screen.getByText('alpha')).toBeInTheDocument()
@@ -123,17 +131,17 @@ describe('QualityReportTable', () => {
     renderTable()
     const arrow = screen.getByRole('button', { name: 'Details' })
     expect(arrow).toHaveAttribute('aria-expanded', 'false')
-    // The arrow names the details row it opens, through the shared
-    // split disclosure.
-    const panelId = arrow.getAttribute('aria-controls')
-    expect(panelId).toBeTruthy()
-    expect(document.getElementById(panelId!)?.tagName).toBe('TR')
+    // Closed, it names no panel, so it never points at something missing.
+    expect(arrow).not.toHaveAttribute('aria-controls')
     // The arrow sits inside the clickable row. A press stays with it, so
-    // the row's own click doesn't toggle the details straight back.
+    // the row's own action doesn't toggle the details straight back.
     await user.click(arrow)
     expect(screen.getByText('evidence-for-alpha')).toBeInTheDocument()
     expect(arrow).toHaveAttribute('aria-expanded', 'true')
-    expect(document.getElementById(panelId!)).toHaveTextContent('evidence-for-alpha')
+    // Open, it names the panel holding the details, inside the detail cell.
+    const panel = document.getElementById(arrow.getAttribute('aria-controls')!)
+    expect(panel).not.toBeNull()
+    expect(panel).toHaveTextContent('evidence-for-alpha')
     // The keyboard closes it.
     arrow.focus()
     await user.keyboard('{Enter}')
@@ -195,15 +203,35 @@ describe('QualityReportTable', () => {
     const names = () => screen.getAllByText(/^item /).map(el => el.textContent)
     const nameHeader = screen.getByRole('columnheader', { name: /Name/ })
     expect(nameHeader).toHaveAttribute('aria-sort', 'none')
-    screen.getByRole('button', { name: /Name/ }).focus()
+    // The head itself takes focus and sorts, so a click anywhere in it
+    // sorts too.
+    nameHeader.focus()
     await user.keyboard('{Enter}')
     expect(names()).toEqual(['item 9', 'item 10'])
     expect(nameHeader).toHaveAttribute('aria-sort', 'ascending')
-    // The button fills the cell, padding and all, so a click anywhere in
-    // the header sorts.
-    const button = within(nameHeader).getByRole('button')
-    expect(button).toHaveClass('block', 'w-full', 'px-2.5', 'py-2')
-    expect(nameHeader).toHaveClass('p-0')
+    await user.keyboard(' ')
+    expect(names()).toEqual(['item 10', 'item 9'])
+    expect(nameHeader).toHaveAttribute('aria-sort', 'descending')
+  })
+
+  it('Shift adds a second sort column, as before', async () => {
+    const user = userEvent.setup()
+    renderTable({
+      data: [
+        { name: 'b', score: 1 },
+        { name: 'a', score: 1 },
+        { name: 'c', score: 2 },
+      ],
+      totalLoaded: 3,
+    })
+    const names = () => screen.getAllByText(/^[abc]$/).map(el => el.textContent)
+    // Default: by score, highest first; the two 1s stay in their order.
+    expect(names()).toEqual(['c', 'b', 'a'])
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('columnheader', { name: /Name/ }))
+    await user.keyboard('{/Shift}')
+    // Still by score first, then by name within the same score.
+    expect(names()).toEqual(['c', 'a', 'b'])
   })
 
   it('pages through the rows 50 at a time', async () => {

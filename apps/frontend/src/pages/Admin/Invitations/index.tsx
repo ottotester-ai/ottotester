@@ -292,7 +292,7 @@ export function InvitationsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="border rounded-md overflow-x-auto">
-            <Table>
+            <Table aria-label="Invitations">
               <TableHeader>
                 <TableRow>
                   <TableHead>Invitee</TableHead>

@@ -7,7 +7,8 @@
  * The chart library is stubbed; the test is about which message shows.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AgentMemoryChartsPayload, AgentMemoryHintRow } from '@/lib/api'
 
@@ -90,5 +91,40 @@ describe('AgentMemorySection dead-hints empty message', () => {
     renderSection()
 
     expect(await screen.findByText(ALL_SHOWN_TWICE)).toBeInTheDocument()
+  })
+})
+
+describe('AgentMemorySection effectiveness table sort', () => {
+  beforeEach(() => agentMemoryMock.mockReset())
+
+  it('sorts from the keyboard: Enter on a column head reorders the rows and sets aria-sort', async () => {
+    agentMemoryMock.mockResolvedValue(payload({
+      retrievalCount: 4,
+      retrievalRunCount: 2,
+      hints: [
+        hint({ hintId: 'a', summary: 'alpha', shownCount: 9, meanTqiWhenShown: 10 }),
+        hint({ hintId: 'b', summary: 'bravo', shownCount: 5, meanTqiWhenShown: 90 }),
+        hint({ hintId: 'c', summary: 'charlie', shownCount: 7, meanTqiWhenShown: 50 }),
+      ],
+      baselineKind: 'heuristic',
+    }))
+    const user = userEvent.setup()
+    renderSection()
+
+    const table = await screen.findByRole('grid', { name: 'Per-hint effectiveness' })
+    const order = () =>
+      within(table).getAllByRole('row').slice(1).map(r => r.querySelector('td')?.textContent)
+    // Shown, most first, to begin with.
+    expect(order()).toEqual(['alpha', 'charlie', 'bravo'])
+
+    const head = within(table).getByRole('columnheader', { name: /^Mean TQI shown/ })
+    expect(head).toHaveAttribute('aria-sort', 'none')
+    act(() => head.focus())
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(order()).toEqual(['bravo', 'charlie', 'alpha']))
+    expect(within(table).getByRole('columnheader', { name: /^Mean TQI shown/ })).toHaveAttribute('aria-sort', 'descending')
+    expect(within(table).getByRole('columnheader', { name: 'Mean TQI shown ▼' })).toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', { name: /^Shown/ })).toHaveAttribute('aria-sort', 'none')
   })
 })

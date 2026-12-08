@@ -114,7 +114,7 @@ export function OrgRecovery({ org }: { org: OrgWithRole }) {
       )}
 
       <div className="border rounded-md">
-        <Table>
+        <Table aria-label="Deleted workspaces">
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>

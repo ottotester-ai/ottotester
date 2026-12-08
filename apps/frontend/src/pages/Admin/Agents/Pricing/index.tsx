@@ -1035,39 +1035,43 @@ export function PricingPage() {
               page: a horizontally-scrolling body would push the filter and
               the coverage banner off-screen. */}
           <div className="border rounded-md overflow-x-auto">
-            <Table>
+            <Table
+              aria-label="Model catalog"
+              sort={{ column: sortBy, direction: sortDir === 'asc' ? 'ascending' : 'descending' }}
+              onSort={(column) => toggleSort(column as SortKey)}
+            >
               <TableHeader>
                 <TableRow>
-                  <SortHead onPress={() => toggleSort('namePattern')} active={sortBy === 'namePattern'} dir={sortDir}>Model</SortHead>
-                  {allColumns && <SortHead onPress={() => toggleSort('provider')} active={sortBy === 'provider'} dir={sortDir}>Provider</SortHead>}
+                  <TableHead id="namePattern" sortable>{withArrow('Model')}</TableHead>
+                  {allColumns && <TableHead id="provider" sortable>{withArrow('Provider')}</TableHead>}
                   {/* Distinct from Provider beside it: that is the
                       serving path, this is who built the model. */}
                   {allColumns && <TableHead className="text-xs">Country of origin</TableHead>}
-                  <SortHead onPress={() => toggleSort('costCategory')} active={sortBy === 'costCategory'} dir={sortDir}>Cost</SortHead>
-                  <SortHead onPress={() => toggleSort('inputCentsPer1M')} active={sortBy === 'inputCentsPer1M'} dir={sortDir} align="right">Input ¢/1M</SortHead>
-                  <SortHead onPress={() => toggleSort('outputCentsPer1M')} active={sortBy === 'outputCentsPer1M'} dir={sortDir} align="right">Output ¢/1M</SortHead>
-                  {allColumns && <SortHead onPress={() => toggleSort('cacheReadCentsPer1M')} active={sortBy === 'cacheReadCentsPer1M'} dir={sortDir} align="right">Cache read ¢/1M</SortHead>}
-                  {allColumns && <SortHead onPress={() => toggleSort('cacheWriteCentsPer1M')} active={sortBy === 'cacheWriteCentsPer1M'} dir={sortDir} align="right">Cache write ¢/1M</SortHead>}
+                  <TableHead id="costCategory" sortable>{withArrow('Cost')}</TableHead>
+                  <TableHead id="inputCentsPer1M" sortable className="text-right">{withArrow('Input ¢/1M')}</TableHead>
+                  <TableHead id="outputCentsPer1M" sortable className="text-right">{withArrow('Output ¢/1M')}</TableHead>
+                  {allColumns && <TableHead id="cacheReadCentsPer1M" sortable className="text-right">{withArrow('Cache read ¢/1M')}</TableHead>}
+                  {allColumns && <TableHead id="cacheWriteCentsPer1M" sortable className="text-right">{withArrow('Cache write ¢/1M')}</TableHead>}
                   <TableHead className="text-center">Vision enabled</TableHead>
                   {/* Capability columns, following the `Vision enabled`
                       precedent that this tab is where per-model facts live.
                       Read-only, unlike the vision checkbox: upstream is the
                       source of truth here, and a bare checkbox could not show
                       whether a value came from the catalog or an operator. */}
-                  <SortHead onPress={() => toggleSort('toolCalling')} active={sortBy === 'toolCalling'} dir={sortDir} align="center">Tool calling</SortHead>
-                  <SortHead onPress={() => toggleSort('reasoning')} active={sortBy === 'reasoning'} dir={sortDir} align="center">Reasoning</SortHead>
-                  <SortHead onPress={() => toggleSort('maxInputTokens')} active={sortBy === 'maxInputTokens'} dir={sortDir} align="right">Context</SortHead>
+                  <TableHead id="toolCalling" sortable className="text-center">{withArrow('Tool calling')}</TableHead>
+                  <TableHead id="reasoning" sortable className="text-center">{withArrow('Reasoning')}</TableHead>
+                  <TableHead id="maxInputTokens" sortable className="text-right">{withArrow('Context')}</TableHead>
                   {/* "Added", not "Released": the upstream value is
                       when the catalog listed the model, which is a good proxy
                       for a launch date but is not one. */}
-                  <SortHead onPress={() => toggleSort('listedAt')} active={sortBy === 'listedAt'} dir={sortDir} align="right">Added</SortHead>
+                  <TableHead id="listedAt" sortable className="text-right">{withArrow('Added')}</TableHead>
                   {allColumns && <TableHead>Source</TableHead>}
                   {/* When the daily check last reached this row, which
                       is a different question from `updatedAt`: that one says
                       when the number last moved, and a rate holding steady for
                       ten weeks reads as abandoned under it. */}
                   {allColumns && <TableHead>Last checked</TableHead>}
-                  <SortHead onPress={() => toggleSort('lastSeen')} active={sortBy === 'lastSeen'} dir={sortDir}>Last used</SortHead>
+                  <TableHead id="lastSeen" sortable>{withArrow('Last used')}</TableHead>
                   {/* Empty on most rows: the only thing left to act on here is
                       a price change the daily check held back for review. */}
                   {allColumns && <TableHead className="text-right">Review</TableHead>}
@@ -1109,41 +1113,14 @@ export function PricingPage() {
   )
 }
 
-/** Sortable column header. A press toggles between this column +
- * ascending; clicking the active column flips the direction. */
-function SortHead({
-  children,
-  onPress,
-  active,
-  dir,
-  align = 'left',
-}: {
-  children: React.ReactNode
-  onPress: () => void
-  active: boolean
-  dir: 'asc' | 'desc'
-  /** The rate columns are right-aligned to match their numeric cells.
-   * Without this the header text would sit left of the numbers it labels. */
-  align?: 'left' | 'right' | 'center'
-}) {
-  // `aria-sort` belongs on the `columnheader` (TableHead → <th>),
-  // not the interactive button — screen readers read the attribute
-  // off the cell. The button remains the focusable affordance.
-  return (
-    <TableHead
-      aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : undefined}
-    >
-      <Button
-        variant="bare"
-        type="button"
-        onPress={onPress}
-        className="inline-flex items-center gap-1 hover:text-foreground"
-      >
-        {children}
-        {active && <span className="text-[10px]">{dir === 'asc' ? '▲' : '▼'}</span>}
-      </Button>
-    </TableHead>
+/** A sortable head's label, with a small arrow after it while it is the
+ * sorted column. */
+function withArrow(label: string) {
+  return ({ sortDirection }: { sortDirection?: 'ascending' | 'descending' }) => (
+    <span className="inline-flex items-center gap-1">
+      {label}
+      {sortDirection && <span className="text-[10px]">{sortDirection === 'ascending' ? '▲' : '▼'}</span>}
+    </span>
   )
 }
 

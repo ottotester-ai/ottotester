@@ -226,7 +226,7 @@ describe('CandidateQualityReport — a test graded once for both passes', () => 
     fireEvent.mouseEnter(mark)
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
     // At the page level: inside the table it would be cut off.
-    expect(screen.getByRole('table').contains(screen.getByRole('tooltip'))).toBe(false)
+    expect(screen.getByRole('grid').contains(screen.getByRole('tooltip'))).toBe(false)
     return screen.getByRole('tooltip').textContent
   }
   const show = async (over: Partial<CandidateQualityReportRow>) => {
@@ -311,7 +311,7 @@ describe('CandidateQualityReport — a test whose source was too long', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Source too long' }))
     expect(screen.getByRole('tooltip')).toHaveTextContent(WHY)
     // At the page level: inside the table it would be cut off.
-    expect(screen.getByRole('table').contains(screen.getByRole('tooltip'))).toBe(false)
+    expect(screen.getByRole('grid').contains(screen.getByRole('tooltip'))).toBe(false)
     fireEvent.click(screen.getByText('Search Titles for Radar'))
     expect(screen.getByText(`Source too long. ${WHY}`)).toBeInTheDocument()
     // Both grades' notes are still there.

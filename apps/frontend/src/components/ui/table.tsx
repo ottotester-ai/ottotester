@@ -1,114 +1,291 @@
+/**
+ * Table — the one table. Built on React Aria Components (`Table`,
+ * `TableHeader`, `Column`, `TableBody`, `Row`, `Cell`), so a table is a
+ * grid: Tab reaches it, the arrow keys move between cells and column
+ * heads, and a screen reader hears its rows, columns and sort.
+ *
+ * Screens write it as before: `Table` > `TableHeader` > `TableRow` >
+ * `TableHead`, and `TableBody` > `TableRow` > `TableCell`. Inside
+ * `TableHeader`, `TableRow` only groups the heads.
+ *
+ * - **Name it.** `aria-label` (or `aria-labelledby`) says what the table
+ *   holds.
+ * - **Sorting** stays the screen's own: the header shows it and calls the
+ *   screen's sort code, so a server-side sort or a second column added
+ *   with Shift keep working. Give `Table` `sort` (the sorted column's `id`
+ *   and its direction) and `onSort`, and each sortable `TableHead` an `id`
+ *   and `sortable`. A head reports its direction to a screen reader
+ *   (`aria-sort`), and Enter, Space or a click sorts it. A head's children
+ *   may be a function of its direction, to draw the screen's own arrow.
+ *   Leave a column unsortable when its values don't order (actions, free
+ *   text).
+ * - **A row's own action** is `onAction` on `TableRow`: a click anywhere on
+ *   it, or Enter on it, runs it. A button or link inside the row keeps its
+ *   press to itself.
+ * - **A cell's hover text** is `title`, set on the cell itself, since React
+ *   Aria drops it.
+ * - **One column is the row's name** (`isRowHeader` on its `TableHead`);
+ *   without one, the first column is.
+ */
 import * as React from 'react'
+import {
+  Cell as AriaCell,
+  Column as AriaColumn,
+  Row as AriaRow,
+  Table as AriaTable,
+  TableBody as AriaTableBody,
+  TableHeader as AriaTableHeader,
+  type ColumnRenderProps,
+  type SortDescriptor,
+} from 'react-aria-components'
 import { cn } from '@/lib/utils'
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table
-        ref={ref}
+/** The sorted column, by its `TableHead` `id`, and which way. */
+export interface TableSort {
+  column: string
+  direction: 'ascending' | 'descending'
+}
+
+export interface TableProps {
+  children: React.ReactNode
+  className?: string
+  /** Classes for the scrolling box around the table. */
+  containerClassName?: string
+  'aria-label'?: string
+  'aria-labelledby'?: string
+  'data-testid'?: string
+  /** The sorted column, if any. */
+  sort?: TableSort
+  /** A sortable head was pressed. `shiftKey` says whether Shift was held,
+   * for a screen that adds a second sort column with it. */
+  onSort?: (column: string, options: { shiftKey: boolean }) => void
+}
+
+/** Whether a `TableRow` is in the header, where it only groups heads. */
+const InHeader = React.createContext(false)
+
+function Table({ children, className, containerClassName, sort, onSort, ...rest }: TableProps) {
+  // React Aria reports a sort without the event, so Shift is read here,
+  // from the press that led to it.
+  const shift = React.useRef(false)
+  const note = (e: { shiftKey: boolean }) => { shift.current = e.shiftKey }
+  const descriptor: SortDescriptor | undefined = sort ? { column: sort.column, direction: sort.direction } : undefined
+  const keep = useKeepSidewaysScroll()
+  return (
+    <div
+      ref={keep.boxRef}
+      className={cn('relative w-full overflow-auto', containerClassName)}
+      onPointerDownCapture={note}
+      onKeyDownCapture={note}
+      onFocusCapture={keep.onFocusCapture}
+    >
+      <AriaTable
+        aria-label={rest['aria-label']}
+        aria-labelledby={rest['aria-labelledby']}
+        data-testid={rest['data-testid']}
         className={cn('w-full caption-bottom text-sm', className)}
-        {...props}
-      />
+        sortDescriptor={descriptor}
+        onSortChange={onSort ? (d) => onSort(String(d.column), { shiftKey: shift.current }) : undefined}
+      >
+        {children}
+      </AriaTable>
     </div>
   )
-)
-Table.displayName = 'Table'
-
-const TableHeader = React.forwardRef<
-  HTMLTableSectionElement,
-  React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn('[&_tr]:border-b', className)} {...props} />
-))
-TableHeader.displayName = 'TableHeader'
-
-const TableBody = React.forwardRef<
-  HTMLTableSectionElement,
-  React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <tbody
-    ref={ref}
-    className={cn('[&_tr:last-child]:border-0', className)}
-    {...props}
-  />
-))
-TableBody.displayName = 'TableBody'
-
-const TableFooter = React.forwardRef<
-  HTMLTableSectionElement,
-  React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <tfoot
-    ref={ref}
-    className={cn('border-t bg-muted/50 font-medium last:[&>tr]:border-b-0', className)}
-    {...props}
-  />
-))
-TableFooter.displayName = 'TableFooter'
-
-const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
-  ({ className, ...props }, ref) => (
-    <tr
-      ref={ref}
-      className={cn(
-        'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted',
-        className
-      )}
-      {...props}
-    />
-  )
-)
-TableRow.displayName = 'TableRow'
-
-const TableHead = React.forwardRef<
-  HTMLTableCellElement,
-  React.ThHTMLAttributes<HTMLTableCellElement>
->(({ className, ...props }, ref) => (
-  <th
-    ref={ref}
-    className={cn(
-      'h-10 px-2 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-[2px]',
-      className
-    )}
-    {...props}
-  />
-))
-TableHead.displayName = 'TableHead'
-
-const TableCell = React.forwardRef<
-  HTMLTableCellElement,
-  React.TdHTMLAttributes<HTMLTableCellElement>
->(({ className, ...props }, ref) => (
-  <td
-    ref={ref}
-    className={cn(
-      'p-2 align-middle [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-[2px]',
-      className
-    )}
-    {...props}
-  />
-))
-TableCell.displayName = 'TableCell'
-
-const TableCaption = React.forwardRef<
-  HTMLTableCaptionElement,
-  React.HTMLAttributes<HTMLTableCaptionElement>
->(({ className, ...props }, ref) => (
-  <caption
-    ref={ref}
-    className={cn('mt-4 text-sm text-muted-foreground', className)}
-    {...props}
-  />
-))
-TableCaption.displayName = 'TableCaption'
-
-export {
-  Table,
-  TableHeader,
-  TableBody,
-  TableFooter,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableCaption,
 }
+
+/**
+ * Keeps a table from scrolling sideways when focus lands on a cell or head
+ * that was already in view. React Aria, when a focus moves the page at all
+ * (Tab into a table below the window, or an arrow key down a long one),
+ * centers the whole table sideways before showing the cell or row, which
+ * can hide the start of a wide table's first column. So the box's sideways
+ * scroll from before the focus is noted, and once React Aria has scrolled,
+ * put back for a row, or for a cell or head that shows fully there too.
+ *
+ * Not dead code. The centering is React Aria's `scrollIntoViewport`: when
+ * its own scroll moves the focused element at all, it calls
+ * `scrollIntoView({ block: 'center', inline: 'center' })` on the whole
+ * table first. Without this, tabbing into a 14-column table that starts
+ * below the window shifted it 997px sideways in Chromium; with it, 0.
+ * Main's plain `<table>` never scrolled sideways. jsdom does no layout, so
+ * only a browser shows it.
+ */
+function useKeepSidewaysScroll() {
+  const boxRef = React.useRef<HTMLDivElement>(null)
+  const pending = React.useRef<{ left: number } | null>(null)
+  const onFocusCapture = React.useCallback(() => {
+    const box = boxRef.current
+    if (!box || pending.current) return
+    pending.current = { left: box.scrollLeft }
+    const restore = () => {
+      const p = pending.current
+      const el = box.ownerDocument.activeElement
+      if (!p || !(el instanceof HTMLElement) || !box.contains(el)) return
+      const shift = box.scrollLeft - p.left
+      if (shift === 0) return
+      // A whole row is wider than the box anyway; scrolling sideways
+      // doesn't show it any better.
+      if (el.getAttribute('role') === 'row') {
+        box.scrollLeft = p.left
+        return
+      }
+      const b = box.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
+      // Where the element would be with the old scroll put back.
+      if (r.left + shift >= b.left && r.right + shift <= b.right) box.scrollLeft = p.left
+    }
+    // React Aria scrolls in an effect after the focus; check after it.
+    requestAnimationFrame(() => {
+      restore()
+      setTimeout(() => {
+        restore()
+        pending.current = null
+      }, 50)
+    })
+  }, [])
+  return { boxRef, onFocusCapture }
+}
+
+function TableHeader({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <InHeader.Provider value={true}>
+      <AriaTableHeader className={cn('border-b', className)}>{withRowHeader(children)}</AriaTableHeader>
+    </InHeader.Provider>
+  )
+}
+
+/** The heads, out of the `TableRow` that groups them, with the first one
+ * marked as the row's name when the screen marked none. */
+function withRowHeader(children: React.ReactNode): React.ReactNode {
+  const heads: React.ReactNode[] = []
+  const collect = (node: React.ReactNode) => {
+    // toArray gives each head a key, as the list React Aria gets needs.
+    React.Children.toArray(node).forEach((child) => {
+      if (!React.isValidElement(child)) return
+      if (child.type === TableRow || child.type === React.Fragment) {
+        collect((child.props as { children?: React.ReactNode }).children)
+      } else heads.push(child)
+    })
+  }
+  collect(children)
+  const marked = heads.some((h) => React.isValidElement(h) && (h.props as TableHeadProps).isRowHeader)
+  if (marked) return heads
+  let done = false
+  return heads.map((h) => {
+    if (done || !React.isValidElement(h) || h.type !== TableHead) return h
+    done = true
+    return React.cloneElement(h as React.ReactElement<TableHeadProps>, { isRowHeader: true })
+  })
+}
+
+function TableBody({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <InHeader.Provider value={false}>
+      <AriaTableBody className={cn('[&>tr:last-child]:border-0', className)}>{children}</AriaTableBody>
+    </InHeader.Provider>
+  )
+}
+
+export interface TableRowProps {
+  children: React.ReactNode
+  className?: string
+  id?: string
+  /** The row's own action: a click on it, or Enter on it. */
+  onAction?: () => void
+  'data-testid'?: string
+}
+
+function TableRow({ children, className, id, onAction, ...rest }: TableRowProps) {
+  const inHeader = React.useContext(InHeader)
+  if (inHeader) return <>{children}</>
+  return (
+    <AriaRow
+      id={id}
+      onAction={onAction}
+      data-testid={rest['data-testid']}
+      className={cn(
+        'border-b transition-colors hover:bg-muted/50 outline-hidden data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-ring',
+        onAction && 'cursor-pointer',
+        className,
+      )}
+    >
+      {children}
+    </AriaRow>
+  )
+}
+
+export interface TableHeadProps {
+  children?: React.ReactNode | ((state: { sortDirection?: 'ascending' | 'descending' }) => React.ReactNode)
+  className?: string
+  /** The column's id: what `sort.column` and `onSort` name. */
+  id?: string
+  /** Pressing the head sorts by it. Needs `id`. */
+  sortable?: boolean
+  /** This column names its row for a screen reader. */
+  isRowHeader?: boolean
+  /** A name for a head that shows none (an actions column). */
+  'aria-label'?: string
+  colSpan?: number
+}
+
+function TableHead({ children, className, id, sortable, isRowHeader, ...rest }: TableHeadProps) {
+  return (
+    <AriaColumn
+      id={id}
+      allowsSorting={sortable}
+      isRowHeader={isRowHeader}
+      aria-label={rest['aria-label']}
+      className={({ allowsSorting }: ColumnRenderProps) => cn(
+        'h-10 px-2 text-left align-middle font-medium text-muted-foreground outline-hidden',
+        'data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-ring',
+        allowsSorting && 'cursor-pointer select-none hover:text-foreground',
+        className,
+      )}
+    >
+      {({ sortDirection }: ColumnRenderProps) =>
+        typeof children === 'function' ? children({ sortDirection }) : children
+      }
+    </AriaColumn>
+  )
+}
+
+export interface TableCellProps {
+  children?: React.ReactNode
+  className?: string
+  colSpan?: number
+  /** Hover text, set on the cell itself. */
+  title?: string
+  id?: string
+}
+
+function TableCell({ children, className, colSpan, title, id }: TableCellProps) {
+  // Set on the cell once React Aria attaches it, and again when the text
+  // changes; React Aria drops a `title` prop.
+  const ref = React.useCallback((el: HTMLTableCellElement | null) => {
+    if (!el) return
+    if (title) el.setAttribute('title', title)
+    else el.removeAttribute('title')
+  }, [title])
+  return (
+    <AriaCell
+      ref={ref}
+      id={id}
+      colSpan={colSpan}
+      className={cn(
+        'p-2 align-middle outline-hidden data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-ring',
+        className,
+      )}
+    >
+      {children}
+    </AriaCell>
+  )
+}
+
+/** A sortable head's label with ` ▲` or ` ▼` after it while it's the
+ * sorted column: pass as the `TableHead`'s children. */
+function withSortArrow(label: string) {
+  return ({ sortDirection }: { sortDirection?: 'ascending' | 'descending' }) =>
+    `${label}${sortDirection ? (sortDirection === 'ascending' ? ' ▲' : ' ▼') : ''}`
+}
+
+export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, withSortArrow }

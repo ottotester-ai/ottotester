@@ -351,7 +351,7 @@ export function FileCellUploader({
             Cancel
           </Button>
         </div>
-        <Progress value={percent} />
+        <Progress value={percent} aria-label={columnName ? `Uploading a file for ${columnName}` : 'Uploading a file'} />
       </div>
     )
   }

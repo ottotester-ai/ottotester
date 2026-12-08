@@ -1,0 +1,132 @@
+/**
+ * Table: the shared table on React Aria's table. A grid the keyboard
+ * moves through, a sortable head that calls the screen's own sort code,
+ * a row's own action beside a button inside it, and a cell's hover text.
+ */
+import { useState } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableSort } from '@/components/ui'
+
+const ROWS = [
+  { id: 'b', name: 'Beta', size: 2 },
+  { id: 'a', name: 'Alpha', size: 3 },
+  { id: 'c', name: 'Gamma', size: 1 },
+]
+
+function Sorted({ onSortSpy }: { onSortSpy?: (column: string, shiftKey: boolean) => void }) {
+  const [sort, setSort] = useState<TableSort>({ column: 'name', direction: 'ascending' })
+  const rows = [...ROWS].sort((x, y) => {
+    const k = sort.column as 'name' | 'size'
+    const d = x[k] < y[k] ? -1 : x[k] > y[k] ? 1 : 0
+    return sort.direction === 'ascending' ? d : -d
+  })
+  return (
+    <Table
+      aria-label="Things"
+      sort={sort}
+      onSort={(column, { shiftKey }) => {
+        onSortSpy?.(column, shiftKey)
+        setSort((s) => ({ column, direction: s.column === column && s.direction === 'ascending' ? 'descending' : 'ascending' }))
+      }}
+    >
+      <TableHeader>
+        <TableRow>
+          <TableHead id="name" sortable>Name</TableHead>
+          <TableHead id="size" sortable>{({ sortDirection }) => <>Size{sortDirection === 'descending' ? ' ▼' : sortDirection === 'ascending' ? ' ▲' : ''}</>}</TableHead>
+          <TableHead>Note</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r) => (
+          <TableRow key={r.id} id={r.id}>
+            <TableCell>{r.name}</TableCell>
+            <TableCell>{r.size}</TableCell>
+            <TableCell title={`A long note about ${r.name}`} className="max-w-10 truncate">A long note about {r.name}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+const names = () => screen.getAllByRole('rowheader').map((c) => c.textContent)
+
+describe('Table', () => {
+  it('is a named grid whose first column names each row', () => {
+    render(<Sorted />)
+    expect(screen.getByRole('grid', { name: 'Things' })).toBeInTheDocument()
+    expect(screen.getAllByRole('rowheader').map((c) => c.textContent)).toEqual(['Alpha', 'Beta', 'Gamma'])
+  })
+
+  it('sorts from a head by click, Enter or Space, and says which way', async () => {
+    const user = userEvent.setup()
+    render(<Sorted />)
+    const name = screen.getByRole('columnheader', { name: 'Name' })
+    const size = screen.getByRole('columnheader', { name: /^Size/ })
+    expect(name).toHaveAttribute('aria-sort', 'ascending')
+    expect(size).toHaveAttribute('aria-sort', 'none')
+    await user.click(size)
+    expect(names()).toEqual(['Gamma', 'Beta', 'Alpha'])
+    expect(size).toHaveAttribute('aria-sort', 'ascending')
+    expect(size).toHaveTextContent('Size ▲')
+    size.focus()
+    await user.keyboard('{Enter}')
+    expect(names()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(size).toHaveAttribute('aria-sort', 'descending')
+    name.focus()
+    await user.keyboard(' ')
+    expect(names()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(name).toHaveAttribute('aria-sort', 'ascending')
+    // An unsortable head doesn't sort.
+    expect(screen.getByRole('columnheader', { name: 'Note' })).not.toHaveAttribute('aria-sort')
+  })
+
+  it("tells the screen's sort code whether Shift was held", async () => {
+    const user = userEvent.setup()
+    const spy = vi.fn()
+    render(<Sorted onSortSpy={spy} />)
+    await user.click(screen.getByRole('columnheader', { name: /^Size/ }))
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('columnheader', { name: 'Name' }))
+    await user.keyboard('{/Shift}')
+    expect(spy.mock.calls).toEqual([['size', false], ['name', true]])
+  })
+
+  it("keeps a cell's hover text", () => {
+    render(<Sorted />)
+    expect(screen.getByText('A long note about Alpha')).toHaveAttribute('title', 'A long note about Alpha')
+  })
+
+  it("runs a row's action once on a click or Enter, and a button in it runs only its own", async () => {
+    const user = userEvent.setup()
+    const onRow = vi.fn()
+    const onButton = vi.fn()
+    render(
+      <Table aria-label="People">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow onAction={onRow}>
+            <TableCell>Ada</TableCell>
+            <TableCell><Button type="button" onPress={onButton}>Remove</Button></TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(onButton).toHaveBeenCalledTimes(1)
+    expect(onRow).not.toHaveBeenCalled()
+    await user.click(screen.getByText('Ada'))
+    expect(onRow).toHaveBeenCalledTimes(1)
+    screen.getAllByRole('row')[1]!.focus()
+    await user.keyboard('{Enter}')
+    expect(onRow).toHaveBeenCalledTimes(2)
+    expect(onButton).toHaveBeenCalledTimes(1)
+  })
+})
