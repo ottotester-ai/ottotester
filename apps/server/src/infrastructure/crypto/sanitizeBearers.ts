@@ -21,6 +21,8 @@
  * agentRunner's separate disk-only debug log file.
  */
 
+import { ENCRYPTED_BEARER_FIELDS, type EncryptedBearerField } from '@server/infrastructure/crypto/secretField.js'
+
 const REDACTION = '***'
 
 /** Replace every occurrence of each `secret` in `text` with `***`.
@@ -53,6 +55,29 @@ export function sanitizeBearers(text: string, secrets: ReadonlyArray<string>): s
   for (const secret of ordered) {
     if (!out.includes(secret)) continue
     out = out.split(secret).join(REDACTION)
+  }
+  return out
+}
+
+/** A sign-in step's fields, as far as masking needs them. */
+type SignInStep = { username?: string } & { [K in EncryptedBearerField]?: string }
+
+/** The values a run log masks for a run's saved sign-ins: each step's
+ * password, token, TOTP secret and client secret, and its username.
+ *
+ * The username is masked in the log only. It isn't secret to the AIs: a
+ * page that shows "Signed in as <name>" must still read that way to them,
+ * or a test could end up checking for `***`. So it isn't on the agents'
+ * hidden list, only on the log's. */
+export function logMaskedValuesOf(credentials: ReadonlyArray<{ steps?: ReadonlyArray<SignInStep> }>): string[] {
+  const out: string[] = []
+  for (const cred of credentials) {
+    for (const step of cred.steps ?? []) {
+      for (const field of [...ENCRYPTED_BEARER_FIELDS, 'username'] as const) {
+        const v = step[field]
+        if (typeof v === 'string' && v.length > 0) out.push(v)
+      }
+    }
   }
   return out
 }

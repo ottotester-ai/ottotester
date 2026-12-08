@@ -714,6 +714,7 @@ export class AgentRunner {
   private loggedThinking = false
   private iteration = 0
   private logLevel: LogLevel
+  /** The names of the tools this turn called, for its run log line. */
   private iterationToolCalls: string[] = []
   private maxIterations: number
   private nudgedNearBudget = false
@@ -756,7 +757,7 @@ export class AgentRunner {
   private debugLog(label: string, data: unknown): void {
     const ts = new Date().toISOString()
     const line = typeof data === 'string' ? data : JSON.stringify(data, null, 2)
-    writeFileInFolder(path.dirname(this.debugPath), path.basename(this.debugPath), `\n${'='.repeat(60)}\n[${ts}] ${label}\n${'='.repeat(60)}\n${this.forLog(line)}\n`, { append: true })
+    writeFileInFolder(path.dirname(this.debugPath), path.basename(this.debugPath), `\n${'='.repeat(60)}\n[${ts}] ${label}\n${'='.repeat(60)}\n${this.hide(this.forLog(line))}\n`, { append: true })
   }
 
   private log(
@@ -807,50 +808,30 @@ export class AgentRunner {
   }
 
   /**
-   * Build the expand-on-demand "thinking" payload for an iteration:
-   * the model's reasoning narration plus the tool calls it
-   * made. Surfaced via `TestLog.details` and rendered by the Activity
-   * Log's thinking panel (Reasoning + Actions). Returns `undefined`
-   * when the iteration produced neither — nothing worth a toggle.
+   * Log one AI turn. The model's own text goes only to this agent's debug
+   * file on the server's disk, never to the run log: the run log is saved
+   * with the run and shown to everyone who can open it, Reviewers included,
+   * and the model can reword a value the run hides, which masking can't
+   * catch. The run log gets a debug line with the turn number and the names
+   * of the tools it called, in `details` as the Activity Log's Actions list.
    *
-   * Format is a plain newline-delimited block the frontend splits on
-   * the `Reasoning:` / `Actions:` headers: keeping it text (not JSON)
-   * means it survives the `string` typing of `TestLog.details` and the
-   * bearer-sanitizer in `orchestrator.log` without special handling.
+   * The one place an AI turn is logged. Other AI text that leaves the run
+   * log goes through here too, so the rule stays in one method.
    */
-  private buildThinkingDetails(reasoning: string): string | undefined {
-    const trimmedReasoning = reasoning.trim()
-    const actions = this.iterationToolCalls
-    if (!trimmedReasoning && actions.length === 0) return undefined
-
-    // Bound the payload. `details` is broadcast over the WS progress
-    // stream and persisted per row in `testRunLogs`; an unbounded model
-    // narration or a long tool-call list would bloat that collection
-    // and the Activity Log render for long runs. Caps are generous —
-    // they only bite pathological iterations, not typical ones.
-    const MAX_REASONING_CHARS = 4000
+  private logTurn(reasoning: string): void {
+    const text = reasoning.trim()
+    if (text) this.debugLog(`REASONING (iteration ${this.iteration + 1})`, text)
+    const names = this.iterationToolCalls
+    if (!text && names.length === 0) return
+    // Bound the payload: `details` is saved per line and sent to the page.
     const MAX_ACTIONS = 50
-    const MAX_ACTION_CHARS = 200
-
-    const parts: string[] = []
-    if (trimmedReasoning) {
-      const reasoningText =
-        trimmedReasoning.length > MAX_REASONING_CHARS
-          ? `${trimmedReasoning.slice(0, MAX_REASONING_CHARS)}… [truncated]`
-          : trimmedReasoning
-      parts.push(`Reasoning:\n${reasoningText}`)
-    }
-    if (actions.length > 0) {
-      const lines = actions.slice(0, MAX_ACTIONS).map((a) => {
-        const line = a.length > MAX_ACTION_CHARS ? `${a.slice(0, MAX_ACTION_CHARS)}…` : a
-        return `→ ${line}`
-      })
-      if (actions.length > MAX_ACTIONS) {
-        lines.push(`→ … ${actions.length - MAX_ACTIONS} more`)
-      }
-      parts.push(`Actions:\n${lines.join('\n')}`)
-    }
-    return parts.join('\n\n')
+    const lines = names.slice(0, MAX_ACTIONS).map((n) => `→ ${n}`)
+    if (names.length > MAX_ACTIONS) lines.push(`→ … ${names.length - MAX_ACTIONS} more`)
+    this.log(
+      'debug',
+      `Iteration ${this.iteration + 1}${names.length > 0 ? ` — ${names.length} action${names.length === 1 ? '' : 's'}` : ''}`,
+      lines.length > 0 ? `Actions:\n${lines.join('\n')}` : undefined,
+    )
   }
 
   /**
@@ -892,7 +873,7 @@ export class AgentRunner {
     const argsUnlogged = this.options.unloggedToolArgs?.includes(toolName) === true
     const argSummary = argsUnlogged ? '' : summarizeToolArgs(toolName, args)
     const toolSummary = `${toolName}${argSummary}`
-    this.iterationToolCalls.push(toolSummary)
+    this.iterationToolCalls.push(toolName)
 
     if (this.shouldLog('debug')) {
       // At debug level, show tool name and brief args
@@ -1217,26 +1198,12 @@ export class AgentRunner {
       }
 
       // Process tool calls — this also populates `iterationToolCalls`
-      // (via `logToolCall`) for the thinking payload below.
+      // (via `logToolCall`) for the turn's line below.
       const doneResult = await this.processToolCalls(stepOutcome.toolInvocations)
 
-      // Emit the per-iteration "thinking" log entry. Carries the
-      // model's reasoning narration (`stepOutcome.text`) plus the action
-      // list in `details`, surfaced by the Activity Log's expand-on-
-      // demand panel. Emitted AFTER `processToolCalls` so the action
-      // list is complete — and BEFORE the `doneResult` early return so
-      // the final `done`-calling iteration still gets its thinking row.
-      // The visible message stays a short, scannable headline; the
-      // reasoning lives behind the toggle.
-      const thinking = this.buildThinkingDetails(stepOutcome.text)
-      if (thinking) {
-        const toolCount = this.iterationToolCalls.length
-        this.log(
-          'info',
-          `Iteration ${this.iteration + 1}${toolCount > 0 ? ` — ${toolCount} action${toolCount === 1 ? '' : 's'}` : ''}`,
-          thinking,
-        )
-      }
+      // Log the turn after `processToolCalls`, so its tool list is complete,
+      // and before the `doneResult` return, so the last turn is logged too.
+      this.logTurn(stepOutcome.text)
 
       if (doneResult) {
         return doneResult
