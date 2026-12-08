@@ -15,7 +15,7 @@ const credentials = [{ steps: [{ username: USERNAME, password: PASSWORD }] }]
 
 /** The run's masked list as the run start sets it. */
 function runOf() {
-  return { bearers: signInValuesOf(credentials).secrets }
+  return { bearers: signInValuesOf(credentials) }
 }
 
 describe('maskForRunLog', () => {

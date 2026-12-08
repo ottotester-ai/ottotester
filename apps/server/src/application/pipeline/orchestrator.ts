@@ -1079,7 +1079,7 @@ async function executeTestRun(
   // secret OttoTester typed would otherwise reach the model. Fails closed
   // like the credential read.
   runningTest.bearers = [
-    ...signInValuesOf(credentials).secrets,
+    ...signInValuesOf(credentials),
     ...await secretValuesOfPickedSets(workspaceId, variantId, request.testDataSetIds),
   ]
 

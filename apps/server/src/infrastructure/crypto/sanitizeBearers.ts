@@ -60,27 +60,23 @@ export function sanitizeBearers(text: string, secrets: ReadonlyArray<string>): s
 }
 
 /** A sign-in step's fields, as far as masking needs them. */
-type SignInStep = { username?: string } & { [K in EncryptedBearerField]?: string }
+type SignInStep = { [K in EncryptedBearerField]?: string }
 
-/** The values of a run's saved sign-ins, in two lists. The one
- * collector for both, so they can't drift apart.
+/** The secrets of a run's saved sign-ins: each step's password, token, TOTP
+ * secret and client secret. The one collector of them. They're masked
+ * everywhere: the run log, the traces and what the AIs see.
  *
- * - `secrets`: each step's password, token, TOTP secret and client secret.
- *   Masked everywhere: the run log, the traces and what the AIs see.
- * - `usernames`: each step's username. Not masked anywhere: a test's result
- *   can depend on which username signed in, so the run log shows it. Listed
- *   here so the two lists keep coming from one place. */
-export function signInValuesOf(credentials: ReadonlyArray<{ steps?: ReadonlyArray<SignInStep> }>): { secrets: string[]; usernames: string[] } {
+ * A step's username isn't collected: it isn't masked anywhere, since a
+ * test's result can depend on which username signed in. */
+export function signInValuesOf(credentials: ReadonlyArray<{ steps?: ReadonlyArray<SignInStep> }>): string[] {
   const secrets: string[] = []
-  const usernames: string[] = []
   for (const cred of credentials) {
     for (const step of cred.steps ?? []) {
       for (const field of ENCRYPTED_BEARER_FIELDS) {
         const v = step[field]
         if (typeof v === 'string' && v.length > 0) secrets.push(v)
       }
-      if (typeof step.username === 'string' && step.username.length > 0) usernames.push(step.username)
     }
   }
-  return { secrets, usernames }
+  return secrets
 }

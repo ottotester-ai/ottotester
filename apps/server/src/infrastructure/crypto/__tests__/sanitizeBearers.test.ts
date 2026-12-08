@@ -95,9 +95,7 @@ describe('signInValuesOf', () => {
     {},
   ]
 
-  it('gives each sign-in step\'s secrets in one list and its username in the other', () => {
-    const { secrets, usernames } = signInValuesOf(credentials)
-    expect(secrets.sort()).toEqual(['JBSWY3DP', 'cs-999', 'hunter22', 'tok-abc123'])
-    expect(usernames).toEqual(['librarian@example.test', 'reader-7'])
+  it("gives each sign-in step's secrets, and no username", () => {
+    expect(signInValuesOf(credentials).sort()).toEqual(['JBSWY3DP', 'cs-999', 'hunter22', 'tok-abc123'])
   })
 })
