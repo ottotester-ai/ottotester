@@ -1560,7 +1560,9 @@ export function TestDetail({
                 {/* The reason itself, with the steps it names, so the
                     tester needn't look for it elsewhere. */}
                 {testCase.blockedReason && <p className="text-left text-foreground whitespace-pre-line">{testCase.blockedReason}</p>}
-                {testCase.blockedKind === 'generation' && <p>Edit the steps named above, then write it again.</p>}
+                {/* The reason says what to fix: steps not seen working, a
+                    provider to plan, or tries used up. */}
+                {testCase.blockedKind === 'generation' && <p>Fix what the reason above says, then write it again.</p>}
                 {testCase.blockedKind === 'prerequisite' && <p>Get the test it needs written first, then write this one again.</p>}
                 {testCase.blockedKind === 'sign-in' && <p>Check its role on the Credentials tab of Test Data, then try again.</p>}
               </>

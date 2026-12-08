@@ -4,7 +4,7 @@
  * plain words. The red box on the Test Case pane says "Couldn't write this
  * test" for a writing block; a sign-in block keeps its own wording.
  */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -82,9 +82,6 @@ function detailFor(overrides: Record<string, unknown> = {}) {
   )
 }
 
-function renderDetail(overrides: Record<string, unknown> = {}) {
-  return render(detailFor(overrides))
-}
 
 beforeEach(() => {
   localStorage.clear()
@@ -105,11 +102,14 @@ async function showScript() {
 
 describe("TestDetail — a test OttoTester couldn't write", () => {
   it('shows the reason in the script pane, with the steps it names and what to do next', async () => {
+    // A writing block can be steps not seen working, a test with no
+    // provider for what it needs, or tries used up, so the next step
+    // points at the reason, which says which.
     render(blocked('generation'))
     await showScript()
     expect(screen.getByText("OttoTester couldn't write this test's script.")).toBeTruthy()
     expect(screen.getByText(REASON)).toBeTruthy()
-    expect(screen.getByText('Edit the steps named above, then write it again.')).toBeTruthy()
+    expect(screen.getByText('Fix what the reason above says, then write it again.')).toBeTruthy()
     // Nothing sends the tester to another pane.
     expect(screen.queryByText(/English pane|Blocked reason/)).toBeNull()
   })
@@ -134,6 +134,6 @@ describe("TestDetail — a test OttoTester couldn't write", () => {
     await showScript()
     expect(screen.getByText("OttoTester couldn't write this test's script, because its sign-in isn't ready.")).toBeTruthy()
     expect(screen.getByText('Check its role on the Credentials tab of Test Data, then try again.')).toBeTruthy()
-    expect(screen.queryByText('Edit the steps named above, then write it again.')).toBeNull()
+    expect(screen.queryByText('Fix what the reason above says, then write it again.')).toBeNull()
   })
 })
