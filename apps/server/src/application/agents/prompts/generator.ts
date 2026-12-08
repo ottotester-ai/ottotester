@@ -766,7 +766,9 @@ export function buildGeneratorUserPrompt(ctx: GeneratorPromptContext): string {
 
    **What to EMIT in the spec.** Import \`test\` from \`@playwright/test\`. Emit \`${commentText}\` on the line ABOVE \`test.use\` (verbatim — keep the \`//\` and do not wrap in markdown backticks) so the test's dependency on the sign-in helper is visible at a glance. Then declare \`test.use({ storageState: '.auth/${role}.json' })\`. Emit ONLY the post-auth plan steps. NEVER walk through the login UI in the spec. NEVER emit \`fill_login_step\` or \`sign_in_resolver\` in the spec — those are exploration-time tools, not test code.
 
-   ${ctx.testCase.repair
+   ${ctx.testCase.repair && ctx.testCase.setUp
+    ? `**How to explore + record during GENERATION.** This attempt repairs the script the last one wrote. The browser is still where it left off, signed in as \`${role}\`. Do NOT call \`generator_setup_page\`, and do not sign in: this test's prerequisite tests set its page up, and running them again would make new values the script doesn't use. To reach a step you changed, open the test's start page with the browser tools and do the steps before it.`
+    : ctx.testCase.repair
     ? `**How to explore + record during GENERATION.** This attempt repairs the script the last one wrote. The browser is still where it left off, signed in as \`${role}\`. Don't sign in again while it is. Only when a changed step can't be reached from there, or the browser was signed out, set the page up again as the first attempt did: call \`generator_setup_page\` with no \`seedFile\`, and when the \`browser_navigate\` result says so, call \`sign_in_resolver({ role: "${role}" })\`.`
     : ctx.testCase.setUp
     ? `**How to explore + record during GENERATION.** The page is already set up: OttoTester ran this test's prerequisite tests and opened its start page signed in as \`${role}\`. Do NOT call \`generator_setup_page\`, and do not sign in: explore and record the post-auth steps from the page you are on.`
@@ -1143,7 +1145,7 @@ If this test deletes a record a prerequisite test made, call \`noteRemoved(<its 
   prompt += ctx.testCase.repair
     ? `
 
-This attempt only repairs the script quoted above. The browser is still open where the last attempt left it. Do NOT run the whole test again: fix the script, write the whole of it with \`generator_write_test\`, and call \`done\`. When the fix changes what a step does or checks, try that step in the browser first and see it work, then call \`update_plan\` again before \`done\`, setting \`mcpVerifiedDuringExploration\` on each changed step from what you saw just now. A step you did not change keeps what was seen before.
+This attempt only repairs the script quoted above. The browser is still open where the last attempt left it. Do NOT run the whole test again: fix the script, write the whole of it with \`generator_write_test\`, and call \`done\`. When the fix changes what a step does or checks, try that step in the browser first and see it work, then call \`update_plan\` again before \`done\`, setting \`mcpVerifiedDuringExploration\` on each changed step from what you saw just now. A step you did not change keeps what was seen before, as the last report says.
 
 ${ctx.testCase.setUp
     ? `If the browser is not where a changed step starts (another page, a reload, signed out), open the test's start page with the browser tools and do the steps before it. Do NOT call \`generator_setup_page\`: this test's prerequisite tests set its page up, and running them again would make new values the script doesn't use.`

@@ -591,9 +591,22 @@ function nextStepAfterFix(repair: boolean): string {
       'the browser is still open where the last attempt left it. When the fix changes what a step does or checks, ' +
       'try that step in the browser first and see it work. If the browser is not where that step starts, get it there ' +
       "first, as the test's instructions say. Then call `update_plan` again before `done`, setting " +
-      '`mcpVerifiedDuringExploration` on each changed step from what you saw just now. A step you did not change keeps what was seen before'
+      '`mcpVerifiedDuringExploration` on each changed step from what you saw just now. A step you did not change keeps what was seen before, as the last report says'
     : 're-run the test steps and call `done` again'
 }
+
+/**
+ * The report the last attempt sent with `update_plan`, for a repair to
+ * send again. `update_plan` replaces the whole report, and a fresh runner
+ * starts without it, so without this a repair's report would lose what
+ * was seen on every step it didn't change. Quoted as outside text: the
+ * notes say what pages showed.
+ */
+export const REPAIR_REPORT_ADDENDUM = (plan: AgentEmittedPlan) =>
+  'The report the last attempt sent with `update_plan` is below. When you call `update_plan`, send all of it again: ' +
+  'keep each item for a step you did not change as it is, and change only the items for steps you changed, ' +
+  'from what you saw just now.\n\n' +
+  quoteOutsideText("the last attempt's report", JSON.stringify(plan, null, 2))
 
 /** The most of a rejected script a repair attempt is shown. A generated
  * spec is far shorter; the cap only keeps a runaway file from filling the
@@ -1083,8 +1096,8 @@ export const NOT_SEEN_IN_APP = "OttoTester couldn't see this step working in the
 /**
  * How the person knows the step an item not seen working is for: the
  * proposed test's own step, by number and first words, when the writer's
- * step maps to one; else the writer's step by its first words; else what
- * the writer tried for it.
+ * step maps to one; else what the writer tried for it, which says what
+ * was done better than the plan's own wording does.
  */
 function notSeenStepName(
   item: ReturnType<typeof itemsNotSeenWorking>[number],
@@ -1093,7 +1106,6 @@ function notSeenStepName(
 ): string {
   const step = typeof item.step === 'number' ? proposedStepOf(item.step, planSteps, proposed) : undefined
   if (step?.number !== undefined) return step.words ? `Step ${step.number} ("${step.words}")` : `Step ${step.number}`
-  if (step?.words) return `The step "${step.words}"`
   const tried = (textOf(item.approach) || textOf(item.hypothesis)).split(/\s+/).filter(Boolean)
   const said = tried.length > TRIED_WORDS_SHOWN ? `${tried.slice(0, TRIED_WORDS_SHOWN).join(' ').replace(/[,;:.]+$/, '')}…` : tried.join(' ')
   return `The step where OttoTester tried "${said}"`
@@ -2606,6 +2618,7 @@ export async function runGeneratorPhase(
               `Generated ${testCase.file}: ${contract.summary} ` +
               `(attempt ${attempt}/${retryBudget}); retrying with corrective prompt`)
             addenda.push(CONTRACT_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, contract.error, draft))
+            if (draft !== undefined && latestPlan) addenda.push(REPAIR_REPORT_ADDENDUM(latestPlan))
           }
           if (outside.length > 0 && !outsideRetried) {
             outsideRetried = true

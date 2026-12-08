@@ -96,10 +96,17 @@ describe("the step a sent-back reason names", () => {
     expect(shownSteps()).toEqual([`The step where OttoTester tried "click Preview": OttoTester couldn't see this step working in the app.`])
   })
 
-  it("uses the writer's own step when the proposed test can't be read", async () => {
+  it("uses what the writer tried when the proposed test can't be read", async () => {
     repo.findById.mockImplementation(async () => { throw new Error('down') })
     await sendBackNotSeenWorking({ testCase, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE }), hadScript: false, scriptPath: specFile(), runId: 'run-1', log: vi.fn() })
-    expect(shownSteps()).toEqual([`The step "Scroll to the match": OttoTester couldn't see this step working in the app.`])
+    expect(shownSteps()).toEqual([`The step where OttoTester tried "click Preview": OttoTester couldn't see this step working in the app.`])
+  })
+
+  it("uses what the writer tried, not the plan's words, when its step matches no proposed step", async () => {
+    // A proposed test whose checks were reworded: no planned step maps to one of its steps.
+    repo.findById.mockImplementation(async () => ({ ...proposed, steps: proposed.steps.map(s => ({ ...s, expect: [{ kind: 'freeform', description: 'Something else' }] })) }))
+    await sendBackNotSeenWorking({ testCase, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE }), hadScript: false, scriptPath: specFile(), runId: 'run-1', log: vi.fn() })
+    expect(shownSteps()).toEqual([`The step where OttoTester tried "click Preview": OttoTester couldn't see this step working in the app.`])
   })
 
   it("never shows only the writer's note", async () => {
@@ -108,7 +115,7 @@ describe("the step a sent-back reason names", () => {
       await sendBackNotSeenWorking({ testCase, notSeen, hadScript: false, scriptPath: specFile(), runId: 'run-1', log: vi.fn() })
       for (const shown of shownSteps()) {
         expect(shown).not.toContain(REPAIR_NOTE)
-        expect(shown).toMatch(/^(Step \d+ \(".+"\)|The step "[^"]+"|The step where OttoTester tried ".+"): \S/)
+        expect(shown).toMatch(/^(Step \d+ \(".+"\)|The step where OttoTester tried ".+"): \S/)
       }
     }
   })

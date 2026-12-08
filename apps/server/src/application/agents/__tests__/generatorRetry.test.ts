@@ -2191,8 +2191,17 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
     const { result } = await run()
     expect(hoisted.runCallCount.value).toBe(2)
     expect(hoisted.promptLog[1]).toContain('try that step in the browser first and see it work')
+    // The repair gets the report the last try sent, to send again with
+    // only its changed steps' items changed.
+    const repair = hoisted.promptLog[1]!
+    expect(repair).toContain("<<<OUTSIDE TEXT: the last attempt's report>>>")
+    expect(repair).toContain('"seenInApp": "Only one paragraph shows."')
+    expect(repair).toContain('"id": "gone"')
+    expect(repair).toContain('keep each item for a step you did not change as it is')
     expect(result.scriptsGenerated).toBe(1)
     expect(hoisted.markBlockedSpy).not.toHaveBeenCalled()
+    // The report stays out of the logs, with the script.
+    expect(hoisted.doNotLogged.at(-1)).toContain("the last attempt's report")
   })
 
   it("lets a repair set the page up again when a changed step isn't on the page the browser shows", async () => {

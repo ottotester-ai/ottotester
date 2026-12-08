@@ -144,6 +144,17 @@ export function getUpdatePlanTool() {
                       description:
                         "Generator-only: set on the item for a step that hands a value on with writeFixtureOutput, naming the key it hands on. Must be one of this test's handOn fields. Such an item does not need to be seen working.",
                     },
+                    step: {
+                      type: 'integer',
+                      minimum: 1,
+                      description:
+                        'Generator-only: the number of the test step this item is for, counting the steps you were given from 1. Required on the final report for every tried item with mcpVerifiedDuringExploration false.',
+                    },
+                    seenInApp: {
+                      type: 'string',
+                      description:
+                        'Generator-only: on a tried item with mcpVerifiedDuringExploration false, one plain sentence on what the app did instead, for the person who wrote the test. Only what the app did: nothing about your own retries or repairs.',
+                    },
                   },
                   required: ['id', 'category', 'hypothesis', 'approach', 'status'],
                 },

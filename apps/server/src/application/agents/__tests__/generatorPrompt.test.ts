@@ -297,6 +297,16 @@ describe('generator user prompt — fixture menu for authenticated tests', () =>
     expect(out).toMatch(/begin unauthenticated and explore live/i)
   })
 
+  it('never asks a repair of a signed-in test its prerequisites set up to set the page up or sign in', () => {
+    const ctx = authedTestCtx({ availableFixtures: [subscriberFixture], repair: true })
+    const out = buildGeneratorUserPrompt({ ...ctx, testCase: { ...ctx.testCase, setUp: true } })
+    expect(out).toContain('This attempt repairs the script the last one wrote')
+    expect(out).toContain("this test's prerequisite tests set its page up")
+    expect(out).not.toContain('generator_setup_page({')
+    expect(out).not.toMatch(/set the page up again/)
+    expect(out).not.toMatch(/call `sign_in_resolver/)
+  })
+
   it('tells a repair to stay signed in where it is, and to set the page up and sign in again only to reach a changed step', () => {
     const out = buildGeneratorUserPrompt(authedTestCtx({ availableFixtures: [subscriberFixture], repair: true }))
     expect(out).toContain('This attempt repairs the script the last one wrote')
