@@ -168,6 +168,31 @@ const sharedItemFields = {
         "naming the key it hands on. Must be one of this test's handOn fields. Such an item " +
         'does not need to be seen working.',
     ),
+  /** Generator-only: the test step this item is for, numbered from 1 as the
+   * writer was given them. Set on every item not seen working, so the
+   * person is told which step to change. Checked on the final report (see
+   * `generatorAgentEmittedPlanSchemaFor`). */
+  step: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      'Generator-only: the number of the test step this item is for, counting the steps you were given from 1. ' +
+        'Required on the final report for every tried item with mcpVerifiedDuringExploration false.',
+    ),
+  /** Generator-only: on an item not seen working, one plain sentence on
+   * what the app did instead. It is what the person reads beside the step,
+   * so it says nothing of the writer's own work. `outcomeNotes` stays for
+   * the log. */
+  seenInApp: z
+    .string()
+    .optional()
+    .describe(
+      'Generator-only: on a tried item with mcpVerifiedDuringExploration false, one plain sentence on what ' +
+        'the app did instead, for the person who wrote the test ("Preview only shows a thumbnail; the Open ' +
+        'link opens the document"). Only what the app did: nothing about your own retries or repairs.',
+    ),
 } as const
 
 /* ── Agent-emitted item + plan ──────────────────────────────────────── */
@@ -295,10 +320,23 @@ export function itemsNotSeenWorking(plan: AgentEmittedPlan | undefined, handOnKe
  * missing flag would let an unobserved check through the save gate
  * unnoticed. And `complete` cannot stand beside an item that was not seen
  * working. An item's `handsOn` must name one of the test's `handOn` fields,
- * since only those are exempt. The healer has no browser and never sets
- * the flag, so it keeps the shared schema. */
-export function generatorAgentEmittedPlanSchemaFor(handOnKeys: ReadonlySet<string>) {
+ * since only those are exempt. On the final report, an item not seen
+ * working names its step, one of the test's `stepCount` steps when that is
+ * known. The healer has no browser and never sets the flag, so it keeps
+ * the shared schema. */
+export function generatorAgentEmittedPlanSchemaFor(handOnKeys: ReadonlySet<string>, stepCount?: number) {
   return agentEmittedPlanSchema.superRefine((plan, ctx) => {
+    if (stepCount !== undefined) {
+      const outside = plan.items.filter(i => i.step !== undefined && i.step > stepCount)
+      if (outside.length > 0) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            `step must be one of this test's steps, 1 to ${stepCount}. Wrong on: ` +
+            `${outside.map(i => `${i.id} (${i.step})`).join(', ')}.`,
+        })
+      }
+    }
     const wrongHandsOn = plan.items.filter(i => typeof i.handsOn === 'string' && !handOnKeys.has(i.handsOn))
     if (wrongHandsOn.length > 0) {
       ctx.addIssue({
@@ -323,6 +361,15 @@ export function generatorAgentEmittedPlanSchemaFor(handOnKeys: ReadonlySet<strin
       })
     }
     const unseen = itemsNotSeenWorking(plan, handOnKeys)
+    const noStep = stepCount ? unseen.filter(i => i.step === undefined) : []
+    if (noStep.length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          `On the final report, every tried item with mcpVerifiedDuringExploration false needs step: ` +
+          `the number of the test step it is for, from 1. Missing on: ${noStep.map(i => i.id).join(', ')}.`,
+      })
+    }
     if (plan.finalVerdict === 'complete' && unseen.length > 0) {
       ctx.addIssue({
         code: 'custom',

@@ -2117,11 +2117,16 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
     expect(repair).toMatch(/checks: .*Two show/)
     expect(repair).toContain('<<<OUTSIDE TEXT: the rejected script>>>')
     expect(repair).toContain(MISSING.trim())
-    expect(repair).toContain('Do NOT re-run the test steps')
+    expect(repair).toContain('Do NOT run the whole test again')
     expect(repair).not.toContain('re-run the test steps and call `done` again')
-    // The repair can't set the page up again; the first try could.
+    // A step the fix changes is tried in the browser and reported again:
+    // a changed step nobody saw work is never saved.
+    expect(repair).toContain('When the fix changes what a step does or checks, try that step in the browser first and see it work')
+    expect(repair).toContain('call `update_plan` again before `done`')
+    expect(repair).not.toMatch(/browser tool only/)
+    // Both tries may set the page up: the repair, to reach a step it changed.
     expect(setupRefusal(0)).toBeUndefined()
-    expect(setupRefusal(1)!({})).toBe(REPAIR_SETUP_PAGE_REFUSAL)
+    expect(setupRefusal(1)).toBeUndefined()
     // The script stays out of the logs.
     expect(hoisted.doNotLogged).toHaveLength(1)
     expect(hoisted.doNotLogged[0]).toContain(MISSING.trim())
@@ -2162,6 +2167,55 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
     expect(repair).toContain('does NOT typecheck')
     expect(repair).toContain('<<<OUTSIDE TEXT: the rejected script>>>')
     expect(repair).not.toContain('re-run the test steps and call `done` again')
+  })
+
+  it('saves a repaired script once the repair sees the step it changed work in the app', async () => {
+    const tc = kept()
+    /** A try that reports its plan through the real update_plan handler,
+     * then writes `code`. */
+    const reportAndWrite = (code: string, seen: boolean) => hoisted.runQueue.push(async () => {
+      const handler = (hoisted.runnerOpts.at(-1) as { additionalToolHandler: (name: string, args: unknown) => Promise<string> }).additionalToolHandler
+      await handler('update_plan', { plan: { summary: 's', finalVerdict: 'partial', items: [
+        { id: 'count', category: 'assertion', hypothesis: 'Two paragraphs show', approach: "toHaveCount(2) on 'p'", status: 'tried', step: 1, mcpVerifiedDuringExploration: seen, ...(seen ? {} : { seenInApp: 'Only one paragraph shows.', outcomeNotes: 'Wrote the count without seeing it.' }) },
+        { id: 'gone', category: 'selector', hypothesis: 'An old locator', approach: '#old', status: 'failed', outcomeNotes: 'Resolved to nothing.' },
+      ] } })
+      const file = path.join(runDir, tc.file!)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, code)
+      return { success: true, message: '{}', iterations: 1, stopReason: 'done_called' }
+    })
+    // Try 1 leaves out a check and never saw its step work. The repair
+    // adds the check, tries the step in the browser, and sees it work.
+    reportAndWrite(MISSING, false)
+    reportAndWrite(FIXED, true)
+    const { result } = await run()
+    expect(hoisted.runCallCount.value).toBe(2)
+    expect(hoisted.promptLog[1]).toContain('try that step in the browser first and see it work')
+    expect(result.scriptsGenerated).toBe(1)
+    expect(hoisted.markBlockedSpy).not.toHaveBeenCalled()
+  })
+
+  it("lets a repair set the page up again when a changed step isn't on the page the browser shows", async () => {
+    const tc = kept()
+    queueRun({ writeFileForTestCase: tc, code: MISSING })
+    // The repair finds the browser elsewhere: its setup call goes through
+    // untouched, and it writes the fixed script.
+    let setupAllowed: boolean | undefined
+    hoisted.runQueue.push(async () => {
+      setupAllowed = setupRefusal(1) === undefined
+      const file = path.join(runDir, tc.file!)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, FIXED)
+      return { success: true, message: '{}', iterations: 1, stopReason: 'done_called' }
+    })
+    const { result } = await run()
+    expect(setupAllowed).toBe(true)
+    // The repair is told how to get to the step, with the call filled in.
+    expect(hoisted.promptLog[1]).toContain("If the browser is not where that step starts, get it there first, as the test's instructions say")
+    const repairCtx = hoisted.buildGeneratorUserPromptSpy.mock.calls.at(-1)![0] as { testCase: { repair?: boolean; setUp?: boolean } }
+    expect(repairCtx.testCase).toMatchObject({ repair: true })
+    expect(repairCtx.testCase.setUp).toBeUndefined()
+    expect(result.scriptsGenerated).toBe(1)
   })
 
   it('keeps the current tries for a test not made from a team\'s own', async () => {

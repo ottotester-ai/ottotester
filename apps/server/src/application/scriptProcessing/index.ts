@@ -4,7 +4,7 @@ export { validateTestFileCoverage, findLegacyTestDataViolations, hasUnusedDataRe
 export {
   KEPT_CHECKS_RULE, keptTestOfProposed, keptTestOfSaved, keptTestProblems, keptTestProblemsMessage, withKeptChecks, sourceChecksOf,
   checkStepsOf, checksMadeSometimes, scriptCheckProblems, hasCheckSteps, healCheckProblems, healChecksLost, checkStepsGone, dataValuesOf,
-  inProposedSteps, proposedStepsOf,
+  inProposedSteps, proposedStepOf, proposedStepsOf,
   type CheckRuns, type DataValues, type KeptSources, type KeptTest, type KeptCheck, type KeptTestProblem,
 } from './keptChecks.js'
 export { parameterizePlannedValues } from './parameterizePlannedValues.js'

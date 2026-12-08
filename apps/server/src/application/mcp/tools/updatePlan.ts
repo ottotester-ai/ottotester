@@ -57,12 +57,13 @@ export const generatorUpdatePlanInputSchema = z.object({
   plan: generatorAgentEmittedPlanSchema.describe('The current full plan state.'),
 })
 
-/** The same parse for a test with these `handOn` fields (ADR 0041): an
- * item's `handsOn` must name one of them, and such an item is exempt from
- * "seen working". */
-export function generatorUpdatePlanInputSchemaFor(handOnKeys: ReadonlySet<string>) {
+/** The same parse for a test with these `handOn` fields (ADR 0041) and
+ * this many steps: an item's `handsOn` must name one of the fields, and
+ * such an item is exempt from "seen working"; an item's `step` must be one
+ * of the steps. */
+export function generatorUpdatePlanInputSchemaFor(handOnKeys: ReadonlySet<string>, stepCount?: number) {
   return z.object({
-    plan: generatorAgentEmittedPlanSchemaFor(handOnKeys).describe('The current full plan state.'),
+    plan: generatorAgentEmittedPlanSchemaFor(handOnKeys, stepCount).describe('The current full plan state.'),
   })
 }
 
