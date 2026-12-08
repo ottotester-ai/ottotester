@@ -186,7 +186,7 @@ export function HistoryPanel({ testCaseId, selectedSha, onSelect, onClose, onRes
                   insetFocus
                   onPressedChange={() => onSelect(isSelected ? null : entry.fullSha)}
                   aria-current={isCurrent ? 'true' : undefined}
-                  className={`w-full text-left px-2 py-2 rounded-md border-2 ${
+                  className={`block w-full text-left px-2 py-2 rounded-md border-2 ${
                     isSelected
                       ? 'border-primary bg-primary/5'
                       : isCurrent

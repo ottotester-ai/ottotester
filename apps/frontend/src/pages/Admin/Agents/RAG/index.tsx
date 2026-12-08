@@ -241,7 +241,7 @@ export function RagInspectorPage() {
                             insetFocus
                             onPressedChange={() => applySample(s)}
                             className={
-                              'w-full text-left px-3 py-2 border-l-2 transition-colors ' +
+                              'block w-full text-left px-3 py-2 border-l-2 transition-colors ' +
                               (selected
                                 ? 'border-primary bg-primary/10'
                                 : 'border-transparent hover:bg-muted/50')
