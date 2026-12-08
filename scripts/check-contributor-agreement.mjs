@@ -10,11 +10,13 @@
  *   account number, and so must the person who opened the pull request.
  *   Anyone can put someone else's email address on a commit; only the
  *   opener's account is proven by GitHub.
- * - The accounts in SKIPPED_ACCOUNTS don't sign. They are bots that can't,
- *   such as the app that sends dependency updates; everyone else signs, the
- *   maintainers included. An AI tool in AI_TOOLS is skipped as an
- *   author, but a commit still needs a person, and a person must open the
- *   pull request.
+ * - The accounts in SKIPPED_ACCOUNTS below don't sign. They are bots that
+ *   can't, such as the app that sends dependency updates; everyone else
+ *   signs, the maintainers included. An AI tool in AI_TOOLS below is
+ *   skipped as an author, but a commit still needs a person, and a person
+ *   must open the pull request. The release notes leave out the same
+ *   accounts when they thank contributors (`release-notes.mjs`), so the two
+ *   lists live here, in one place.
  * - A signature is a comment holding exactly the agreement's own sentence,
  *   from someone who must sign that pull request. An edited comment doesn't
  *   count, since a maintainer can edit anyone's.
@@ -57,6 +59,31 @@ const MARKER = '<!-- contributor-agreement-check -->'
 /** GitHub lists at most 250 of a pull request's commits, so at that size some
  * could be out of sight. */
 const MAX_COMMITS = 250
+
+/** Bots that can't sign, one to a line: the account number, then a note on
+ * which bot it is. People are never listed: everyone signs, the maintainers
+ * included. `gh api users/<username> --jq .id` prints a number. Changing
+ * this file checks every open pull request again. */
+export const SKIPPED_ACCOUNTS = `
+29139614   Renovate, which sends the dependency updates
+`
+
+/** AI tools that may be named as a co-author, one to a line: the account
+ * number, or the email address for a tool with no account, then a note on
+ * which tool it is. A tool missing from here blocks the pull requests that
+ * name it. */
+export const AI_TOOLS = `
+198982749  Copilot
+175728472  Copilot Autofix
+81847      Claude
+209825114  Claude's app
+199175422  Codex's app
+199161495  Cursor
+206951365  Cursor's app
+161369871  Jules
+158243242  Devin
+176961590  Gemini Code Assist
+`
 
 /** A reason the check can't be decided. Its message is written for the person
  * reading the run's log. */
@@ -115,6 +142,26 @@ export function parseAiTools(raw) {
   return { accounts, addresses }
 }
 
+/** Both lists, read. */
+export function lists() {
+  return { skipped: parseSkippedAccounts(SKIPPED_ACCOUNTS), aiTools: parseAiTools(AI_TOOLS) }
+}
+
+/**
+ * What one commit author is, matched by account number (or email address,
+ * for an AI tool with no account): `skipped` (a listed bot), `ai` (a listed
+ * AI tool), `unknown` (no GitHub account), `app` (an app not listed), or
+ * `person`.
+ */
+export function authorKind(author, { skipped, aiTools }) {
+  if (skipped.has(author.account)) return 'skipped'
+  if (aiTools.accounts.has(author.account) || aiTools.addresses.has(author.email.toLowerCase())) return 'ai'
+  if (!author.account) return 'unknown'
+  // No person's username can hold a bracket, so this is always an app.
+  if (author.login.endsWith('[bot]')) return 'app'
+  return 'person'
+}
+
 /**
  * Who must sign a pull request, and what stops that from being settled.
  *
@@ -142,19 +189,15 @@ export function whoMustSign({ opener, commits, commitCount }, { skipped, aiTools
     }
     let hasPerson = false
     for (const [i, author] of commit.authors.entries()) {
-      if (skipped.has(author.account)) {
-        hasPerson = true
-      } else if (aiTools.accounts.has(author.account) || aiTools.addresses.has(author.email.toLowerCase())) {
-        continue
-      } else if (!author.account) {
-        hasPerson = true // Someone, though not known who; the problem below already fails the check.
+      const kind = authorKind(author, { skipped, aiTools })
+      if (kind === 'ai') continue
+      // Someone, even if an unknown one or an app; the problems below already fail the check.
+      hasPerson = true
+      if (kind === 'unknown') {
         problems.push(`${name} has ${i === 0 ? 'an author' : 'a co-author'} whose email address isn't linked to a GitHub account. Use an email address linked to your GitHub account, such as your GitHub no-reply address.`)
-      } else if (author.login.endsWith('[bot]')) {
-        // No person's username can hold a bracket, so this is always an app.
-        hasPerson = true
+      } else if (kind === 'app') {
         problems.push(`${name} has an app as ${i === 0 ? 'its author' : 'a co-author'}, and an app can't sign. Commit it again as a person.`)
-      } else {
-        hasPerson = true
+      } else if (kind === 'person') {
         people.set(author.account, author.login)
       }
     }
@@ -582,7 +625,7 @@ async function checkCommit({ gh, repo, sha, numbers, skippedAccounts, aiTools, n
  * Throws at the end for what a maintainer must look at. An unsigned pull
  * request is not that.
  */
-export async function run({ repo, token, signaturesRepo, signaturesToken, skippedAccounts, aiTools, number, commits = [], every = false, runUrl, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log }) {
+export async function run({ repo, token, signaturesRepo, signaturesToken, skippedAccounts = SKIPPED_ACCOUNTS, aiTools = AI_TOOLS, number, commits = [], every = false, runUrl, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log }) {
   const gh = client({ repo, token, signaturesRepo, signaturesToken, fetchImpl, sleep })
   const named = number ? [...commits, (await gh.pullRequest(number)).head] : commits
   let open
@@ -638,8 +681,6 @@ async function main(env) {
     token: env.GH_TOKEN,
     signaturesRepo: env.SIGNATURES_REPO,
     signaturesToken: env.SIGNATURES_TOKEN,
-    skippedAccounts: env.SKIPPED_ACCOUNTS,
-    aiTools: env.AI_TOOLS,
     number: Number(env.PULL_REQUEST) || null,
     commits: (env.COMMITS ?? '').split(/\s+/).filter(Boolean),
     every: env.EVERY === 'true',

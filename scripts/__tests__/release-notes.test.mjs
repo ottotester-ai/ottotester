@@ -8,7 +8,10 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { classifyCommit, parseChangeList } from '../build-metadata.mjs'
 import {
@@ -16,14 +19,21 @@ import {
   NOTES_PAGE,
   PLACEHOLDER_SUMMARY,
   checkRelease,
+  codeOwners,
   compareVersions,
+  cutComment,
+  draft,
   draftChanges,
   draftSection,
   insertSection,
   isExactRelease,
+  releaseText,
   sectionFor,
   summaryOf,
+  thanksLine,
 } from '../release-notes.mjs'
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 const SKELETON = `---\ntitle: Release notes\n---\n\nIntro.\n\n${NEWEST_MARKER}\n\n## Earlier releases\n\nEarly previews.\n`
 
@@ -204,5 +214,182 @@ describe('the release notes page', () => {
     for (const tag of tags.filter((v) => compareVersions(v, 'v1.0.0') >= 0)) {
       assert.ok(versions.includes(tag), `${tag} has no section`)
     }
+  })
+})
+
+// ── Thanking contributors ──────────────────────────────────────────────
+
+/**
+ * A draft over real Git history, in a repository made for the test. Only
+ * GitHub is faked: `answers` says, by full commit id, what GitHub knows
+ * about that commit. Account numbers: 1 is the maintainer named in
+ * CODEOWNERS, 29139614 the dependency bot, 81847 an AI tool.
+ */
+describe('thanking contributors', () => {
+  const GIT = process.platform === 'win32' ? 'git.exe' : 'git'
+  const MAINTAINER = { login: 'keeper', id: 1 }
+
+  const person = (login, id) => ({ email: `${login}@example.com`, user: { login, databaseId: id } })
+  const noAccount = (email) => ({ email, user: null })
+  const commitNode = (short, authors, pulls = []) => ({
+    abbreviatedOid: short,
+    authors: { totalCount: authors.length, nodes: authors },
+    associatedPullRequests: { nodes: pulls },
+  })
+  const pull = (opener, commits, type = 'User') => ({
+    merged: true,
+    baseRefName: 'main',
+    author: { __typename: type, login: opener.login, databaseId: opener.id },
+    commits: { totalCount: commits.length, nodes: commits.map((commit) => ({ commit })) },
+  })
+
+  /** A repository with release v1.0.0 and a notes page, plus `commit` and
+   * `tag` to grow it. */
+  function repository() {
+    const dir = mkdtempSync(path.join(tmpdir(), 'release-notes-'))
+    const git = (...args) => execFileSync(GIT, args, {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 'Someone', GIT_AUTHOR_EMAIL: 's@example.com', GIT_COMMITTER_NAME: 'Someone', GIT_COMMITTER_EMAIL: 's@example.com' },
+    }).trim()
+    git('init', '-q', '-b', 'main')
+    mkdirSync(path.join(dir, '.github'))
+    writeFileSync(path.join(dir, '.github', 'CODEOWNERS'), `* @${MAINTAINER.login}\n`)
+    let n = 0
+    const commit = (subject) => {
+      writeFileSync(path.join(dir, 'file.txt'), String(++n))
+      git('add', '-A')
+      git('commit', '-q', '-m', subject)
+      return git('rev-parse', 'HEAD')
+    }
+    commit('chore: start')
+    git('tag', 'v1.0.0')
+    const notesPage = path.join(dir, 'release-notes.mdx')
+    writeFileSync(notesPage, SKELETON)
+    return { dir, notesPage, commit, tag: (name) => git('tag', name) }
+  }
+
+  /** A `gh` that answers from `answers`, or fails every question to GitHub's
+   * API with `fail`. */
+  function fakeGh(answers, { fail } = {}) {
+    return (args) => {
+      if (args[0] === 'issue') throw new Error('no such issue')
+      if (args[0] === 'repo') return 'acme/engine'
+      if (fail) throw fail
+      if (args[0] === 'api' && args[1] === `users/${MAINTAINER.login}`) return String(MAINTAINER.id)
+      if (args[0] === 'api' && args[1] === 'graphql') {
+        const query = args.find((a) => a.startsWith('query='))
+        const repository = {}
+        for (const [, i, sha] of query.matchAll(/c(\d+):object\(oid:"([0-9a-f]{40})"\)/g)) repository[`c${i}`] = answers[sha]
+        return JSON.stringify({ data: { repository } })
+      }
+      throw new Error(`unexpected gh ${args.join(' ')}`)
+    }
+  }
+
+  function draftOf(repo, version, gh) {
+    const log = []
+    draft(version, { cwd: repo.dir, notesPage: repo.notesPage, gh, log: (line) => log.push(line) })
+    const section = sectionFor(readFileSync(repo.notesPage, 'utf8'), version)
+    return { section, log: log.join('\n') }
+  }
+
+  test('thanks an outside co-author on a squash commit, each account once, sorted, and nobody after the cut', () => {
+    const repo = repository()
+    const answers = {}
+    // A maintainer's squash commit, with an outside co-author.
+    let sha = repo.commit('feat: export a run as a file')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('keeper', 1), person('Zed', 50)], [pull(MAINTAINER, [])])
+    // Alice's pull request: GitHub names her account twice, with different capitals.
+    sha = repo.commit('fix: keep an empty list readable')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('Alice', 20)], [pull({ login: 'alice', id: 20 }, [commitNode('aaaaaaa', [person('ALICE', 20)])])])
+    // Another change of Alice's, where GitHub spells her name another way.
+    sha = repo.commit('fix: a second change of Alice\'s')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('aLiCe', 20)])
+    // Bob's commit, with no pull request.
+    sha = repo.commit('fix: a typo on the sign-in page')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('bob', 30)])
+    // The dependency bot's pull request, with an AI tool as co-author.
+    sha = repo.commit('fix: retry a dropped upload')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('renovate[bot]', 29139614), person('claude', 81847)], [pull({ login: 'renovate[bot]', id: 29139614 }, [], 'Bot')])
+    repo.tag('v1.1.0')
+    const cut = sha
+    // After the cut.
+    sha = repo.commit('feat: something later')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('late', 60)])
+
+    const { section, log } = draftOf(repo, 'v1.1.0', fakeGh(answers))
+    // One account under three spellings is one person: which spelling shows
+    // doesn't matter.
+    assert.match(section, /^Thanks to @alice, @bob and @Zed for their contributions\.$/im)
+    assert.equal(section.match(/@alice/gi).length, 1)
+    assert.doesNotMatch(section, /@late|@keeper|renovate|@claude/)
+    assert.ok(section.endsWith(cutComment(cut)), 'the section records its cut last')
+    assert.match(log, /The thank-you line: Thanks to @alice/i)
+    // The summary and the check read the section as before.
+    assert.equal(summaryOf(section), PLACEHOLDER_SUMMARY)
+  })
+
+  test('has no thank-you line when every change is by maintainers, listed bots and listed AI tools', () => {
+    const repo = repository()
+    const answers = {}
+    let sha = repo.commit('feat: a maintainer change')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('keeper', 1), person('claude', 81847)], [pull(MAINTAINER, [])])
+    sha = repo.commit('fix: a bumped library')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('renovate[bot]', 29139614)], [pull({ login: 'renovate[bot]', id: 29139614 }, [], 'Bot')])
+
+    const { section, log } = draftOf(repo, 'v1.1.0', fakeGh(answers))
+    assert.doesNotMatch(section, /Thanks to/)
+    assert.match(log, /No thank-you line\./)
+  })
+
+  test('keeps the known names and prints the change when GitHub has no account for someone', () => {
+    const repo = repository()
+    const answers = {}
+    let sha = repo.commit('fix: a known person')
+    answers[sha] = commitNode(sha.slice(0, 7), [person('dana', 40)])
+    sha = repo.commit('fix: someone GitHub does not know')
+    const unknownShort = sha.slice(0, 7)
+    answers[sha] = commitNode(unknownShort, [person('dana', 40), noAccount('someone@example.org')])
+
+    const { section, log } = draftOf(repo, 'v1.1.0', fakeGh(answers))
+    assert.ok(section.includes('Thanks to @dana for their contributions.'))
+    assert.match(log, new RegExp(`GitHub has no account for someone in these changes.*${unknownShort}`))
+  })
+
+  test('leaves the line out, and says why and which changes, when GitHub does not answer in time', () => {
+    const repo = repository()
+    const sha = repo.commit('fix: anything')
+    const timeout = Object.assign(new Error('spawnSync gh ETIMEDOUT'), { code: 'ETIMEDOUT' })
+
+    const { section, log } = draftOf(repo, 'v1.1.0', fakeGh({}, { fail: timeout }))
+    assert.doesNotMatch(section, /Thanks to/)
+    assert.match(log, /No thank-you line: GitHub did not answer within 15 seconds\./)
+    assert.ok(log.includes(sha.slice(0, 7)))
+    // The rest of the draft is still written.
+    assert.ok(section.includes('A typo') === false && section.includes('Anything'))
+  })
+
+  test('the published release shows the thank-you line after the summary', () => {
+    const section = draftSection('v1.1.0', new Date('2026-12-07T12:00:00Z'), { new: ['A thing'], fixed: [], other: [] }, { thanks: thanksLine(['alice', 'bob']), cut: 'a'.repeat(40) })
+    const page = insertSection(SKELETON, 'v1.1.0', section.replace(PLACEHOLDER_SUMMARY, 'What v1.1.0 gives you.'))
+    assert.equal(releaseText(page, 'v1.1.0'), 'What v1.1.0 gives you.\n\nThanks to @alice and @bob for their contributions.')
+    assert.equal(summaryOf(sectionFor(page, 'v1.1.0')), 'What v1.1.0 gives you.')
+    // With no line, the release says only the summary.
+    const plain = insertSection(SKELETON, 'v1.1.0', draftSection('v1.1.0', new Date(), { new: ['A thing'], fixed: [], other: [] }).replace(PLACEHOLDER_SUMMARY, 'Only this.'))
+    assert.equal(releaseText(plain, 'v1.1.0'), 'Only this.')
+    // The release workflow publishes that text.
+    const workflow = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'release.yml'), 'utf8')
+    assert.match(workflow, /node scripts\/release-notes\.mjs notes "\$TAG" > release-summary\.txt/)
+  })
+
+  test('names three or more people with commas and "and"', () => {
+    assert.equal(thanksLine(['a']), 'Thanks to @a for their contributions.')
+    assert.equal(thanksLine(['a', 'b', 'c']), 'Thanks to @a, @b and @c for their contributions.')
+    assert.equal(thanksLine([]), '')
+  })
+
+  test('reads the usernames CODEOWNERS names, leaving out teams', () => {
+    assert.deepEqual(codeOwners('# owners\n* @keeper @acme/team\n/docs/ @writer  # docs\n'), ['keeper', 'writer'])
   })
 })
