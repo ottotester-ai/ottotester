@@ -513,14 +513,14 @@ export default function TestDataSetEditor() {
               toast({ title: 'Update failed', description: err instanceof Error ? err.message : String(err), variant: 'error' })
             }
           }}
-          onUploadFile={async (rowId, columnName, file) => {
+          onUploadFile={async (rowId, columnName, file, opts) => {
             try {
               // Resolve the column's stable id BEFORE the await — the id is
               // rename-safe, and resolving by name only works while the name
               // still matches. If a rename + refresh lands mid-upload, a
               // post-await name lookup would miss.
               const colKey = set.columns.find((c) => c.name === columnName)?.id ?? columnName
-              const ref = await testDataSetsAPI.uploadFile(set._id, rowId, columnName, file)
+              const ref = await testDataSetsAPI.uploadFile(set._id, rowId, columnName, file, opts)
               // Key the optimistic update by the column's stable id — the
               // same key the backend persists under — so the cell stays
               // populated on reload (the display reads `fileValues[col.id]`).
@@ -538,6 +538,8 @@ export default function TestDataSetEditor() {
               )
               return { kind: 'ok' as const, file: ref, dedupHit: false }
             } catch (err) {
+              // Cancelled by the person: no error, and the cell stays as it was.
+              if (err instanceof DOMException && err.name === 'AbortError') return { kind: 'aborted' as const }
               const message = err instanceof Error ? err.message : String(err)
               toast({ title: 'Upload failed', description: message, variant: 'error' })
               // The server's specific rejection stage is already in
@@ -802,9 +804,12 @@ interface MatrixTableProps {
     rowId: string,
     columnName: string,
     file: File,
+    /** The uploader's progress (0 to 1) and cancel handles. */
+    opts: { onProgress: (fraction: number) => void; signal: AbortSignal },
   ) => Promise<
     | { kind: 'ok'; file: FileRef; dedupHit: boolean }
     | { kind: 'rejected'; stage: 'extension-allowlist' | 'mime-allowlist' | 'size-cap' | 'virus-scan' | 'unknown'; message: string }
+    | { kind: 'aborted' }
   >
   onClearFile: (rowId: string, columnName: string) => Promise<void>
   onAddRow: () => Promise<void>
@@ -1451,7 +1456,7 @@ function SensitiveCell({
   )
 }
 
-function FileCellSlot({
+export function FileCellSlot({
   rowId,
   columnName,
   file,
@@ -1466,15 +1471,16 @@ function FileCellSlot({
 }) {
   // Use the existing FileCellUploader so the upload UI is one
   // implementation (a settled design choice); the `onUpload` adapter
-  // wires its callback signature to the slice-2 API.
+  // wires its callback signature to the slice-2 API, passing its progress
+  // and cancel handles through so the bar moves and Cancel stops the send.
   return (
     <div className="min-w-[240px]">
       <FileCellUploader
         file={file}
         columnName={columnName}
-        onUpload={async (f, _opts) => {
-          const result = await onUpload(rowId, columnName, f)
-          if (result.kind === 'ok') return result
+        onUpload={async (f, opts) => {
+          const result = await onUpload(rowId, columnName, f, opts)
+          if (result.kind === 'ok' || result.kind === 'aborted') return result
           // Map back into the FileCellUploader's discriminated
           // result shape — same names as the legacy backend.
           return {
