@@ -1456,7 +1456,7 @@ function SensitiveCell({
   )
 }
 
-export function FileCellSlot({
+function FileCellSlot({
   rowId,
   columnName,
   file,

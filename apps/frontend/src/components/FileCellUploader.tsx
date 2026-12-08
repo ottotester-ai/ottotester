@@ -9,6 +9,10 @@
  *                       UX hints (size cap, allowed formats).
  *   - **uploading**   — percent progress + Cancel button. Cancel calls
  *                       `xhr.abort()` and returns the cell to empty.
+ *                       Once every byte is sent (progress 1), it reads
+ *                       "Saving file…" with no Cancel: the server may
+ *                       already be saving it, so the cell waits for the
+ *                       server's answer rather than hide a saved file.
  *   - **populated**   — filename, human-readable size, server-detected
  *                       MIME (surfaced separately from the
  *                       browser-uploaded MIME so an operator debugging
@@ -335,21 +339,26 @@ export function FileCellUploader({
   // ── Uploading state ────────────────────────────────────────────────
   if (uploading) {
     const percent = Math.round(progressFraction * 100)
+    // Every byte sent: the server may be saving the file now, so it can no
+    // longer be cancelled, and the cell waits for the server's answer.
+    const saving = progressFraction >= 1
     return (
       <div className="rounded-md border border-border bg-muted/20 p-2.5 text-xs space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-foreground/80">
-            Uploading{percent > 0 ? ` ${percent}%` : '…'}
+            {saving ? 'Saving file…' : `Uploading${percent > 0 ? ` ${percent}%` : '…'}`}
           </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 px-2 text-[10px]"
-            onPress={handleCancel}
-          >
-            <X className="h-3 w-3 mr-1" />
-            Cancel
-          </Button>
+          {!saving && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-[10px]"
+              onPress={handleCancel}
+            >
+              <X className="h-3 w-3 mr-1" />
+              Cancel
+            </Button>
+          )}
         </div>
         <Progress value={percent} aria-label={columnName ? `Uploading a file for ${columnName}` : 'Uploading a file'} />
       </div>

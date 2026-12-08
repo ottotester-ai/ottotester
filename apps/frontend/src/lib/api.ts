@@ -3612,7 +3612,10 @@ export const testDataSetsAPI = {
    * `apiFetch`, since only it reports bytes sent (`onProgress`, 0 to 1),
    * but sent the same way: same address, cookies, and the Global Admin
    * header when that mode is on. `signal` stops it, rejecting with an
-   * `AbortError`. A refusal reads as the server's plain message. */
+   * `AbortError`, until every byte is sent: from then on the server may
+   * save the file, so a cancel is ignored and the answer still comes back
+   * (`onProgress(1)` marks that moment). A refusal reads as the server's
+   * plain message. */
   uploadFile(
     setId: string,
     rowId: string,
@@ -3630,19 +3633,23 @@ export const testDataSetsAPI = {
       xhr.open('POST', url)
       xhr.withCredentials = true
       if (getSuperadminMode()) xhr.setRequestHeader(SUPERADMIN_HEADER, SUPERADMIN_HEADER_ON)
+      // Short of 1 until every byte is sent, which only `upload.onload` says.
       xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable && e.total > 0) opts.onProgress?.(Math.min(1, e.loaded / e.total))
+        if (e.lengthComputable && e.total > 0) opts.onProgress?.(Math.min(0.99, e.loaded / e.total))
       }
       const stop = () => xhr.abort()
       opts.signal?.addEventListener('abort', stop, { once: true })
       const done = () => opts.signal?.removeEventListener('abort', stop)
+      xhr.upload.onload = () => {
+        done()
+        opts.onProgress?.(1)
+      }
       xhr.onabort = () => { done(); reject(aborted()) }
       xhr.onerror = () => { done(); reject(new TypeError('Failed to upload file cell: the connection failed.')) }
       xhr.onload = () => {
         done()
         if (xhr.status < 200 || xhr.status >= 300) return reject(new Error(uploadErrorMessage(xhr.status, xhr.responseText)))
         try {
-          opts.onProgress?.(1)
           resolve((JSON.parse(xhr.responseText) as { file: FileRef }).file)
         } catch {
           reject(new Error(`Failed to upload file cell (${xhr.status})`))

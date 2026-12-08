@@ -24,7 +24,7 @@ class FakeXhr {
   status = 0
   responseText = ''
   aborted = false
-  upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null }
+  upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null; onload: (() => void) | null } = { onprogress: null, onload: null }
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
   onabort: (() => void) | null = null
@@ -34,6 +34,8 @@ class FakeXhr {
   send(body: unknown) { this.body = body }
   abort() { this.aborted = true; this.onabort?.() }
   progress(loaded: number, total: number) { this.upload.onprogress?.({ lengthComputable: true, loaded, total }) }
+  /** Every byte has left the browser. */
+  sent() { this.upload.onload?.() }
   answer(status: number, body: string) { this.status = status; this.responseText = body; this.onload?.() }
 }
 
@@ -52,7 +54,7 @@ afterEach(() => {
 })
 
 describe('testDataSetsAPI.uploadFile', () => {
-  it('reports bytes sent as they go, from 0 toward 1, then the saved file', async () => {
+  it('reports bytes sent as they go, short of 1 until every byte is sent, then the saved file', async () => {
     const onProgress = vi.fn()
     const done = testDataSetsAPI.uploadFile('set-1', 'row-1', 'ID card', FILE, { onProgress })
     const xhr = FakeXhr.last
@@ -61,10 +63,23 @@ describe('testDataSetsAPI.uploadFile', () => {
     expect((xhr.body as FormData).get('file')).toBe(FILE)
     xhr.progress(25, 100)
     xhr.progress(75, 100)
-    expect(onProgress.mock.calls.map(c => c[0])).toEqual([0.25, 0.75])
+    xhr.progress(100, 100)
+    expect(onProgress.mock.calls.map(c => c[0])).toEqual([0.25, 0.75, 0.99])
+    xhr.sent()
+    expect(onProgress).toHaveBeenLastCalledWith(1)
     xhr.answer(200, JSON.stringify({ file: REF }))
     await expect(done).resolves.toEqual(REF)
-    expect(onProgress).toHaveBeenLastCalledWith(1)
+  })
+
+  it('ignores a cancel once every byte is sent, and still returns the file the server saved', async () => {
+    const controller = new AbortController()
+    const done = testDataSetsAPI.uploadFile('set-1', 'row-1', 'ID card', FILE, { signal: controller.signal })
+    const xhr = FakeXhr.last
+    xhr.sent()
+    controller.abort()
+    expect(xhr.aborted).toBe(false)
+    xhr.answer(200, JSON.stringify({ file: REF }))
+    await expect(done).resolves.toEqual(REF)
   })
 
   it('sends cookies, and the Global Admin header only when that mode is on', async () => {
