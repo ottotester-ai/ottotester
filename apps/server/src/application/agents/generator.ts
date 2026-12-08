@@ -38,6 +38,7 @@ import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain/testScripts/scriptWriter.js'
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
+import { notSeenLine, notWrittenLine, refusedNotWrittenLine, sentBackLine, writeStoppedLine, type NotWrittenKept } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
 import {
@@ -1101,14 +1102,32 @@ export const NOT_SEEN_IN_APP = "OttoTester couldn't see this step working in the
  */
 function notSeenStepName(
   item: ReturnType<typeof itemsNotSeenWorking>[number],
-  planSteps: NonNullable<TestCaseRow['mcpSteps']>,
-  proposed: Parameters<typeof proposedStepOf>[2],
+  step: NotSeenStep,
 ): string {
-  const step = typeof item.step === 'number' ? proposedStepOf(item.step, planSteps, proposed) : undefined
   if (step?.number !== undefined) return step.words ? `Step ${step.number} ("${step.words}")` : `Step ${step.number}`
   const tried = (textOf(item.approach) || textOf(item.hypothesis)).split(/\s+/).filter(Boolean)
   const said = tried.length > TRIED_WORDS_SHOWN ? `${tried.slice(0, TRIED_WORDS_SHOWN).join(' ').replace(/[,;:.]+$/, '')}…` : tried.join(' ')
   return `The step where OttoTester tried "${said}"`
+}
+
+/** The step an item not seen working is for (`proposedStepOf`), looked up
+ * once, so the saved reason and the run log name the same step. */
+type NotSeenStep = ReturnType<typeof proposedStepOf>
+
+/** Each item's step, as the person knows it: the proposed test's own step
+ * where there is one. A test not made from a proposed test is known by its
+ * plan, so its step keeps the plan's number (`byPlan`). */
+function notSeenStepsOf(
+  notSeen: ReturnType<typeof itemsNotSeenWorking>,
+  planSteps: NonNullable<TestCaseRow['mcpSteps']>,
+  proposed: Parameters<typeof proposedStepOf>[2],
+  byPlan: boolean,
+): NotSeenStep[] {
+  return notSeen.map(item => {
+    if (typeof item.step !== 'number') return undefined
+    const step = proposedStepOf(item.step, planSteps, proposed)
+    return step && byPlan && step.number === undefined ? { ...step, number: item.step } : step
+  })
 }
 
 export async function sendBackNotSeenWorking(opts: {
@@ -1140,9 +1159,11 @@ export async function sendBackNotSeenWorking(opts: {
   const proposed = testCase.candidateTestId
     ? await candidateTestRepo.findById(testCase.candidateTestId).catch(() => null)
     : null
-  const nameAll = (from: typeof proposed) => notSeen.map(i => notSeenStepName(i, testCase.mcpSteps ?? [], from))
-  let names: string[]
-  try { names = nameAll(proposed) } catch { names = nameAll(null) }
+  // One lookup for both the saved reason and the run log's lines.
+  let stepsOf: NotSeenStep[]
+  const byPlan = !testCase.candidateTestId
+  try { stepsOf = notSeenStepsOf(notSeen, testCase.mcpSteps ?? [], proposed, byPlan) } catch { stepsOf = notSeenStepsOf(notSeen, testCase.mcpSteps ?? [], null, byPlan) }
+  const names = notSeen.map((i, n) => notSeenStepName(i, stepsOf[n]))
   if (testCase.candidateTestId) {
     try {
       // Each bullet is the step, then what the app did instead. The
@@ -1154,16 +1175,16 @@ export async function sendBackNotSeenWorking(opts: {
       log('warn', `Failed to record why "${testCase.name}" was not written: ${err?.message ?? err}`)
     }
   }
-  log('warn',
-    `Didn't write "${testCase.name}": ${count} couldn't be seen working. ` +
-    (hadScript
-      ? 'Kept the existing script and marked the test blocked.'
-      : testCase.type === 'fixture'
-        ? 'Kept this setup step and marked it blocked, so the tests that use it can be written once it works.'
-        : isPrerequisiteTest(testCase)
-        ? 'Kept this prerequisite test and marked it blocked, so the tests that require it can be written once it works.'
-        : testCase.candidateTestId ? 'Sent back to Proposed tests with the reason.' : 'Removed the test.') +
-    ` ${notSeen.map((_, n) => `${names[n]}: ${notes[n]}`).join(' ')}`)
+  // The run log in fixed words: each step it couldn't see working, then
+  // what became of the test and what to do next. The writer's own notes stay
+  // on the saved reason above, never in the log.
+  const lineSteps = stepsOf.map(step => (step ? { ...(step.number !== undefined ? { number: step.number } : {}), words: step.words } : undefined))
+  for (const step of lineSteps) log('warn', notSeenLine(testCase.name, step))
+  const kept: NotWrittenKept = hadScript ? 'script'
+    : testCase.type === 'fixture' ? 'setup'
+      : isPrerequisiteTest(testCase) ? 'prerequisite'
+        : testCase.candidateTestId ? 'proposed' : 'removed'
+  log('warn', notWrittenLine(testCase.name, kept, lineSteps.find(s => s?.number !== undefined) ?? lineSteps.find(Boolean)))
 }
 
 export async function runGeneratorPhase(
@@ -2508,7 +2529,7 @@ export async function runGeneratorPhase(
         // then writes nothing.
         if (repairing && !(testCase.file && specHasContent())) {
           repairNotWritten = repairSummary
-          log('warn', `Stopped writing ${testCase.file} after attempt ${attempt}/${retryBudget}: the repair attempt wrote no script`)
+          log('warn', writeStoppedLine(testCase.name, 'repair-wrote-nothing'))
           break
         }
         repairing = false
@@ -2517,7 +2538,7 @@ export async function runGeneratorPhase(
           correctiveAddendum = SILENT_DONE_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget)
           refusedBefore = undefined
           if (attempt < retryBudget) {
-            log('warn', `Generator called done without producing ${testCase.file} (attempt ${attempt}/${retryBudget}); retrying with corrective prompt`)
+            log('warn', sentBackLine(testCase.name, { check: 'no-script' }, 'rewrite'))
           }
           continue
         }
@@ -2593,7 +2614,7 @@ export async function runGeneratorPhase(
         const refusedAgain = refusedFor !== undefined && refusedFor === refusedBefore && typeCheck.ok
         refusedBefore = refusedFor
         if (refusedAgain && attempt < retryBudget) {
-          log('warn', `Stopped writing ${testCase.file} after attempt ${attempt}/${retryBudget}: it was refused for the same checks as the attempt before`)
+          log('warn', writeStoppedLine(testCase.name, 'same-checks'))
           break
         }
         // All of it at once: an attempt told of one kind of problem fixes
@@ -2607,24 +2628,20 @@ export async function runGeneratorPhase(
           : undefined
         if (attempt < retryBudget) {
           if (!typeCheck.ok) {
-            log('warn',
-              `Generated ${testCase.file} failed typecheck with ` +
-              `${typeCheck.diagnostics.length} error(s) (attempt ${attempt}/${retryBudget}); ` +
-              `retrying with diagnostics:\n${diagnosticsBlock}`)
+            log('warn', sentBackLine(testCase.name, { check: 'types', errors: typeCheck.diagnostics.length }, draft !== undefined ? 'repair' : 'rewrite'))
+            // The compiler's own words quote the script: kept out of the
+            // tester's lines.
+            log('debug', `Typecheck errors in ${testCase.file} (attempt ${attempt}/${retryBudget}):\n${diagnosticsBlock}`)
             addenda.push(TYPECHECK_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, diagnosticsBlock, draft !== undefined))
           }
           if (!contract.ok) {
-            log('warn',
-              `Generated ${testCase.file}: ${contract.summary} ` +
-              `(attempt ${attempt}/${retryBudget}); retrying with corrective prompt`)
+            log('warn', sentBackLine(testCase.name, { check: 'contract', summary: contract.summary }, draft !== undefined ? 'repair' : 'rewrite'))
             addenda.push(CONTRACT_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, contract.error, draft))
             if (draft !== undefined && latestPlan) addenda.push(REPAIR_REPORT_ADDENDUM(latestPlan))
           }
           if (outside.length > 0 && !outsideRetried) {
             outsideRetried = true
-            log('warn',
-              `Generated ${testCase.file} uses ${outside.length} value(s) that aren't in its plan or Test Data ` +
-              `(attempt ${attempt}/${retryBudget}); retrying once with corrective prompt`)
+            log('warn', sentBackLine(testCase.name, { check: 'values', count: outside.length }, draft !== undefined ? 'repair' : 'rewrite'))
             addenda.push(OUTSIDE_TEST_DATA_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, outside, draft !== undefined))
           }
         }
@@ -2710,7 +2727,7 @@ export async function runGeneratorPhase(
           error: reason,
           testName: testCase.name,
         })
-        log('warn', `✗ ${testCase.name}: ${reason}`)
+        log('warn', refusedNotWrittenLine(testCase.name, reason))
         generationFailed.push({ name: testCase.name, reason })
       }
       // The empty file the server made for the browser tool goes again
@@ -2844,8 +2861,7 @@ export async function runGeneratorPhase(
         // rather than hardcode a planned value. Fixtures carry none.)
         const contract = contractOf()
         if (!contract.ok) {
-          // The summary, never the detail: the detail quotes the script.
-          log('warn', `Generator output for ${testCase.file}: ${contract.summary}`)
+          // Its line comes with the refusal below (`failedItsChecks`).
           try { fs.unlinkSync(scriptPath) } catch { /* best effort */ }
           testResult = { passed: false, error: contract.summary }
         } else {

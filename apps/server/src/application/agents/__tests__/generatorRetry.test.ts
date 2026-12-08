@@ -1185,8 +1185,8 @@ test('sort', async ({ page }) => {
     expect(hoisted.promptLog[1]).toMatch(/the spec you wrote on the previous attempt was rejected\. Below is everything the check on a spec found\. Fix all of it, then re-run the test steps and call `done` again:/)
     expect(hoisted.promptLog[1]).toContain(`script-check: line 6: \`${WHOLE}\` passes on any page that loads`)
     expect(result.scriptsGenerated).toBe(1)
-    // The model got the line; the logs got the reason.
-    expect(logs).toContain(SUMMARY)
+    // The model got the line; the logs got the reason, in fixed words.
+    expect(logs).toContain(`write · refused · test: ${tc.name} · the script failed its checks: a check passes on any page · writing it again`)
     expect(logs).not.toContain("locator('body')")
     expect(hoisted.doNotLogged).toEqual([expect.stringContaining(WHOLE)])
   })
@@ -2005,7 +2005,7 @@ describe('runGeneratorPhase — a try refused for the same checks as the one bef
     expect(result.scriptsGenerated).toBe(0)
     expect(result.generationFailed).toEqual([{ name: makeTestCase().name, reason: missingA("expect(page.locator('ul'))").summary }])
     expect(hoisted.markBlockedSpy).not.toHaveBeenCalled()
-    expect(logs).toContain(`warn: Stopped writing ${makeTestCase().file} after attempt 2/3: it was refused for the same checks as the attempt before`)
+    expect(logs).toContain(`warn: write · refused · test: ${makeTestCase().name} · sent back again for the same checks · no more tries`)
   })
 
   it('goes on to the budget when a try is refused for other checks', async () => {
@@ -2151,7 +2151,10 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
     expect(reason).toMatch(/^The script failed its checks: .*\. No repaired script was written\.$/)
     expect(reason.endsWith(REPAIR_NOT_WRITTEN)).toBe(true)
     expect(checkpoint.checkpoint).toHaveBeenCalledWith(expect.objectContaining({ testCaseId: tc._id, status: 'failed', data: { error: reason } }))
-    expect(logs).toContain(`warn: Stopped writing ${tc.file} after attempt 2/3: the repair attempt wrote no script`)
+    // The first try was sent back for the team's checks, so the next repairs it.
+    expect(logs).toContainEqual(expect.stringMatching(new RegExp(`^warn: write · refused · test: ${tc.name} · the script failed its checks: .* · trying a repair of this script$`)))
+    expect(logs).toContain(`warn: write · refused · test: ${tc.name} · the repair wrote no script · no more tries`)
+    expect(logs).toContainEqual(expect.stringMatching(new RegExp(`^warn: write · not-written · test: ${tc.name} · the script failed its checks: .*\\. No repaired script was written\\. · run it again, and if it's refused again, edit the test's plan$`)))
     // Failed as a refused script, not as a silent done: not blocked.
     expect(hoisted.markBlockedSpy).not.toHaveBeenCalled()
   })
