@@ -724,6 +724,28 @@ function planStepsTitled(planSteps: readonly PlanStepWords[]): (title: string) =
 }
 
 /**
+ * The plan step a script's `test.step` title names, by the same rule the
+ * script checks use (`planStepsTitled`): its number (from 1) and its words,
+ * the action or else its first check. Undefined when no step has that title,
+ * or when two different steps do, so a line never names the wrong one. Pure.
+ */
+export function planStepOfTitle(
+  planSteps: readonly PlanStepWords[],
+  title: string,
+): { number: number; words: string } | undefined {
+  const wanted = titleOf(title.trim())
+  if (!wanted) return undefined
+  const named = planSteps.flatMap((step, i) => {
+    const check = checkWordsOf(step)[0]
+    const titles = [step.perform, check].flatMap(t => (t?.trim() ? [titleOf(t.trim())] : []))
+    if (!titles.includes(wanted)) return []
+    const words = (step.perform?.trim() || check?.trim() || '').replace(/\s+/g, ' ')
+    return [{ number: i + 1, words }]
+  })
+  return named.length === 1 ? named[0] : undefined
+}
+
+/**
  * Each script check that expects the opposite of its plan step: the plan
  * step whose words title the script's `test.step`. A step whose title
  * matches no plan step is left unjudged and counted. Pure.

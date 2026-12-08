@@ -437,3 +437,23 @@ describe('runMultiRowExecution — two rows with the same label', () => {
     expect(summarizeResults(saved as never)).toMatchObject({ total: 3, passed: 1, failed: 2 })
   })
 })
+
+describe('runMultiRowExecution — the line for a test that failed (#92)', () => {
+  it('names the plan step that failed and why, in fixed words, under its ✗ line', async () => {
+    hoisted.findByTestCaseIds.mockResolvedValue([{ testCaseId: 'tc-1', name: 'My Test', scriptCode: '//spec' }])
+    hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', file: 'tests/my.spec.ts', mcpSteps: [{ perform: 'Open the page' }, { perform: 'Click Save' }] }])
+    hoisted.resolveRowLabels.mockResolvedValue([undefined, undefined])
+    hoisted.runPlaywright.mockImplementation(async (opts: unknown) => {
+      const done = (opts as { onTestComplete: (r: unknown) => void }).onTestComplete
+      done({ name: 'My Test', status: 'failed', duration: 1, error: "Expected 's3cret'", failedStep: 'Click Save', failureKind: 'assertion-failure' })
+    })
+    const log = vi.fn()
+
+    await runMultiRowExecution(makeCtx({ log }))
+
+    const lines = log.mock.calls.map(c => c[1] as string)
+    const at = lines.findIndex(l => l.startsWith('✗ My Test [row 2]'))
+    expect(lines[at + 1]).toBe("run · failed · test: My Test [row 2] · step 2: Click Save · a check didn't hold · compare what step 2 checks with what the app shows")
+    expect(lines.join('\n')).not.toContain('s3cret')
+  })
+})

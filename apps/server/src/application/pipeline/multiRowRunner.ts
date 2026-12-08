@@ -29,6 +29,7 @@ import type { BrowserConfig } from '@server/infrastructure/playwright/index.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { LogFn } from '@server/application/agents/types.js'
 import { recordResult, summarizeResults } from './resultDedup.js'
+import { failedTestLine } from './runLogLines.js'
 import { finishPassCleanups, type RunCleanups } from './cleanupEvidence.js'
 import { writeRunStepConfig } from './runArtifacts.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -126,6 +127,8 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
   for (const tc of testCasesForFiles) {
     if (tc.file) fileByTestCaseId.set(tc._id, tc.file)
   }
+  // Each test's plan steps, for the line naming the step that failed.
+  const stepsByTestCaseId = new Map(testCasesForFiles.map(tc => [tc._id, tc.mcpSteps ?? undefined]))
   // Tests that provide a label, or link to a row that does, run only their
   // first row (see the header).
   const providerIds = new Set((await testCaseRepo.findProvidersForVariant(ctx.variantId)).map(p => p._id))
@@ -273,6 +276,9 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
         progress.summary = summarizeResults(progress.results)
         log(result.status === 'passed' ? 'info' : 'warn',
           `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
+        // Which plan step failed and why, in fixed words (#92).
+        const failedLine = failedTestLine('run', result, tcId ? stepsByTestCaseId.get(tcId) : undefined)
+        if (failedLine) log('warn', failedLine)
         onProgress(progress)
       },
       // Counted within this row's pass, like the run step it stands in for.

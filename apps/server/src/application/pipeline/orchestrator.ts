@@ -113,6 +113,7 @@ import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
+import { failedTestLine } from './runLogLines.js'
 import { runMultiRowExecution } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -2787,6 +2788,9 @@ async function executeTestRun(
           enriched
             ? `✗ ${enriched}`
             : `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
+        // Which plan step failed and why, in fixed words (#92).
+        const failedLine = failedTestLine('run', result, mcpTestCases.find(tc => tc.name === result.name)?.mcpSteps ?? undefined)
+        if (failedLine) log(progress, 'warn', failedLine)
         onProgress(progress)
       },
       // What the live run card names, set as each test actually starts.

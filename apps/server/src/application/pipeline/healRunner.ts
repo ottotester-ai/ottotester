@@ -70,6 +70,7 @@ import { finishPassCleanups, needsCleanupRepair, type RunCleanups } from './clea
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
 import type { ITestCleanupUnconfirmed, TestCleanupOutcome } from '@server/db/models/testCleanup.js'
 import { scriptCheckContextOf, type ScriptCheckContext } from '@server/application/scriptProcessing/index.js'
+import { failedTestLine, notRepairedLine, repairedLine, runLogLine, scriptChangeSaid } from './runLogLines.js'
 
 const MAX_HEAL_ATTEMPTS = parseInt(process.env.MAX_HEAL_ATTEMPTS || '2', 10)
 
@@ -95,8 +96,9 @@ interface FailureWithCase {
   testCase?: FailureTestCase
 }
 /** The row the heal loop decides by. `stateId` tells a sign-in step from a
- * data setup step (`isSignInStep`). */
-type FailureTestCase = Pick<TestCaseRow, '_id' | 'name' | 'type' | 'role' | 'stateId' | 'sourceLibraryId'>
+ * data setup step (`isSignInStep`). `mcpSteps` names the plan step in the
+ * run log's lines. */
+type FailureTestCase = Pick<TestCaseRow, '_id' | 'name' | 'type' | 'role' | 'stateId' | 'sourceLibraryId' | 'mcpSteps'>
 
 export interface HealLoopContext {
   runId: string
@@ -300,8 +302,8 @@ async function lookupFailureTestCases(
     )
     let testCase: FailureWithCase['testCase']
     if (testCaseId) {
-      const tc = await TestCase.findById(testCaseId).select('_id name type role stateId sourceLibraryId').lean<FailureTestCase>()
-      if (tc) testCase = { _id: tc._id, name: tc.name, type: tc.type, role: tc.role, stateId: tc.stateId, sourceLibraryId: tc.sourceLibraryId }
+      const tc = await TestCase.findById(testCaseId).select('_id name type role stateId sourceLibraryId mcpSteps').lean<FailureTestCase>()
+      if (tc) testCase = { _id: tc._id, name: tc.name, type: tc.type, role: tc.role, stateId: tc.stateId, sourceLibraryId: tc.sourceLibraryId, mcpSteps: tc.mcpSteps }
     }
     out.push({ failure: f, testCaseId, testCase })
   }
@@ -477,6 +479,12 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
    * these roles skip further heal attempts for the rest of the run. */
   const lockedOutCredentialRoles = ctx.lockedOutRoles ?? new Set<string>()
 
+  /** What each try changed, per test (`keyOf`), oldest first, and each
+   * test's latest failed re-run, for the line naming a test the repair
+   * couldn't fix once the tries are over (#92). */
+  const triesByTest = new Map<string, string[]>()
+  const stillFailing = new Map<string, Parameters<typeof notRepairedLine>[0]>()
+
   let testsCompleted = 0
 
   for (let attempt = 1; attempt <= MAX_HEAL_ATTEMPTS; attempt++) {
@@ -523,6 +531,14 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       failuresWithCases.flatMap(fwc => (fwc.testCase && fwc.failure.file ? [[keyOf(fwc.failure), fwc.testCase] as const] : [])),
     )
     const caseOf = (a: HealAttempt) => (a.file ? caseByTest.get(keyOf(a)) : undefined)
+    /** A re-run result's test: by its file and title, or else by its title
+     * when one failing test alone has it. */
+    const caseOfResult = (r: TestResult) => {
+      const byKey = r.file ? caseByTest.get(keyOf(r)) : undefined
+      if (byKey) return byKey
+      const named = failuresWithCases.filter(fwc => fwc.failure.testName === r.name && fwc.testCase)
+      return named.length === 1 ? named[0]!.testCase : undefined
+    }
     const eligibleFailures: HealerFailureInput[] = []
     const skipped: string[] = []
 
@@ -702,8 +718,12 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       // healer already logged it, made no edit, and named the reason. It is
       // neither a script pattern nor an app pattern, so no hint.
       if (a.prerequisiteValueMissing) continue
-      if (a.healerClaimedFix && a.changesDescription) {
-        log('info', `Heal attempt for "${a.testName}": ${a.changesDescription}`)
+      if (a.healerClaimedFix) {
+        // What the try changed, from the scripts before and after, never
+        // the AI's own description of it (#92).
+        const change = scriptChangeSaid(a.preHealCode, a.postHealCode, caseOf(a)?.mcpSteps ?? undefined)
+        triesByTest.set(keyOf(a), [...(triesByTest.get(keyOf(a)) ?? []), change])
+        log('info', runLogLine({ stage: 'repair', result: 'retried', test: a.testName, said: [change, 'running it again to check'] }))
       } else if (a.declineReason === PRECONDITION_CONSUMED_DECLINE) {
         // Not a script the healer failed to fix: the test is fine, and an
         // earlier run used up its setup. The healer marked it, so its next
@@ -814,6 +834,9 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             if (!check.repairs) progress.summary = summarizeResults(progress.results, progress.summary)
             log(result.status === 'passed' ? 'info' : 'warn',
               `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
+            // Which plan step failed and why, in fixed words (#92).
+            const failedLine = failedTestLine('repair', result, caseOfResult(result)?.mcpSteps ?? undefined)
+            if (failedLine) log('warn', failedLine)
             onProgress(progress)
           },
           onTestBegin: (test) => {
@@ -880,11 +903,10 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         // result. Subtracting the new failure count from the old one undercounts
         // whenever another test fails in the check for its own reasons.
         const actualHealed = checkAttempts.filter(fixHeld).length
-        if (actualHealed > 0) {
-          log('info', `Healer verified ${actualHealed}/${claimedInCheck.length} fixes`)
-        } else {
-          log('warn', `Healer fixes did not pass verification — ${newFailedCount} still failing, will retry if attempts remain`)
-        }
+        log(actualHealed > 0 ? 'info' : 'warn', runLogLine({
+          stage: 'repair', result: 'done',
+          said: [`the re-run passed for ${actualHealed} of ${claimedInCheck.length} changed test${claimedInCheck.length === 1 ? '' : 's'}`],
+        }))
 
         // The verify run's failures, parsed ONCE above from this check's own
         // results.json, are reused by the heal-audit accumulation (post-heal
@@ -1069,10 +1091,12 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
               // The row shows the repair's check from now on, since its code is
               // the saved script's.
               ctx.cleanups?.showOutcomeFrom(a.testName, checkPassKey)
+              stillFailing.delete(keyOf(a))
               log('info', `Saved the repaired cleanup for "${a.testName}": its check confirmed it removed what it created.`)
             } else {
               savedFixes.add(keyOf(a))
-              log('info', `Promoted heal for "${a.testName}" → TestScript updated`)
+              stillFailing.delete(keyOf(a))
+              log('info', repairedLine(a.testName))
             }
             // The fields the heal made for values it typed as fixed text join
             // the plan with the saved script; their columns were added before
@@ -1099,7 +1123,17 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
                 a.originalError,
                 a.changesDescription || 'Attempted heal — verify failed',
               )
-              log('info', `Heal verify failed for "${a.testName}" — recorded as attempted heal (wasSuccessful: false)`)
+              const still = checkResultOf(checkResults, ctx.runDir, a)
+              const line = {
+                test: a.testName,
+                failedStep: still?.failedStep,
+                failureKind: still?.failureKind,
+                planSteps: caseOf(a)?.mcpSteps ?? undefined,
+                tries: triesByTest.get(keyOf(a)) ?? [],
+              }
+              // Its re-run's line already said where and why; the line for
+              // the test comes once the tries are over.
+              stillFailing.set(keyOf(a), line)
             } catch (err) {
               log('warn', `Failed to record heal audit for "${a.testName}": ${err instanceof Error ? err.message : String(err)}`)
             }
@@ -1130,6 +1164,9 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
     }
     if (checkNotSetUp) break
   }
+  // The tests the tries are over for, still failing: what each try changed,
+  // the step that still fails, and what to do next.
+  for (const [key, line] of stillFailing) log('warn', notRepairedLine({ ...line, tries: triesByTest.get(key) ?? [] }))
 
   return {
     verifiedHeals,

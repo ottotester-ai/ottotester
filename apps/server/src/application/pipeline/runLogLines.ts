@@ -1,0 +1,225 @@
+/**
+ * The shape of a run log line a tester reads, and the fixed words for a
+ * test that didn't end well (#92).
+ *
+ * Every such line starts with a stage word and a result word from the fixed
+ * lists below, then names the test and the plan step where they apply, then
+ * says what happened and what to do next, in fixed words:
+ *
+ *   run · failed · test: Filter loans by date · step 2: Open the loans page · the page didn't load · check the page's address in step 2
+ *
+ * Nothing here quotes an error, a page, a value or the AI's own words. A
+ * test's name and its plan step's words are the tester's own plan. The
+ * other runners build their lines here, so the words stay the same
+ * everywhere; Slice 1 adds the other stages' lines to this file.
+ */
+import type { ErrorType } from '@server/infrastructure/playwright/failureCategorizer.js'
+import { planStepOfTitle, type PlanStepWords } from '@server/application/scriptProcessing/outputChecks.js'
+
+/** Where in a run a line comes from. */
+export const RUN_LOG_STAGES = ['setup', 'plan', 'write', 'run', 'repair', 'review', 'finish'] as const
+export type RunLogStage = typeof RUN_LOG_STAGES[number]
+
+/** What happened. `failed` is a test's check that didn't hold; `error` is
+ * something around the test that broke, such as a time limit. */
+export const RUN_LOG_RESULTS = [
+  'started', 'done', 'passed', 'failed', 'error', 'not-written', 'repaired', 'not-repaired',
+  'retried', 'skipped', 'not-seen', 'refused', 'stopped', 'app-down', 'limit',
+] as const
+export type RunLogResult = typeof RUN_LOG_RESULTS[number]
+
+/** A plan step as a line names it: with its number when the plan is
+ * known, by its script title alone when it isn't, or one the plan doesn't
+ * have. */
+export type LineStep = { number?: number; words: string } | 'not-in-plan'
+
+/** Plan step words are cut to this many characters in a line. */
+const STEP_WORDS_LIMIT = 120
+
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
+function stepSaid(step: LineStep): string {
+  if (step === 'not-in-plan') return 'a step not in the plan'
+  const words = oneLine(step.words)
+  const cut = words.length > STEP_WORDS_LIMIT ? `${words.slice(0, STEP_WORDS_LIMIT - 1)}…` : words
+  if (step.number === undefined) return `step: ${cut}`
+  return cut ? `step ${step.number}: ${cut}` : `step ${step.number}`
+}
+
+/** One run log line: the stage and result words, then the test, the step,
+ * and what is said, joined by " · ". */
+export function runLogLine(parts: {
+  stage: RunLogStage
+  result: RunLogResult
+  test?: string
+  step?: LineStep
+  said?: readonly string[]
+}): string {
+  return [
+    parts.stage,
+    parts.result,
+    ...(parts.test ? [`test: ${oneLine(parts.test)}`] : []),
+    ...(parts.step ? [stepSaid(parts.step)] : []),
+    ...(parts.said ?? []).map(oneLine).filter(Boolean),
+  ].join(' · ')
+}
+
+/** The plan step a failing `test.step` title names: `not-in-plan` when no
+ * single plan step has that title, the title alone when the plan isn't
+ * known, or undefined when no step failed. */
+export function lineStepOf(failedStep: string | undefined, planSteps: readonly PlanStepWords[] | undefined): LineStep | undefined {
+  if (!failedStep?.trim()) return undefined
+  if (!planSteps || planSteps.length === 0) return { words: failedStep }
+  return planStepOfTitle(planSteps, failedStep) ?? 'not-in-plan'
+}
+
+/** "step 4", or "the step" when the line names none. */
+const stepRef = (step: LineStep | undefined): string =>
+  step && step !== 'not-in-plan' && step.number !== undefined ? `step ${step.number}` : 'the step'
+
+/** Each kind of failure: its result word, what the app did, and what to do
+ * next, in fixed words. */
+const FAILURE_WORDS: Readonly<Record<ErrorType, { result: RunLogResult; did: string; next: (step: LineStep | undefined) => string }>> = {
+  'assertion-failure': {
+    result: 'failed',
+    did: "a check didn't hold",
+    next: step => `compare what ${stepRef(step)} checks with what the app shows`,
+  },
+  'selector-not-found': {
+    result: 'failed',
+    did: "the step's element never appeared",
+    next: step => `look at ${stepRef(step)} in the app, then edit the step or the test`,
+  },
+  'navigation-error': {
+    result: 'failed',
+    did: "the page didn't load",
+    next: step => `check the page's address in ${stepRef(step)}`,
+  },
+  'timeout': {
+    result: 'error',
+    did: 'the test ran out of time',
+    next: step => `look at what ${stepRef(step)} waits for in the app`,
+  },
+  'network-error': {
+    result: 'app-down',
+    did: "couldn't reach the app",
+    next: () => 'check the app is running, then run again',
+  },
+  'unknown': {
+    result: 'error',
+    did: 'it stopped with an error',
+    next: () => "open the test's result for the full error",
+  },
+}
+
+/** The line for a test that failed in a run or in a repair's re-run, or
+ * undefined for one that passed or was skipped. */
+export function failedTestLine(
+  stage: 'run' | 'repair',
+  result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType },
+  planSteps: readonly PlanStepWords[] | undefined,
+): string | undefined {
+  if (result.status !== 'failed') return undefined
+  const words = FAILURE_WORDS[result.failureKind ?? 'unknown']
+  const step = lineStepOf(result.failedStep, planSteps)
+  return runLogLine({ stage, result: words.result, test: result.name, step, said: [words.did, words.next(step)] })
+}
+
+/** The line for a test whose repair the re-run confirmed. */
+export function repairedLine(test: string): string {
+  return runLogLine({ stage: 'repair', result: 'repaired', test, said: ['the re-run passed, so the repaired script is saved'] })
+}
+
+/**
+ * The line for a test the repair couldn't fix, once the tries are over: the
+ * step that still fails and why, what each try changed, and what to do next.
+ */
+export function notRepairedLine(parts: {
+  test: string
+  failedStep?: string
+  failureKind?: ErrorType
+  planSteps?: readonly PlanStepWords[]
+  /** What each try changed, oldest first (`scriptChangeSaid`). */
+  tries: readonly string[]
+}): string {
+  const words = FAILURE_WORDS[parts.failureKind ?? 'unknown']
+  const step = lineStepOf(parts.failedStep, parts.planSteps)
+  const tried = parts.tries.length === 0 ? []
+    : [`tried ${parts.tries.length === 1 ? 'once' : `${parts.tries.length} times`}: ${parts.tries.join(', then ')}`]
+  return runLogLine({ stage: 'repair', result: 'not-repaired', test: parts.test, step, said: [words.did, ...tried, words.next(step)] })
+}
+
+/** The kinds of change a repair can make to a script, in the order a line
+ * names them, each with how a changed line shows it. First match wins. */
+const CHANGE_KINDS: ReadonlyArray<{ said: string; shows: RegExp }> = [
+  { said: 'the page address', shows: /\.goto\(|\bappUrl\(|toHaveURL\(|waitForURL\(/ },
+  { said: 'a check', shows: /\bexpect(\.soft)?\(/ },
+  { said: 'a wait', shows: /\bwaitFor|\btimeout\s*:|waitForLoadState\(/ },
+  { said: 'how an element is found', shows: /\bgetBy\w+\(|\blocator\(|\.nth\(|\.first\(\)|\.last\(\)|\.filter\(/ },
+]
+
+const STEP_TITLE = /\btest\.step\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/
+
+/** Each line of a script, trimmed, with the title of the `test.step` it
+ * sits under, if any. A step's title holds until the next step opens. */
+function linesWithStep(code: string): Array<{ line: string; title?: string }> {
+  let title: string | undefined
+  return code.split('\n').map(raw => {
+    const line = raw.trim()
+    const opened = STEP_TITLE.exec(line)
+    if (opened) title = opened[2]
+    return { line, title }
+  })
+}
+
+const isComment = (line: string): boolean => line === '' || line.startsWith('//') || line.startsWith('*') || line.startsWith('/*')
+
+/**
+ * What a repair changed in a script, in fixed words: the kinds of change and
+ * the plan steps they were in, such as "changed the page address in step 2
+ * and a check in step 4". "changed the script" when no line shows a known
+ * kind, and "made no change" when the code is the same. Built from the two
+ * scripts, never from the AI's description of its change. Pure.
+ */
+export function scriptChangeSaid(before: string, after: string | null | undefined, planSteps: readonly PlanStepWords[] | undefined): string {
+  if (after == null || after === before) return 'made no change'
+  const count = (lines: Array<{ line: string }>) => {
+    const n = new Map<string, number>()
+    for (const { line } of lines) n.set(line, (n.get(line) ?? 0) + 1)
+    return n
+  }
+  const was = linesWithStep(before)
+  const now = linesWithStep(after)
+  // A line counts as changed when one side has more copies of it.
+  const onlyIn = (side: typeof was, other: Map<string, number>) => {
+    const left = new Map(other)
+    return side.filter(({ line }) => {
+      const n = left.get(line) ?? 0
+      if (n > 0) { left.set(line, n - 1); return false }
+      return !isComment(line)
+    })
+  }
+  const changed = [...onlyIn(now, count(was)), ...onlyIn(was, count(now))]
+  // Kind → the plan step numbers it changed in (0 for outside any step).
+  const found = new Map<string, Set<number>>()
+  for (const { line, title } of changed) {
+    const kind = CHANGE_KINDS.find(k => k.shows.test(line))
+    if (!kind) continue
+    const step = title ? planStepOfTitle(planSteps ?? [], title) : undefined
+    const steps = found.get(kind.said) ?? new Set<number>()
+    steps.add(step ? step.number : 0)
+    found.set(kind.said, steps)
+  }
+  if (found.size === 0) return 'changed the script'
+  const parts = CHANGE_KINDS.filter(k => found.has(k.said)).map(k => {
+    const numbers = [...found.get(k.said)!].filter(n => n > 0).sort((a, b) => a - b)
+    return numbers.length === 0 ? k.said
+      : `${k.said} in step${numbers.length === 1 ? '' : 's'} ${listed(numbers.map(String))}`
+  })
+  return `changed ${listed(parts)}`
+}
+
+/** "a", "a and b", "a, b and c". */
+function listed(items: readonly string[]): string {
+  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}

@@ -103,7 +103,7 @@ describe('the heal check with own copies', () => {
     const { verifiedHeals } = await runHealLoop(buildCtx(logs, progress))
 
     expect(verifiedHeals).toEqual([])
-    expect(logs.some(l => l.startsWith('Healer fixes did not pass verification'))).toBe(true)
+    expect(logs).toContain('repair · done · the re-run passed for 0 of 1 changed test')
     expect(progress.results.find(r => r.name === CREATE)).toMatchObject({
       status: 'skipped', error: 'Didn\'t run in the copy for "Terminate an employee".',
     })
@@ -117,6 +117,6 @@ describe('the heal check with own copies', () => {
     const { verifiedHeals } = await runHealLoop(buildCtx(logs, progress))
 
     expect(verifiedHeals.map(h => h.testName)).toEqual([CREATE])
-    expect(logs).toContain('Healer verified 1/1 fixes')
+    expect(logs).toContain('repair · done · the re-run passed for 1 of 1 changed test')
   })
 })
