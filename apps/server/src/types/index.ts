@@ -5,6 +5,7 @@ import type { TestExecutionStatus } from '@server/db/models/TestExecution.js'
 import type { CopyRef } from '@server/db/models/plannedDataField.js'
 import type { ITestCleanup, ITestCleanupWithoutResult } from '@server/db/models/testCleanup.js'
 import type { IDataRowReport } from '@server/db/models/TestRun.js'
+import type { ErrorType } from '@server/infrastructure/playwright/failureCategorizer.js'
 
 export type VariantStatus = 'production' | 'staging' | 'testing' | 'training' | 'development' | 'custom'
 export type FieldType = 'text' | 'email' | 'number' | 'select' | 'toggle' | 'date' | 'textarea'
@@ -340,6 +341,14 @@ export interface TestResult extends Partial<CopyRef> {
    * The `status` field collapses that into `failed`; this preserves the
    * distinction so a sign-in-helper timeout can get a clearer live-feed line. */
   timedOut?: boolean
+  /** The title of the script's own `test.step` that failed, as the
+   * reporter sent it, for the run log's line naming the plan step. Not
+   * saved. Absent when it passed or failed outside such a step. */
+  failedStep?: string
+  /** The kind of failure, read from the error by `categorizeFailure`, so
+   * the run log can say what happened in fixed words, never the error's
+   * own. Not saved. Absent when it passed. */
+  failureKind?: ErrorType
   /** How a recorded sign-in route turned out, when the fixture spec replayed
    * one and it failed to reach the form. Read from the run-result
    * attachment by the post-processor; the executing handler uses it to mark

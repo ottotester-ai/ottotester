@@ -55,8 +55,7 @@ import * as runRepo from '@server/domain/testRuns/runRepository.js'
 import * as notifications from '@server/application/notifications/index.js'
 import { getRegressionDelta, RegressionDeltaNotApplicableError, getRunIssueEntries } from '@server/application/testReporting/index.js'
 import { computeIssuesSummaryForRun } from '@server/application/testReporting/issuesSummaryComputation.js'
-import { sanitizeBearers } from '@server/infrastructure/crypto/sanitizeBearers.js'
-import { ENCRYPTED_BEARER_FIELDS } from '@server/infrastructure/crypto/secretField.js'
+import { maskWholeWords, sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
 import {
   ensureNodeModulesLink, runPlaywright,
   DEFAULT_VIEWPORT_WIDTH, DEFAULT_VIEWPORT_HEIGHT, STREAMING_REPORTER_CODE,
@@ -113,6 +112,7 @@ import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
+import { failedRunLine } from './runLogLines.js'
 import { runMultiRowExecution } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -160,6 +160,9 @@ interface RunningTest {
    * before population are safe. See infrastructure/crypto/sanitizeBearers.ts
    * for the redaction contract. */
   bearers: ReadonlyArray<string>
+  /** The run's saved sign-in usernames. Masked in the run log only, not
+   * hidden from the agents (`signInValuesOf`). Empty until populated. */
+  logOnlyValues: ReadonlyArray<string>
   /** Workspace this run belongs to, resolved once via the variant.
    * Read by the route-layer auth resolver so endpoints
    * like `GET /api/runs/:runId/...` can gate by membership in the
@@ -241,11 +244,6 @@ export function finishedRunView(progress: TestRunProgress, costSettled: boolean)
   return rest
 }
 
-/** Pull the plaintext bearer strings out of an already-fetched
- * credential list — the exact values to feed `sanitizeBearers`.
- * Pure transformation; the credential fetch happens once at run
- * start (see executeTestRun) and the result is reused for the
- * env-injection path too, so there's no second Mongo round-trip. */
 /**
  * The plain reason a failed run gives, when its failure is one a person can
  * act on: the account may not spend, the AI supplier refused or did not
@@ -269,19 +267,6 @@ export function runFailureReason(err: unknown): string | null {
   // A test saved with a file outside the tests folder.
   if (err instanceof UnsafeSpecFileError) return err.message
   return null
-}
-
-function bearersFromCredentials(creds: import('@server/db/models/TestData.js').ICredential[]): string[] {
-  const out: string[] = []
-  for (const cred of creds) {
-    for (const step of cred.steps ?? []) {
-      for (const field of ENCRYPTED_BEARER_FIELDS) {
-        const v = step[field]
-        if (typeof v === 'string' && v.length > 0) out.push(v)
-      }
-    }
-  }
-  return out
 }
 
 /**
@@ -344,6 +329,16 @@ async function buildRunDataEnv(opts: {
   return env
 }
 
+/** `text` as the run log may hold it: the run's secrets as `***` wherever
+ * they appear, and its sign-in usernames as `***` where they stand as whole
+ * words, so a username like "admin" leaves "administrator" readable. The
+ * one rule `log()` applies to every line, for the saved log and the live
+ * stream alike. */
+export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers' | 'logOnlyValues'> | undefined): string {
+  if (!run) return text
+  return maskWholeWords(sanitizeBearers(text, run.bearers), run.logOnlyValues)
+}
+
 function log(
   progress: TestRunProgress,
   level: 'info' | 'warn' | 'error' | 'debug',
@@ -367,10 +362,9 @@ function log(
   // is what gets shipped via the WebSocket broadcast). One redaction
   // point covers every channel that surfaces this log entry.
   const runningTest = runningTests.get(progress.runId)
-  const bearers = runningTest?.bearers ?? []
   const workspaceId = runningTest?.workspaceId
-  const sanitizedMessage = sanitizeBearers(message, bearers)
-  const sanitizedDetails = details ? sanitizeBearers(details, bearers) : details
+  const sanitizedMessage = maskForRunLog(message, runningTest)
+  const sanitizedDetails = details ? maskForRunLog(details, runningTest) : details
   // Agent attribution: an explicit override wins, otherwise the
   // tag is derived from the run's current phase at this single choke
   // point — so every channel (in-memory progress.logs → WS broadcast,
@@ -657,6 +651,7 @@ export async function startTestRun(
     // Empty until then makes the log-sanitizer a no-op for any early
     // log calls (none today, but defensive against future reordering).
     bearers: [],
+    logOnlyValues: [],
     // Set here synchronously so the WS auth resolver can read it the
     // instant the frontend opens /ws?runId=. The variant lookup inside
     // executeTestRun re-derives this and asserts they agree (defense
@@ -1066,10 +1061,12 @@ async function executeTestRun(
   // snapshot shows what was typed into a plain text field, which is how a
   // secret OttoTester typed would otherwise reach the model. Fails closed
   // like the credential read.
+  const signIn = signInValuesOf(credentials)
   runningTest.bearers = [
-    ...bearersFromCredentials(credentials),
+    ...signIn.secrets,
     ...await secretValuesOfPickedSets(workspaceId, variantId, request.testDataSetIds),
   ]
+  runningTest.logOnlyValues = signIn.usernames
 
   // Compose the AUTH_<ROLE>_<FIELD> env keys ONCE per run.
   // Single source of truth: agent-phase MCP subprocess
@@ -2724,6 +2721,11 @@ async function executeTestRun(
     for (const tc of mcpTestCases) {
       testNameToId.set(tc.name, tc._id)
     }
+    // For the line naming a failed test's plan step: the run's own tests and
+    // the ones a suite or replay runs, each once, found by the same lookup
+    // the health write uses below.
+    const testsForLines = [...new Map([...mcpTestCases, ...executeTestCases].map(tc => [tc._id, tc])).values()]
+    const lineMaps = { replayScriptIdByName, testNameToId, runDir, scriptIdByKey: replayScriptIdByKey }
 
     // Checkpoint: started executing
     for (const tc of mcpTestCases) {
@@ -2787,6 +2789,9 @@ async function executeTestRun(
           enriched
             ? `✗ ${enriched}`
             : `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
+        // Which plan step failed and why, in fixed words.
+        const failedLine = failedRunLine(result, testsForLines, lineMaps)
+        if (failedLine) log(progress, 'warn', failedLine)
         onProgress(progress)
       },
       // What the live run card names, set as each test actually starts.

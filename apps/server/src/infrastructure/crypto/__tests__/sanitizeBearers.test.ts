@@ -6,7 +6,7 @@
  * "split + join" which is hard to break.
  */
 import { describe, expect, it } from 'vitest'
-import { sanitizeBearers } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { maskWholeWords, sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
 
 describe('sanitizeBearers', () => {
   it('replaces a single secret with ***', () => {
@@ -84,5 +84,42 @@ describe('sanitizeBearers', () => {
     // is JSON containing the bearer value as a quoted string.
     const payload = JSON.stringify({ tool: 'browser_run_code_unsafe', args: { code: 'page.fill("#pw", "hunter2")' } })
     expect(sanitizeBearers(payload, ['hunter2'])).not.toContain('hunter2')
+  })
+})
+
+describe('signInValuesOf', () => {
+  const credentials = [
+    { steps: [{ username: 'librarian@example.test', password: 'hunter22', totpSecret: 'JBSWY3DP' }] },
+    { steps: [{ username: 'reader-7', token: 'tok-abc123' }, { clientSecret: 'cs-999' }] },
+    { steps: [{ username: '', password: undefined }] },
+    {},
+  ]
+
+  it('gives each sign-in step\'s secrets in one list and its username in the other', () => {
+    const { secrets, usernames } = signInValuesOf(credentials)
+    expect(secrets.sort()).toEqual(['JBSWY3DP', 'cs-999', 'hunter22', 'tok-abc123'])
+    expect(usernames).toEqual(['librarian@example.test', 'reader-7'])
+  })
+})
+
+describe('maskWholeWords', () => {
+  it('masks a username standing as a word, and leaves words that only contain it', () => {
+    expect(maskWholeWords('Signed in as admin', ['admin'])).toBe('Signed in as ***')
+    expect(maskWholeWords('Signed in as admin.', ['admin'])).toBe('Signed in as ***.')
+    expect(maskWholeWords('"admin" opened the administrator page for admins', ['admin'])).toBe('"***" opened the administrator page for admins')
+    expect(maskWholeWords('my_admin and admin2 and admin.old', ['admin'])).toBe('my_admin and admin2 and admin.old')
+  })
+
+  it('masks an email username whole, and not a part of it', () => {
+    expect(maskWholeWords('Signed in as librarian@example.test.', ['librarian@example.test'])).toBe('Signed in as ***.')
+    expect(maskWholeWords('Wrote tests/librarian.spec.ts', ['librarian'])).toBe('Wrote tests/librarian.spec.ts')
+  })
+
+  it('masks every whole-word use in a line', () => {
+    expect(maskWholeWords('test signed in; test signed out; tests ran', ['test'])).toBe('*** signed in; *** signed out; tests ran')
+  })
+
+  it('takes any characters, with nothing to escape', () => {
+    expect(maskWholeWords('as a+b(c) now', ['a+b(c)'])).toBe('as *** now')
   })
 })

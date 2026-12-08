@@ -20,6 +20,7 @@ import { CLEANUP_EVIDENCE_FILE_JS, CLEANUP_TIME_LIMIT_MS, passCleanupFromEvidenc
 import { emailWaitAllowanceMs } from './emailWait.js'
 import { MAX_ERROR_MESSAGE_BYTES, truncateString } from './resultsReporter.js'
 import { linkFolder } from './folderLink.js'
+import { categorizeFailure } from './failureCategorizer.js'
 import { prepareTestLaunch, type RunUserLease, type TestLaunch } from './testUser.js'
 import { modelKeySettingNames } from '../llm/supplierSettings.js'
 
@@ -144,6 +145,18 @@ class StreamingReporter {
     } catch (e) {
       // No file: the test noted no create.
     }
+    // The title of the first step the script wrote with test.step that
+    // failed, for the run log's line naming the plan step. Only the test's
+    // own steps: a hook or a step inside another never names a plan step.
+    let failedStep;
+    try {
+      const own = (result.steps || []).find(function (s) {
+        return s && s.category === 'test.step' && s.error;
+      });
+      if (own && typeof own.title === 'string') failedStep = own.title.slice(0, 500);
+    } catch (e) {
+      // Best-effort: the line then names no step.
+    }
     const line = JSON.stringify({
       title: test.title,
       status: result.status,
@@ -158,6 +171,7 @@ class StreamingReporter {
       copyFor: copyFor,
       order: order,
       cleanupEvidence: cleanupEvidence,
+      failedStep: failedStep,
     });
     process.stdout.write('TEST_RESULT:' + line + '\\n');
   }
@@ -190,6 +204,9 @@ export interface StreamingTestResult {
   /** The test's cleanup evidence file as it stood when the test ended,
    * when it noted a create. Read by `passCleanupFromEvidence`. */
   cleanupEvidence?: string
+  /** The title of the first `test.step` of the test's own that failed.
+   * Absent when it passed, or failed outside such a step. */
+  failedStep?: string
 }
 
 /** One test as the reporter names it, before it has a result. */
@@ -240,6 +257,10 @@ export function createTestBeginCounter(fallbackTotal: number) {
  * the `status` collapse below would otherwise hide (a `timedOut` becomes a
  * plain `failed`, and nothing else marks which failure was a sign-in helper).
  */
+/** Whether a streamed status is a test that didn't pass. */
+const failed = (status: StreamingTestResult['status']): boolean =>
+  status !== 'passed' && status !== 'expected' && status !== 'skipped'
+
 export function streamedResultToTestResult(data: StreamingTestResult, runId: string, runDir: string): TestResult {
   const cleanup = passCleanupFromEvidence(data.cleanupEvidence)
   return {
@@ -263,6 +284,12 @@ export function streamedResultToTestResult(data: StreamingTestResult, runId: str
     // The error without its color codes, cut to the limit the saved result
     // uses, so a later data row's line can say why it failed.
     ...(data.error ? { error: truncateString(stripVTControlCharacters(data.error), MAX_ERROR_MESSAGE_BYTES) } : {}),
+    // For the run log's line about a test that didn't pass: the step that
+    // failed and the kind of failure, never the error's words. Not saved.
+    ...(data.failedStep ? { failedStep: data.failedStep } : {}),
+    ...(failed(data.status)
+      ? { failureKind: data.error ? categorizeFailure(stripVTControlCharacters(data.error)) : data.status === 'timedOut' ? 'timeout' as const : 'unknown' as const }
+      : {}),
     // Parse the reporter-forwarded raw attachment through the ONE shared parser
     // (also used by postProcess), so the load-bearing streaming path can't
     // drift from the persisted-report path.

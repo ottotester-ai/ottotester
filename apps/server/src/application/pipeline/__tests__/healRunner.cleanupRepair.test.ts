@@ -210,12 +210,15 @@ describe('a cleanup repair', () => {
   it('isn\'t saved when the check\'s own pass leaves the cleanup unconfirmed, is put back, and is tried again as a cleanup repair', async () => {
     hoisted.runMcpHealer.mockImplementation(async () => ({ attempts: [claimedFix(ADD)] }))
     playwrightStreams([result(ADD, 'passed', STILL_NOT)], [result(ADD, 'passed', STILL_NOT)])
-    const { ctx, checkpoint } = buildCtx([result(ADD, 'passed', NOT_FOUND)])
+    const { ctx, checkpoint, logged } = buildCtx([result(ADD, 'passed', NOT_FOUND)])
 
     const out = await runHealLoop(ctx)
 
     expect(hoisted.runMcpHealer).toHaveBeenCalledTimes(2)
     expect(sentFor(ADD).map(f => f?.kind)).toEqual(['cleanup', 'cleanup'])
+    // Its test passed: what's left is the cleanup, not a failed test, so no
+    // "not repaired" line names a step or an error for it.
+    expect(logged.filter(l => l.startsWith('repair · not-repaired'))).toEqual([])
     expect(checkpoint).not.toHaveBeenCalled()
     expect(hoisted.recordFailedHealAttempt).toHaveBeenCalledTimes(2)
     expect(out.savedCleanupRepairs).toEqual([])
