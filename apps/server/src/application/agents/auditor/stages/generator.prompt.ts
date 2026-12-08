@@ -381,6 +381,15 @@ export function extractTestBlocks(scriptCode: string): ExtractedTestBlock[] {
   return blocks
 }
 
+/** Where a test sits in its script, from 0, by its `test('…')` call, or
+ * undefined when the code has no such call (or can't be split into
+ * tests). Saved on each review row, and read for a row saved before that
+ * while the code is unchanged, so a script's tests keep their order. */
+export function testPositionIn(scriptCode: string, testName: string): number | undefined {
+  const i = extractTestBlocks(scriptCode).findIndex(b => b.testName === testName)
+  return i === -1 ? undefined : i
+}
+
 /** Build the user prompt sent alongside the system prompt. The format
  * is a `# TestScript:` header with
  * the script name, then a `### {testName}` subsection per extracted

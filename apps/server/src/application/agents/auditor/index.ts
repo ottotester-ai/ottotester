@@ -46,6 +46,7 @@ export {
   buildGeneratorJudgeSystemPrompt,
   buildGeneratorJudgeUserPrompt,
   DEFAULT_AUDITOR_GENERATOR_SYSTEM_PROMPT,
+  testPositionIn,
   type ComposedPrompt,
 } from './stages/generator.prompt.js'
 

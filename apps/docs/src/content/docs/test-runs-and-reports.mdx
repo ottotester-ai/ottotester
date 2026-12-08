@@ -49,14 +49,15 @@ If OttoTester finds a page that installs, sets up or repairs your app where the 
 
 ## OttoTester's review of each test
 
-OttoTester reviews each test's plan when it plans the test, and its script when it writes or repairs it, and scores each out of 4 for how well it would catch the feature being broken. On the **Tests** page, every test shows two badges, **● Plan** and **● Script**:
+OttoTester reviews each test's plan when it plans the test, and its script when it writes or repairs it. It scores each out of 4 for how well it would catch the feature being broken. In the **Tests** list, every test shows two badges, **Plan** and **Script**. A badge's color is the average of the review's scores, rounded to the nearest whole number:
 
-- **Green** for 3 or 4 out of 4, **amber** for 2, **red** for 0 or 1.
-- **Gray** when the test hasn't been reviewed yet, or when its steps or its script have changed since the review, so the score no longer describes it.
+- **Green** for 3 or 4, **amber** for 2, **red** for 0 or 1.
+- **Red**, whatever the average, for a repair that removed or skipped a test, or after which the test still failed.
+- **Gray** when the test hasn't been reviewed yet, or its steps or script have changed since, so the review no longer describes it. A review that gave no score is gray too, and you can still open it.
 
-A review scores several things, and the badge's color comes from one of them: **Covers test objective** for a plan and for a script as written, and **Checks not weakened** for a repair. An older plan review, which scored **Covers test objective** once for the whole plan rather than for each test, takes its color from **Strong checks** and shows only its two scores for the test. These are the same names the Analytics charts use.
+A score the review didn't give for the test reads **Not scored for this test**, and it's left out of the average. The scores have the same names as in the Analytics charts.
 
-Hover a badge to see every score the review gave, each out of 4, with the one that sets the color in bold. If a script has several tests in it, the scores are all for the one test whose color score is lowest. Click a badge to read the whole review: each score with the review's own words for it, what OttoTester's fixed rules found, and why a rule marked a score down. For a repair, it also shows the failure it fixed and the lines it changed. Script shows the script's newest review, so after a repair it shows the repair's.
+Hover a badge to see every score the review gave, each out of 4. If a script has several tests in it, such as an imported one, the average covers every test. The hover text shows the first test's scores, under its name, and how many tests there are. Click a badge to read the whole review. It shows each score with the review's own words for it, and for each test under its name when there are several. It also shows what OttoTester's fixed rules found, and why a rule marked a score down. For a repair, it also shows the failure it fixed and the lines it changed. Script shows the script's newest review, so after a repair it shows the repair's. The badges are only in the Tests list, not on a test's own page.
 
 ## The report
 

@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Button, Checkbox, useRowDetails, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableSort } from '@/components/ui'
 
@@ -193,5 +193,51 @@ describe('Table', () => {
     await user.click(hide)
     expect(screen.queryByText('From 10.0.0.1')).toBeNull()
     expect(screen.getByRole('button', { name: 'Show' })).not.toHaveAttribute('aria-controls')
+  })
+})
+
+describe('Table — a focus just before the table goes away', () => {
+  it('cancels its scroll check, so nothing runs after the page is gone', () => {
+    vi.useFakeTimers()
+    try {
+      const { unmount } = render(<Sorted />)
+      const cell = screen.getAllByRole('gridcell')[0]!
+      const later = vi.spyOn(globalThis, 'setTimeout')
+      const clear = vi.spyOn(globalThis, 'clearTimeout')
+      act(() => cell.focus())
+      // The check waits a frame, then a 50 ms timer.
+      act(() => vi.advanceTimersToNextFrame())
+      const check = later.mock.calls.findIndex((call) => call[1] === 50)
+      expect(check, 'the check started its timer').toBeGreaterThanOrEqual(0)
+      unmount()
+      expect(clear).toHaveBeenCalledWith(later.mock.results[check]!.value)
+      // A page torn down after its test has no HTMLElement left.
+      vi.stubGlobal('HTMLElement', undefined)
+      expect(() => vi.runAllTimers()).not.toThrow()
+    } finally {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it('also cancels the frame when the table goes away before it', () => {
+    vi.useFakeTimers()
+    try {
+      const { unmount } = render(<Sorted />)
+      const frame = vi.spyOn(globalThis, 'requestAnimationFrame')
+      const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame')
+      act(() => screen.getAllByRole('gridcell')[0]!.focus())
+      expect(frame, 'the check asked for a frame').toHaveBeenCalled()
+      const ids = frame.mock.results.map((r) => r.value)
+      unmount()
+      expect(ids).toContain(cancel.mock.calls.at(-1)?.[0])
+      vi.stubGlobal('HTMLElement', undefined)
+      expect(() => vi.runAllTimers()).not.toThrow()
+    } finally {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
   })
 })

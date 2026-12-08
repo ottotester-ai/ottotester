@@ -44,8 +44,6 @@
  * successful mutation so the sidebar's health-icon / status pill
  * stay in sync.
  */
-import { ReviewBadge, NO_REVIEW } from './ReviewBadge'
-import type { TestReviewBadges } from '@/lib/api'
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { PanelRight, Pencil, Play, Wrench } from 'lucide-react'
 import {
@@ -140,10 +138,6 @@ export interface TestDetailProps {
   suggestionsById?: ReadonlyMap<string, { name: string; active: boolean }>
   /** Open a suggestion on the Proposed tab. */
   onOpenSuggestion?: (candidateId: string) => void
-  /** OttoTester's reviews of this test: its Plan and Script badge. */
-  reviews?: TestReviewBadges
-  /** Opens the review behind a badge. */
-  onOpenReview?: (which: 'plan' | 'script') => void
 }
 
 /** What "Add as a suggestion" reused, said on screen. A new suggestion
@@ -192,8 +186,6 @@ export function TestDetail({
   allSuites,
   onReload,
   onSelectTest,
-  reviews,
-  onOpenReview,
   suggestionsById,
   onOpenSuggestion,
 }: TestDetailProps) {
@@ -1423,10 +1415,7 @@ export function TestDetail({
             the legacy flat textareas (steps + expectedResult) are gone
             because the underlying schema doesn't carry them anymore. */}
         <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Steps</h3>
-            <ReviewBadge label="Plan" badge={reviews?.plan ?? NO_REVIEW.plan} onOpen={() => onOpenReview?.('plan')} />
-          </div>
+          <h3 className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Steps</h3>
           {editMode === 'edit' ? (
             <div className="mt-1">
               <McpStepsEditor value={draftMcpSteps} onChange={setDraftMcpSteps} />
@@ -1560,7 +1549,6 @@ export function TestDetail({
             )}
           </span>
           <span className="flex items-center gap-2 normal-case tracking-normal font-normal">
-            <ReviewBadge label="Script" badge={reviews?.script ?? NO_REVIEW.script} onOpen={() => onOpenReview?.('script')} />
             {editMode === 'read' && scriptCode && (
               <CopyIconButton value={scriptCode} title="Copy script" />
             )}

@@ -888,6 +888,8 @@ describe('auditHealerBatch — what the Tests page reads', () => {
     }
     const input = hoisted.writeRunHealScoreMock.mock.calls[0][0]
     expect(input.scriptFingerprint).toBe(fingerprintScriptSource(sampleHeal.healedSource))
+    // Where the test sits in the repaired script.
+    expect(input.testIndex).toBe(0)
     expect(input.sourceBeforeHeal).toContain('// password [REDACTED]')
     expect(input.sourceBeforeHeal).not.toContain(SECRET)
   })
