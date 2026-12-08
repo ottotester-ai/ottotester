@@ -396,8 +396,10 @@ function TestCasePickerTypeahead({ filter, onChange }: Props) {
         value={focused ? q : chosenName}
         onChange={setQ}
         options={options}
-        // The server already narrowed the list to what's typed.
+        // The server already narrowed the list to what's typed, to at most
+        // 50 cases; show them all, with "All test cases" on top.
         filter={false}
+        maxOptions={options.length}
         loading={focused && optionsQuery.isFetching && cases.length === 0}
         onPick={(id) => {
           onChange({ ...filter, testCaseId: id === ALL_TEST_CASES ? undefined : id })
@@ -509,8 +511,9 @@ function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId
         value={q}
         onChange={setQ}
         options={options}
-        // Narrowed above, by run id.
+        // Narrowed above, by run id, from the server's bounded list.
         filter={false}
+        maxOptions={options.length}
         loading={focused && runsQuery.isLoading}
         onPick={(runId) => {
           pickedRef.current = true

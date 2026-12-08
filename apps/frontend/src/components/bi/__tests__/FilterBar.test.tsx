@@ -175,6 +175,15 @@ describe('FilterBar — test case picker', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...VARIANT_FILTER, testCaseId: undefined })
   })
 
+  it('shows every case the server sends, 50 of them, under "All test cases"', async () => {
+    const user = userEvent.setup()
+    mockListTestCases.mockResolvedValue(Array.from({ length: 50 }, (_, i) => ({ id: `tc-${i}`, name: `Case ${i}` })))
+    render(wrap(<AnalyticsScopeProvider scope={{ orgId: null }}><FilterBar filter={VARIANT_FILTER} onChange={() => {}} /></AnalyticsScopeProvider>))
+    await user.click(screen.getByRole('combobox', { name: 'Test case' }))
+    expect(await screen.findByRole('option', { name: 'Case 49' })).toBeInTheDocument()
+    expect(screen.getAllByRole('option')).toHaveLength(51)
+  })
+
   it('searches once typing pauses, not once per key', async () => {
     const user = userEvent.setup()
     mockListTestCases.mockResolvedValue([])
