@@ -9,21 +9,21 @@
   key is saved. Canvas is today's screen: `Frame` and the `done` phase in
   scripts/installer/app.tsx, with its line from `agentModelsLine` in
   scripts/installer/steps.mjs. The terminal is drawn as Ink draws it: a round
-  gray border, the bold title with its blue "setup" badge, a green check, and
-  dim lines. Model names are examples.
+  gray border, the bold title with its blue "setup" badge, a green check, dim
+  lines, and a yellow line for a warning.
 -->
 <style>
   :root {
     --page: hsl(220 14% 98%);
     --foreground: hsl(224 71% 4%);
     --muted-foreground: hsl(220 9% 46%);
-    --border: hsl(220 13% 91%);
     --new: hsl(48 96% 89%);
     --new-border: hsl(38 92% 50%);
     --term-bg: #1e1e1e;
     --term-fg: #d4d4d4;
     --term-dim: #8a8a8a;
     --term-green: #6ac46a;
+    --term-yellow: #e5c07b;
     --term-gray: #6b6b6b;
     --term-blue: #3b8eea;
   }
@@ -47,20 +47,19 @@
   .badge { background: var(--term-blue); color: #fff; padding: 0 1ch; }
   .g { color: var(--term-green); }
   .d { color: var(--term-dim); }
+  .y { color: var(--term-yellow); }
   .line { white-space: pre-wrap; }
   .new { background: rgba(245, 158, 11, .22); outline: 1px solid var(--new-border); border-radius: 2px; }
   ul.why { margin: 8px 0 0; padding-left: 20px; color: var(--muted-foreground); max-width: 780px; }
   ul.why li { margin: 2px 0; }
-  code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: hsl(220 14% 93%); padding: 0 4px; border-radius: 3px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Installer: the line about agent models</h1>
-  <p class="note">The last screen of the setup wizard after an OttoCloud key is saved. Today it can say a key "can't use the suggestion" for an agent without saying which agent, or what it got instead, so a new user has nothing to act on. Proposed: when a suggestion is dropped, the line names the agent and the model it starts on instead. Highlighted text is new.</p>
+  <p class="note">The last screen of the setup wizard after an OttoCloud key is saved. Today it can say a key "can't use the suggestion" for an agent without saying which, leaving a new user nothing to act on. Proposed: one line in every case, pointing at the page that shows each agent's model. It differs only when this key can use no model at all, because then the first run would fail. Highlighted text is new.</p>
 
   <h2 class="sec">(a) Every agent on its suggested model</h2>
-  <p class="note">All 9 agents got the model suggested for them.</p>
   <div class="pair">
     <div>
       <span class="tag today">Today</span>
@@ -79,18 +78,15 @@
         <div class="frame">
           <div class="head"><span class="b">OttoTester setup </span><span class="badge">SETUP</span></div>
           <div class="line g">✔ Saved your settings.</div>
-          <div class="line d"><span class="new">All 9 agents start</span> on the model suggested for them. Change them any time under Global Admin &gt; AI Models &gt; Assignments.</div>
+          <div class="line d"><span class="new">A default model is assigned to each agent. Verify or change any of them under Global Admin &gt; AI Models &gt; Assignments.</span></div>
           <div class="line d">Starting OttoTester…</div>
         </div>
       </div>
     </div>
   </div>
-  <ul class="why">
-    <li>Says the count, so it reads the same way as the line in (b).</li>
-  </ul>
 
   <h2 class="sec">(b) One suggestion dropped</h2>
-  <p class="note">This key can't use the model suggested for the Auditor, so the Auditor has no model of its own and starts on the default one.</p>
+  <p class="note">This key can't use the model suggested for one agent, so that agent starts on the default model.</p>
   <div class="pair">
     <div>
       <span class="tag today">Today</span>
@@ -109,19 +105,46 @@
         <div class="frame">
           <div class="head"><span class="b">OttoTester setup </span><span class="badge">SETUP</span></div>
           <div class="line g">✔ Saved your settings.</div>
-          <div class="line d">8 agents start on the model suggested for them.</div>
-          <div class="line d"><span class="new">The Auditor starts on ottocloud:openai/gpt-6-luna instead, because the model suggested for it isn't available with this key.</span></div>
-          <div class="line d">Change any of them under Global Admin &gt; AI Models &gt; Assignments.</div>
+          <div class="line d"><span class="new">A default model is assigned to each agent. Verify or change any of them under Global Admin &gt; AI Models &gt; Assignments.</span></div>
           <div class="line d">Starting OttoTester…</div>
         </div>
       </div>
     </div>
   </div>
   <ul class="why">
-    <li>Names the agent the way the app does (Auditor, Healer, Deduper), and the model exactly as the Assignments page shows it, so a new user can find both.</li>
-    <li>The model named is the one the agent really starts on: the default model, or for the Refiner and the Deduper, the Proposer's and the Planner's model, which they borrow.</li>
-    <li>With more than one dropped, each gets its own line in this form, in the order the Assignments page lists agents.</li>
-    <li>No warning sign: setup worked, and the agent has a model.</li>
+    <li>The same line as (a): every agent still has a model this key can use, and the Assignments page shows which.</li>
+  </ul>
+
+  <h2 class="sec">(c) No model this key can use</h2>
+  <p class="note">The key lists models, but none of the suggested ones, and not setup's own fallback model either. Today setup writes the fallback anyway, and the first run fails.</p>
+  <div class="pair">
+    <div>
+      <span class="tag today">Today</span>
+      <div class="term">
+        <div class="frame">
+          <div class="head"><span class="b">OttoTester setup </span><span class="badge">SETUP</span></div>
+          <div class="line g">✔ Saved your settings.</div>
+          <div class="line d">Starting with ottocloud:openai/gpt-6-luna. Change it any time under Global Admin &gt; AI Models &gt; Assignments.</div>
+          <div class="line d">Starting OttoTester…</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <span class="tag proposed">Proposed</span>
+      <div class="term">
+        <div class="frame">
+          <div class="head"><span class="b">OttoTester setup </span><span class="badge">SETUP</span></div>
+          <div class="line g">✔ Saved your settings.</div>
+          <div class="line y"><span class="new">! This key can't use any of the suggested models. Before your first run, pick a model for each agent under Global Admin &gt; AI Models &gt; Assignments.</span></div>
+          <div class="line d">Starting OttoTester…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul class="why">
+    <li>Yellow with "!", like setup's other warnings, because the first run would fail until a model is picked.</li>
+    <li>Setup still finishes, and no model it can't use is written.</li>
+    <li>If some agents did get a model of their own but the rest have none, the line reads: "Some agents have no model this key can use. Before your first run, pick one for each of them under Global Admin &gt; AI Models &gt; Assignments."</li>
   </ul>
 </div>
 </body>
