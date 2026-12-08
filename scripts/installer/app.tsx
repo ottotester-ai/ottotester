@@ -253,7 +253,7 @@ export function InstallerApp({
     agents?: Record<string, string | null>
   } | null>(null)
   const [chosen, setChosen] = useState<{
-    model: string
+    model: string | null
     agents?: Record<string, string | null>
     picksFailed?: boolean
   } | null>(null)
@@ -373,7 +373,7 @@ export function InstallerApp({
   const writeProvider = (
     key: string,
     check: any,
-    model: string,
+    model: string | null,
     agents?: Record<string, string | null>,
     picksFailed = false,
   ) => {
@@ -508,11 +508,19 @@ export function InstallerApp({
           model: chosen?.model,
           agents: chosen?.agents,
           picksFailed: chosen?.picksFailed,
-        }).map((line, i) => (
-          <Text key={i} dimColor>
-            {line}
-          </Text>
-        ))}
+        }).map((line, i) =>
+          // No model this key can use: the first run would fail, so it
+          // stands out like the other warnings.
+          chosen?.model === null ? (
+            <Text key={i} color="yellow">
+              ! {line}
+            </Text>
+          ) : (
+            <Text key={i} dimColor>
+              {line}
+            </Text>
+          ),
+        )}
         <Text dimColor>Starting OttoTester…</Text>
       </Frame>
     )
