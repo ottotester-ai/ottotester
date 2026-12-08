@@ -132,8 +132,9 @@ describe('AdminsPage — directory', () => {
       await screen.findByRole('heading', { name: /^Admins$/, level: 1 }),
     ).toBeInTheDocument()
     // sa@x.io appears twice: the grantee email on row 1, and as the
-    // grantor email column on row 2 — getAllByText accommodates both.
-    expect(screen.getAllByText('sa@x.io').length).toBeGreaterThanOrEqual(1)
+    // grantor email column on row 2 — findAllByText accommodates both.
+    // The heading shows before the list arrives, so wait for the rows.
+    expect((await screen.findAllByText('sa@x.io')).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('alice@x.io')).toBeInTheDocument()
     // Bootstrap grantor renders as the friendly sentinel label.
     expect(screen.getByText(/System \(env bootstrap\)/)).toBeInTheDocument()
