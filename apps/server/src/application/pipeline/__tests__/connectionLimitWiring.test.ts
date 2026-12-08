@@ -89,6 +89,7 @@ describe('a run over the connection limit', () => {
 
   it('ends the run with its stopped line: at once on the early paths, after the counts on the main one', () => {
     expect(orchestrator).toMatch(/progress\.errorReason = reason\s*if \(sayStopped\) logRunLine\([^\n]*runStoppedParts\(reason\)\)/)
-    expect(orchestrator).toMatch(/\$\{connectionLimitFailed \? 'Tests ran' : 'Test run complete'\}[^\n]*\n\s*if \(connectionLimitFailed\) logRunLine\([^\n]*runStoppedParts\(progress\.errorReason\)\)/)
+    // By the run's status, so a load failure ends the same way.
+    expect(orchestrator).toMatch(/const endedFailed = progress\.status === 'failed'\s*log\(progress, 'info', `\$\{endedFailed \? 'Tests ran' : 'Test run complete'\}[^\n]*\n\s*if \(endedFailed\) logRunLine\([^\n]*runStoppedParts\(progress\.errorReason\)\)/)
   })
 })

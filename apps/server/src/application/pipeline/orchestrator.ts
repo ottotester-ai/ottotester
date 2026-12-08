@@ -255,6 +255,14 @@ export function finishedRunView(progress: TestRunProgress, costSettled: boolean)
  * technical message out of what the run page shows. One check, so a new
  * kind of explainable failure is added here and nowhere else.
  */
+/** A line's words, from the arguments a review's logger was handed after
+ * its message (`logRunLine` puts them sixth), so a review's "skipped" line
+ * keeps its stage and result on the way through the stage's logger. */
+export function wordsOf(rest: readonly unknown[]): RunLogWords | undefined {
+  const words = rest[3]
+  return words && typeof words === 'object' && 'stage' in words && 'result' in words ? words as RunLogWords : undefined
+}
+
 /**
  * A review stage that failed: one fixed line saying it was skipped, why and
  * what it means, with the error's own text at debug. Never throws: a review
@@ -1841,7 +1849,7 @@ async function executeTestRun(
                     // plan-quality judge reuses the auditor config and
                     // honors per-org/plan model selection below the
                     // per-run override.
-                    { log: (level, msg) => agentCtx.log(level, msg, undefined, 'auditor'), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
+                    { log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
                   )
                 })
                 plannerAuditSuccess = true
@@ -2200,7 +2208,7 @@ async function executeTestRun(
                       // `generator`. Stamp `'auditor'` explicitly so every
                       // line the gen-quality judge emits carries the right
                       // tag.
-                      log: (level, msg) => agentCtx.log(level, msg, undefined, 'auditor'),
+                      log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
                       // Thread the per-run `agentConfig.auditor`
                       // override (if any) through so the auditor's
                       // model + temperature respect request-level
@@ -3124,7 +3132,7 @@ async function executeTestRun(
               request,
               orgAgentModels,
               usageSink: tokenTracker.asUsageSink(),
-              log: (level, msg) => log(progress, level, msg, undefined, 'auditor'),
+              log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
             },
           )
         })
@@ -3330,7 +3338,7 @@ async function executeTestRun(
                   // its lines `healer`. Stamp `'auditor'` explicitly so
                   // every line `runHealAuditors` emits carries the right
                   // tag.
-                  log: (level, msg) => log(progress, level, msg, undefined, 'auditor'),
+                  log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
                 },
               )
             })
@@ -3808,10 +3816,12 @@ async function executeTestRun(
     const setupFailedSuffix = progress.summary.setupFailed
       ? `, ${progress.summary.setupFailed} setup step${progress.summary.setupFailed === 1 ? '' : 's'} failed`
       : ''
-    // A run the connection limit failed says its counts, then ends with
-    // its stopped line, so it never reads as complete.
-    log(progress, 'info', `${connectionLimitFailed ? 'Tests ran' : 'Test run complete'}: ${progress.summary.passed} passed, ${progress.summary.failed} failed, ${progress.summary.skipped} skipped${genFailedSuffix}${setupFailedSuffix}`)
-    if (connectionLimitFailed) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(progress.errorReason))
+    // One last line by the run's status: a run that failed (the connection
+    // limit, a load failure) says its counts, then ends with its stopped
+    // line and saved reason, so it never reads as complete.
+    const endedFailed = progress.status === 'failed'
+    log(progress, 'info', `${endedFailed ? 'Tests ran' : 'Test run complete'}: ${progress.summary.passed} passed, ${progress.summary.failed} failed, ${progress.summary.skipped} skipped${genFailedSuffix}${setupFailedSuffix}`)
+    if (endedFailed) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(progress.errorReason))
     onProgress(progress)
 
     // Fire run.failed when the happy path completes with at least one
