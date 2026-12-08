@@ -33,4 +33,11 @@ describe('maskForRunLog', () => {
   it('leaves a line as it is before the run is known', () => {
     expect(maskForRunLog(`Signed in as ${USERNAME}`, undefined)).toBe(`Signed in as ${USERNAME}`)
   })
+
+  it('masks a username only as a whole word, and a password anywhere', () => {
+    const run = { bearers: ['hunter22'], logOnlyValues: ['admin'] }
+    expect(maskForRunLog('Signed in as admin on the administrator page, for admins', run))
+      .toBe('Signed in as *** on the administrator page, for admins')
+    expect(maskForRunLog('typed xhunter22x', run)).toBe('typed x***x')
+  })
 })

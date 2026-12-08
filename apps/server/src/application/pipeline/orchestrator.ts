@@ -55,7 +55,7 @@ import * as runRepo from '@server/domain/testRuns/runRepository.js'
 import * as notifications from '@server/application/notifications/index.js'
 import { getRegressionDelta, RegressionDeltaNotApplicableError, getRunIssueEntries } from '@server/application/testReporting/index.js'
 import { computeIssuesSummaryForRun } from '@server/application/testReporting/issuesSummaryComputation.js'
-import { sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { maskWholeWords, sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
 import {
   ensureNodeModulesLink, runPlaywright,
   DEFAULT_VIEWPORT_WIDTH, DEFAULT_VIEWPORT_HEIGHT, STREAMING_REPORTER_CODE,
@@ -329,12 +329,14 @@ async function buildRunDataEnv(opts: {
   return env
 }
 
-/** `text` as the run log may hold it: the run's secrets and its sign-in
- * usernames as `***`. The one rule `log()` applies to every line, for the
- * saved log and the live stream alike. */
+/** `text` as the run log may hold it: the run's secrets as `***` wherever
+ * they appear, and its sign-in usernames as `***` where they stand as whole
+ * words, so a username like "admin" leaves "administrator" readable. The
+ * one rule `log()` applies to every line, for the saved log and the live
+ * stream alike. */
 export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers' | 'logOnlyValues'> | undefined): string {
   if (!run) return text
-  return sanitizeBearers(text, [...run.bearers, ...run.logOnlyValues])
+  return maskWholeWords(sanitizeBearers(text, run.bearers), run.logOnlyValues)
 }
 
 function log(

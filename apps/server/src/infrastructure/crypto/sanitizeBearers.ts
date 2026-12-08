@@ -84,3 +84,45 @@ export function signInValuesOf(credentials: ReadonlyArray<{ steps?: ReadonlyArra
   }
   return { secrets, usernames }
 }
+
+/** A letter, digit or `_`: part of a word. */
+function isWordChar(ch: string | undefined): boolean {
+  return ch !== undefined && (/[\p{L}\p{N}_]/u).test(ch)
+}
+
+/** Whether the character at `i` joins the word next to it. A `.` does only
+ * between two word characters, as inside `jane.doe`: a sentence's last
+ * full stop doesn't. */
+function joinsWord(text: string, i: number): boolean {
+  const ch = text[i]
+  if (ch === '.') return isWordChar(text[i - 1]) && isWordChar(text[i + 1])
+  return isWordChar(ch)
+}
+
+/** Replace each of `words` in `text` with `***`, only where it stands as a
+ * whole word: the characters on either side aren't letters, digits, `_`,
+ * or a `.` inside a word. For usernames, which are often ordinary words
+ * ("admin", "test"): masking every substring would turn "administrator"
+ * into "***istrator". Secrets stay with `sanitizeBearers`, which masks
+ * them anywhere.
+ *
+ * Scans by hand, no regex built from the words, so callers pass any
+ * content without escaping. Longest first, as in `sanitizeBearers`. */
+export function maskWholeWords(text: string, words: ReadonlyArray<string>): string {
+  if (!text || words.length === 0) return text
+  const ordered = [...new Set(words.filter(w => typeof w === 'string' && w.length >= 2))].sort((a, b) => b.length - a.length)
+  let out = text
+  for (const word of ordered) {
+    let from = 0
+    let next = ''
+    for (let at = out.indexOf(word); at !== -1; at = out.indexOf(word, at + 1)) {
+      const end = at + word.length
+      if (joinsWord(out, at - 1) || joinsWord(out, end)) continue
+      next += out.slice(from, at) + REDACTION
+      from = end
+      at = end - 1
+    }
+    out = next + out.slice(from)
+  }
+  return out
+}
