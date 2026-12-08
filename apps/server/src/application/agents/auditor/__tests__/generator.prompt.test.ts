@@ -363,6 +363,100 @@ describe('extractTestBlocks — Playwright spec parser', () => {
     expect(blocks).toHaveLength(1)
     expect(blocks[0].testName).toBe('double-quoted')
   })
+
+  // Imported files write tests in more ways than OttoTester does. Each
+  // form below was dropped by the old pattern match, with no scores.
+  const IMPORT = "import { test, expect } from '@playwright/test'\n"
+
+  it('finds a test with an options argument, such as a tag', () => {
+    const blocks = extractTestBlocks(`${IMPORT}test('tagged', { tag: '@smoke' }, async ({ page }) => {\n  await page.goto('/t')\n})`)
+    expect(blocks.map(b => b.testName)).toEqual(['tagged'])
+    expect(blocks[0].body).toContain("await page.goto('/t')")
+  })
+
+  it('finds a test written as an async function', () => {
+    const blocks = extractTestBlocks(`${IMPORT}test('as function', async function ({ page }) {\n  await page.goto('/f')\n})`)
+    expect(blocks.map(b => b.testName)).toEqual(['as function'])
+    expect(blocks[0].body).toContain("await page.goto('/f')")
+  })
+
+  it('finds test.skip, test.only and test.fixme with a name and a body', () => {
+    const blocks = extractTestBlocks([
+      IMPORT,
+      "test.skip('skipped', async ({ page }) => { await page.goto('/s') })",
+      "test.only('only', async ({ page }) => { await page.goto('/o') })",
+      "test.fixme('to fix', async ({ page }) => { await page.goto('/x') })",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['skipped', 'only', 'to fix'])
+    expect(blocks[2].body).toContain("await page.goto('/x')")
+  })
+
+  it('finds the tests in a describe, and not its beforeEach', () => {
+    const blocks = extractTestBlocks([
+      IMPORT,
+      "test.describe('group', () => {",
+      "  test.beforeEach(async ({ page }) => { await page.goto('/login') })",
+      "  test('one', async ({ page }) => { await expect(page).toHaveURL('/a') })",
+      "  test('two', async ({ page }) => { await expect(page).toHaveURL('/b') })",
+      "})",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['one', 'two'])
+    expect(blocks.some(b => b.body.includes('/login'))).toBe(false)
+  })
+
+  it('keeps each title exactly as written, so two that differ only in spacing stay two tests', () => {
+    const blocks = extractTestBlocks([
+      IMPORT,
+      "test('a  b', async ({ page }) => { await page.goto('/two') })",
+      "test('a b', async ({ page }) => { await page.goto('/one') })",
+      "test('  padded  ', async ({ page }) => { await page.goto('/p') })",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['a  b', 'a b', '  padded  '])
+  })
+
+  it('finds a test whose body is a function the file names, beside an inline one', () => {
+    const blocks = extractTestBlocks([
+      IMPORT,
+      "async function check({ page }) { await page.goto('/named') }",
+      "const arrow = async ({ page }) => { await page.goto('/arrow') }",
+      "test('inline', async ({ page }) => { await page.goto('/inline') })",
+      "test('named', check)",
+      "test('named arrow', arrow)",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['inline', 'named', 'named arrow'])
+    expect(blocks[1].body).toContain("await page.goto('/named')")
+    expect(blocks[2].body).toContain("await page.goto('/arrow')")
+  })
+
+  it("reads a test kit's own test beside Playwright's imported under another name", () => {
+    const blocks = extractTestBlocks([
+      "import { test as base } from '@playwright/test'",
+      "import { test } from '@acme/test-kit'",
+      "base('from playwright', async ({ page }) => { await page.goto('/p') })",
+      "test('from the kit', async ({ page }) => { await page.goto('/k') })",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['from playwright', 'from the kit'])
+  })
+
+  it("doesn't read another test tool's test as Playwright's", () => {
+    const blocks = extractTestBlocks([
+      "import { test as base } from '@playwright/test'",
+      "import { test } from 'vitest'",
+      "base('from playwright', async ({ page }) => { await page.goto('/p') })",
+      "test('a unit test', () => { expect(1).toBe(1) })",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['from playwright'])
+  })
+
+  it('keeps a file of mixed forms in the order written, all twelve', () => {
+    const forms = (n: number) =>
+      n % 4 === 0 ? `test('t${n}', { tag: '@smoke' }, async ({ page }) => { await page.goto('/${n}') })`
+        : n % 4 === 1 ? `test('t${n}', async function ({ page }) { await page.goto('/${n}') })`
+          : n % 4 === 2 ? `test.skip('t${n}', async ({ page }) => { await page.goto('/${n}') })`
+            : `test('t${n}', async ({ page }) => { await page.goto('/${n}') })`
+    const blocks = extractTestBlocks([IMPORT, ...Array.from({ length: 12 }, (_, n) => forms(n))].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(Array.from({ length: 12 }, (_, n) => `t${n}`))
+  })
 })
 
 // Unified Test data parameterization rubric. Replaces the retired
