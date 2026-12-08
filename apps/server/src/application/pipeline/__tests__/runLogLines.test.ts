@@ -6,6 +6,11 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
+  notSeenLine,
+  notWrittenLine,
+  refusedNotWrittenLine,
+  sentBackLine,
+  writeStoppedLine,
   failedTestLine,
   lineStepOf,
   notRepairedLine,
@@ -182,5 +187,47 @@ describe('scriptChangeSaid', () => {
   it('never says the script\'s own words', () => {
     const after = before.replace("getByText('Returned')", "getByText('s3cret-value')")
     expect(scriptChangeSaid(before, after, plan)).not.toContain('s3cret-value')
+  })
+})
+
+describe('the write lines', () => {
+  it("says all of one try's reasons in one line", () => {
+    expect(sentBackLine('Sort loans', [{ check: 'contract', summary: 'The script failed its checks: its cleanup calls are missing (2)' }, { check: 'values', count: 1 }], 'rewrite'))
+      .toBe('write · refused · test: Sort loans · the script failed its checks: its cleanup calls are missing (2) · the script uses 1 value not in its plan or Test Data · writing it again')
+  })
+
+  it("names the write tool's own reason for a try that wrote no script", () => {
+    expect(sentBackLine('Sort loans', { check: 'no-script', refused: 'test.step() required' }, 'rewrite')).toBe('write · refused · test: Sort loans · the write tool refused the script: it has no test steps · writing it again')
+    expect(sentBackLine('Sort loans', { check: 'no-script', refused: 'over-assertion' }, 'rewrite')).toBe('write · refused · test: Sort loans · the write tool refused the script: too many checks for its steps · writing it again')
+    expect(sentBackLine('Sort loans', { check: 'no-script', refused: null }, 'rewrite')).toBe('write · refused · test: Sort loans · the try ended without writing a script · writing it again')
+  })
+
+  it('says what sent a script back, in fixed words, and whether the next try repairs it', () => {
+    expect(sentBackLine('Sort loans', { check: 'contract', summary: "The script failed its checks: it doesn't keep the team's checks" }, 'repair'))
+      .toBe("write · refused · test: Sort loans · the script failed its checks: it doesn't keep the team's checks · trying a repair of this script")
+    expect(sentBackLine('Sort loans', { check: 'types', errors: 1 }, 'rewrite')).toBe("write · refused · test: Sort loans · the script doesn't compile (1 error) · writing it again")
+    expect(sentBackLine('Sort loans', { check: 'values', count: 2 }, 'rewrite')).toBe('write · refused · test: Sort loans · the script uses 2 values not in its plan or Test Data · writing it again')
+    expect(sentBackLine('Sort loans', { check: 'no-script' }, 'rewrite')).toBe('write · refused · test: Sort loans · the try ended without writing a script · writing it again')
+    expect(sentBackLine('Sort loans', { check: 'contract', summary: undefined }, 'rewrite')).toBe('write · refused · test: Sort loans · the script failed its checks · writing it again')
+  })
+
+  it('says why the tries stopped early', () => {
+    expect(writeStoppedLine('Sort loans', 'same-checks')).toBe('write · refused · test: Sort loans · sent back again for the same checks · no more tries')
+    expect(writeStoppedLine('Sort loans', 'repair-wrote-nothing')).toBe('write · refused · test: Sort loans · the repair wrote no script · no more tries')
+  })
+
+  it('names the step not seen working by the plan, by its words alone, or as not in the plan', () => {
+    expect(notSeenLine('Sort loans', { number: 3, words: 'Page 2 keeps the sort' })).toBe("write · not-seen · test: Sort loans · step 3: Page 2 keeps the sort · OttoTester couldn't see this step working in the app")
+    expect(notSeenLine('Sort loans', { words: 'Page 2 keeps the sort' })).toBe("write · not-seen · test: Sort loans · the step \"Page 2 keeps the sort\" · OttoTester couldn't see this step working in the app")
+    expect(notSeenLine('Sort loans', undefined)).toBe("write · not-seen · test: Sort loans · a step not in the plan · OttoTester couldn't see this step working in the app")
+  })
+
+  it('says what became of a test not written, and what to do next about its step', () => {
+    // The step is on the line with its next action, so the line reads on its own.
+    expect(notWrittenLine('Sort loans', 'proposed', { number: 3, words: 'Page 2 keeps the sort' })).toBe('write · not-written · test: Sort loans · step 3: Page 2 keeps the sort · sent back to Proposed tests with the reason · edit step 3 of the proposed test, then create it again')
+    expect(notWrittenLine('Sort loans', 'removed', undefined)).toBe('write · not-written · test: Sort loans · a step not in the plan · removed the test · check that step in the app, then run again')
+    expect(notWrittenLine('Sort loans', 'script', { words: 'Page 2 keeps the sort' })).toBe('write · not-written · test: Sort loans · the step "Page 2 keeps the sort" · kept its saved script and marked the test blocked · check that step in the app, then run again')
+    expect(refusedNotWrittenLine('Sort loans', 'The script failed its checks: a check passes on any page'))
+      .toBe("write · not-written · test: Sort loans · the script failed its checks: a check passes on any page · run it again, and if it's refused again, edit the test's plan")
   })
 })
