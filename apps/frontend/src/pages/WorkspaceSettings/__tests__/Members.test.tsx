@@ -11,7 +11,8 @@
  * database failure, so "no name available" is a routine state. The
  * table must keep rendering every row in that state, showing the id.
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const workspaceMembersAPIMock = {
@@ -145,6 +146,30 @@ describe('WorkspaceMembers — subject and grantor names', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Role for Ada Lovelace')).toBeInTheDocument(),
     )
+  })
+
+  it('is a named table, each row named by its subject, whose role picker saves a pick once', async () => {
+    // The keys are checked in Chromium, where React Aria's table moves
+    // focus as it does for people: Enter or Space opens the picker, a pick
+    // saves and focus comes back to it, and the arrows don't open it.
+    const user = userEvent.setup()
+    workspaceMembersAPIMock.list.mockResolvedValue({
+      memberships: [userRow],
+      users: {
+        'u-subject': { name: 'Ada Lovelace', email: 'ada@x.io' },
+        'u-grantor': { name: 'Grace Hopper', email: 'grace@x.io' },
+      },
+      teams: {},
+    })
+    workspaceMembersAPIMock.updateRole.mockResolvedValue({})
+    render(<WorkspaceMembers workspace={WS} />)
+
+    const table = await screen.findByRole('grid', { name: 'Members' })
+    await waitFor(() => expect(within(table).getByRole('rowheader')).toHaveTextContent('Ada Lovelace'))
+    await user.click(within(table).getByRole('button', { name: /Role for Ada Lovelace/ }))
+    await user.click(await screen.findByRole('option', { name: 'reviewer' }))
+    await waitFor(() => expect(workspaceMembersAPIMock.updateRole).toHaveBeenCalledTimes(1))
+    expect(workspaceMembersAPIMock.updateRole.mock.calls[0]).toEqual(['ws-1', 'user', 'u-subject', 'reviewer'])
   })
 
   it('keeps the creator note on an auto-granted row', async () => {

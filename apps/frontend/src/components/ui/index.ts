@@ -63,6 +63,7 @@ export {
   TableRow,
   TableCell,
   type TableSort,
+  useRowDetails,
   withSortArrow,
 } from './table'
 export { EmptyState } from './emptyState'

@@ -21,9 +21,9 @@ name: CI
 #
 # `CI result` is the one check that says whether the run passed: it fails
 # when any job that checks the code failed or was canceled, and treats a
-# skipped job as fine. To
-# make CI a hard gate, add a `required_status_checks` rule to the "PR Review"
-# repository ruleset naming `CI result` alone. Don't name the shards: a
+# skipped job as fine. It blocks merging: the "main" repository ruleset
+# requires it, by name, alongside a code owner's approval. Keep it the only
+# CI check named there. Don't name the shards: a
 # matrix job skipped by its `if` reports one check with its matrix value
 # unfilled, so a rule waiting on `Server tests (shard 1/4)` would wait forever
 # on a frontend-only PR. Nor `Test results`, which only renders the others'
@@ -368,6 +368,13 @@ jobs:
       # only the checker changes. See scripts/check-ui-internal-refs.mjs.
       - name: Screen text names no internal references
         run: pnpm check:ui-refs
+
+      # Screens use the shared controls from `components/ui`, never a plain
+      # button, select, table or a role set by hand. Approved exceptions are
+      # listed one use at a time in apps/frontend/shared-controls-exceptions.json.
+      # See scripts/check-shared-controls.mjs.
+      - name: Screens use the shared controls
+        run: pnpm check:shared-controls
 
       # A few server tests read files outside the server: a mirror of the
       # audit catalog in the frontend, guards that scan both apps' source,

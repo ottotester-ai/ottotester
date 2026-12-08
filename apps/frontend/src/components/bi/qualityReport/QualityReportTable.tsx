@@ -10,7 +10,7 @@
  * headers, the expand caret, the pager, the truncation banner, the
  * loading / error / empty states — lives here once.
  */
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   useTable,
   tableFeatures,
@@ -28,7 +28,7 @@ import {
   type RowData,
   type SortingState,
 } from '@tanstack/react-table'
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useRowDetails } from '@/components/ui'
 
 /** The table features every report uses: sorting, paging and row
  * expansion. The library only turns on what is listed here. The three sort
@@ -289,7 +289,7 @@ function FragmentRow({
   cells: ReactNode
   expandedContent: ReactNode
 }) {
-  const panelId = useId()
+  const details = useRowDetails({ expanded, onToggle })
   if (!expandable) {
     return <TableRow className="border-input hover:bg-muted/40">{cells}</TableRow>
   }
@@ -302,11 +302,8 @@ function FragmentRow({
         <TableCell className="px-2 py-2 align-top text-xs text-muted-foreground">
           <Button
             variant="bare"
-            type="button"
             aria-label="Details"
-            aria-expanded={expanded}
-            aria-controls={expanded ? panelId : undefined}
-            onPress={onToggle}
+            {...details.triggerProps}
             className="rounded-sm"
           >
             <span className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true">▶</span>
@@ -318,7 +315,7 @@ function FragmentRow({
         <TableRow className="border-input bg-muted/20 hover:bg-muted/20">
           <TableCell className="p-0" />
           <TableCell colSpan={colSpan - 1} className="px-3 pb-4 pt-1">
-            <div id={panelId}>{expandedContent}</div>
+            <div {...details.panelProps}>{expandedContent}</div>
           </TableCell>
         </TableRow>
       )}

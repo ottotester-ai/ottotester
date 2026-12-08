@@ -24,6 +24,7 @@
     "check:stateid": "node scripts/check-stateid-discipline.mjs",
     "check:public-refs": "node scripts/check-public-repo-refs.mjs",
     "check:ui-refs": "node scripts/check-ui-internal-refs.mjs",
+    "check:shared-controls": "node scripts/check-shared-controls.mjs",
     "demo": "pnpm --filter @ottotester/server exec tsx src/scripts/seedWorkspace.ts --app-name \"OrangeHRM demo\" --base-url http://demo --password Ohrm@1423",
     "env:sync": "node scripts/sync-local-env.mjs",
     "env:sync:dry-run": "node scripts/sync-local-env.mjs --dry-run"

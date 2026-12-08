@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Button, Checkbox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableSort } from '@/components/ui'
+import { Button, Checkbox, useRowDetails, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableSort } from '@/components/ui'
 
 const ROWS = [
   { id: 'b', name: 'Beta', size: 2 },
@@ -152,6 +152,47 @@ describe('Table', () => {
     )
     await user.click(screen.getByRole('checkbox', { name: 'Select all' }))
     expect(onAll).toHaveBeenCalledTimes(1)
+  })
+
+  it("links a row's Show button to its details only while they're shown", async () => {
+    const user = userEvent.setup()
+    function Rows() {
+      const [open, setOpen] = useState(false)
+      const details = useRowDetails({ expanded: open, onToggle: () => setOpen((v) => !v) })
+      return (
+        <Table aria-label="Events">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Event</TableHead>
+              <TableHead>Details</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow id="e1">
+              <TableCell>Signed in</TableCell>
+              <TableCell><Button variant="outline" {...details.triggerProps}>{open ? 'Hide' : 'Show'}</Button></TableCell>
+            </TableRow>
+            {open ? (
+              <TableRow id="e1-details">
+                <TableCell colSpan={2}><div {...details.panelProps}>From 10.0.0.1</div></TableCell>
+              </TableRow>
+            ) : null}
+          </TableBody>
+        </Table>
+      )
+    }
+    render(<Rows />)
+    const show = screen.getByRole('button', { name: 'Show' })
+    expect(show).toHaveAttribute('aria-expanded', 'false')
+    expect(show).not.toHaveAttribute('aria-controls')
+    await user.click(show)
+    const hide = screen.getByRole('button', { name: 'Hide' })
+    expect(hide).toHaveAttribute('aria-expanded', 'true')
+    const panel = document.getElementById(hide.getAttribute('aria-controls')!)
+    expect(panel).toHaveTextContent('From 10.0.0.1')
+    await user.click(hide)
+    expect(screen.queryByText('From 10.0.0.1')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show' })).not.toHaveAttribute('aria-controls')
   })
 })
 

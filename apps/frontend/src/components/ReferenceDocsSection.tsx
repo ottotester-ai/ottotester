@@ -55,7 +55,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronRight, FileArchive, FileText, Link2, Loader2, Plus, RotateCw, Upload, X } from 'lucide-react'
-import { Button, Chip, Tooltip, Checkbox, DropZone, FileTrigger, Disclosure, DisclosureTrigger, DisclosurePanel, useSplitDisclosure, SPLIT_PANEL_CLASS } from '@/components/ui'
+import { Button, Chip, Tooltip, Checkbox, DropZone, FileTrigger, Disclosure, DisclosureTrigger, DisclosurePanel, useSplitDisclosure, SPLIT_PANEL_CLASS, TextField } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { applicationsAPI } from '@/lib/api'
 import { useConfirm } from '@/hooks/useConfirm'
@@ -1066,12 +1066,13 @@ export function ReferenceDocsSection({
       {linkComposerOpen && (
         <div className="rounded-lg border border-border bg-card p-3">
           <div className="flex items-center gap-2">
-            <input
+            <TextField
               type="url"
               inputMode="url"
+              aria-label="Link to add"
               autoFocus
               value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
+              onChange={setLinkUrl}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()
@@ -1079,7 +1080,8 @@ export function ReferenceDocsSection({
                 }
               }}
               placeholder="Paste a link to a page or file"
-              className="flex-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary"
+              fieldClassName="flex-1"
+              className="h-auto rounded-md border-border bg-background px-2.5 py-1.5 text-xs shadow-none"
             />
             <Button
               size="sm"
