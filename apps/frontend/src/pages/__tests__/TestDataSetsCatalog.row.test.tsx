@@ -113,10 +113,54 @@ describe('a Set row in the Test Data catalog', () => {
     expect(log.at(-1)).toBe(LIST)
   })
 
-  it("links the used-by count to the Set's tests", async () => {
-    renderPage()
+  it("links the used-by count to the Set's tests, and a press opens them once", async () => {
+    const user = userEvent.setup()
+    const log = renderPage()
     const usedBy = await screen.findByRole('link', { name: /3/ })
     expect(usedBy).toHaveAttribute('href', `${SET}?tab=used-by`)
+    await user.click(usedBy)
+    expect(log).toEqual([LIST, `${SET}?tab=used-by`])
+    // One Back must land on the list: a second entry from the row's own
+    // press would leave it on the Set.
+    act(() => goBack())
+    expect(log.at(-1)).toBe(LIST)
+  })
+
+  it('sorts from a column head and from the Sort picker, each showing the other', async () => {
+    const user = userEvent.setup()
+    api.list.mockResolvedValue({
+      sets: [
+        { ...SAMPLE, _id: 'set-1', name: 'Customers', rowCount: 50, usedByCount: 3, updatedAt: '2026-12-01T00:00:00.000Z' },
+        { ...SAMPLE, _id: 'set-2', name: 'Addresses', rowCount: 40, usedByCount: 1, updatedAt: '2026-12-02T00:00:00.000Z' },
+      ],
+    })
+    renderPage()
+    const table = await screen.findByRole('grid', { name: 'Sets' })
+    const names = () => within(table).getAllByRole('rowheader').map((c) => c.textContent?.split('Updated')[0].split('Copied')[0])
+    const head = (name: RegExp) => within(table).getByRole('columnheader', { name })
+    // Newest first by default, and the Last modified head says so.
+    expect(names()).toEqual(['Addresses', 'Customers'])
+    expect(head(/^Last modified/)).toHaveAttribute('aria-sort', 'descending')
+    expect(head(/^Name/)).toHaveAttribute('aria-sort', 'none')
+
+    // A head sorts, and the picker follows.
+    await user.click(head(/^Used by/))
+    expect(names()).toEqual(['Customers', 'Addresses'])
+    expect(head(/^Used by/)).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('button', { name: /Sort/ })).toHaveTextContent('Used by')
+
+    // From the keyboard too.
+    head(/^Name/).focus()
+    await user.keyboard('{Enter}')
+    expect(names()).toEqual(['Addresses', 'Customers'])
+    expect(head(/^Name/)).toHaveAttribute('aria-sort', 'ascending')
+
+    // The picker sorts, and the heads follow.
+    await user.click(screen.getByRole('button', { name: /Sort/ }))
+    await user.click(screen.getByRole('option', { name: 'Row count' }))
+    expect(names()).toEqual(['Customers', 'Addresses'])
+    expect(head(/^Rows/)).toHaveAttribute('aria-sort', 'descending')
+    expect(head(/^Name/)).toHaveAttribute('aria-sort', 'none')
   })
 
   it('asks to delete the Set without opening it when Delete is pressed', async () => {

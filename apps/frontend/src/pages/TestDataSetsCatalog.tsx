@@ -53,6 +53,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  withSortArrow,
 } from '@/components/ui'
 import {
   testDataAPI,
@@ -72,6 +73,15 @@ import { TestDataFormSchemaDialog } from '@/pages/TestDataFormSchemaDialog'
 import type { Variant } from '@/types'
 
 type SortKey = 'updated' | 'name' | 'rows' | 'usedBy'
+
+/** Which way each sort runs: names A to Z, the rest largest or newest
+ * first. The picker and the column heads share these. */
+const SORT_DIRECTION: Record<SortKey, 'ascending' | 'descending'> = {
+  name: 'ascending',
+  rows: 'descending',
+  usedBy: 'descending',
+  updated: 'descending',
+}
 
 export default function TestDataSetsCatalog() {
   const navigate = useNavigate()
@@ -337,14 +347,20 @@ export default function TestDataSetsCatalog() {
 
       {filtered.length > 0 && (
         <Card className="overflow-hidden">
-          <Table aria-label="Sets">
+          {/* A head sorts the same way the Sort picker does, and each
+              shows the other's choice. */}
+          <Table
+            aria-label="Sets"
+            sort={{ column: sortKey, direction: SORT_DIRECTION[sortKey] }}
+            onSort={(column) => setSortKey(column as SortKey)}
+          >
             <TableHeader className="border-0 bg-muted/40 text-xs uppercase tracking-wider">
               <TableRow>
-                <TableHead className="h-auto px-3 py-2">Name</TableHead>
+                <TableHead id="name" sortable className="h-auto px-3 py-2">{withSortArrow('Name')}</TableHead>
                 <TableHead className="h-auto px-3 py-2">Columns</TableHead>
-                <TableHead className="h-auto px-3 py-2 text-right">Rows</TableHead>
-                <TableHead className="h-auto px-3 py-2 text-right">Used by</TableHead>
-                <TableHead className="h-auto px-3 py-2">Last modified</TableHead>
+                <TableHead id="rows" sortable className="h-auto px-3 py-2 text-right">{withSortArrow('Rows')}</TableHead>
+                <TableHead id="usedBy" sortable className="h-auto px-3 py-2 text-right">{withSortArrow('Used by')}</TableHead>
+                <TableHead id="updated" sortable className="h-auto px-3 py-2">{withSortArrow('Last modified')}</TableHead>
                 <TableHead className="h-auto px-3 py-2" aria-label="Delete" />
               </TableRow>
             </TableHeader>
