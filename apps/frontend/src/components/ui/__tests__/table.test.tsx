@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Button, Checkbox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableSort } from '@/components/ui'
 
@@ -152,5 +152,39 @@ describe('Table', () => {
     )
     await user.click(screen.getByRole('checkbox', { name: 'Select all' }))
     expect(onAll).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Table — a focus just before the table goes away', () => {
+  it('cancels its scroll check, so nothing runs after the page is gone', () => {
+    vi.useFakeTimers()
+    try {
+      const { unmount } = render(<Sorted />)
+      const cell = screen.getAllByRole('gridcell')[0]!
+      act(() => cell.focus())
+      // The check waits a frame, then a timer.
+      act(() => vi.advanceTimersToNextFrame())
+      unmount()
+      // A page torn down after its test has no HTMLElement left.
+      vi.stubGlobal('HTMLElement', undefined)
+      expect(() => vi.runAllTimers()).not.toThrow()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it('also cancels the frame when the table goes away before it', () => {
+    vi.useFakeTimers()
+    try {
+      const { unmount } = render(<Sorted />)
+      act(() => screen.getAllByRole('gridcell')[0]!.focus())
+      unmount()
+      vi.stubGlobal('HTMLElement', undefined)
+      expect(() => vi.runAllTimers()).not.toThrow()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
   })
 })
