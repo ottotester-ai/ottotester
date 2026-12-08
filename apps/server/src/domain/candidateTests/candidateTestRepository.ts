@@ -443,6 +443,19 @@ export async function listActiveForApp(
     .exec()
 }
 
+/** Every proposed test of an app, archived ones too, by id and name, and
+ * whether it's active. Workspace-scoped. For linking an older run log line
+ * to its proposed test by name, which an archive doesn't change. */
+export async function listNamesForApp(
+  workspaceId: string,
+  applicationId: string,
+): Promise<Array<Pick<ICandidateTest, '_id' | 'name' | 'active'>>> {
+  return CandidateTest.find({ workspaceId, applicationId })
+    .select({ _id: 1, name: 1, active: 1 })
+    .lean<Array<Pick<ICandidateTest, '_id' | 'name' | 'active'>>>()
+    .exec()
+}
+
 /** Slim projection for the semantic-dedup corpus.
  *
  * Returns every active candidate under an application as an

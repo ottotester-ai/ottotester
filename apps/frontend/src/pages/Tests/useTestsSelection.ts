@@ -99,6 +99,9 @@ export function useTestsSelection(): TestsSelectionState {
           const serialized = serializeSelection(next)
           if (serialized) out.set('selected', serialized)
           else out.delete('selected')
+          // The step a run log link pointed out belongs to the test it
+          // opened, so picking another drops it.
+          out.delete('step')
           return out
         },
         { replace: true },

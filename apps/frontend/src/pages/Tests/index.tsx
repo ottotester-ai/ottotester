@@ -409,6 +409,8 @@ function WorkspaceTestsPage() {
       const out = new URLSearchParams(prev)
       out.set('stage', 'proposed')
       out.set('suggestion', id)
+      // A step a run log link pointed out was for another test.
+      out.delete('step')
       return out
     })
   }

@@ -24,7 +24,13 @@ vi.mock('@server/domain/testCases/index.js', () => ({
   testCaseRepo: { findAllByVariant: async () => [{ _id: 'tc-filter', name: 'Filter loans by date' }, { _id: 'tc-a', name: 'Twin' }, { _id: 'tc-b', name: 'Twin' }] },
 }))
 vi.mock('@server/domain/candidateTests/candidateTestRepository.js', () => ({
-  listActiveForApp: async () => [{ _id: 'cand-sort', name: 'Sort loans (signed in)' }, { _id: 'cand-filter', name: 'Filter loans by date' }],
+  listNamesForApp: async () => [
+    { _id: 'cand-sort', name: 'Sort loans (signed in)', active: true },
+    { _id: 'cand-filter', name: 'Filter loans by date', active: true },
+    // Archived ones count too; an active one with the same name wins.
+    { _id: 'cand-archived', name: 'Return a book', active: false },
+    { _id: 'cand-sort-old', name: 'Sort loans (signed in)', active: false },
+  ],
 }))
 vi.mock('@server/application/runs/customerRunView.js', () => ({ toCustomerRun: (r: unknown) => r }))
 vi.mock('@server/infrastructure/auth/middleware.js', () => {
@@ -130,6 +136,7 @@ describe.skipIf(!mongoReachable)("a run log line's words, through the logs route
       { runId: 'run-names', workspaceId: WORKSPACE, sequence: 2, level: 'warn', message: 'run · failed · test: Filter loans by date · step 2: Open the loans page' },
       { runId: 'run-names', workspaceId: WORKSPACE, sequence: 3, level: 'warn', message: 'run · failed · test: Twin' },
       { runId: 'run-names', workspaceId: WORKSPACE, sequence: 4, level: 'warn', message: 'run · failed · test: Nobody' },
+      { runId: 'run-names', workspaceId: WORKSPACE, sequence: 5, level: 'warn', message: 'write · not-written · test: Return a book' },
     ])
     const refs = (await linesOf('run-names')).map(l => (l.words as { testRef?: unknown } | undefined)?.testRef)
     expect(refs).toEqual([
@@ -138,6 +145,7 @@ describe.skipIf(!mongoReachable)("a run log line's words, through the logs route
       { kind: 'test', id: 'tc-filter' },
       undefined,
       undefined,
+      { kind: 'proposed', id: 'cand-archived' },
     ])
   })
 })
