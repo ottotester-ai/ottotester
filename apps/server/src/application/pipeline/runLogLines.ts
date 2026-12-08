@@ -125,6 +125,15 @@ export function failedTestLine(
   return runLogLine({ stage, result: words.result, test: result.name, step, said: [words.did, words.next(step)] })
 }
 
+/** The line for a test that failed in the run itself, its plan found by
+ * the test's name among the run's tests, or undefined for one that passed. */
+export function failedRunLine(
+  result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType },
+  tests: ReadonlyArray<{ name: string; mcpSteps?: readonly PlanStepWords[] | null }>,
+): string | undefined {
+  return failedTestLine('run', result, tests.find(tc => tc.name === result.name)?.mcpSteps ?? undefined)
+}
+
 /** The line for a test whose repair the re-run confirmed. */
 export function repairedLine(test: string): string {
   return runLogLine({ stage: 'repair', result: 'repaired', test, said: ['the re-run passed, so the repaired script is saved'] })
