@@ -40,6 +40,8 @@ vi.mock('@server/domain/credentials/index.js', async () => ({
 }))
 const { fingerprintScriptSource } = await import('@server/domain/testScripts/scriptFingerprint.js')
 const { fingerprintTestSteps } = await import('@server/domain/testCases/stepsFingerprint.js')
+/** Reviews one test adds for itself, in place of the shared ones. */
+let extraReviews: Array<[string, unknown]> = []
 vi.mock('@server/infrastructure/bi/index.js', () => ({
   getMetricsRepository: () => ({
     // Ignores the workspace, as a repository that forgot to scope would: the
@@ -88,7 +90,7 @@ vi.mock('@server/infrastructure/bi/index.js', () => ({
     }], ['tc-7', {
       // A plan review saved with no quoted step.
       plan: { runId: 'run-7', createdAt: new Date('2026-11-30T09:00:00Z'), row: { testName: 'Pay', oracleQuality: 3, stepExecutability: 3, testCaseId: 'tc-7', evidence: { strongestExpect: 'e' } } },
-    }]]),
+    }], ...extraReviews]),
   }),
 }))
 
@@ -113,8 +115,8 @@ describe('the test-reviews route', () => {
   it("serves a test's repair review within its workspace, with both diff sides masked", async () => {
     const res = await fetch(`${root}/ws-a/test-reviews/tc-1/script`)
     expect(res.status).toBe(200)
-    const body = await res.json() as { kind: string; score: number; current: boolean; diff: { before: string; after: string } }
-    expect(body).toMatchObject({ kind: 'repair', score: 1, current: true })
+    const body = await res.json() as { kind: string; current: boolean; diff: { before: string; after: string } }
+    expect(body).toMatchObject({ kind: 'repair', current: true })
     expect(body.diff.before).toBe('old [redacted]')
     expect(body.diff.after).not.toContain(SECRET)
     // The review's own text is masked with today's saved values too.
@@ -124,15 +126,15 @@ describe('the test-reviews route', () => {
   it('grays a review once the script is edited, and says in the drawer it no longer describes it', async () => {
     const badges = await (await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)).json() as Record<string, { script: { tone: string; kind?: string; tip: string } }>
     expect(badges['tc-3']!.script).toEqual({ tone: 'none', kind: 'written', tip: "Script changed since OttoTester's review. It is reviewed again when it is next written or repaired." })
-    const detail = await (await fetch(`${root}/ws-a/test-reviews/tc-3/script`)).json() as { current: boolean; score: number }
-    expect(detail).toMatchObject({ current: false, score: 4 })
+    const detail = await (await fetch(`${root}/ws-a/test-reviews/tc-3/script`)).json() as { current: boolean }
+    expect(detail).toMatchObject({ current: false })
   })
 
   it('shows a review saved before reviews were fingerprinted, masked with today\'s saved values', async () => {
     const badges = await (await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)).json() as Record<string, { plan: unknown; script: unknown }>
-    expect(badges['tc-2']!.plan).toMatchObject({ tone: 'good', score: 3, kind: 'plan' })
-    expect(badges['tc-2']!.script).toMatchObject({ tone: 'fair', score: 2, kind: 'written' })
-    expect(badges['tc-4']!.script).toMatchObject({ tone: 'poor', score: 1, kind: 'repair' })
+    expect(badges['tc-2']!.plan).toMatchObject({ tone: 'good', kind: 'plan' })
+    expect(badges['tc-2']!.script).toMatchObject({ tone: 'fair', kind: 'written' })
+    expect(badges['tc-4']!.script).toMatchObject({ tone: 'poor', kind: 'repair' })
     // A current badge carries scores, never a sentence: not the review's,
     // and not a cap's reason, which is in the drawer.
     for (const b of [badges['tc-2']!.plan, badges['tc-2']!.script, badges['tc-4']!.script]) expect(b).not.toHaveProperty('tip')
@@ -156,11 +158,15 @@ describe('the test-reviews route', () => {
   it("serves every score of a repair with its words, the rules' findings and the cap reasons, all masked", async () => {
     const text = await (await fetch(`${root}/ws-a/test-reviews/tc-5/script`)).text()
     expect(text).not.toContain(SECRET)
-    const body = JSON.parse(text) as { score: number; blocks: Array<{ context: Record<string, string>; rules: string[]; scores: Array<{ id: string; score: number; setsColour?: boolean; fields: Record<string, string>; capReason?: string }> }> }
+    const body = JSON.parse(text) as { failedRepair?: string; blocks: Array<{ context: Record<string, string>; rules: string[]; scores: Array<{ id: string; score: number | null; fields: Record<string, string>; capReason?: string }> }> }
     const [block] = body.blocks
-    expect(body.score).toBe(3)
-    expect(block!.scores.map(s => [s.id, s.score, s.setsColour ?? false])).toEqual([
-      ['intentPreservation', 2, false], ['patchMinimality', 4, false], ['oraclePreservation', 3, true], ['repairCorrectness', 0, false],
+    // No headline score, and none marked as setting the color.
+    expect(body).not.toHaveProperty('score')
+    expect(block).not.toHaveProperty('score')
+    expect(body.failedRepair).toBe('The test still failed after the latest repair.')
+    expect(block!.scores.map(s => Object.keys(s).filter(k => k !== 'fields' && k !== 'capReason'))).toEqual([['id', 'score'], ['id', 'score'], ['id', 'score'], ['id', 'score']])
+    expect(block!.scores.map(s => [s.id, s.score])).toEqual([
+      ['intentPreservation', 2], ['patchMinimality', 4], ['oraclePreservation', 3], ['repairCorrectness', 0],
     ])
     expect(block!.scores.find(s => s.id === 'repairCorrectness')).toMatchObject({ fields: { repairEvidence: 'fixed [redacted]' }, capReason: 'The test still failed after the repair.' })
     expect(block!.scores.find(s => s.id === 'intentPreservation')?.capReason).toBe('The repair added a URL check that accepts other addresses.')
@@ -182,9 +188,12 @@ describe('the test-reviews route', () => {
     // A plan whose fault check doesn't say "none" names no rule.
     const plain = await (await fetch(`${root}/ws-a/test-reviews/tc-1/plan`)).json() as { blocks: Array<{ scores: Array<{ id: string; capReason?: string }> }> }
     expect(plain.blocks[0]!.scores.find(s => s.id === 'oracleQuality')).not.toHaveProperty('capReason')
-    const badges = await (await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)).json() as Record<string, { plan: { scores: unknown }; script: { scores: unknown; blocks: number } }>
-    expect(badges['tc-5']!.plan.scores).toEqual([{ id: 'objectiveCompletion', score: 3, setsColour: true }, { id: 'oracleQuality', score: 1 }, { id: 'stepExecutability', score: 4 }])
-    expect(badges['tc-5']!.script.blocks).toBe(1)
+    const badges = await (await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)).json() as Record<string, { plan: { tone: string; scores: unknown }; script: { tone: string; tests?: number; failedRepair?: string } }>
+    // The plan's average, (3 + 1 + 4) / 3, rounds to 3.
+    expect(badges['tc-5']!.plan).toEqual({ tone: 'good', kind: 'plan', scores: [{ id: 'objectiveCompletion', score: 3 }, { id: 'oracleQuality', score: 1 }, { id: 'stepExecutability', score: 4 }] })
+    // A repair whose test still failed is red whatever its average.
+    expect(badges['tc-5']!.script).toMatchObject({ tone: 'poor', failedRepair: 'The test still failed after the latest repair.' })
+    expect(badges['tc-5']!.script).not.toHaveProperty('tests')
   })
 
   it('gives "Steps can run" no words when the saved step is blank or missing', async () => {
@@ -218,7 +227,7 @@ describe('the test-reviews route', () => {
   it("serves each test's two badges for a variant, without reading the secret values", async () => {
     secretLookup.mockClear()
     const body = await (await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)).json() as Record<string, { plan: { tone: string }; script: { tone: string; tip?: string } }>
-    expect(body['tc-1']!.script).toMatchObject({ tone: 'poor', score: 1, kind: 'repair' })
+    expect(body['tc-1']!.script).toMatchObject({ tone: 'poor', kind: 'repair' })
     expect(body['tc-1']!.script).not.toHaveProperty('tip')
     expect(JSON.stringify(body)).not.toContain(SECRET)
     // Several current reviews listed, and no secret value read for them.
@@ -228,5 +237,50 @@ describe('the test-reviews route', () => {
     await fetch(`${root}/ws-a/test-reviews/tc-1/script`)
     expect(secretLookup).toHaveBeenCalled()
     expect(body['tc-1']!.plan.tone).toBe('good')
+  })
+
+  it("names a script's first test, masked, when it holds several, and colors it by the average of all their scores", async () => {
+    const row = (testName: string, s: number[]) => ({
+      testName, behaviorCorrectness: s[0], assertionQuality: s[1], locatorStrategy: s[2], flakeResistance: s[3], maintainability: s[4],
+      scriptFingerprint: fingerprintScriptSource(CODE), evidence: { behaviorEvidence: 'x' },
+    })
+    extraReviews = [['tc-1', { script: { source: 'written', runId: 'run-8', createdAt: new Date(), rows: [{ ...row(`Filter as ${SECRET}`, [3, 0, 0, 0, 0]), testIndex: 0 }, { ...row('Approve', [1, 4, 4, 4, 4]), testIndex: 1 }] } }]]
+    try {
+      const text = await (await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)).text()
+      expect(text).not.toContain(SECRET)
+      const body = JSON.parse(text) as Record<string, { script: { tone: string; tests?: number; testName?: string; scores?: Array<{ score: number | null }> } }>
+      // (3 + 0 + 0 + 0 + 0 + 1 + 4 + 4 + 4 + 4) / 10 is 2: amber.
+      expect(body['tc-1']!.script).toMatchObject({ tone: 'fair', tests: 2, testName: 'Filter as [redacted]' })
+      expect(body['tc-1']!.script.scores!.map(s => s.score)).toEqual([3, 0, 0, 0, 0])
+      const detail = await (await fetch(`${root}/ws-a/test-reviews/tc-1/script`)).json() as { blocks: Array<{ testName: string }> }
+      expect(detail.blocks.map(b => b.testName)).toEqual(['Filter as [redacted]', 'Approve'])
+    } finally {
+      extraReviews = []
+    }
+  })
+
+  it("keeps every badge when the saved sign-in can't be decrypted, naming the first test with a fixed label", async () => {
+    const row = (testName: string, s: number[]) => ({
+      testName, behaviorCorrectness: s[0], assertionQuality: s[1], locatorStrategy: s[2], flakeResistance: s[3], maintainability: s[4],
+      scriptFingerprint: fingerprintScriptSource(CODE), evidence: { behaviorEvidence: 'x' },
+    })
+    extraReviews = [['tc-1', { script: { source: 'written', runId: 'run-9', createdAt: new Date(), rows: [row(`Filter as ${SECRET}`, [3, 0, 0, 0, 0]), row('Approve', [1, 4, 4, 4, 4])] } }]]
+    secretLookup.mockRejectedValueOnce(new Error('Unsupported state or unable to authenticate data'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const res = await fetch(`${root}/ws-a/test-reviews?variantId=var-1`)
+      expect(res.status).toBe(200)
+      const text = await res.text()
+      expect(text).not.toContain(SECRET)
+      const body = JSON.parse(text) as Record<string, { plan: { tone: string }; script: { tone: string; tests?: number; testName?: string; scores?: unknown[] } }>
+      expect(body['tc-1']!.script).toMatchObject({ tone: 'fair', tests: 2, testName: 'First test' })
+      expect(body['tc-1']!.script.scores).toHaveLength(5)
+      // The other tests' badges are all still there.
+      expect(Object.keys(body).length).toBeGreaterThan(1)
+      expect(body['tc-5']!.plan.tone).toBe('good')
+    } finally {
+      extraReviews = []
+      warn.mockRestore()
+    }
   })
 })

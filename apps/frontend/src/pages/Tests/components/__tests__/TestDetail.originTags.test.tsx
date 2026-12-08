@@ -109,12 +109,11 @@ describe('the Details drawer names a test\'s origin in plain words', () => {
   })
 })
 
-describe("the test's review badges in the panel", () => {
-  it('puts Plan next to Steps and Script in the spec header, each opening its review', async () => {
+describe("the test's own page", () => {
+  it('shows no Plan or Script badge, beside Steps or on the spec row', () => {
     // Both panes, as a person picks with the view switch: the plan pane
     // holds Steps, the script pane the spec header.
     localStorage.setItem('tests-view-mode', JSON.stringify('side-by-side'))
-    const onOpenReview = vi.fn()
     const testCase = { id: 'tc-1', name: 'Apply a discount code', status: 'scripted', description: '', mcpSteps: [] }
     render(
       <MemoryRouter>
@@ -125,17 +124,13 @@ describe("the test's review badges in the panel", () => {
           allSuites={[]}
           onReload={vi.fn()}
           onSelectTest={vi.fn()}
-          reviews={{ plan: { tone: 'fair', score: 2, kind: 'plan', tip: 'Plan scored 2 out of 4.' }, script: { tone: 'poor', score: 1, kind: 'written', tip: 'Script scored 1 out of 4.' } }}
-          onOpenReview={onOpenReview}
         />
       </MemoryRouter>,
     )
-    const plan = screen.getByRole('button', { name: 'Plan: Plan scored 2 out of 4.' })
-    expect(plan.parentElement?.closest('div')?.textContent).toContain('Steps')
-    const script = screen.getByRole('button', { name: 'Script: Script scored 1 out of 4.' })
-    expect(script.closest('div')?.textContent).toContain('Playwright spec')
-    await userEvent.click(plan)
-    await userEvent.click(script)
-    expect(onOpenReview.mock.calls).toEqual([['plan'], ['script']])
+    expect(screen.getByText('Steps')).toBeTruthy()
+    expect(screen.getByText('Playwright spec')).toBeTruthy()
+    expect(screen.queryByText('Plan')).toBeNull()
+    expect(screen.queryByText('Script')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Plan|Script):/ })).toBeNull()
   })
 })

@@ -96,6 +96,11 @@ export interface IRunScore extends Document<string> {
    * existed, which the Tests page shows as the last review, with nothing
    * to compare. */
   scriptFingerprint?: string
+  /** Where the test sits in its script, from 0, by its `test('…')` call
+   * (`testPositionIn`), so the Tests page lists a script's tests in their
+   * order. Absent on rows written before it existed, or when the test's
+   * call couldn't be found in the code. */
+  testIndex?: number
 
   /** Auditor's evidence section. Six fields, all required. */
   evidence: RunScoreEvidence
@@ -224,6 +229,7 @@ const RunScoreSchema = new Schema<IRunScore>(
     // for a read path that never leads with testCaseId.
     testCaseId: String,
     scriptFingerprint: String,
+    testIndex: Number,
 
     evidence: { type: EvidenceSchema, required: true },
 

@@ -188,6 +188,11 @@ export interface IRunHealScore extends Document<string> {
    * existed, which the Tests page shows as the last review, with nothing
    * to compare. */
   scriptFingerprint?: string
+  /** Where the test sits in its script, from 0, by its `test('…')` call
+   * (`testPositionIn`), so the Tests page lists a script's tests in their
+   * order. Absent on rows written before it existed, or when the test's
+   * call couldn't be found in the code. */
+  testIndex?: number
   /** The heal audit's own `originalSource`: the code as it was before this
    * run's repair, masked when it was saved. The Tests page shows the lines
    * the repair changed from it, so the diff is the change this review
@@ -363,6 +368,7 @@ const RunHealScoreSchema = new Schema<IRunHealScore>(
     // match, so the existing scope indexes serve.
     testCaseId: String,
     scriptFingerprint: String,
+    testIndex: Number,
     sourceBeforeHeal: String,
 
     evidence: { type: EvidenceSchema, required: true },

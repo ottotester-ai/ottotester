@@ -17,6 +17,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { registerActiveBearers } from '@server/infrastructure/observability/redaction.js'
 import { fingerprintScriptSource } from '@server/domain/testScripts/scriptFingerprint.js'
+import { testPositionIn } from '../stages/generator.prompt.js'
 import { withoutUntrustedRule } from '../../prompts/__tests__/_untrustedRule.js'
 
 const hoisted = vi.hoisted(() => ({
@@ -865,6 +866,16 @@ describe('auditGeneratorBatch — what the Tests page reads', () => {
     await auditGeneratorBatch({ runId: 'run-1', workspaceId: 'ws-test', orgId: 'org-test' }, [sampleScript])
     const inputs = hoisted.writeRunScoresMock.mock.calls[0][0] as Array<{ scriptFingerprint?: string }>
     expect(inputs[0].scriptFingerprint).toBe(fingerprintScriptSource(sampleScript.scriptCode))
+  })
+
+  it("saves where each test sits in the script, and nothing for a test it can't find", async () => {
+    const [first, ...rest] = sampleAuditResult.tests
+    hoisted.callLlmMock.mockResolvedValueOnce(llmReturns({ ...sampleAuditResult, tests: [...rest, first!, { ...first!, testName: 'not in the script' }] }))
+    await auditGeneratorBatch({ runId: 'run-1', workspaceId: 'ws-test', orgId: 'org-test' }, [sampleScript])
+    const inputs = hoisted.writeRunScoresMock.mock.calls.at(-1)![0] as Array<{ testName: string; testIndex?: number }>
+    for (const input of inputs.slice(0, -1)) expect(input.testIndex).toBe(testPositionIn(sampleScript.scriptCode, input.testName))
+    expect(inputs.slice(0, -1).every(i => typeof i.testIndex === 'number')).toBe(true)
+    expect(inputs.at(-1)).not.toHaveProperty('testIndex')
   })
 
   it('masks a registered secret in the evidence before saving it', async () => {

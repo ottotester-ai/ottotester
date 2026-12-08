@@ -34,6 +34,7 @@ import { resolveAgentConfig } from '@server/application/agents/resolveAgentConfi
 import { runJudge, postScores, recordCanonicalWriteFailure, writeErrorName, type AuditorScore } from '../judge.js'
 import { maskRecursive } from '@server/infrastructure/observability/redaction.js'
 import { fingerprintScriptSource } from '@server/domain/testScripts/scriptFingerprint.js'
+import { testPositionIn } from './generator.prompt.js'
 import type { LlmUsageSink } from '@server/infrastructure/llm/usageSink.js'
 import {
   buildHealerJudgeSystemPrompt,
@@ -777,6 +778,12 @@ export async function auditHealerBatch(
         // judged, so the Tests page can tell when the script has changed
         // and show the lines the repair changed.
         scriptFingerprint: fingerprintScriptSource(heal.healedSource),
+        // Where the test sits in the repaired script, so the Tests page
+        // lists a script's tests in order.
+        ...(() => {
+          const at = testPositionIn(heal.healedSource, heal.testName)
+          return at === undefined ? {} : { testIndex: at }
+        })(),
         sourceBeforeHeal: maskRecursive(heal.originalSource) as string,
         // Persist the CAPPED dimension scores — the report surface
         // shows what the composite was actually computed from.

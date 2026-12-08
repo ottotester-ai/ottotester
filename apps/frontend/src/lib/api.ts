@@ -2236,26 +2236,28 @@ export type ReviewKind = 'plan' | 'written' | 'repair'
 
 export interface ReviewBadgeInfo {
   tone: ReviewTone
-  score?: number
   /** Set when there is a review behind the badge, current or not. */
   kind?: ReviewKind
-  /** Why the badge is gray, at most two sentences. A current review has
-   * none: its tooltip is its scores. */
+  /** Why the badge is gray, at most two sentences. Only a badge with no
+   * current review has one: a current review's tooltip is its scores. */
   tip?: string
-  /** Every score of the review, when it is current, all from the one test
-   * block the color comes from, in the order shown. */
+  /** Every score of the review, when it is current, in the order shown. For
+   * a script with several tests, the first test's. */
   scores?: ReviewScore[]
-  /** How many test blocks of the script were reviewed. Plan reviews have none. */
-  blocks?: number
+  /** For a script with several tests: how many, and the first one's name.
+   * Absent for one test. */
+  tests?: number
+  testName?: string
+  /** Why a failed repair's badge is red, when it is one. */
+  failedRepair?: string
 }
 
 /** One score of a review, by the id the audit saves it under. The screen
- * names it from `DIMENSION_DEFINITIONS`. */
+ * names it from `DIMENSION_DEFINITIONS`. `null` when the review gave none
+ * for this test: "Not scored for this test". */
 export interface ReviewScore {
   id: string
-  score: number
-  /** True for the score the badge takes its color from. */
-  setsColour?: boolean
+  score: number | null
 }
 
 /** One score in the drawer, with the review's saved words for it. */
@@ -2268,7 +2270,6 @@ export interface ReviewScoreDetail extends ReviewScore {
 /** One test block's review in the drawer. */
 export interface ReviewBlock {
   testName: string
-  score: number
   /** Saved words that set the scene and score nothing. */
   context: Record<string, string>
   scores: ReviewScoreDetail[]
@@ -2284,12 +2285,13 @@ export interface TestReviewBadges {
 export interface ReviewDetail {
   kind: ReviewKind
   testName: string
-  score: number
   /** ISO 8601. */
   reviewedAt: string
   /** False when the plan or script has changed since. */
   current: boolean
   blocks: ReviewBlock[]
+  /** Why a failed repair's review is red, when it is one. */
+  failedRepair?: string
   diff?: { before: string; after: string }
 }
 
