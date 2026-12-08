@@ -27,6 +27,22 @@ interface GetByRunOptions {
   level?: LogLevel
 }
 
+/**
+ * A row as it's read back, without the AI's reasoning. Runs saved before
+ * the reasoning left the run log hold it in an AI turn's details, as
+ * `Reasoning:\n…`, then `\n\nActions:\n…` when the turn called tools. The
+ * AI can repeat or reword a sign-in value there, which masking can't
+ * catch, so it's dropped here, where every log endpoint reads, and the
+ * Actions list is kept. Stored rows are left as they are.
+ */
+export function withoutReasoning(row: TestRunLogRow): TestRunLogRow {
+  if (!row.details?.startsWith('Reasoning:\n')) return row
+  const actions = row.details.indexOf('\n\nActions:\n')
+  const { details: _reasoning, ...rest } = row
+  void _reasoning
+  return actions === -1 ? rest : { ...rest, details: row.details.slice(actions + 2) }
+}
+
 export class TestRunLogRepository {
   /** Process-local sequence counter per runId. */
   private counters = new Map<string, number>()
@@ -74,7 +90,8 @@ export class TestRunLogRepository {
     const { offset = 0, limit = 500, level } = opts
     const filter: Record<string, unknown> = { runId }
     if (level) filter.level = level
-    return TestRunLog.find(filter).sort({ sequence: 1 }).skip(offset).limit(limit).lean<TestRunLogRow[]>()
+    const rows = await TestRunLog.find(filter).sort({ sequence: 1 }).skip(offset).limit(limit).lean<TestRunLogRow[]>()
+    return rows.map(withoutReasoning)
   }
 
   async countByRun(runId: string, level?: LogLevel): Promise<number> {

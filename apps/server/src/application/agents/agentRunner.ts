@@ -754,10 +754,30 @@ export class AgentRunner {
     return this.options.systemPrompt.length + JSON.stringify(this.allTools).length + MAX_CONTEXT_CHARS
   }
 
+  /** `text` as the debug file may hold it: hidden values as `***`, and
+   * `doNotLog` texts as their length. Applied to the original text, before
+   * it's cut short or JSON-encoded: encoding escapes a value's quotes so an
+   * exact match misses it, and a cut can leave part of a value behind. */
+  private forDebug(text: string): string {
+    return this.hide(this.forLog(text))
+  }
+
+  /** `value` with every string in it passed through `forDebug`. */
+  private forDebugDeep(value: unknown): unknown {
+    if (typeof value === 'string') return this.forDebug(value)
+    if (Array.isArray(value)) return value.map((v) => this.forDebugDeep(v))
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, this.forDebugDeep(v)]))
+    }
+    return value
+  }
+
+  /** Write to the debug file. A caller that cuts or encodes text masks it
+   * with `forDebug` first; whatever arrives is masked again here. */
   private debugLog(label: string, data: unknown): void {
     const ts = new Date().toISOString()
-    const line = typeof data === 'string' ? data : JSON.stringify(data, null, 2)
-    writeFileInFolder(path.dirname(this.debugPath), path.basename(this.debugPath), `\n${'='.repeat(60)}\n[${ts}] ${label}\n${'='.repeat(60)}\n${this.hide(this.forLog(line))}\n`, { append: true })
+    const line = typeof data === 'string' ? data : JSON.stringify(this.forDebugDeep(data), null, 2)
+    writeFileInFolder(path.dirname(this.debugPath), path.basename(this.debugPath), `\n${'='.repeat(60)}\n[${ts}] ${label}\n${'='.repeat(60)}\n${this.forDebug(line)}\n`, { append: true })
   }
 
   private log(
@@ -1137,9 +1157,9 @@ export class AgentRunner {
         finishReason: stepOutcome.finishReason,
         toolCalls: stepOutcome.toolInvocations.map(tc => ({
           name: tc.toolName,
-          args: this.options.unloggedToolArgs?.includes(tc.toolName) ? '[not logged]' : JSON.stringify(tc.args).slice(0, 200),
+          args: this.options.unloggedToolArgs?.includes(tc.toolName) ? '[not logged]' : JSON.stringify(this.forDebugDeep(tc.args)).slice(0, 200),
         })),
-        text: stepOutcome.text ? stepOutcome.text.slice(0, 200) : '',
+        text: stepOutcome.text ? this.forDebug(stepOutcome.text).slice(0, 200) : '',
       })
 
       // Check for completion
@@ -1661,7 +1681,7 @@ export class AgentRunner {
           isError = true
           this.logToolCall(name, args, result, true)
           result = truncateToolResult(result)
-          this.debugLog(`TOOL PRECONDITION REJECTION (${name})`, result.slice(0, 2000))
+          this.debugLog(`TOOL PRECONDITION REJECTION (${name})`, this.forDebug(result).slice(0, 2000))
           this.appendToolResultMessage(inv.toolCallId, name, result)
           continue
         }
@@ -1780,7 +1800,7 @@ export class AgentRunner {
       // Cut long results, keeping any page snapshot whole.
       result = truncateToolResult(result)
 
-      this.debugLog(`TOOL RESULT (${name}) [${result.length} chars]`, this.options.unloggedToolResults?.includes(name) ? '[not logged]' : result.slice(0, 2000))
+      this.debugLog(`TOOL RESULT (${name}) [${result.length} chars]`, this.options.unloggedToolResults?.includes(name) ? '[not logged]' : this.forDebug(result).slice(0, 2000))
 
       this.appendToolResultMessage(inv.toolCallId, name, result)
     }

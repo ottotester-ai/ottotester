@@ -54,9 +54,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function run() {
+async function run(opts: { hidden?: string[]; replies?: Array<() => Response> } = {}) {
   const lines: Array<{ level: string; message: string; details?: string }> = []
-  http.replies.push(textAndToolReply(REASONING, 'look'), toolReply('done'))
+  http.replies.push(...(opts.replies ?? [textAndToolReply(REASONING, 'look'), toolReply('done')]))
   const runner = new AgentRunner({
     tokenTracker: new TokenTracker(),
     systemPrompt: 'sys',
@@ -68,7 +68,7 @@ async function run() {
     logLevel: 'trace',
     log: (level, message, details) => { lines.push({ level, message, ...(details === undefined ? {} : { details }) }) },
     additionalTools: TOOLS,
-    hiddenValues: () => [PASSWORD],
+    hiddenValues: () => opts.hidden ?? [PASSWORD],
     additionalToolHandler: async () => 'ok',
   })
   const result = await runner.run('go')
@@ -102,5 +102,21 @@ describe('the model\'s text in the run log', () => {
     expect(r.debugFile).toContain('REASONING (iteration 1)')
     expect(r.debugFile).toContain('then open Loans.')
     expect(r.debugFile).not.toContain(PASSWORD)
+  })
+
+  it('masks a hidden value with a quote in it before the debug file cuts or encodes it', async () => {
+    const quoted = 'Shelf "Key" 2291'
+    const r = await run({
+      hidden: [quoted],
+      replies: [
+        textAndToolReply(`Typing ${quoted} now.`, 'look'),
+        toolReply('look', JSON.stringify({ note: quoted })),
+        toolReply('done'),
+      ],
+    })
+    expect(r.result.stopReason).toBe('done_called')
+    expect(r.debugFile).not.toContain('Shelf \\"Key\\" 2291')
+    expect(r.debugFile).not.toContain(quoted)
+    expect(r.debugFile).toContain('Typing *** now.')
   })
 })
