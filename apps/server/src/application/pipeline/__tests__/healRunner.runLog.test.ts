@@ -185,4 +185,17 @@ describe('the repair lines in the run log', () => {
       'tried once: changed the page address in step 1 · look at step 2 in the app, then edit the step or the test',
     ])
   })
+
+  it('ends with a line for a test the healer declined, with no try to name', async () => {
+    hoisted.runMcpHealer.mockResolvedValue({ attempts: [] })
+    hoisted.parseFailuresFromResultsJson.mockReturnValue([{ testName: 'B', file: 'tests/B.spec.ts', error: 'boom' }])
+    const logs: string[] = []
+
+    await runHealLoop({ ...buildCtx(logs), checkpoint: { checkpoint: vi.fn(async () => true) } as never })
+
+    expect(hoisted.runPlaywright).not.toHaveBeenCalled()
+    expect(logs.filter(l => l.startsWith('repair · not-repaired'))).toEqual([
+      "repair · not-repaired · test: B · step 2: Click Search · the step's element never appeared · look at step 2 in the app, then edit the step or the test",
+    ])
+  })
 })

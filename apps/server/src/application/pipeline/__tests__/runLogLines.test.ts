@@ -68,10 +68,11 @@ describe('planStepOfTitle', () => {
 })
 
 describe('lineStepOf', () => {
-  it('is the plan step, a step not in the plan, the title alone with no plan, or nothing', () => {
+  it('is the plan step, a step not in the plan, no plan, or nothing', () => {
     expect(lineStepOf('Click Search', plan)).toEqual({ number: 4, words: 'Click Search' })
     expect(lineStepOf('Wait for the spinner', plan)).toBe('not-in-plan')
-    expect(lineStepOf('Click Search', undefined)).toEqual({ words: 'Click Search' })
+    expect(lineStepOf('Click Search', undefined)).toBe('no-plan')
+    expect(lineStepOf('Click Search', [])).toBe('no-plan')
     expect(lineStepOf(undefined, plan)).toBeUndefined()
   })
 })

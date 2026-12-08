@@ -539,6 +539,21 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       const named = failuresWithCases.filter(fwc => fwc.failure.testName === r.name && fwc.testCase)
       return named.length === 1 ? named[0]!.testCase : undefined
     }
+    // Each failing test is noted as its try starts, from its latest result,
+    // so one the healer declines or never changes still ends with a line once
+    // the tries are over. A failed check updates it; a saved fix removes it.
+    for (const f of ordinary) {
+      // A test a saved fix already repaired this run isn't noted again.
+      if (stillFailing.has(keyOf(f)) || savedFixes.has(keyOf(f))) continue
+      const latest = checkResultOf(progress.results, ctx.runDir, f)
+      stillFailing.set(keyOf(f), {
+        test: f.testName,
+        failedStep: latest?.failedStep,
+        failureKind: latest?.failureKind,
+        planSteps: caseByTest.get(keyOf(f))?.mcpSteps ?? undefined,
+        tries: [],
+      })
+    }
     const eligibleFailures: HealerFailureInput[] = []
     const skipped: string[] = []
 

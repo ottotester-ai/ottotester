@@ -276,7 +276,9 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
           `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
         // Which plan step failed and why, in fixed words.
         // The plan is found by the result's own spec, then its title.
-        const failedLine = failedTestLine('run', result, planStepsForResult({ name: title, file: result.file }, testCasesForFiles, ctx.runDir))
+        const failedLine = failedTestLine('run', result, planStepsForResult({ name: title, file: result.file }, testCasesForFiles, {
+          replayScriptIdByName: ctx.replayScriptIdByName, testNameToId: testCaseIdByName, runDir: ctx.runDir,
+        }))
         if (failedLine) log('warn', failedLine)
         onProgress(progress)
       },

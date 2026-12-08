@@ -15,8 +15,8 @@
  */
 import type { ErrorType } from '@server/infrastructure/playwright/failureCategorizer.js'
 import { planStepOfTitle, type PlanStepWords } from '@server/application/scriptProcessing/outputChecks.js'
-import { runRelativeFile } from '@server/infrastructure/playwright/resultKey.js'
-import { readProvenanceTestCaseId } from './resultParser.js'
+import type { TestResult } from '@server/types/index.js'
+import { healthDestinationOf, type ResultScriptMaps } from './healthUpdater.js'
 
 /** Where in a run a line comes from. */
 export const RUN_LOG_STAGES = ['setup', 'plan', 'write', 'run', 'repair', 'review', 'finish'] as const
@@ -30,10 +30,10 @@ export const RUN_LOG_RESULTS = [
 ] as const
 export type RunLogResult = typeof RUN_LOG_RESULTS[number]
 
-/** A plan step as a line names it: with its number when the plan is
- * known, by its script title alone when it isn't, or one the plan doesn't
- * have. */
-export type LineStep = { number?: number; words: string } | 'not-in-plan'
+/** A plan step as a line names it; one the plan doesn't have; or a step of
+ * a test whose plan wasn't found. Never the script's own step title: a
+ * script can hold any text, values among it. */
+export type LineStep = { number: number; words: string } | 'not-in-plan' | 'no-plan'
 
 /** Plan step words are cut to this many characters in a line. */
 const STEP_WORDS_LIMIT = 120
@@ -42,9 +42,9 @@ const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
 function stepSaid(step: LineStep): string {
   if (step === 'not-in-plan') return 'a step not in the plan'
+  if (step === 'no-plan') return "a step of this test (its plan wasn't found)"
   const words = oneLine(step.words)
   const cut = words.length > STEP_WORDS_LIMIT ? `${words.slice(0, STEP_WORDS_LIMIT - 1)}…` : words
-  if (step.number === undefined) return `step: ${cut}`
   return cut ? `step ${step.number}: ${cut}` : `step ${step.number}`
 }
 
@@ -67,17 +67,17 @@ export function runLogLine(parts: {
 }
 
 /** The plan step a failing `test.step` title names: `not-in-plan` when no
- * single plan step has that title, the title alone when the plan isn't
+ * single plan step has that title, `no-plan` when the test's plan isn't
  * known, or undefined when no step failed. */
 export function lineStepOf(failedStep: string | undefined, planSteps: readonly PlanStepWords[] | undefined): LineStep | undefined {
   if (!failedStep?.trim()) return undefined
-  if (!planSteps || planSteps.length === 0) return { words: failedStep }
+  if (!planSteps || planSteps.length === 0) return 'no-plan'
   return planStepOfTitle(planSteps, failedStep) ?? 'not-in-plan'
 }
 
 /** "step 4", or "the step" when the line names none. */
 const stepRef = (step: LineStep | undefined): string =>
-  step && step !== 'not-in-plan' && step.number !== undefined ? `step ${step.number}` : 'the step'
+  step && typeof step === 'object' ? `step ${step.number}` : 'the step'
 
 /** Each kind of failure: its result word, what the app did, and what to do
  * next, in fixed words. */
@@ -128,42 +128,34 @@ export function failedTestLine(
 }
 
 /** A test of the run, as the lines read it to find a result's plan. */
-export type RunTestForLine = { _id?: string; name: string; file?: string | null; mcpSteps?: readonly PlanStepWords[] | null }
+export type RunTestForLine = { _id: string; testScriptId?: string | null; mcpSteps?: readonly PlanStepWords[] | null }
 
 /**
- * The plan steps of the test a result belongs to. Two tests can share a
- * title, so it goes by the test id in the result's spec header first
- * (`readProvenanceTestCaseId`), then by the spec file and title, and by the
- * title alone only when one test has it. Undefined when none of these
- * names one test: the line then names the step by its title alone.
+ * The plan steps of the test a result belongs to, found by the same lookup
+ * the run writes the result's health with (`healthDestinationOf`): the test
+ * id in the result's spec header first, then its file, then its title. So
+ * two tests that share a title each get their own plan, and a replay finds
+ * its test by its script. Undefined when no test of `tests` is found.
  */
 export function planStepsForResult(
-  result: { name: string; file?: string },
+  result: Pick<TestResult, 'name' | 'file'>,
   tests: readonly RunTestForLine[],
-  runDir: string | undefined,
+  maps: ResultScriptMaps,
 ): readonly PlanStepWords[] | undefined {
-  const steps = (tc: RunTestForLine | undefined) => tc?.mcpSteps ?? undefined
-  const own = runDir && result.file ? readProvenanceTestCaseId(runDir, result.file) : null
-  if (own) {
-    const byId = tests.find(tc => tc._id === own)
-    if (byId) return steps(byId)
-  }
-  const file = result.file && runDir ? runRelativeFile(runDir, result.file) : undefined
-  const sameFile = (tc: RunTestForLine) => !!file && !!tc.file && tc.file.replace(/\\/g, '/') === file
-  const byFile = tests.filter(tc => sameFile(tc) && tc.name === result.name)
-  if (byFile.length === 1) return steps(byFile[0])
-  const byName = tests.filter(tc => tc.name === result.name)
-  return byName.length === 1 ? steps(byName[0]) : undefined
+  const to = healthDestinationOf(result, maps)
+  if (!to) return undefined
+  const test = to.by === 'testCase' ? tests.find(tc => tc._id === to.id) : tests.find(tc => tc.testScriptId === to.id)
+  return test?.mcpSteps ?? undefined
 }
 
 /** The line for a test that failed in the run itself, with its own test's
  * plan (`planStepsForResult`), or undefined for one that passed. */
 export function failedRunLine(
-  result: { name: string; status: string; file?: string; failedStep?: string; failureKind?: ErrorType },
+  result: Pick<TestResult, 'name' | 'status' | 'file' | 'failedStep' | 'failureKind'>,
   tests: readonly RunTestForLine[],
-  runDir: string | undefined,
+  maps: ResultScriptMaps,
 ): string | undefined {
-  return failedTestLine('run', result, planStepsForResult(result, tests, runDir))
+  return failedTestLine('run', result, planStepsForResult(result, tests, maps))
 }
 
 /** The line for a test whose repair the re-run confirmed. */

@@ -2725,6 +2725,11 @@ async function executeTestRun(
     for (const tc of mcpTestCases) {
       testNameToId.set(tc.name, tc._id)
     }
+    // For the line naming a failed test's plan step: the run's own tests and
+    // the ones a suite or replay runs, each once, found by the same lookup
+    // the health write uses below.
+    const testsForLines = [...new Map([...mcpTestCases, ...executeTestCases].map(tc => [tc._id, tc])).values()]
+    const lineMaps = { replayScriptIdByName, testNameToId, runDir, scriptIdByKey: replayScriptIdByKey }
 
     // Checkpoint: started executing
     for (const tc of mcpTestCases) {
@@ -2789,7 +2794,7 @@ async function executeTestRun(
             ? `✗ ${enriched}`
             : `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
         // Which plan step failed and why, in fixed words.
-        const failedLine = failedRunLine(result, mcpTestCases, runDir)
+        const failedLine = failedRunLine(result, testsForLines, lineMaps)
         if (failedLine) log(progress, 'warn', failedLine)
         onProgress(progress)
       },

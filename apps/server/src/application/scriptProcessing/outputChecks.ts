@@ -710,13 +710,20 @@ function scriptOutcomeOf(a: Assertion): StatedOutcome | undefined {
  * a title names, or undefined for none. The one way the script checks find
  * a check's plan step.
  */
+/** The titles a script's `test.step` can give a plan step: its action, and
+ * its first check's words, each as titles are compared (`titleOf`). The one
+ * rule for both the script checks and the run log's lines. */
+function titlesOfPlanStep(step: PlanStepWords, words: readonly string[] = checkWordsOf(step)): Set<string> {
+  return new Set([step.perform, words[0]].flatMap(t => (t?.trim() ? [titleOf(t.trim())] : [])))
+}
+
 function planStepsTitled(planSteps: readonly PlanStepWords[]): (title: string) => Array<{ perform?: string; words: string[]; requested: boolean }> | undefined {
   const byTitle = new Map<string, Array<{ perform?: string; words: string[]; requested: boolean }>>()
   for (const step of planSteps) {
     const words = checkWordsOf(step)
     // Whether the step holds a check the person typed in the run's request.
     const requested = Array.isArray(step.expect) && step.expect.some(a => (a as { requested?: unknown } | null)?.requested === true)
-    for (const title of new Set([step.perform, words[0]].flatMap(t => (t?.trim() ? [titleOf(t.trim())] : [])))) {
+    for (const title of titlesOfPlanStep(step, words)) {
       byTitle.set(title, [...(byTitle.get(title) ?? []), { ...(step.perform !== undefined ? { perform: step.perform } : {}), words, requested }])
     }
   }
@@ -725,7 +732,7 @@ function planStepsTitled(planSteps: readonly PlanStepWords[]): (title: string) =
 
 /**
  * The plan step a script's `test.step` title names, by the same rule the
- * script checks use (`planStepsTitled`): its number (from 1) and its words,
+ * script checks use (`titlesOfPlanStep`): its number (from 1) and its words,
  * the action or else its first check. Undefined when no step has that title,
  * or when two different steps do, so a line never names the wrong one. Pure.
  */
@@ -736,10 +743,9 @@ export function planStepOfTitle(
   const wanted = titleOf(title.trim())
   if (!wanted) return undefined
   const named = planSteps.flatMap((step, i) => {
-    const check = checkWordsOf(step)[0]
-    const titles = [step.perform, check].flatMap(t => (t?.trim() ? [titleOf(t.trim())] : []))
-    if (!titles.includes(wanted)) return []
-    const words = (step.perform?.trim() || check?.trim() || '').replace(/\s+/g, ' ')
+    const checks = checkWordsOf(step)
+    if (!titlesOfPlanStep(step, checks).has(wanted)) return []
+    const words = (step.perform?.trim() || checks[0]?.trim() || '').replace(/\s+/g, ' ')
     return [{ number: i + 1, words }]
   })
   return named.length === 1 ? named[0] : undefined
