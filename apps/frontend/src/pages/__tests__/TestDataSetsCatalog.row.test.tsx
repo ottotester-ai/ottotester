@@ -1,11 +1,10 @@
 /**
  * A Set's row in the Test Data catalog: its name is the link to the Set,
- * so Tab and Enter reach it, and a mouse click anywhere else on the row
- * opens it too. The "used by" count links to the Set's tests, and Delete
+ * and the row opens it too, on a click anywhere else on it or Enter on it. The "used by" count links to the Set's tests, and Delete
  * deletes without opening the Set.
  */
 import { useEffect } from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -94,13 +93,13 @@ afterEach(() => {
 })
 
 describe('a Set row in the Test Data catalog', () => {
-  it("makes the Set's name a link to the Set, and the row no tab stop", async () => {
+  it("makes the Set's name a link to the Set, in a row of the Sets table", async () => {
     renderPage()
     const link = await screen.findByRole('link', { name: 'Open Set Customers' })
     expect(link).toHaveAttribute('href', SET)
-    const row = link.closest('tr')
-    expect(row).not.toHaveAttribute('role')
-    expect(row).not.toHaveAttribute('tabindex')
+    const table = screen.getByRole('grid', { name: 'Sets' })
+    expect(within(table).getByRole('rowheader')).toHaveTextContent('Customers')
+    expect(link.closest('[role="row"]')).not.toBeNull()
   })
 
   it('opens the Set once when the name link is pressed', async () => {
@@ -114,10 +113,54 @@ describe('a Set row in the Test Data catalog', () => {
     expect(log.at(-1)).toBe(LIST)
   })
 
-  it("links the used-by count to the Set's tests", async () => {
-    renderPage()
+  it("links the used-by count to the Set's tests, and a press opens them once", async () => {
+    const user = userEvent.setup()
+    const log = renderPage()
     const usedBy = await screen.findByRole('link', { name: /3/ })
     expect(usedBy).toHaveAttribute('href', `${SET}?tab=used-by`)
+    await user.click(usedBy)
+    expect(log).toEqual([LIST, `${SET}?tab=used-by`])
+    // One Back must land on the list: a second entry from the row's own
+    // press would leave it on the Set.
+    act(() => goBack())
+    expect(log.at(-1)).toBe(LIST)
+  })
+
+  it('sorts from a column head and from the Sort picker, each showing the other', async () => {
+    const user = userEvent.setup()
+    api.list.mockResolvedValue({
+      sets: [
+        { ...SAMPLE, _id: 'set-1', name: 'Customers', rowCount: 50, usedByCount: 3, updatedAt: '2026-12-01T00:00:00.000Z' },
+        { ...SAMPLE, _id: 'set-2', name: 'Addresses', rowCount: 40, usedByCount: 1, updatedAt: '2026-12-02T00:00:00.000Z' },
+      ],
+    })
+    renderPage()
+    const table = await screen.findByRole('grid', { name: 'Sets' })
+    const names = () => within(table).getAllByRole('rowheader').map((c) => c.textContent?.split('Updated')[0].split('Copied')[0])
+    const head = (name: RegExp) => within(table).getByRole('columnheader', { name })
+    // Newest first by default, and the Last modified head says so.
+    expect(names()).toEqual(['Addresses', 'Customers'])
+    expect(head(/^Last modified/)).toHaveAttribute('aria-sort', 'descending')
+    expect(head(/^Name/)).toHaveAttribute('aria-sort', 'none')
+
+    // A head sorts, and the picker follows.
+    await user.click(head(/^Used by/))
+    expect(names()).toEqual(['Customers', 'Addresses'])
+    expect(head(/^Used by/)).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('button', { name: /Sort/ })).toHaveTextContent('Used by')
+
+    // From the keyboard too.
+    head(/^Name/).focus()
+    await user.keyboard('{Enter}')
+    expect(names()).toEqual(['Addresses', 'Customers'])
+    expect(head(/^Name/)).toHaveAttribute('aria-sort', 'ascending')
+
+    // The picker sorts, and the heads follow.
+    await user.click(screen.getByRole('button', { name: /Sort/ }))
+    await user.click(screen.getByRole('option', { name: 'Row count' }))
+    expect(names()).toEqual(['Customers', 'Addresses'])
+    expect(head(/^Rows/)).toHaveAttribute('aria-sort', 'descending')
+    expect(head(/^Name/)).toHaveAttribute('aria-sort', 'none')
   })
 
   it('asks to delete the Set without opening it when Delete is pressed', async () => {
@@ -130,12 +173,19 @@ describe('a Set row in the Test Data catalog', () => {
     expect(log).toEqual([LIST])
   })
 
-  it('opens the Set on a click elsewhere in the row', async () => {
+  it('opens the Set once on a click elsewhere in the row', async () => {
     const user = userEvent.setup()
-    const heard = vi.fn()
-    const log = renderPage(heard)
+    const log = renderPage()
     await user.click(await screen.findByText('12'))
-    expect(heard).toHaveBeenCalledTimes(1)
+    expect(log).toEqual([LIST, SET])
+  })
+
+  it('opens the Set once on Enter on its row', async () => {
+    const user = userEvent.setup()
+    const log = renderPage()
+    const link = await screen.findByRole('link', { name: 'Open Set Customers' })
+    ;(link.closest('[role="row"]') as HTMLElement).focus()
+    await user.keyboard('{Enter}')
     expect(log).toEqual([LIST, SET])
   })
 })
