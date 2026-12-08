@@ -170,6 +170,7 @@
       <div class="card">
         <div class="ch"><span class="term">&gt;_</span>Run Log <span class="count">14</span></div>
         <div class="cc">
+          <div class="pills" id="agents"></div>
           <div class="filters new" role="group" aria-label="Show" id="filters"></div>
           <div class="search">Filter logs...</div>
           <div class="tablewrap">
@@ -185,7 +186,8 @@
         <li><b>Filters, one at a time.</b> A ToggleButtonGroup of plain filters, each with how many lines it holds. <b>All lines</b> is the default. A filter with nothing in it still shows, with 0, so the tester knows it was checked.</li>
         <li><b>Each line has a Badge</b> for how it went (green done, amber needs a look, red a problem), with the stage and result words in small type under it, as slice 1 writes them.</li>
         <li><b>A problem line names its test and step as links.</b> The test opens the test's page, or the proposed test for one that wasn't created. The step opens that test with the step highlighted. The last line of a problem says what to do next, as a link where there is one.</li>
-        <li><b>No agent pills and no "thinking".</b> Slice 4 moves the AI's turns to debug level, so they aren't here by default. The text search stays.</li>
+        <li><b>The agent pills stay, beside the filters, for now.</b> A pill and a filter apply together: Healer with Failed tests shows nothing here, since the failure is the Executor's line. The text search stays too.</li>
+        <li><b>No "thinking".</b> Slice 4 moves the AI's turns to debug level, so they aren't here by default.</li>
       </ul>
     </div>
   </div>
@@ -202,15 +204,14 @@
         <tr><td>Steps OttoTester couldn't check</td><td><code>not-seen</code></td><td>1</td></tr>
         <tr><td>Failed tests</td><td><code>run · failed</code></td><td>1</td></tr>
         <tr><td>Repairs</td><td>Every <code>repair</code> line: <code>retried</code>, <code>repaired</code>, <code>not-repaired</code>.</td><td>2</td></tr>
-        <tr><td>Errors in OttoTester</td><td>Things to report to us: <code>error</code>, <code>stopped</code>, <code>limit</code>.</td><td>0</td></tr>
+        <tr><td>Errors</td><td>Anything that stopped OttoTester or the app: <code>error</code>, <code>stopped</code>, <code>limit</code>, <code>app-down</code>.</td><td>0</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h2 class="sec">Questions for the maintainer</h2>
+  <h2 class="sec">Decided</h2>
   <ul class="why" style="font-size:13px;max-width:820px">
-    <li>The agent pills go. Is that right, or should they stay behind the filters for us?</li>
-    <li>"The app couldn't be reached" (<code>app-down</code>) counts under Problems only, not under Errors in OttoTester, since it's the tester's app. Is that right?</li>
+    <li>The maintainer approved this on issue 92, with two changes, both shown here: the agent pills stay beside the filters for now, and "the app couldn't be reached" (<code>app-down</code>) counts under errors, so that filter is just <b>Errors</b>.</li>
   </ul>
 </div>
 
@@ -246,21 +247,33 @@
     { id: 'notseen', label: "Steps OttoTester couldn't check", keep: l => l.result === 'not-seen', empty: 'OttoTester saw every step working.' },
     { id: 'failed', label: 'Failed tests', keep: l => l.stage === 'run' && l.result === 'failed', empty: 'No test failed in this run.' },
     { id: 'repairs', label: 'Repairs', keep: l => l.stage === 'repair', empty: 'Nothing needed a repair in this run.' },
-    { id: 'errors', label: 'Errors in OttoTester', keep: l => ['error', 'stopped', 'limit'].includes(l.result), empty: 'No errors in OttoTester in this run. Nothing to report.' },
+    { id: 'errors', label: 'Errors', keep: l => ['error', 'stopped', 'limit', 'app-down'].includes(l.result), empty: 'No errors in this run.' },
   ]
   let current = 'all'
+  const AGENTS = [
+    { id: 'planner', label: 'Planner', stages: ['plan'] },
+    { id: 'generator', label: 'Generator', stages: ['write'] },
+    { id: 'executor', label: 'Executor', stages: ['run'] },
+    { id: 'healer', label: 'Healer', stages: ['repair'] },
+    { id: 'system', label: 'System', stages: ['setup', 'finish', 'review'] },
+  ]
+  const agentOf = l => AGENTS.find(a => a.stages.includes(l.stage)).id
+  const picked = new Set()
+  const byAgent = l => picked.size === 0 || picked.has(agentOf(l))
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   function renderFilters() {
     document.getElementById('filters').innerHTML = FILTERS.map(f =>
-      `<button type="button" class="fb" aria-pressed="${f.id === current}" data-id="${f.id}">${esc(f.label)}<span class="n">${L.filter(f.keep).length}</span></button>`).join('')
+      `<button type="button" class="fb" aria-pressed="${f.id === current}" data-id="${f.id}">${esc(f.label)}<span class="n">${L.filter(l => byAgent(l) && f.keep(l)).length}</span></button>`).join('')
+    document.getElementById('agents').innerHTML = '<span class="lbl">Agents</span>' + AGENTS.map(a =>
+      `<button type="button" class="pill" aria-pressed="${picked.has(a.id)}" data-agent="${a.id}" style="cursor:pointer;font:inherit;font-size:12px;font-weight:500;color:var(--agent-${a.id});background:var(--agent-${a.id}-bg);border-color:var(--agent-${a.id}-bd);opacity:${picked.size === 0 || picked.has(a.id) ? 1 : .4}"><i style="background:var(--agent-${a.id})"></i>${a.label} ✓</button>`).join('')
   }
   function renderRows() {
     const f = FILTERS.find(x => x.id === current)
-    const rows = L.filter(f.keep)
+    const rows = L.filter(l => byAgent(l) && f.keep(l))
     const body = document.getElementById('rows')
     if (rows.length === 0) {
-      body.innerHTML = `<tr><td colspan="3" class="empty">${esc(f.empty)}</td></tr>`
+      body.innerHTML = `<tr><td colspan="3" class="empty">${esc(picked.size > 0 ? 'No lines from these agents under this filter.' : f.empty)}</td></tr>`
     } else {
       body.innerHTML = rows.map(l => {
         const where = l.test
@@ -270,7 +283,7 @@
         return `<tr><td class="time">${l.t}</td><td class="kw"><span class="badge ${l.tone}">${esc(l.badge)}</span><span class="stage">${l.stage} · ${l.result}</span></td><td class="what">${where}${esc(l.what)}${next}</td></tr>`
       }).join('')
     }
-    document.getElementById('shown').textContent = current === 'all'
+    document.getElementById('shown').textContent = rows.length === L.length
       ? `Showing all ${L.length} lines.`
       : `Showing ${rows.length} of ${L.length} lines.`
   }
@@ -278,6 +291,12 @@
     const b = e.target.closest('button[data-id]')
     if (!b) return
     current = b.dataset.id
+    renderFilters(); renderRows()
+  })
+  document.getElementById('agents').addEventListener('click', e => {
+    const b = e.target.closest('button[data-agent]')
+    if (!b) return
+    picked.has(b.dataset.agent) ? picked.delete(b.dataset.agent) : picked.add(b.dataset.agent)
     renderFilters(); renderRows()
   })
   document.addEventListener('click', e => { if (e.target.closest('a[href^="#"]')) e.preventDefault() })
