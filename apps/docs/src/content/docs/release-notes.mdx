@@ -13,6 +13,44 @@ If you use OttoTester at ottotester.ai, you are always on the newest release. If
 
 {/* Newest release first. New sections go below this line. */}
 
+<a id="v1.1.51"></a>
+
+## v1.1.51 (December 8, 2026)
+
+Almost every screen now works the same way with a keyboard and a screen reader, review badges are easier to read, Test Data uploads show their progress, and script reviews find more of the tests in a file.
+
+### New
+
+- **The same controls on almost every screen.** Buttons, text and date boxes, drop-downs, checkboxes, switches, menus, dialogs, tooltips and tables now share one set of controls. Each works with the keyboard and tells a screen reader what it is and what state it's in.
+- **Tables:** move between rows with the arrow keys, except in the Test Data editor, whose table keeps the arrow keys inside its cells. Sort by clicking a column header where the table can be sorted. On the Test Data page, the headers and the Sort picker stay in step.
+- **Date and time fields** take typing, not only picking from a calendar.
+- **Split panels** have a drag bar you can also move with the arrow keys.
+- **Upload progress for Test Data files.** A file cell shows how much of the file has been sent, and you can cancel while the file is being sent.
+
+### Fixed
+
+- **Review badges** on the Tests page take their color from the average of the review's scores, with no dot and no headline score. A script with several tests shows the first test's scores and says how many tests it has. The review shows every test under its own name.
+- **Script reviews of imported files with several tests** now find tests written in these ways too: tests inside `test.describe`, tests with options such as tags, skipped tests, and tests whose body is a function in the same file.
+- In a plan review, "Steps can run" now shows the step the review quoted for it.
+- On the Compare runs screen, when Compare is off, a line beside the button says what it's waiting for.
+- Runs started with the Run button now save their suite, so filtering runs by suite finds them.
+- When a retry is refused for not keeping your team's own checks, OttoTester now repairs the script instead of starting over and often ending with no script.
+- A resume where no test it aimed at is ready now stops before the final run, and the run log says why, instead of running only a sign-in step.
+- Setup now ends with one plain line about agent models, pointing to Global Admin > AI Models > Assignments. If the key can't use any suggested model, it warns you to pick models there before your first run.
+- Security: a few inputs are checked more strictly, and two libraries are updated.
+
+### Self-hosted installs
+
+- `TEST_CONNECTIONS_PER_SECOND` limits how fast one run's tests may open new connections. [More in the self-hosting guide](/your-own-copy/#how-your-tests-are-kept-apart).
+- Behind a proxy, set `TRUSTED_PROXIES` to the proxy's address, so sign-in limits and your active sessions use each person's own address, not the proxy's. [How to set it](/your-own-copy/#behind-a-proxy).
+- The setting `ENTITLEMENT_SOURCE` is now called `PLAN_ENTITLEMENT_SOURCE`. The old name still works, with a warning at startup. [How to move to the new name](/your-own-copy/#plans-and-limits).
+
+### Other
+
+- The docs describe OttoTester more accurately: your tests can be read, changed and exported, and the code is source available.
+
+{/* Release cut: d8853929d4bdff3cf925257f8e695d79322037c0 */}
+
 <a id="v1.1.50"></a>
 
 ## v1.1.50 (December 4, 2026)
@@ -90,11 +128,11 @@ The database that comes with OttoTester now has a password. If your install uses
 
 ## v1.1.46 (December 1, 2026)
 
-Setup is one step shorter and, with OttoCloud, sets each agent to our current model picks; adding tests from elsewhere is clearer; and the model list works in Safari.
+Setup is one step shorter and sets each agent to the current suggested model; adding tests from elsewhere is clearer; and the model list works in Safari.
 
 ### New
 
-- With OttoCloud, setup asks OttoCloud for its current model pick for each agent and sets them. If it can't get them, it starts every agent on GPT-6 Luna and tells you to pick models under Global Admin > AI Models > Assignments before your first run. With your own key, you pick one model to start with.
+- When your AI key comes with suggested models, setup gets the current suggestion for each agent and sets them. If it can't get them, it starts every agent on GPT-6 Luna and tells you to pick models under Global Admin > AI Models > Assignments before your first run. With any other key, you pick one model to start with.
 - Setup no longer asks whether to share quality scores. Sharing stays on, as before. [What is sent, and how to turn it off](/telemetry/).
 - The Import Tests dialog says what an export is and where it comes from, and points you to Add existing tests on the Proposed tab for your own Playwright tests. Its button's tooltip says the same.
 - The Add existing tests dialog links to [tips for a clean import](/reference-docs/#tips-for-a-clean-import).
@@ -586,25 +624,25 @@ You can now set how long the agent waits for one AI answer, a test can save a nu
 
 - **Global Admin → AI Models → Budgets & caps** has a new box for how long the agent waits for one AI answer, from 30 to 600 seconds. A saved value applies from the agent's next AI call, with no restart. With nothing saved, the wait is now 3 minutes instead of 5. If you run your own copy and set `MAX_AGENT_LLM_CALL_SECONDS`, that setting still applies until you save a value on this page.
 - A test step can now save a number from the page, such as a count or a total, and a later step can check it went up, went down, or stayed the same. The step editor has **save a number** and **compare a number**, and the planner uses them for tests where a change would otherwise leave a normal-looking page.
-- AI cost figures on Analytics, in a run's drawer and on Org Settings → Usage now say they are estimates. Your bill from your AI supplier, or from OttoCloud if you buy AI from us, is the actual cost.
-- If you get your AI models through OttoCloud, a model that thinks before it answers now gets the same thinking limit it gets through OpenRouter. And when OttoTester gives up waiting on a call that OttoCloud still charged for, that charge is now looked up and added to the run's cost and your organization's usage. The lookup is on by default. Turning it off with `CALL_CHARGE_LOOKUP_ENABLED=false` doesn't stop the charge. It only leaves it out of OttoTester's totals.
+- AI cost figures on Analytics, in a run's drawer and on Org Settings → Usage now say they are estimates. Your bill from your AI supplier is the actual cost.
+- When OttoTester gives up waiting on an AI call that was still charged for, that charge is now looked up and added to the run's cost and your organization's usage. The lookup is on by default. Turning it off with `CALL_CHARGE_LOOKUP_ENABLED=false` doesn't stop the charge. It only leaves it out of OttoTester's totals.
 
 ### Fixed
 
 - The planner now makes sure every test has a check that would fail if the problem the test names really happened. A planned test without one gets a lower score for its checks on the plan quality report.
 - A run's cost is now worked out once, so the run, Analytics and billing all show the same figure.
-- Through OttoCloud, every AI call is now charged to the organization it does the work for. Some background work, such as grading and duplicate checks, used to go out without saying which organization it was for.
+- Every AI call is now charged to the organization it does the work for. Some background work, such as grading and duplicate checks, used to go out without saying which organization it was for.
 - A copy you run yourself now refuses to start if the `ACCOUNT_SERVICE_OAUTH_*` settings are filled in. Those settings are only for OttoTester's hosted servers.
 
 <a id="v1.1.21"></a>
 
 ## v1.1.21 (November 2, 2026)
 
-OttoTester at app.ottotester.ai moves to this release, and its plans and billing now go through OttoCloud. Nothing changes in a copy you run yourself.
+OttoTester at app.ottotester.ai moves to this release, with new plans and billing. Nothing changes in a copy you run yourself.
 
 ### New
 
-- On app.ottotester.ai, you choose a plan and set up billing in OttoCloud, the same place a copy you run yourself can get its AI models.
+- On app.ottotester.ai, you now choose a plan and set up billing.
 - ottotester.ai has a Download page with the one-line install command for Mac, Linux and Windows, what your computer needs, and the license terms.
 
 <a id="v1.1.20"></a>
@@ -633,7 +671,7 @@ Global Admin has a new About page with your version, updates, license and suppor
 ### Fixed
 
 - On Global Admin → AI Models → Assignments, an agent's model list now opens in full. Before, most of the list was hidden and the models lower down couldn't be picked.
-- Setup's last screen, about sharing anonymous scores, now says those scores never include your prompts, test data, scripts or plans. It used to say your prompts are never sent at all. If you picked OttoCloud for your AI models, it also says that your prompts pass through OttoCloud to run the models, and that OttoCloud doesn't store them.
+- Setup's last screen, about sharing anonymous scores, now says those scores never include your prompts, test data, scripts or plans. It used to say your prompts are never sent at all.
 
 <a id="v1.1.18"></a>
 
@@ -645,12 +683,11 @@ OttoTester now has a license that says who can use it free, and the Model catalo
 
 - OttoTester is now under the Business Source License 1.1. It is free for individual developers and testers working for themselves, and for companies of 10 people or fewer with US $500,000 or less in revenue. Larger companies get one free 30-day trial, then need a license from us. The new License page in these docs sums it up and shows the full text, which also ships inside every copy.
 - The demo app, OrangeHRM, keeps its own license, the GPL (version 3 or later), which covers only the demo app. `./ottotester demo` says so when it starts.
-- On Global Admin → AI Models → Model catalog, a model you can't use now says why, such as "Needs an Anthropic key" or "Connect to OttoCloud", instead of "Not available". For a missing key, hover over it to see which setting the key goes in.
-- On Scheduled jobs, a model price or model list job that has nothing to do on your copy now shows **Off** and says what it is waiting for: a key for that AI service, or, for OttoCloud's price list, connecting your copy to OttoCloud. It no longer runs every day for nothing, and it turns itself on once that is set up and OttoTester restarts. Where each organization has its own OttoCloud account, OttoCloud's price list job stays off, because your copy has no single price list to fetch.
+- On Global Admin → AI Models → Model catalog, a model you can't use now says why, such as "Needs an Anthropic key", instead of "Not available". For a missing key, hover over it to see which setting the key goes in.
+- On Scheduled jobs, a model price or model list job that has nothing to do on your copy now shows **Off** and says what it is waiting for: a key for that AI service. It no longer runs every day for nothing, and it turns itself on once that is set up and OttoTester restarts.
 
 ### Fixed
 
-- On a copy whose only AI key is for OttoCloud, the **Frontier** filter on Model catalog now lists the top models OttoCloud offers. It used to show none.
 - On Global Admin → AI Models → Agent Memory, the list of recent searches no longer reloads over and over on a new copy. If it can't load, it says so and offers **Reload**. Its labels now say "Recent agent searches" instead of "production".
 
 <a id="v1.1.17"></a>
@@ -668,7 +705,7 @@ If you run your own copy, Sign in and Create account now show only what works th
 
 ## v1.1.16 (October 31, 2026)
 
-After you apply OttoCloud's model recommendations, each agent you changed shows the model it used before and the one it uses now.
+After you apply the recommended models, each agent you changed shows the model it used before and the one it uses now.
 
 ### Fixed
 
@@ -711,7 +748,7 @@ Each agent on Assignments now has its own Save that checks the model first, and 
 ### New
 
 - On Assignments, each agent has its own Save beside its model. Save checks the model first, and a model that fails the check is not saved.
-- With OttoCloud set up, "★ Show recommendations" on Assignments lists OttoCloud's pick for each agent. You can apply them one agent at a time.
+- When your AI key offers recommendations, "★ Show recommendations" on Assignments lists the recommended model for each agent. You can apply them one agent at a time.
 - `./ottotester uninstall` (`.\ottotester.ps1 uninstall` on Windows) removes a self-hosted install: its services, its own database and saved files, and its images. It asks you to type `delete` first. A database outside the install, and images other containers use, are kept.
 - An install that keeps run files on disk now deletes runs older than the age limit every night. The Artifacts page shows where those files are and how much space they use.
 - Deleting a workspace, an organization or a data set now deletes its saved files too. A nightly cleanup also removes uploaded data set files that no row uses any more.
@@ -742,13 +779,12 @@ The Assignments screen is simpler: each agent shows any problem first, then its 
 ### Fixed
 
 - "Where models come from" lists only the suppliers this install is set up for, and its "Hide models you can't use" tooltip no longer sends you to Assignments to set one up.
-- Setup no longer promises free models with OttoCloud, which a new account can't use. It now says OttoCloud includes lab-tested, cost-effective models.
 
 <a id="v1.1.11"></a>
 
 ## v1.1.11 (October 29, 2026)
 
-Setup now picks a suggested model for each AI agent, and warns you when your OttoCloud email still needs confirming.
+Setup now picks a suggested model for each AI agent, and warns you when the email for your AI key's account still needs confirming.
 
 ### New
 
@@ -757,8 +793,8 @@ Setup now picks a suggested model for each AI agent, and warns you when your Ott
 
 ### Fixed
 
-- Setup warns you when your OttoCloud email isn't confirmed yet, and lets you confirm it before going on.
-- A document that fails to read because OttoCloud refused to run AI now says why, for example a spending limit or an unconfirmed email.
+- Setup warns you when the email for your AI key's account isn't confirmed yet, and lets you confirm it before going on.
+- A document that fails to read because your AI supplier refused to run it now says why, for example a spending limit or an unconfirmed email.
 
 <a id="v1.1.10"></a>
 
@@ -780,14 +816,12 @@ Self-hosted installs start faster and more reliably, because the built-in embedd
 ### New
 
 - The built-in embedding model ships inside the release, so a new install no longer downloads it on first start.
-- Setup can be pointed at a different OttoCloud address, for trying an install without touching your real account.
 
 ### Fixed
 
 - The sign-in and sign-up pages show every sign-in provider's logo again.
-- Setup sends OttoCloud users to the right pages for their key and their billing.
+- Setup sends you to the right pages for your AI key and your billing.
 - The built-in embedding service recovers on its own after an interrupted download.
-- A fresh install no longer points at an old OttoCloud address.
 
 <a id="v1.1.8"></a>
 
@@ -840,14 +874,14 @@ Install and update OttoTester with one command, import requirements and defects 
 
 ## v1.1.6 (September 29, 2026)
 
-Running your own copy gets much easier: one command to a working install, a built-in embedding model, OttoCloud as a model supplier, and storage and email beyond AWS.
+Running your own copy gets much easier: one command to a working install, a built-in embedding model, a new supplier for AI models, and storage and email beyond AWS.
 
 ### New
 
 - One install command that ends on a working install, with step-by-step setup in the terminal.
 - A demo app ships with OttoTester, so your first run can reach a passing test.
 - A built-in embedding model is the default, so it needs no key of its own.
-- OttoCloud can supply your models. OttoTester checks your account may spend before it sends a request.
+- A new supplier can provide your AI models. OttoTester checks your account may spend before it sends a request.
 - Run reports can be stored on any S3-compatible storage, not only AWS S3.
 - Email can go through any mail server, not only AWS SES.
 - Run a suite now or on a schedule from one Run Suite dialog.
