@@ -107,7 +107,7 @@ import {
   type ObservabilityProvider,
   type TraceHandle,
 } from '@server/infrastructure/observability/index.js'
-import { context as otelContext } from '@opentelemetry/api'
+import { context as otelContext, trace as otelTrace } from '@opentelemetry/api'
 
 // Pipeline step modules
 import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
@@ -252,6 +252,19 @@ export function finishedRunView(progress: TestRunProgress, costSettled: boolean)
  * technical message out of what the run page shows. One check, so a new
  * kind of explainable failure is added here and nowhere else.
  */
+/** An error's type, a fixed word the code chose, for a debug line. Its
+ * message can quote a supplier or the AI, so it never goes in the run log
+ * at any level. */
+function errorKindOf(err: unknown): string {
+  return err instanceof Error && /^[A-Za-z]+$/.test(err.name) ? err.name : 'Error'
+}
+
+/** An error's own text, kept on the run's trace span only, never in the run
+ * log, which everyone who can open the run reads. */
+function keepErrorOffTheLog(event: string, err: unknown): void {
+  otelTrace.getActiveSpan()?.addEvent(event, { error: (err instanceof Error ? err.message : String(err)).slice(0, 2000) })
+}
+
 /** A line's words, from the arguments a review's logger was handed after
  * its message (`logRunLine` puts them sixth), so a review's "skipped" line
  * keeps its stage and result on the way through the stage's logger. */
@@ -270,14 +283,16 @@ export function sayReviewSkipped(
   kind: string,
   err: unknown,
 ): void {
-  logTo('debug', 'A review failed', err instanceof Error ? err.message : String(err))
+  logTo('debug', `A review failed (${errorKindOf(err)})`)
+  keepErrorOffTheLog('review.failed', err)
   logRunLine(logTo, 'warn', reviewSkippedParts(kind, skippedWhyOf(err)))
 }
 
 /** Learning from the run that didn't happen: one fixed line, and the
  * error's own text at debug. The run's results don't change. */
 function logLearningSkipped(progress: TestRunProgress, err: unknown, partial = false): void {
-  log(progress, 'debug', 'Learning from the run failed', err instanceof Error ? err.message : String(err))
+  log(progress, 'debug', `Learning from the run failed (${errorKindOf(err)})`)
+  keepErrorOffTheLog('learning.failed', err)
   logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', learningSkippedParts(skippedWhyOf(err), partial))
 }
 
@@ -287,7 +302,8 @@ function logLearningSkipped(progress: TestRunProgress, err: unknown, partial = f
  * error's own text goes to debug: it can quote anything.
  */
 function logRunStopped(progress: TestRunProgress, err: unknown): void {
-  log(progress, 'debug', 'Test run failed', err instanceof Error ? err.message : String(err))
+  log(progress, 'debug', `Test run failed (${errorKindOf(err)})`)
+  keepErrorOffTheLog('run.failed', err)
   // A model this install can't use says which, and where to pick another.
   const reason = runFailureReason(err) ?? (err instanceof ModelUnavailableError ? err.message : undefined)
   logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(reason))
