@@ -517,24 +517,36 @@ function agentCounts(agents) {
   return { all: roles.length, own: roles.filter((role) => agents[role]).length }
 }
 
+/** The closing line of the terminal wizard about agent models, when the
+ * key can use a model for every agent. */
+export const AGENT_MODELS_LINE = `A default model is assigned to each agent. Verify or change any of them under ${ASSIGNMENTS_PAGE}.`
+
 /**
  * The closing line of the terminal wizard, saying where the agents start.
- * `model` is `DEFAULT_MODEL`.
+ * `defaultUnusable` is true when this key can't use the default model that
+ * was saved; `agents` holds each agent's own model, or null.
  *
- * When only some agents got their own model, it does not name the model the
- * rest use. An agent with no line falls back to `DEFAULT_MODEL`, except the
- * refiner and the deduper, which borrow the proposer's and the planner's
- * model. Naming one fallback would be wrong whenever those two differ, and
- * repeating the server's borrowing rule here would be one more copy to drift.
- * With no agent line at all, every agent ends up on `DEFAULT_MODEL`.
+ * One line, whatever the agents got: each agent's model is shown on the
+ * Assignments page. It differs only when some agent is left on a default
+ * this key can't use, because then that agent's first run would fail.
  */
-export function agentModelsLine(model, agents = {}) {
+export function agentModelsLine(defaultUnusable, agents = {}) {
+  return agentModelsNotice(defaultUnusable, agents).line
+}
+
+/** The line, and whether it warns that some agent has no model this key
+ * can use, which the screen then shows in yellow. */
+export function agentModelsNotice(defaultUnusable, agents = {}) {
+  const line = agentModelsLineText(defaultUnusable, agents)
+  return { line, warns: line !== AGENT_MODELS_LINE }
+}
+
+function agentModelsLineText(defaultUnusable, agents) {
   const { all, own } = agentCounts(agents)
-  if (own === all) return `Each agent starts on the model suggested for it. Change them any time under ${ASSIGNMENTS_PAGE}.`
-  if (own === 0) return `Starting with ${model}. Change it any time under ${ASSIGNMENTS_PAGE}.`
-  const lead = own === 1 ? '1 agent starts on the model suggested for it.' : `${own} agents start on the model suggested for them.`
-  const rest = all - own === 1 ? 'the other one' : `the other ${all - own}`
-  return `${lead} This key can't use the suggestion for ${rest}. See which model each agent uses under ${ASSIGNMENTS_PAGE}.`
+  // Every agent has a model of its own, so none runs on the default.
+  if (!defaultUnusable || own === all) return AGENT_MODELS_LINE
+  if (own === 0) return `This key can't use any of the suggested models. Before your first run, pick a model for each agent under ${ASSIGNMENTS_PAGE}.`
+  return `Some agents have no model this key can use. Before your first run, pick one for each of them under ${ASSIGNMENTS_PAGE}.`
 }
 
 /**
@@ -547,9 +559,9 @@ export function agentModelsLine(model, agents = {}) {
  * run instead, with no mention of suggestions: those, and the Show
  * recommendations button, are for OttoCloud customers.
  */
-export function doneScreenLines({ providerId, model, agents, picksFailed = false }) {
+export function doneScreenLines({ providerId, model, agents, picksFailed = false, defaultUnusable = false }) {
   // A failed read gets its own warning line (`PICKS_FAILED_LINE`) instead.
-  if (providerId === 'ottocloud') return model && !picksFailed ? [agentModelsLine(model, agents)] : []
+  if (providerId === 'ottocloud') return model && !picksFailed ? [agentModelsLine(defaultUnusable, agents)] : []
   return [`Before your first run, pick a model for each agent under ${ASSIGNMENTS_PAGE}.`]
 }
 
@@ -1163,10 +1175,13 @@ export const PICKS_FAILED_LINE =
  * returned:
  *   - picks read: `DEFAULT_MODEL` is OttoCloud's `default` pick and each
  *     agent gets its own pick, each only when this key can use it. A default
- *     it can't use falls back to the provider's `fallbackModel`; an agent
- *     with no usable pick gets no line of its own.
- *   - picks not read (null): `fallbackModel`, no agent lines, and
- *     `picksFailed`, so the screen says so.
+ *     it can't use falls back to the provider's `fallbackModel`, checked
+ *     like any pick. When the key can't use that either, it is still saved,
+ *     since the server won't start without a default, and marked
+ *     `defaultUnusable`, so the screen says to pick models. An agent with no
+ *     usable pick gets no line of its own.
+ *   - picks not read (null): `fallbackModel` (marked as above), no agent
+ *     lines, and `picksFailed`, so the screen says so.
  *
  * **Any other supplier** gets no suggestion: the person picks one model
  * from the key's list (`{ needsPick: true, ids }`), and no agent gets a
@@ -1175,8 +1190,9 @@ export const PICKS_FAILED_LINE =
  *
  * For any other supplier, a list the key reaches with nothing usable on it
  * is `{ noList: true }`, and nothing is written. An OttoCloud key never
- * stops there: with nothing usable, its default is `fallbackModel` and no
- * agent gets a line, so setup always finishes. "Usable" is listed by the
+ * stops there: with nothing usable, its default is `fallbackModel`, marked
+ * `defaultUnusable`, and no agent gets a line, so setup still finishes and
+ * the last screen says to pick models. "Usable" is listed by the
  * key and priced. An OttoCloud account that hasn't finished paying lists no
  * models, so its picks are taken as they come.
  */
@@ -1188,11 +1204,18 @@ export function suggestModel({ provider, check, picks = null }) {
     return { needsPick: true, ids: usable, agents: {} }
   }
   const canUse = (spec) => !listed || isUsableModel(spec, check)
+  // The fallback is checked like any pick: a key that lists models may not
+  // list it. Then there is no default this key can use (null).
   const fallback = PROVIDERS.find((p) => p.id === OTTOCLOUD_ID).fallbackModel
-  if (picks === null) return { model: fallback, agents: {}, picksFailed: true }
+  // The fallback is saved even when the key can't use it: the server won't
+  // start with no default model, and the page to pick one is in the app.
+  // It is marked, so the last screen says to pick models.
+  const unusable = canUse(fallback) ? {} : { defaultUnusable: true }
+  if (picks === null) return { model: fallback, agents: {}, picksFailed: true, ...unusable }
   const ownPick = (role) => candidatesFor(role, picks).find((c) => c.role === role && canUse(c.model))?.model ?? null
   const agents = Object.fromEntries(Object.keys(AGENT_MODEL_SETTINGS).map((role) => [role, ownPick(role)]))
-  return { model: ownPick('default') ?? fallback, agents }
+  const defaultPick = ownPick('default')
+  return defaultPick ? { model: defaultPick, agents } : { model: fallback, agents, ...unusable }
 }
 
 // ── running things ─────────────────────────────────────────────────
