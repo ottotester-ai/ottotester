@@ -128,7 +128,7 @@ describe("the step a sent-back reason names", () => {
     // The log says it in fixed words: no step to name, and none of the writer's.
     expect(log.mock.calls.map(c => c[1])).toEqual([
       "write · not-seen · test: Finds a stopword · a step not in the plan · OttoTester couldn't see this step working in the app",
-      'write · not-written · test: Finds a stopword · sent back to Proposed tests with the reason · edit that step of the proposed test, then create it again',
+      'write · not-written · test: Finds a stopword · a step not in the plan · sent back to Proposed tests with the reason · edit that step of the proposed test, then create it again',
     ])
   })
 
@@ -138,7 +138,7 @@ describe("the step a sent-back reason names", () => {
     expect(repo.markBlocked).toHaveBeenCalledWith('tc-1', expect.stringContaining(REPAIR_NOTE), 'generation')
     expect(log.mock.calls.map(c => c[1])).toEqual([
       "write · not-seen · test: Finds a stopword · step 2: Open the first result and read the highlighted… · OttoTester couldn't see this step working in the app",
-      'write · not-written · test: Finds a stopword · kept its saved script and marked the test blocked · check step 2 in the app, then run again',
+      'write · not-written · test: Finds a stopword · step 2: Open the first result and read the highlighted… · kept its saved script and marked the test blocked · check step 2 in the app, then run again',
     ])
   })
 
@@ -149,11 +149,20 @@ describe("the step a sent-back reason names", () => {
       notSeen: [...item({ step: 4, outcomeNotes: REPAIR_NOTE }), ...item({ step: 2, seenInApp: 'Nothing shows.' })] as never,
     })
     const shown = shownSteps().map(s => /^Step (\d+)/.exec(s)?.[1])
-    const logged = log.mock.calls.map(c => /· step (\d+):/.exec(c[1] as string)?.[1]).filter(Boolean)
+    const logged = log.mock.calls.filter(c => (c[1] as string).startsWith('write · not-seen')).map(c => /· step (\d+):/.exec(c[1] as string)?.[1])
     expect(shown).toEqual(['2', '1'])
     expect(logged).toEqual(shown)
     // The next action names the first step it couldn't see.
-    expect(log.mock.calls.at(-1)![1]).toBe('write · not-written · test: Finds a stopword · sent back to Proposed tests with the reason · edit step 2 of the proposed test, then create it again')
+    expect(log.mock.calls.at(-1)![1]).toBe('write · not-written · test: Finds a stopword · step 2: Open the first result and read the highlighted… · sent back to Proposed tests with the reason · edit step 2 of the proposed test, then create it again')
+  })
+
+  it('says what to do next about the first step it couldn\'t see, even one it couldn\'t name', async () => {
+    const log = vi.fn()
+    await sendBackNotSeenWorking({
+      testCase, hadScript: false, scriptPath: specFile(), runId: 'run-1', log,
+      notSeen: [...item({ outcomeNotes: REPAIR_NOTE }), ...item({ step: 4, outcomeNotes: REPAIR_NOTE })] as never,
+    })
+    expect(log.mock.calls.at(-1)![1]).toBe('write · not-written · test: Finds a stopword · a step not in the plan · sent back to Proposed tests with the reason · edit that step of the proposed test, then create it again')
   })
 
   it("names a test's own plan step by its number when it wasn't made from a proposed test", async () => {
@@ -162,7 +171,7 @@ describe("the step a sent-back reason names", () => {
     await sendBackNotSeenWorking({ testCase: own, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE }), hadScript: false, scriptPath: specFile(), runId: 'run-1', log })
     expect(log.mock.calls.map(c => c[1])).toEqual([
       "write · not-seen · test: Finds a stopword · step 4: Scroll to the match · OttoTester couldn't see this step working in the app",
-      'write · not-written · test: Finds a stopword · removed the test · check step 4 in the app, then run again',
+      'write · not-written · test: Finds a stopword · step 4: Scroll to the match · removed the test · check step 4 in the app, then run again',
     ])
   })
 
@@ -191,7 +200,7 @@ describe('sendBackNotSeenWorking', () => {
       steps: [`The step where OttoTester tried "click Preview": OttoTester couldn't see this step working in the app.`],
       runId: 'run-1',
     })
-    expect(log).toHaveBeenLastCalledWith('warn', 'write · not-written · test: Open a result · sent back to Proposed tests with the reason · edit that step of the proposed test, then create it again')
+    expect(log).toHaveBeenLastCalledWith('warn', 'write · not-written · test: Open a result · a step not in the plan · sent back to Proposed tests with the reason · edit that step of the proposed test, then create it again')
   })
 
   it('keeps a test that already had a script, marking it blocked with the reason', async () => {
@@ -211,7 +220,7 @@ describe('sendBackNotSeenWorking', () => {
     })
     expect(repo.deleteById).not.toHaveBeenCalled()
     expect(repo.markBlocked).toHaveBeenCalledWith('fx-1', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
-    expect(log).toHaveBeenLastCalledWith('warn', 'write · not-written · test: Login as Workspace Admin · kept this setup step, marked blocked, so the tests that use it can be written once it works · check that step in the app, then run again')
+    expect(log).toHaveBeenLastCalledWith('warn', 'write · not-written · test: Login as Workspace Admin · a step not in the plan · kept this setup step, marked blocked, so the tests that use it can be written once it works · check that step in the app, then run again')
   })
 
   it('keeps a prerequisite test with no saved script, marking it blocked, since tests that require it link to it', async () => {

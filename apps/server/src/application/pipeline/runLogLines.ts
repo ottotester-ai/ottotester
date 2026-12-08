@@ -265,18 +265,27 @@ export type SentBackFor =
   | { check: 'contract'; summary: string | undefined }
   | { check: 'types'; errors: number }
   | { check: 'values'; count: number }
-  | { check: 'no-script' }
+  | { check: 'no-script'; refused?: string | null }
 
 /**
  * The line for a written script sent back for another try: what sent it
  * back, and whether the next try repairs this script or writes it again.
  */
-export function sentBackLine(test: string, why: SentBackFor, next: 'repair' | 'rewrite'): string {
-  const said = why.check === 'contract' ? checksSaid(why.summary)
+export function sentBackLine(test: string, whys: SentBackFor | readonly SentBackFor[], next: 'repair' | 'rewrite'): string {
+  // One line for a try, however many checks sent it back.
+  const said = (Array.isArray(whys) ? whys : [whys] as readonly SentBackFor[]).map(why => why.check === 'contract' ? checksSaid(why.summary)
     : why.check === 'types' ? `the script doesn't compile (${why.errors} error${why.errors === 1 ? '' : 's'})`
       : why.check === 'values' ? `the script uses ${why.count} value${why.count === 1 ? '' : 's'} not in its plan or Test Data`
-        : 'the try ended without writing a script'
-  return runLogLine({ stage: 'write', result: 'refused', test, said: [said, next === 'repair' ? 'trying a repair of this script' : 'writing it again'] })
+        : WRITE_TOOL_REFUSED[why.refused ?? ''] ?? 'the try ended without writing a script')
+  return runLogLine({ stage: 'write', result: 'refused', test, said: [...said, next === 'repair' ? 'trying a repair of this script' : 'writing it again'] })
+}
+
+/** The write tool's own fixed reasons for refusing a script
+ * (`WRITE_TEST_REJECTION_REASONS`), as a line's words. */
+const WRITE_TOOL_REFUSED: Readonly<Record<string, string>> = {
+  'test.step() required': 'the write tool refused the script: it has no test steps',
+  'over-assertion': 'the write tool refused the script: too many checks for its steps',
+  'wrong-path': 'the write tool refused the script: it was written to the wrong file',
 }
 
 /** The write check's fixed summary, as a line's words; a missing one says
@@ -291,6 +300,19 @@ export function writeStoppedLine(test: string, why: 'same-checks' | 'repair-wrot
   return runLogLine({
     stage: 'write', result: 'refused', test,
     said: [why === 'same-checks' ? 'sent back again for the same checks' : 'the repair wrote no script', 'no more tries'],
+  })
+}
+
+/** The line for a script that still doesn't compile once the tries are
+ * over. It is run anyway, so its test is expected to fail. The compiler's
+ * own words quote the script, so they never go in this line. */
+export function stillNotCompilingLine(test: string, tries: number, errors: number): string {
+  return runLogLine({
+    stage: 'write', result: 'error', test,
+    said: [
+      `the script still doesn't compile after ${tries} tr${tries === 1 ? 'y' : 'ies'} (${errors} error${errors === 1 ? '' : 's'})`,
+      'it runs anyway, so expect it to fail; run it again, and if it fails the same way, edit the test\'s plan',
+    ],
   })
 }
 
@@ -329,5 +351,35 @@ export function notWrittenLine(test: string, kept: NotWrittenKept, step: LineSte
   const next = kept === 'proposed'
     ? `edit ${which} of the proposed test, then create it again`
     : `check ${which} in the app, then run again`
-  return runLogLine({ stage: 'write', result: 'not-written', test, said: [NOT_WRITTEN_SAID[kept], next] })
+  // The step it's about is on this line too, so the line reads on its own.
+  return runLogLine({ stage: 'write', result: 'not-written', test, step: step ?? 'not-in-plan', said: [NOT_WRITTEN_SAID[kept], next] })
 }
+
+/** Why a test was stopped before it was written: its sign-in isn't ready, a
+ * setup step or prerequisite test it needs isn't ready, or it couldn't be
+ * set up to write. */
+export type SkippedFor = 'sign-in' | 'needs-prerequisite' | 'setup'
+
+const SKIPPED_SAID: Readonly<Record<SkippedFor, [string, string]>> = {
+  'sign-in': ["its sign-in isn't ready", 'check its role on the Credentials tab of Test Data, then run again'],
+  'needs-prerequisite': ["a setup step or prerequisite test it needs isn't ready", 'get that test written first (Resume Tests writes it), then run again'],
+  setup: ["it couldn't be set up to write", 'open the test for the reason, then run again'],
+}
+
+/** The line for a test stopped before it was written. The reason saved on
+ * the test can quote other text, so the line gives only fixed words. */
+export function skippedNotWrittenLine(test: string, why: SkippedFor): string {
+  const [said, next] = SKIPPED_SAID[why]
+  return runLogLine({ stage: 'write', result: 'not-written', test, said: [said, next] })
+}
+
+/** The write stage's last line: how many tests were written, of how many,
+ * and how many weren't. */
+export function writeDoneLine(written: number, total: number, notWritten: number): string {
+  const tests = (n: number) => `${n} test${n === 1 ? '' : 's'}`
+  return runLogLine({
+    stage: 'write', result: 'done',
+    said: [`wrote ${written} of ${tests(total)}`, ...(notWritten > 0 ? [`${tests(notWritten)} not written`] : [])],
+  })
+}
+

@@ -1872,7 +1872,8 @@ describe('runGeneratorPhase — typecheck gate', () => {
       hoisted.typeCheckQueue.push({ ok: false, diagnostics: [tsError("Property 'setExtra' does not exist on type 'BrowserContext'.")] })
     }
 
-    const result = await runGeneratorPhase(makeCtx(), [tc], 'variant-1', makeCheckpoint())
+    const logs: Array<[string, string]> = []
+    const result = await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [tc], 'variant-1', makeCheckpoint())
 
     // Loop ran the full budget.
     expect(hoisted.runCallCount.value).toBe(3)
@@ -1881,6 +1882,62 @@ describe('runGeneratorPhase — typecheck gate', () => {
     expect(result.scriptsGenerated).toBe(1)
     expect(result.generationFailed).toEqual([])
     expect(hoisted.markBlockedSpy).not.toHaveBeenCalled()
+    // The tester's lines say it in fixed words; the compiler's, which quote
+    // the script, are only at debug.
+    expect(logs).toContainEqual(['warn', `write · error · test: ${tc.name} · the script still doesn't compile after 3 tries (1 error) · it runs anyway, so expect it to fail; run it again, and if it fails the same way, edit the test's plan`])
+    // At no level: debug lines are saved and shown too. Only the retry
+    // prompt gets the compiler's words.
+    expect(logs.filter(([, msg]) => msg.includes('setExtra'))).toEqual([])
+    expect(hoisted.promptLog[1]).toContain("Property 'setExtra' does not exist")
+  })
+
+  it('logs one line for a try sent back for a type error and the write check together', async () => {
+    const tc = makeTestCase()
+    queueRun({ writeFileForTestCase: tc })
+    queueRun({ writeFileForTestCase: tc })
+    hoisted.typeCheckQueue.push({ ok: false, diagnostics: [tsError("Property 'setExtra' does not exist on type 'BrowserContext'.")] })
+    hoisted.typeCheckQueue.push({ ok: true, diagnostics: [] })
+    hoisted.contractQueue.push({ ok: false, error: 'cleanup: missing', summary: 'The script failed its checks: its cleanup calls are missing' } as never)
+    const logs: Array<[string, string]> = []
+    await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [tc], 'variant-1', makeCheckpoint())
+
+    expect(logs.filter(([, msg]) => msg.startsWith('write · refused'))).toEqual([
+      ['warn', `write · refused · test: ${tc.name} · the script doesn't compile (1 error) · the script failed its checks: its cleanup calls are missing · writing it again`],
+    ])
+  })
+
+  it("names the write tool's own refusal when a try wrote no script", async () => {
+    const tc = makeTestCase()
+    // Try 1: the write tool refuses a script written to the wrong file, so
+    // nothing is written. Try 2 writes it.
+    hoisted.runQueue.push(async () => {
+      const pre = (hoisted.runnerOpts.at(-1) as { toolPreconditions: Record<string, (args: unknown) => unknown> }).toolPreconditions.generator_write_test!
+      expect(await pre({ fileName: 'tests/elsewhere.spec.ts', code: "test('x', async () => {})" })).toContain('NOT been written')
+      return { success: true, message: '{}', iterations: 1, stopReason: 'done_called' }
+    })
+    queueRun({ writeFileForTestCase: tc })
+    const logs: Array<[string, string]> = []
+    await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [tc], 'variant-1', makeCheckpoint())
+
+    expect(logs).toContainEqual(['warn', `write · refused · test: ${tc.name} · the write tool refused the script: it was written to the wrong file · writing it again`])
+  })
+
+  it("doesn't name an earlier try's refusal for a try that never called the write tool", async () => {
+    const tc = makeTestCase()
+    hoisted.runQueue.push(async () => {
+      const pre = (hoisted.runnerOpts.at(-1) as { toolPreconditions: Record<string, (args: unknown) => unknown> }).toolPreconditions.generator_write_test!
+      await pre({ fileName: 'tests/elsewhere.spec.ts', code: "test('x', async () => {})" })
+      return { success: true, message: '{}', iterations: 1, stopReason: 'done_called' }
+    })
+    queueRun({})
+    queueRun({ writeFileForTestCase: tc })
+    const logs: Array<[string, string]> = []
+    await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [tc], 'variant-1', makeCheckpoint())
+
+    expect(logs.filter(([, msg]) => msg.startsWith('write · refused')).map(([, msg]) => msg)).toEqual([
+      `write · refused · test: ${tc.name} · the write tool refused the script: it was written to the wrong file · writing it again`,
+      `write · refused · test: ${tc.name} · the try ended without writing a script · writing it again`,
+    ])
   })
 
   it('does not run the typecheck on the silent-done path (no spec on disk)', async () => {
@@ -2380,6 +2437,30 @@ describe('runGeneratorPhase — the test it is writing, for the live run card', 
   })
 })
 
+describe('runGeneratorPhase — the write stage\'s last line', () => {
+  it('says how many tests were written, of how many', async () => {
+    const tc = makeTestCase()
+    queueRun({ writeFileForTestCase: tc })
+    const logs: Array<[string, string]> = []
+    await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [tc], 'variant-1', makeCheckpoint())
+    expect(logs).toContainEqual(['info', 'write · done · wrote 1 of 1 test'])
+  })
+
+  it('counts a test that couldn\'t be written', async () => {
+    const tc = makeTestCase()
+    hoisted.contractDefault = { ok: false, error: 'skip: x', summary: 'The script failed its checks: it skips a test or a step' } as never
+    try {
+      for (let i = 0; i < 3; i++) queueRun({ writeFileForTestCase: tc })
+      const logs: Array<[string, string]> = []
+      const result = await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [tc], 'variant-1', makeCheckpoint())
+      expect(result.generationFailed).toHaveLength(1)
+      expect(logs).toContainEqual(['info', 'write · done · wrote 0 of 1 test · 1 test not written'])
+    } finally {
+      hoisted.contractDefault = { ok: true } as never
+    }
+  })
+})
+
 describe('runGeneratorPhase — saved prerequisite tests', () => {
   it('puts the saved prerequisite tests the pass needs in the run folder before the setup check', async () => {
     prereqWrites.calls.length = 0
@@ -2404,9 +2485,13 @@ describe('runGeneratorPhase — a prerequisite further up the chain with no scri
     hoisted.planFindResult = { _id: 'plan-1' }
     prereqWrites.savedScripts = [{ _id: 'sc-active', testCaseId: 'tc-active', name: active.name, scriptCode: "test('Make the employee active', () => {})" }]
     try {
-      const result = await runGeneratorPhase(makeCtx(), [terminate], 'variant-1', makeCheckpoint())
+      const logs: Array<[string, string]> = []
+      const result = await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [terminate], 'variant-1', makeCheckpoint())
 
       expect(result.scriptsGenerated).toBe(0)
+      // The run log says it in fixed words, and the stage ends with its count.
+      expect(logs).toContainEqual(['warn', "write · not-written · test: Terminate an employee · a setup step or prerequisite test it needs isn't ready · get that test written first (Resume Tests writes it), then run again"])
+      expect(logs.at(-1)).toEqual(['info', 'write · done · wrote 0 of 1 test · 1 test not written'])
       expect(fs.existsSync(path.join(runDir, 'tests/make-the-employee-active.spec.ts'))).toBe(true)
       const blocked = hoisted.markBlockedSpy.mock.calls.find((c: unknown[]) => c[0] === terminate._id) as unknown as [string, string, string]
       expect(blocked[1]).toBe('This test needs a prerequisite test that is not ready: "Create an employee" is a prerequisite test with no saved script yet, and Resume Tests writes it.')
