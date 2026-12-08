@@ -42,6 +42,8 @@ import {
   unreadPrerequisiteMessage,
   findUnreadPrerequisiteCutOffs,
   scriptIdByResultKey,
+  writtenScriptIdsByKey,
+  writeResultsManifest,
   type SuiteModeResult,
 } from './runArtifacts.js'
 import { readRunOutcomes, recordNotStartedCopies, skippedByPrerequisite } from './postProcessor.js'
@@ -2031,6 +2033,12 @@ async function executeTestRun(
             for (const id of generatorResult.setupBlockedTestCaseIds ?? []) leftOutOfExecuteIds.add(id)
             runTestCaseIds = [...generatorResult.writtenTestCaseIds ?? []]
             generatorAttemptsForVerify = generatorResult.generatorAttempts
+            // The written tests' saved scripts join the results manifest,
+            // so each test's result is saved as it finishes, as on a re-run.
+            // A Resume adds its retries to the same map below.
+            for (const [key, id] of await writtenScriptIdsByKey(agentCtx.runId, runTestCaseIds, generatorResult.writtenFileByTestCaseId ?? {})) {
+              replayScriptIdByKey.set(key, id)
+            }
 
             // AgentExecution row for the generator phase. Same
             // shape as the planner write above. The agent itself
@@ -2608,9 +2616,10 @@ async function executeTestRun(
     //
     // This comment previously claimed discovery runs reach here with
     // the map populated, "stamped by the planner after script generation".
-    // They do not: the map is assigned in exactly three places, all of them
-    // resume, resume-heal, or suite/replay. A generation run writes a
-    // ZERO-ENTRY manifest, which is easy to confirm in its own run log.
+    // They did not: the map was filled only on resume, resume-heal and
+    // suite/replay, so a generation run wrote a ZERO-ENTRY manifest and
+    // saved no per-test result. Generation now adds the scripts it wrote
+    // (`writtenScriptIdsByKey`).
     //
     // The belief was load-bearing and wrong. It is why the healer's
     // curated-fixture gate looked intermittent — the gate resolved a failing
@@ -2628,15 +2637,10 @@ async function executeTestRun(
     // Keyed by each result's file and title (`resultKeyOf`), so two tests
     // with one title and a bundled suite's members each reach their own
     // script. The reporter reads it with `scriptIdForResult`.
-    const manifestPath = path.join(runDir, '_ottotester-manifest.json')
-    const manifestObj: Record<string, string> = {}
-    for (const [key, scriptId] of replayScriptIdByKey) {
-      manifestObj[key] = scriptId
-    }
-    writeFileInFolder(runDir, '_ottotester-manifest.json', JSON.stringify(manifestObj, null, 2))
+    const manifestPath = writeResultsManifest(runDir, replayScriptIdByKey)
     authEnv.OTTOTESTER_MANIFEST_PATH = manifestPath
     log(progress, 'info',
-      `Wrote testScriptId manifest: ${Object.keys(manifestObj).length} entries → ${manifestPath}`,
+      `Wrote testScriptId manifest: ${replayScriptIdByKey.size} entries → ${manifestPath}`,
     )
     // Persist run-level tags onto the authoritative TestRun record.
     // Replaces an older path that threaded

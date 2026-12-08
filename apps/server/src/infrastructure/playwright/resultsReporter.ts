@@ -97,7 +97,7 @@ import { isSetupTestFile } from './fixtureFilter.js'
 import { failedInCopyMessage, failuresBefore, inProjectOrder, isFailingCopyStatus, notStartedMessage, representativeCopy, type FailedRun } from './copyOutcomes.js'
 import { copyOfProjectMetadata, isSignInProjectMetadata } from './configGenerator.js'
 import { FIRST_PASS_NAME } from './runFolderNames.js'
-import { resultKeyOf, runRelativeFile, scriptIdForResult, titleOfResultKey } from './resultKey.js'
+import { resultKeyOf, runRelativeFile, scriptIdForReportedResult, titleOfResultKey } from './resultKey.js'
 import type { CopyRef } from '@server/db/models/plannedDataField.js'
 
 // ── Tuning constants ──────────────────────────────────────────────
@@ -167,7 +167,7 @@ export const VALID_RUN_TYPES: ReadonlySet<RunType> = new Set(['discovery', 'repl
 // the path via `OTTOTESTER_MANIFEST_PATH`. The reporter loads the
 // manifest in its constructor (fail-closed if missing/unreadable) and
 // looks up `testScriptId` at `onTestEnd` by the test's file and title
-// (`resultKeyOf`, through `scriptIdForResult`). Manifest shape: `{ [resultKey: string]: testScriptId }`.
+// (`resultKeyOf`, through `scriptIdForReportedResult`). Manifest shape: `{ [resultKey: string]: testScriptId }`.
 
 /** Manifest map type: keyed by `resultKeyOf(file, title)`; value is
  * `TestScript._id`. */
@@ -324,7 +324,7 @@ export interface ReporterScope {
   runType: RunType
   /** result key → testScriptId map. Loaded from the orchestrator-
    * written manifest. The reporter looks up by the test's file and title
-   * (`scriptIdForResult`) and stamps `testScriptId` on the upsert
+   * (`scriptIdForReportedResult`) and stamps `testScriptId` on the upsert
    * payload. */
   testScriptManifest: TestScriptManifest
   /** The run folder, which the manifest's files are relative to. The
@@ -383,7 +383,7 @@ export function testResultKey(test: TestCase, runDir: string): string {
  * manifest: by its file and title, then by its file alone for an imported
  * script. Undefined when the run didn't write the test. Pure. */
 export function manifestScriptId(manifest: TestScriptManifest, test: TestCase, runDir: string): string | undefined {
-  return scriptIdForResult(manifest, runRelativeFile(runDir, test.location?.file ?? ''), test.title)
+  return scriptIdForReportedResult(manifest, runRelativeFile(runDir, test.location?.file ?? ''), test.title)
 }
 
 /** The name a test's result is saved under: its title, with `[row N]`

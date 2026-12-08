@@ -689,6 +689,11 @@ export interface GeneratorPhaseResult {
    * nothing to grade, and including it would invite a future reader to
    * assume grading covers attempts. */
   writtenTestCaseIds?: string[]
+  /** The spec file each written test's script was saved with, by test id,
+   * relative to the run folder. The work list can hold tests the batch
+   * didn't, picked up from earlier plans, so the run's results manifest
+   * keys each written test by this, not by the batch's files. */
+  writtenFileByTestCaseId?: Record<string, string>
   /** Tests this phase blocked because their setup failed, or because the
    * chains couldn't be read to set them up (ADR 0041). Their spec file is
    * gone, and the orchestrator leaves their saved script out of a Resume's
@@ -1607,6 +1612,7 @@ export async function runGeneratorPhase(
   // The cases a script was actually written for. See the result
   // type for why this is written-only rather than attempted.
   const writtenTestCaseIds: string[] = []
+  const writtenFileByTestCaseId: Record<string, string> = {}
   const setupBlockedTestCaseIds: string[] = []
   const teamCodeOf = openSavedSuites({ agent: 'generator', model: generatorConfig.model, log })
   // The scripts written for tests made from a team's own, and which of their
@@ -2927,6 +2933,7 @@ export async function runGeneratorPhase(
           // "how many scripts this run wrote" and "which cases they were"
           // can never disagree.
           writtenTestCaseIds.push(testCase._id)
+          if (testCase.file) writtenFileByTestCaseId[testCase._id] = testCase.file
           if (keptTest) teamTests.push({ name: testCase.name, checks: checkStepsOf(keptTest).length, sometimes: checksMadeSometimes(keptTest, scriptCode) })
           log('info', `✓ Generated: ${testCase.name}`)
 
@@ -3294,6 +3301,7 @@ export async function runGeneratorPhase(
     tokensByTestCaseId,
     durationMsByTestCaseId,
     writtenTestCaseIds,
+    writtenFileByTestCaseId,
     setupBlockedTestCaseIds,
     generatorAttempts,
   }
