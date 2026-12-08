@@ -26,6 +26,8 @@
  *   itself, since React Aria drops it.
  * - **A checkbox in a head** (select all) is the screen's own, not React
  *   Aria's row selection.
+ * - **Details under a row:** `useRowDetails` gives the Show/Hide button and
+ *   the details panel their links; the details go in a row shown while open.
  * - **One column is the row's name** (`isRowHeader` on its `TableHead`);
  *   without one, the first column is.
  */
@@ -297,6 +299,26 @@ function useTitle<T extends HTMLElement>(title: string | undefined) {
   }, [title])
 }
 
+/**
+ * A row's Show/Hide button and the details shown under it, in a row that
+ * exists only while open. Spread `triggerProps` on the shared `Button` and
+ * `panelProps` on the element holding the details. The button says whether
+ * the details are open (`aria-expanded`) and, while they're there, names
+ * them (`aria-controls`), so it never points at something missing.
+ */
+function useRowDetails({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+  const panelId = React.useId()
+  return {
+    triggerProps: {
+      type: 'button' as const,
+      'aria-expanded': expanded,
+      'aria-controls': expanded ? panelId : undefined,
+      onPress: onToggle,
+    },
+    panelProps: { id: panelId },
+  }
+}
+
 /** A sortable head's label with ` ▲` or ` ▼` after it while it's the
  * sorted column: pass as the `TableHead`'s children. */
 function withSortArrow(label: string) {
@@ -304,4 +326,4 @@ function withSortArrow(label: string) {
     `${label}${sortDirection ? (sortDirection === 'ascending' ? ' ▲' : ' ▼') : ''}`
 }
 
-export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, withSortArrow }
+export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, useRowDetails, withSortArrow }

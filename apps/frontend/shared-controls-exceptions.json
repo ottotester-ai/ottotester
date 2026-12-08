@@ -1,0 +1,41 @@
+{
+  "about": "Approved uses of a hand-made control, each read by scripts/check-shared-controls.mjs. One entry approves one use: the file, the kind of finding (element), a marker the element's source must contain, and why. Only the maintainer adds or changes an entry. The drag handle (components/ui/dragHandle.tsx) needs none: the check skips the shared parts.",
+  "exceptions": [
+    {
+      "file": "apps/frontend/src/print/layouts/RunDetailLayout.tsx",
+      "element": "table",
+      "marker": ">Result</th>",
+      "reason": "Printed run report: the tests and their results. A print layout is paper, with no keyboard or screen reader to serve."
+    },
+    {
+      "file": "apps/frontend/src/print/layouts/RunDetailLayout.tsx",
+      "element": "table",
+      "marker": ">Error type</th>",
+      "reason": "Printed run report: the failed tests' errors. A print layout, as above."
+    },
+    {
+      "file": "apps/frontend/src/print/layouts/VariantQualityLayout.tsx",
+      "element": "table",
+      "marker": ">Duration</th>",
+      "reason": "Printed variant quality report: the runs in the window. A print layout, as above."
+    },
+    {
+      "file": "apps/frontend/src/print/layouts/VariantQualityLayout.tsx",
+      "element": "table",
+      "marker": ">Streak</th>",
+      "reason": "Printed variant quality report: the tests in each group. A print layout, as above."
+    },
+    {
+      "file": "apps/frontend/src/pages/TestDataSetEditor.tsx",
+      "element": "table",
+      "marker": "border-separate border-spacing-0",
+      "reason": "The Test Data editor is a sheet of text, number and date boxes. The shared table takes the arrow keys, Home, End and typing away from the boxes in its cells."
+    },
+    {
+      "file": "apps/frontend/src/pages/dashboard/components/Sparkline.tsx",
+      "element": "hook Button",
+      "marker": "buttonProps as React.SVGProps<SVGGElement>",
+      "reason": "A bar in a run chart drawn as SVG (SparkCell). The shared Button can't go inside an SVG, and React Aria's useButton already gives it keyboard and screen reader support."
+    }
+  ]
+}

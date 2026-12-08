@@ -51,7 +51,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui'
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, TextField } from '@/components/ui'
 
 export type ToastVariant = 'error' | 'success' | 'info'
 export type ToastKind = 'transient' | 'sticky'
@@ -318,11 +318,12 @@ function CopyDetailsDialog({
           <DialogDescription>Copy and paste this into a support ticket if you need help.</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <textarea
+          <TextField
+            multiline
             readOnly
             aria-label="Error details"
             value={details}
-            className="h-32 w-full resize-none rounded border bg-background p-2 font-mono text-xs"
+            className="h-32 resize-none rounded border-border bg-background p-2 font-mono text-xs shadow-none"
           />
         </DialogBody>
         <DialogFooter>

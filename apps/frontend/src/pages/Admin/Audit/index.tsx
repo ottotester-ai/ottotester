@@ -67,7 +67,7 @@
  * JSON inside a `<pre>` — never via `dangerouslySetInnerHTML`. React's
  * text-content escaping handles any embedded `<` / `&` / quotes.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Badge,
@@ -87,6 +87,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  useRowDetails,
 } from '@/components/ui'
 import {
   adminAuditAPI,
@@ -711,10 +712,8 @@ function AuditEventRowView({
 }) {
   const tz = useUserTimezone()
   const [expanded, setExpanded] = useState(false)
-  // The details are a panel in a row below, shown while open. The Show
-  // button names that panel only while it's there, so it never points at
-  // something missing.
-  const panelId = useId()
+  // The details are a panel in a row below, shown while open.
+  const details = useRowDetails({ expanded, onToggle: () => setExpanded((v) => !v) })
   const hasMeta = event.meta && Object.keys(event.meta).length > 0
   const hasBefore = event.before && Object.keys(event.before).length > 0
   const hasAfter = event.after && Object.keys(event.after).length > 0
@@ -774,10 +773,7 @@ function AuditEventRowView({
             <Button
               variant="outline"
               size="sm"
-              type="button"
-              aria-expanded={expanded}
-              aria-controls={expanded ? panelId : undefined}
-              onPress={() => setExpanded((v) => !v)}
+              {...details.triggerProps}
             >
               {expanded ? 'Hide' : 'Show'}
             </Button>
@@ -789,7 +785,7 @@ function AuditEventRowView({
       {expandable && expanded && (
         <TableRow>
           <TableCell colSpan={TABLE_COLSPAN} className="bg-muted/40">
-            <div id={panelId} className="space-y-2">
+            <div {...details.panelProps} className="space-y-2">
               {event.failureReason && (
                 <div>
                   <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
