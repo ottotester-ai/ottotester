@@ -75,7 +75,6 @@
   .tip dl { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; margin: 4px 0 0; font-size: 12px; }
   .tip dt { margin: 0; }
   .tip dd { margin: 0; text-align: right; white-space: nowrap; color: var(--muted-foreground); }
-  .tip .sub { font-weight: 600; margin-top: 6px; }
   .tip .miss { color: var(--muted-foreground); font-style: italic; }
   .tip .bold { font-weight: 700; color: var(--foreground); }
   .sr { margin-top: 8px; font-size: 12px; color: var(--muted-foreground); border-left: 3px solid var(--border); padding-left: 8px; }
@@ -89,9 +88,6 @@
   .eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); margin-bottom: 2px; }
   .dtitle { font-size: 18px; font-weight: 600; line-height: 1.25; }
   .dsub { margin-top: 6px; font-size: 12px; color: var(--muted-foreground); }
-  .scores { margin-top: 6px; font-size: 12px; color: var(--foreground); }
-  .scores .sep { color: var(--muted-foreground); padding: 0 4px; }
-  .scores .miss { color: var(--muted-foreground); font-style: italic; }
   .db { padding: 16px 20px; display: grid; gap: 12px; }
   .df { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
   .btn-o { border: 1px solid var(--border); background: var(--background); border-radius: 6px; padding: 6px 14px; font-size: 14px; }
@@ -102,7 +98,6 @@
   .muted { font-size: 12px; color: var(--muted-foreground); }
   .box { font-size: 14px; border: 1px solid var(--border); background: hsl(220 14% 96% / .4); border-radius: 6px; padding: 8px 12px; }
   .box.red { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
-  .tname { font-size: 14px; font-weight: 600; margin-top: 4px; }
   .foot { font-size: 12px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 12px; }
 
   /* Test's own page */
@@ -149,12 +144,9 @@
         <div class="name">Add a new employee in PIM and confirm it is listed</div>
         <div class="meta"><span class="p">P1</span><span class="badge ok press">● Plan</span><span class="badge ok press">● Script</span><span class="date">11/29/2026</span></div></div></div>
       <div class="row"><span class="num">3.</span><span class="check"></span><div style="min-width:0">
-        <div class="name">Leave requests: filter and approve</div>
-        <div class="meta"><span class="p">P2</span><span class="badge ok press">● Plan</span><span class="badge bad press">● Script</span><span class="date">11/30/2026</span></div></div></div>
-      <div class="row"><span class="num">4.</span><span class="check"></span><div style="min-width:0">
         <div class="name">Add a new job title under Admin &gt; Job</div>
         <div class="meta"><span class="p">P2</span><span class="badge ok press">● Plan</span><span class="badge ok press">● Script</span><span class="date">12/01/2026</span></div></div></div>
-      <div class="row"><span class="num">5.</span><span class="check"></span><div style="min-width:0">
+      <div class="row"><span class="num">4.</span><span class="check"></span><div style="min-width:0">
         <div class="name">Filter the Leave List by date range</div>
         <div class="meta"><span class="p">P3</span><span class="badge off press">● Plan</span><span class="badge ok press">● Script</span><span class="date">12/02/2026</span></div></div></div>
     </div>
@@ -173,14 +165,10 @@
         <div class="meta"><span class="p">P1</span><span class="badge warn press new">Plan</span><span class="badge ok press">Script</span><span class="date">11/29/2026</span></div></div></div>
       <div class="rule">Plan 4, 1, 1: average 2, amber. Today it is green from its first score alone.</div>
       <div class="row"><span class="num">3.</span><span class="check"></span><div style="min-width:0">
-        <div class="name">Leave requests: filter and approve</div>
-        <div class="meta"><span class="p">P2</span><span class="badge ok press">Plan</span><span class="badge bad press new">Script</span><span class="date">11/30/2026</span></div></div></div>
-      <div class="rule">A script with two tests: "Filter by status" averages 0.6 and "Approve a request" 3.4. The badge takes the lower one, 0.6, shown as 1: red. Today it is red too, but from one score of one test.</div>
-      <div class="row"><span class="num">4.</span><span class="check"></span><div style="min-width:0">
         <div class="name">Add a new job title under Admin &gt; Job</div>
         <div class="meta"><span class="p">P2</span><span class="badge ok press">Plan</span><span class="badge bad press new">Script</span><span class="date">12/01/2026</span></div></div></div>
       <div class="rule">The latest repair skipped a test, so the badge is red, though its scores average 3.</div>
-      <div class="row"><span class="num">5.</span><span class="check"></span><div style="min-width:0">
+      <div class="row"><span class="num">4.</span><span class="check"></span><div style="min-width:0">
         <div class="name">Filter the Leave List by date range</div>
         <div class="meta"><span class="p">P3</span><span class="badge off press">Plan</span><span class="badge ok press">Script</span><span class="date">12/02/2026</span></div></div></div>
       <div class="rule">The plan review has no usable scores: gray, and it still opens.</div>
@@ -237,30 +225,6 @@
   </div>
 
   <div>
-    <span class="tag proposed">A script with two tests</span><br>
-    <div class="tip">
-      <div class="t">Script review</div>
-      <div class="sub">Filter by status</div>
-      <dl>
-        <dt>Covers test objective</dt><dd>3 out of 4</dd>
-        <dt>Strong checks</dt><dd>0 out of 4</dd>
-        <dt>Reliable on re-runs</dt><dd>0 out of 4</dd>
-        <dt>Finds elements reliably</dt><dd>0 out of 4</dd>
-        <dt>Easy to maintain</dt><dd>0 out of 4</dd>
-      </dl>
-      <div class="sub">Approve a request</div>
-      <dl>
-        <dt>Covers test objective</dt><dd>1 out of 4</dd>
-        <dt>Strong checks</dt><dd>4 out of 4</dd>
-        <dt>Reliable on re-runs</dt><dd>4 out of 4</dd>
-        <dt>Finds elements reliably</dt><dd>4 out of 4</dd>
-        <dt>Easy to maintain</dt><dd>4 out of 4</dd>
-      </dl>
-    </div>
-    <div class="sr">Screen reader: <b>Script: Script review. Filter by status: Covers test objective 3 out of 4, Strong checks 0 out of 4, … Approve a request: Covers test objective 1 out of 4, …</b></div>
-  </div>
-
-  <div>
     <span class="tag proposed">A failed repair</span><br>
     <div class="tip">
       <div class="t">Script review</div>
@@ -293,7 +257,7 @@
 
 <!-- 3. Drawer -->
 <h2 class="sec">3. The review drawer</h2>
-<p class="note">The header drops "Scored N out of 4" and lists every score in order instead. The "Sets the badge color" label goes. Whether a script review is of the script as written or after its latest repair stays on the "Reviewed …" line. Below the header, each score's own section is as today.</p>
+<p class="note">The header drops "Scored N out of 4" and shows no score at all, since each score has its own section below. The "Sets the badge color" label goes. Whether a script review is of the script as written or after its latest repair stays on the "Reviewed …" line. Below the header, each score's own section is as today.</p>
 
 <div class="pair">
   <div>
@@ -321,7 +285,6 @@
       <div class="dh"><div style="flex:1;min-width:0">
         <div class="eyebrow new">Script review</div>
         <div class="dtitle">Search Employee List by name and confirm results show</div>
-        <div class="scores new">Covers test objective 2<span class="sep">·</span>Strong checks 3<span class="sep">·</span>Reliable on re-runs 3<span class="sep">·</span>Finds elements reliably 3<span class="sep">·</span>Easy to maintain 4</div>
         <div class="dsub">Reviewed 11/29/2026, 12:53 PM, when the script was written</div>
       </div><span class="x">✕</span></div>
       <div class="db">
@@ -341,7 +304,6 @@
       <div class="dh"><div style="flex:1;min-width:0">
         <div class="eyebrow">Plan review</div>
         <div class="dtitle">Filter the Leave List by date range</div>
-        <div class="scores">Covers test objective <span class="miss">Not scored for this test</span><span class="sep">·</span>Strong checks 4<span class="sep">·</span>Steps can run 3</div>
         <div class="dsub">Reviewed 12/02/2026, 9:14 AM, when the test was planned</div>
       </div><span class="x">✕</span></div>
       <div class="db">
@@ -357,35 +319,11 @@
   </div>
 
   <div>
-    <span class="tag proposed">A script with two tests</span>
-    <div class="drawer">
-      <div class="dh"><div style="flex:1;min-width:0">
-        <div class="eyebrow">Script review</div>
-        <div class="dtitle">Leave requests: filter and approve</div>
-        <div class="dsub">Reviewed 11/30/2026, 4:02 PM, when the script was written</div>
-      </div><span class="x">✕</span></div>
-      <div class="db">
-        <div class="tname new">Filter by status</div>
-        <div class="scores" style="margin-top:-6px">Covers test objective 3<span class="sep">·</span>Strong checks 0<span class="sep">·</span>Reliable on re-runs 0<span class="sep">·</span>Finds elements reliably 0<span class="sep">·</span>Easy to maintain 0</div>
-        <div class="score"><h4>Strong checks <span class="badge bad">● 0 out of 4</span></h4>
-          <div class="cap">Its strongest check</div><div class="txt">None: the test only clicks the filter.</div></div>
-        <div class="muted">… its other four scores.</div>
-        <div class="tname new">Approve a request</div>
-        <div class="scores" style="margin-top:-6px">Covers test objective 1<span class="sep">·</span>Strong checks 4<span class="sep">·</span>Reliable on re-runs 4<span class="sep">·</span>Finds elements reliably 4<span class="sep">·</span>Easy to maintain 4</div>
-        <div class="muted">… its five scores.</div>
-      </div>
-      <div class="df"><span class="btn-o">Close</span></div>
-    </div>
-    <div class="why">No scores in the header: each test's scores sit under its name, so the weak test stays in view. The tests keep the order of the script.</div>
-  </div>
-
-  <div>
     <span class="tag proposed">A failed repair</span>
     <div class="drawer">
       <div class="dh"><div style="flex:1;min-width:0">
         <div class="eyebrow">Script review</div>
         <div class="dtitle">Add a new job title under Admin &gt; Job</div>
-        <div class="scores">Covers test objective 3<span class="sep">·</span>Fixes the real cause 3<span class="sep">·</span>Checks not weakened 3<span class="sep">·</span>Makes the smallest needed change 3</div>
         <div class="dsub new" style="display:inline-block">Reviewed 12/01/2026, 10:40 AM, after the latest repair</div>
       </div><span class="x">✕</span></div>
       <div class="db">
@@ -404,7 +342,6 @@
       <div class="dh"><div style="flex:1;min-width:0">
         <div class="eyebrow">Plan review</div>
         <div class="dtitle">Filter the Leave List by date range</div>
-        <div class="scores">Covers test objective <span class="miss">Not scored for this test</span><span class="sep">·</span>Strong checks <span class="miss">Not scored for this test</span><span class="sep">·</span>Steps can run <span class="miss">Not scored for this test</span></div>
         <div class="dsub">Reviewed 12/02/2026, 9:14 AM, when the test was planned</div>
       </div><span class="x">✕</span></div>
       <div class="db">
