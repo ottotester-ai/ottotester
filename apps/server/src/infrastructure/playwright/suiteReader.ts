@@ -878,6 +878,22 @@ export function testBlocksIn(sf: ts.SourceFile, isTeamFile?: (specifier: string)
     .map(({ title, inLoop }, index) => ({ index, title: titleText(title, sf), inLoop }))
 }
 
+/**
+ * Each test's title and the code of its body, in `testBlocksIn`'s order,
+ * for a reviewer to read test by test. A file that takes `test` from no
+ * import it can tell (a bare snippet, or a company's own test kit) is read
+ * for calls to `test` itself. A body written as a block is given without
+ * its braces.
+ */
+export function testBodiesIn(sf: ts.SourceFile, isTeamFile?: (specifier: string) => boolean): Array<{ title: string; body: string }> {
+  const names = testFunctionNames(sf, isTeamFile)
+  return testCallsIn(sf, names.size > 0 ? names : new Set(['test'])).map(({ call, title }) => {
+    const fn = unwrap(call.arguments[call.arguments.length - 1]!) as ts.ArrowFunction | ts.FunctionExpression
+    const body = ts.isBlock(fn.body) ? sf.text.slice(fn.body.getStart(sf) + 1, fn.body.getEnd() - 1) : fn.body.getText(sf)
+    return { title: titleText(title, sf), body }
+  })
+}
+
 /** Where each of a file's tests is written, in `testBlocksIn`'s order. */
 export function testRangesIn(sf: ts.SourceFile, isTeamFile?: (specifier: string) => boolean): Array<{ start: number; end: number }> {
   return testCallsIn(sf, testFunctionNames(sf, isTeamFile)).map(({ call }) => ({ start: call.getStart(sf), end: call.getEnd() }))

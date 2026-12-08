@@ -31,6 +31,8 @@
  * fetched body plus name + version metadata the runner stamps on the
  * agent span.
  */
+import ts from 'typescript'
+import { testBodiesIn } from '@server/infrastructure/playwright/suiteReader.js'
 import type { AntiPatternScan, AntiPatternResult } from '@server/application/scriptProcessing/antiPatterns.js'
 import { getActive, registerPromptDefault } from '@server/domain/prompts/promptRepository.js'
 import { composedFrom, type ComposedPrompt } from '@server/application/agents/prompts/promptComposer.js'
@@ -306,79 +308,29 @@ export interface GeneratorJudgeUserPromptInput {
   planStepsByTest?: ReadonlyMap<string, string[]>
 }
 
-/** A single `test('name', async ({page}) => { ... })` block extracted
- * from a TestScript body, used to render the per-test sections in the
- * user prompt template. */
+/** One test of a TestScript, by its title, with the code of its body,
+ * used to render the per-test sections in the user prompt template. */
 interface ExtractedTestBlock {
   testName: string
   body: string
 }
 
-/** Parse a Playwright spec into its constituent `test('name', ...)`
- * blocks using a brace-balancing scan. Lightweight — no AST — because
- * the spec files the generator emits follow a constrained shape:
+/** Split a Playwright spec into its tests by parsing it
+ * (`testBodiesIn`, the same reading the suite import uses), so every
+ * `test(...)` call is found however it's written: with an options
+ * argument such as `{ tag: '@smoke' }`, as `async function`, as
+ * `test.skip`/`only`/`fixme`, or inside `test.describe`. Hooks such as
+ * `test.beforeEach` are not tests.
  *
- *   - One or more `test('<name>', async ({ page }) => { ... });`
- *     calls at the top level. Generated test names use single-quoted,
- *     escaped strings (see `seedGenerator.ts` and the generator's
- *     `done` tool serialization).
- *   - No template literals or nested `test(...)` calls inside test
- *     bodies (a generator anti-pattern the runtime would reject).
- *
- * When parsing fails for any reason (unbalanced braces, weird
- * quoting), the function returns `[]` — the caller falls back to
- * rendering the entire script body as a single block. The judge can
- * still score it (the locked system prompt is robust to the
- * "everything in one block" format), so a parser regression degrades
- * cleanly rather than corrupting the audit.
+ * When the file holds no test it can find, the function returns `[]` —
+ * the caller falls back to rendering the entire script body as a single
+ * block. The judge can still score it (the locked system prompt is
+ * robust to the "everything in one block" format).
  *
  * Exported for unit testing only. */
 export function extractTestBlocks(scriptCode: string): ExtractedTestBlock[] {
-  const blocks: ExtractedTestBlock[] = []
-  // Matches `test('name', async ({ page }) => {` — single or double
-  // quoted, optional whitespace, allows the arg list to vary
-  // (`{ page }`, `{ page, request }`, `{ page, context }`). The
-  // `index` of the match is used to locate the opening brace of the
-  // body so we can balance-match its closer.
-  const testCallRe = /\btest\s*\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,\s*async\s*\([^)]*\)\s*=>\s*\{/g
-  let match: RegExpExecArray | null
-  while ((match = testCallRe.exec(scriptCode)) !== null) {
-    const testName = match[2]
-      // Unescape the common escapes the generator emits. Anything
-      // exotic falls through as-is — the judge is robust to it.
-      .replace(/\\'/g, "'")
-      .replace(/\\"/g, '"')
-      .replace(/\\\\/g, '\\')
-    // Position of the opening `{` of the function body.
-    const bodyStart = scriptCode.indexOf('{', match.index + match[0].length - 1)
-    if (bodyStart === -1) return []
-    let depth = 1
-    let i = bodyStart + 1
-    while (i < scriptCode.length && depth > 0) {
-      const ch = scriptCode[i]
-      if (ch === '{') depth++
-      else if (ch === '}') depth--
-      else if (ch === '"' || ch === "'" || ch === '`') {
-        // Skip over string literals so braces inside them don't
-        // throw off the depth count. Template literals can contain
-        // `${...}` interpolations that themselves contain braces; for
-        // our generator output (which doesn't use template literals
-        // inside test bodies in practice) the simple "skip until
-        // matching quote, respecting `\`" rule is sufficient.
-        const quote = ch
-        i++
-        while (i < scriptCode.length && scriptCode[i] !== quote) {
-          if (scriptCode[i] === '\\') i++
-          i++
-        }
-      }
-      i++
-    }
-    if (depth !== 0) return []
-    const body = scriptCode.slice(bodyStart + 1, i - 1)
-    blocks.push({ testName, body })
-  }
-  return blocks
+  const sf = ts.createSourceFile('spec.ts', scriptCode, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  return testBodiesIn(sf).map(t => ({ testName: t.title, body: t.body }))
 }
 
 /** Where a test sits in its script, from 0, by its `test('…')` call, or
