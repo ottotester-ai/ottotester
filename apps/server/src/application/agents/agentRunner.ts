@@ -815,8 +815,9 @@ export class AgentRunner {
    * catch. The run log gets a debug line with the turn number and the names
    * of the tools it called, in `details` as the Activity Log's Actions list.
    *
-   * The one place an AI turn is logged. Other AI text that leaves the run
-   * log goes through here too, so the rule stays in one method.
+   * The one place the runner logs an AI turn. Text an agent hands back
+   * (a `done` summary, a repair's description) is logged by the agent that
+   * reads it, and is kept out of the run log there.
    */
   private logTurn(reasoning: string): void {
     const text = reasoning.trim()
