@@ -1,6 +1,7 @@
 /**
  * What each plain filter on the run log keeps, from the words saved with
- * each line, for the sample Create Tests run in issue 92.
+ * each line, for a sample Create Tests run: one test written, one that
+ * couldn't be written, and one that fails and is repaired.
  */
 import { describe, expect, it } from 'vitest'
 import { RUN_LOG_RESULTS } from '@ottotester/shared-types'

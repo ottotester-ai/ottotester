@@ -426,6 +426,17 @@ describe('ActivityLog — plain filters on the words saved with each line', () =
     expect(within(plain).getByText('Executor')).toBeInTheDocument()
   })
 
+  it('shows a step the plan gave no number once, by its words', () => {
+    render(<ActivityLog logs={[{
+      timestamp: at(6), level: 'warn', agent: 'generator',
+      message: 'write · not-seen · test: Sort loans (signed in) · the step "Untick Include returned" · OttoTester couldn\'t see this step working in the app',
+      words: { stage: 'write', result: 'not-seen', test: 'Sort loans (signed in)', stepWords: 'Untick Include returned' },
+    }]} />)
+    const row = screen.getByText('Step: Untick Include returned').closest('tr') as HTMLElement
+    expect(within(row).getByText("OttoTester couldn't see this step working in the app")).toBeInTheDocument()
+    expect(row.textContent).not.toContain('the step "Untick Include returned"')
+  })
+
   it('counts each filter and keeps only its lines when picked', async () => {
     const user = userEvent.setup()
     render(<ActivityLog logs={WORDED} />)

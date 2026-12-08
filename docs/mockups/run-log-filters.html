@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Run log filters</title>
 <!--
-  Mockup for slice 5 of issue 92: plain filters on the run log screen.
+  Mockup for plain filters on the run log screen.
   Canvas is today's Run Log card on the Results page (ActivityLog.tsx): the
   agent pills, the "Filter logs..." search, and one line per log entry with
   its agent chip and "thinking" toggle. Shared controls are drawn as they
   look today: ToggleButtonGroup (as on the dashboard's compare controls),
   Badge (statusOk / statusWarn / statusBad / statusOff), Table, SearchField
   and Card. Colors are the app's light theme tokens and Tailwind's palette.
-  The run is the sample Create Tests run in issue 92. All names are made up.
+  The run is a sample Create Tests run. All names are made up.
   The filters on the proposed card work: click them.
 -->
 <style>
@@ -124,8 +124,8 @@
 <body>
 <div class="wrap">
   <h1>Run log filters</h1>
-  <p class="note">Slice 5 of issue 92. The Run Log card on a run's Results page, today and proposed, for the sample Create Tests run in the issue: three tests, one written, one that couldn't be written, and one that fails and is repaired. All names are made up.</p>
-  <p class="note">The stage and result words from slice 1 stay on every line, small, under the badge. The tester picks a plain filter instead of reading them. Dashed outlines mark what's new.</p>
+  <p class="note">The Run Log card on a run's Results page, today and proposed, for a sample Create Tests run: three tests, one written, one that couldn't be written, and one that fails and is repaired. All names are made up.</p>
+  <p class="note">The stage and result words stay on every line, small, under the badge. The tester picks a plain filter instead of reading them. Dashed outlines mark what's new.</p>
 
   <div class="pair">
     <div>
@@ -184,7 +184,7 @@
       </div>
       <ul class="why">
         <li><b>Filters, one at a time.</b> A ToggleButtonGroup of plain filters, each with how many lines it holds. <b>All lines</b> is the default. A filter with nothing in it still shows, with 0, so the tester knows it was checked.</li>
-        <li><b>Each line has a Badge</b> for how it went (green done, amber needs a look, red a problem), with the stage and result words in small type under it, as slice 1 writes them.</li>
+        <li><b>Each line has a Badge</b> for how it went (green done, amber needs a look, red a problem), with the stage and result words in small type under it.</li>
         <li><b>A problem line names its test and step as links.</b> The test opens the test's page, or the proposed test for one that wasn't created. The step opens that test with the step highlighted. The last line of a problem says what to do next, as a link where there is one.</li>
         <li><b>The agent pills stay, beside the filters, for now.</b> A pill and a filter apply together: Healer with Failed tests shows nothing here, since the failure is the Executor's line. The text search stays too.</li>
         <li><b>No "thinking".</b> Slice 4 moves the AI's turns to debug level, so they aren't here by default.</li>
@@ -211,12 +211,12 @@
 
   <h2 class="sec">Decided</h2>
   <ul class="why" style="font-size:13px;max-width:820px">
-    <li>The maintainer approved this on issue 92, with two changes, both shown here: the agent pills stay beside the filters for now, and "the app couldn't be reached" (<code>app-down</code>) counts under errors, so that filter is just <b>Errors</b>.</li>
+    <li>The maintainer approved this with two changes, both shown here: the agent pills stay beside the filters for now, and "the app couldn't be reached" (<code>app-down</code>) counts under errors, so that filter is just <b>Errors</b>.</li>
   </ul>
 </div>
 
 <script>
-  // The sample run in issue 92, with the slice 1 words on each line.
+  // The sample run, with the stage and result words on each line.
   const T = {
     search: { name: 'Search books by title', href: '#test-search-books' },
     sort: { name: 'Sort loans (signed in)', href: '#proposed-sort-loans' },

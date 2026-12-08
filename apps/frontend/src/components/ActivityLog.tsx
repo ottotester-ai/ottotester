@@ -222,8 +222,11 @@ function parseThinking(details: string): Thinking {
  * with them is shown whole.
  */
 function saidAfterWords(message: string, words: RunLogWords): string {
-  const step = words.stepNumber === undefined ? []
-    : [words.stepWords ? `step ${words.stepNumber}: ${words.stepWords}` : `step ${words.stepNumber}`]
+  // As the server writes a step: by its number and words, by its number
+  // alone, or by its words alone for a step the plan gave no number.
+  const step = words.stepNumber !== undefined
+    ? [words.stepWords ? `step ${words.stepNumber}: ${words.stepWords}` : `step ${words.stepNumber}`]
+    : words.stepWords ? [`the step "${words.stepWords}"`] : []
   const prefix = [words.stage, words.result, ...(words.test ? [`test: ${words.test}`] : []), ...step].join(' · ')
   if (message === prefix) return ''
   return message.startsWith(`${prefix} · `) ? message.slice(prefix.length + 3) : message
@@ -281,9 +284,11 @@ function LogRow({
           {words?.test && (
             <span className="block text-xs font-medium text-foreground">
               {words.test}
-              {words.stepNumber !== undefined && (
+              {(words.stepNumber !== undefined || words.stepWords) && (
                 <span className="ml-2.5 font-normal text-muted-foreground">
-                  Step {words.stepNumber}{words.stepWords ? `: ${words.stepWords}` : ''}
+                  {words.stepNumber !== undefined
+                    ? `Step ${words.stepNumber}${words.stepWords ? `: ${words.stepWords}` : ''}`
+                    : `Step: ${words.stepWords}`}
                 </span>
               )}
             </span>
