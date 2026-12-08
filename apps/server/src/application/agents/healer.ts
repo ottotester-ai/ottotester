@@ -54,7 +54,7 @@ import {
 import { snapshotTokens, deltaTokens, elapsedMs } from '@server/application/bi/artifactTokens.js'
 // Precondition-consumed fast-path classifier
 // + `wasConsumed` marker write on the TestCase.
-import { classifyPreconditionConsumed, PRECONDITION_CONSUMED_DECLINE } from './preconditionConsumedFastPath.js'
+import { classifyPreconditionConsumed, PRECONDITION_CONSUMED_DECLINE, USED_UP_SETUP_UNMARKED } from './preconditionConsumedFastPath.js'
 
 export { PRECONDITION_CONSUMED_DECLINE }
 import {
@@ -940,13 +940,16 @@ export async function runMcpHealer(
                 // A negative test may be checking that very rejection, so
                 // it stays an ordinary decline. So does a test whose marker
                 // couldn't be saved: no next plan would hear of it.
-                log('warn', `Could not heal ${failure.file}: ${doneResult.reason}`)
+                // The AI's own words: debug only. The heal run logs the
+                // fixed line for a used-up setup.
+                log('debug', `The repair's own reason for ${failure.file}: ${doneResult.reason}`)
                 attempt.declineReason = (await markUsedUpSetup(scriptCode, failure.testName, log))
                   ? PRECONDITION_CONSUMED_DECLINE
                   : doneResult.reason?.trim() || USED_UP_SETUP_UNMARKED
               } else {
+                // The heal run logs a fixed line for it, and the AI's
+                // reason at debug.
                 attempt.declineReason = doneResult.reason
-                log('warn', `Could not heal ${failure.file}: ${doneResult.reason}`)
               }
             } catch {
               log('warn', `Healer returned invalid result for ${failure.file}`)
@@ -1124,10 +1127,9 @@ async function markUsedUpSetup(
   }
 }
 
-/** A decline's reason when a used-up setup couldn't be marked: an
- * ordinary decline, so it is reported and drawn on like any other. */
-export const USED_UP_SETUP_UNMARKED =
-  "The test's setup was used up by an earlier run, but the test couldn't be marked, so its next plan won't know to make its data new."
+// `USED_UP_SETUP_UNMARKED` lives beside `PRECONDITION_CONSUMED_DECLINE`, so
+// the heal run reads it without loading the healer.
+export { USED_UP_SETUP_UNMARKED }
 
 /** Put the script back to `original` when the file on disk differs: a heal
  * that ended without a fix, or a cleanup repair that wasn't saved (the

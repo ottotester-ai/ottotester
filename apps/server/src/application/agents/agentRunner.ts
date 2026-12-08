@@ -694,6 +694,10 @@ interface ToolCallInvocation {
   cutOff?: true
 }
 
+/** The run log's line when an AI call fails. Fixed: the supplier's own
+ * text goes to a debug line, since it can quote the request. */
+export const LLM_CALL_FAILED = "The AI model's call failed, so this step stopped. If it keeps failing, check the model under Global Admin > AI Models."
+
 export class AgentRunner {
   private options: AgentRunnerOptions
   /** Conversation history in AI SDK shape. The first entry is
@@ -971,7 +975,7 @@ export class AgentRunner {
 
     this.debugLog('SYSTEM PROMPT', this.options.systemPrompt)
     this.debugLog('USER MESSAGE', unlogged ? userMessage.split(this.hide(unlogged)).join(`[${unlogged.length.toLocaleString('en-US')} characters, not logged]`) : userMessage)
-    this.log('info', `Starting with ${this.allTools.length} tools available`)
+    this.log('debug', `Starting with ${this.allTools.length} tools available`)
 
     // Agent loop
     for (this.iteration = 0; this.iteration < this.maxIterations; this.iteration++) {
@@ -1057,14 +1061,17 @@ export class AgentRunner {
         // Cover both shapes so the rate-limit retry survives the SDK swap.
         const status = err?.statusCode ?? err?.status
         if (status === 429) {
-          this.log('warn', `Rate limited — waiting ${RATE_LIMIT_BACKOFF_MS / 1000}s`)
+          this.log('debug', `Rate limited — waiting ${RATE_LIMIT_BACKOFF_MS / 1000}s`)
           await sleep(RATE_LIMIT_BACKOFF_MS)
           continue
         }
         // The supplier's own message, as it sent it (see `supplierErrorText`),
         // beside our description of the reply's shape.
         const supplierMessage = supplierErrorText(err)
-        this.log('error', `LLM error: ${supplierMessage} [${describeLlmResponseError(err)}]`)
+        // A fixed line for everyone; the supplier's own text, which can
+        // quote the request, at debug only.
+        this.log('error', LLM_CALL_FAILED)
+        this.log('debug', `LLM error: ${supplierMessage} [${describeLlmResponseError(err)}]`)
         // Capture explicitly — this catch block is exactly the
         // "Failed to process successful response" / planner-LLM-error
         // path that surfaces in the activity log but goes unfiled
@@ -1167,10 +1174,10 @@ export class AgentRunner {
         if (stepOutcome.finishReason === 'stop') {
           // Check if this agent has a 'done' tool - if so, the model should have called it
           const hasDoneTool = this.allTools.some(t => isFunctionTool(t) && t.function.name === 'done')
-          this.log('info', `Stop check: hasDoneTool=${hasDoneTool}, iteration=${this.iteration}, maxIter=${this.maxIterations}`)
+          this.log('debug', `Stop check: hasDoneTool=${hasDoneTool}, iteration=${this.iteration}, maxIter=${this.maxIterations}`)
           if (hasDoneTool && this.iteration < this.maxIterations - 1) {
             // Model wrote text instead of calling done - nudge it
-            this.log('warn', `Model returned text without calling 'done' tool - nudging`)
+            this.log('debug', `Model returned text without calling 'done' tool - nudging`)
             this.messages.push({
               role: 'user',
               content: 'You must call the `done` tool to submit your results. Do not write your response as text - use the tool.',
@@ -1178,7 +1185,7 @@ export class AgentRunner {
             continue
           }
 
-          this.log('info', `Completed after ${this.iteration + 1} iterations`)
+          this.log('debug', `Completed after ${this.iteration + 1} iterations`)
           return {
             success: true,
             message: stepOutcome.text || null,
@@ -1261,7 +1268,7 @@ export class AgentRunner {
           },
         })
       } catch (notifyErr) {
-        this.log('warn', `[notifications] agent.budget_tripped notify failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+        this.log('debug', `[notifications] agent.budget_tripped notify failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
       }
     }
 
@@ -1319,7 +1326,7 @@ export class AgentRunner {
           if (attempt < maxRetries && this.iteration + 1 < this.maxIterations) {
             this.iteration++
             this.log(
-              'warn',
+              'debug',
               `LLM call timed out — trying the step again ${attempt + 1}/${maxRetries} after ${backoffMs}ms, as step ${this.iteration + 1} of ${this.maxIterations}`,
             )
             await this.waitBeforeRetry(backoffMs)
@@ -1332,7 +1339,7 @@ export class AgentRunner {
         if (attempt < maxRetries && isTransientLlmResponseError(err)) {
           const msg = supplierErrorText(err)
           this.log(
-            'warn',
+            'debug',
             `Transient LLM response error (${msg}) [${describeLlmResponseError(err)}] — re-asking ${attempt + 1}/${maxRetries} after ${backoffMs}ms`,
           )
           await this.waitBeforeRetry(backoffMs)
@@ -1361,7 +1368,7 @@ export class AgentRunner {
       this.iteration < this.maxIterations - 1
     ) {
       this.nudgedNearBudget = true
-      this.log('warn', `Near iteration budget (${this.iteration + 1}/${this.maxIterations}) — nudging agent to commit`)
+      this.log('debug', `Near iteration budget (${this.iteration + 1}/${this.maxIterations}) — nudging agent to commit`)
       this.messages.push({
         role: 'user',
         content:
@@ -1457,7 +1464,7 @@ export class AgentRunner {
       ...(this.options.reduceThinking ? { thinkingLevel: 'low' as const } : {}),
       ...(this.loggedThinking
         ? {}
-        : { log: (message: string) => { this.loggedThinking = true; this.log('info', message) } }),
+        : { log: (message: string) => { this.loggedThinking = true; this.log('debug', message) } }),
       abortSignal,
     }))
 
@@ -1788,7 +1795,7 @@ export class AgentRunner {
       } else {
         result = `Unknown tool: ${name}`
         isError = true
-        this.log('warn', result)
+        this.log('debug', result)
       }
 
       // Every tool's answer, ours included, before it is logged or sent.

@@ -2318,7 +2318,7 @@ export async function runGeneratorPhase(
       // Hidden values are hidden by the current attempt's runner, with the
       // same list and rule as every tool answer.
       let hideNow: (text: string) => string = (text) => text
-      const appUnavailableReport = appUnavailableForRun({ hide: (text) => hideNow(text), log: (level, msg) => log(level, msg) })
+      const appUnavailableReport = appUnavailableForRun({ hide: (text) => hideNow(text), stage: 'write', log })
       let attempt = 0
       // Operator-tunable retry budget: AppSettings doc →
       // GENERATOR_RETRY_BUDGET env → built-in 3. Read per test case so a

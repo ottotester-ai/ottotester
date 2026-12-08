@@ -24,17 +24,19 @@ vi.mock('ai', async () => {
   return { ...actual, generateText: calls.generateText }
 })
 
-const { AgentRunner } = await import('@server/application/agents/agentRunner.js')
+const { AgentRunner, LLM_CALL_FAILED } = await import('@server/application/agents/agentRunner.js')
 const { TokenTracker } = await import('@server/application/agents/tokenTracker.js')
 const { planningFailureOf, PlanningFailedError } = await import('@server/application/agents/planner.js')
 const { supplierErrorText } = await import('@server/infrastructure/llm/index.js')
 
 let runDir: string
 let logs: string[]
+let shown: string[]
 
 beforeEach(() => {
   calls.generateText.mockReset()
   logs = []
+  shown = []
   runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'planner-supplier-'))
 })
 afterEach(() => {
@@ -60,7 +62,7 @@ function runner() {
     orgId: 'org-test',
     runDir,
     model: 'openrouter:anthropic/claude-sonnet-5',
-    log: (_level, msg) => logs.push(msg),
+    log: (level, msg) => { logs.push(msg); if (level !== 'debug') shown.push(msg) },
   })
 }
 
@@ -72,6 +74,9 @@ describe('the supplier refuses the planning call', () => {
     expect(result).toMatchObject({ success: false, stopReason: 'error', failure: 'supplierRefused' })
     expect(result.error).toBe('thinking blocks in the latest assistant message cannot be modified')
     expect(logs.some((l) => l.includes('LLM error: thinking blocks in the latest assistant message'))).toBe(true)
+    // The supplier's words at debug only; everyone sees a fixed line.
+    expect(shown).toContain(`[planner] ${LLM_CALL_FAILED}`)
+    expect(shown.join('\n')).not.toContain('thinking blocks')
   })
 
   it("adds the maker's own reply that an aggregator forwards", () => {

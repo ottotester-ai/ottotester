@@ -25,6 +25,9 @@
  * `additionalToolHandler`, like `read_test_mailbox` beside it.
  */
 
+import type { LogFn } from '@server/application/agents/types.js'
+import { logRunLine } from '@server/application/pipeline/runLogLines.js'
+
 export const REPORT_APP_UNAVAILABLE_TOOL = 'report_app_unavailable'
 
 /** When to stop, and what never to do. Used word for word by the tool's
@@ -34,20 +37,38 @@ export const APP_UNAVAILABLE_RULE =
   'This holds at any step, not only the first. Never fill in or submit such a page. ' +
   'A step of the app under test is different: a new user\'s sign-up, onboarding, or an error message the test means to check is the app working, so carry on.'
 
+/** What the agent saw in place of the app, from a fixed list. The run's
+ * reason and its log line are chosen by this, never built from the
+ * agent's own words. */
+export const APP_UNAVAILABLE_SEEN = ['unreachable', 'error-or-setup-page', 'sign-in-page'] as const
+export type AppUnavailableSeen = typeof APP_UNAVAILABLE_SEEN[number]
+
+/** The fixed reason for each thing the agent can have seen, and a general
+ * one for a report that names none of them. Each says what to do next. */
+export const APP_UNAVAILABLE_REASONS: Record<AppUnavailableSeen | 'other', string> = {
+  unreachable: "The app couldn't be reached: the connection was refused or timed out, so the run stopped. Check that the app is running at its address, then run it again.",
+  'error-or-setup-page': 'The app showed an error or setup page in place of the app, so the run stopped. Check that the app is running and set up, then run it again.',
+  'sign-in-page': "The app kept going back to its sign-in page, so the run stopped. Check the test account's sign-in under Test Data, then run it again.",
+  other: "The app wasn't there to test, so the run stopped. Check that the app is running and set up, then run it again.",
+}
+
+/** The kind a report named, or `other` for one outside the list. */
+export function appUnavailableSeenOf(raw: unknown): AppUnavailableSeen | 'other' {
+  return (APP_UNAVAILABLE_SEEN as readonly unknown[]).includes(raw) ? raw as AppUnavailableSeen : 'other'
+}
+
 /**
- * The run stopped because an agent found a page that sets up, installs or
- * repairs the app in place of the app. `runFailureReason` gives its
- * message as the run's saved reason, so the message is the plain sentence
- * a tester reads.
+ * The run stopped because an agent found the app wasn't there to test. Its
+ * message is the fixed reason for what the agent saw, which
+ * `runFailureReason` saves as the run's reason: the plain sentence a tester
+ * reads. What the agent said the page showed is never in it.
  */
 export class AppUnavailableError extends Error {
-  constructor(pageShows: string) {
-    super(
-      'The app showed a setup or error page instead of the app, so the run stopped' +
-        (pageShows ? `. The page showed: "${pageShows.replace(/[\s.!]+$/, '')}"` : '') +
-        '. Check that the app is running and set up, then run again.',
-    )
+  readonly seen: AppUnavailableSeen | 'other'
+  constructor(seen: AppUnavailableSeen | 'other') {
+    super(APP_UNAVAILABLE_REASONS[seen])
     this.name = 'AppUnavailableError'
+    this.seen = seen
   }
 }
 
@@ -63,12 +84,17 @@ export function getReportAppUnavailableTool() {
       parameters: {
         type: 'object',
         properties: {
+          seen: {
+            type: 'string',
+            enum: [...APP_UNAVAILABLE_SEEN],
+            description: 'What you saw in place of the app: "unreachable" when the browser couldn\'t load it at all (the connection was refused or timed out), "error-or-setup-page" for a server error page, an installer or a setup wizard, "sign-in-page" when the app keeps going back to its sign-in page.',
+          },
           pageShows: {
             type: 'string',
             description: 'What the page shows, in a few words, such as "the app\'s installer, asking for a database name". No passwords, codes or page dumps.',
           },
         },
-        required: ['pageShows'],
+        required: ['seen', 'pageShows'],
         additionalProperties: false,
       },
     },
@@ -106,22 +132,35 @@ export function cleanPageShows(raw: unknown, hide: (text: string) => string): st
  * The tool for one agent run, and what it was told. `stopped()` is true
  * once a report came in, for the agent's `isCancelled`; `error()` is the
  * error to throw for it, or null. Only the first report counts.
+ *
+ * The run log gets one line, `<stage> · app-down · <fixed reason>`. What
+ * the agent said the page showed goes to a debug line only: it's the AI's
+ * own words, and the run log is shown to everyone who can open the run.
  */
-export function appUnavailableForRun(opts: { hide: (text: string) => string; log?: (level: 'error', msg: string) => void }): {
+export function appUnavailableForRun(opts: {
+  hide: (text: string) => string
+  /** The stage of the agent the tool is for: `plan` or `write`. */
+  stage: 'plan' | 'write'
+  log?: LogFn
+}): {
   tool: ReturnType<typeof getReportAppUnavailableTool>
   handle: (args: Record<string, unknown>) => string
   stopped: () => boolean
   error: () => AppUnavailableError | null
 } {
-  let first: string | null = null
+  let first: AppUnavailableSeen | 'other' | null = null
   return {
     tool: getReportAppUnavailableTool(),
     handle: (args) => {
       if (first === null) {
-        first = cleanPageShows(args.pageShows, opts.hide)
-        opts.log?.('error', `The agent reported that the app isn't there to test: "${first}". Stopping the run.`)
+        first = appUnavailableSeenOf(args.seen)
+        if (opts.log) {
+          logRunLine(opts.log, 'error', { stage: opts.stage, result: 'app-down', said: [APP_UNAVAILABLE_REASONS[first]] })
+          const pageShows = cleanPageShows(args.pageShows, opts.hide)
+          if (pageShows) opts.log('debug', `What the agent said the page showed: "${pageShows}"`)
+        }
       }
-      return 'Stopped. The run ends here and says what the page showed. Make no more calls.'
+      return 'Stopped. The run ends here. Make no more calls.'
     },
     stopped: () => first !== null,
     error: () => (first === null ? null : new AppUnavailableError(first)),

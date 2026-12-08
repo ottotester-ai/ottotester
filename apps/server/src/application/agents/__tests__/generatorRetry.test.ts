@@ -1126,7 +1126,7 @@ describe('runGeneratorPhase — the app shows a setup page instead of the app', 
       fs.writeFileSync(filePath, "import { test } from '@playwright/test'\ntest('x', async ({ page }) => { await page.goto('/install') })\n")
       const opts = hoisted.runnerOpts.at(-1) as { additionalToolHandler: (name: string, args: unknown) => Promise<string>; isCancelled: () => boolean }
       expect(opts.isCancelled()).toBe(false)
-      await opts.additionalToolHandler('report_app_unavailable', { pageShows: 'The app\'s installer, asking for a database name.' })
+      await opts.additionalToolHandler('report_app_unavailable', { seen: 'error-or-setup-page', pageShows: 'The app\'s installer, asking for a database name.' })
       expect(opts.isCancelled()).toBe(true)
       return { success: false, message: null, iterations: 3, stopReason: 'cancelled' }
     })
@@ -1144,8 +1144,7 @@ describe('runGeneratorPhase — the app shows a setup page instead of the app', 
 
     expect((err as Error).name).toBe('AppUnavailableError')
     expect((err as Error).message).toBe(
-      'The app showed a setup or error page instead of the app, so the run stopped. ' +
-      'The page showed: "The app\'s installer, asking for a database name". Check that the app is running and set up, then run again.',
+      'The app showed an error or setup page in place of the app, so the run stopped. Check that the app is running and set up, then run it again.',
     )
     // A ran and B ran once: no retry, and C was never started.
     expect(hoisted.runCallCount.value).toBe(2)

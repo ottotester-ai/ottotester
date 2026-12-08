@@ -19,7 +19,7 @@ vi.hoisted(() => { process.env.API_CALL_DELAY_MS = '0' })
 vi.mock('@server/infrastructure/llm/modelClients.js', async () => (await import('./_fakeModel.js')).fakeModelClients())
 const { fakeModel: http, fakeFetch, resetFakeModel, toolReply } = await import('./_fakeModel.js')
 
-const { AgentRunner } = await import('@server/application/agents/agentRunner.js')
+const { AgentRunner, LLM_CALL_FAILED } = await import('@server/application/agents/agentRunner.js')
 const { TokenTracker } = await import('@server/application/agents/tokenTracker.js')
 
 const USERNAME = 'librarian@example.test'
@@ -119,4 +119,28 @@ describe('the model\'s text in the run log', () => {
     expect(r.debugFile).not.toContain(quoted)
     expect(r.debugFile).toContain('Typing *** now.')
   })
+
+  it("logs a supplier's retried error and a failed call at debug, with a fixed line for the failure", async () => {
+    const supplierError = (status: number) => () => new Response(
+      JSON.stringify({ error: { message: `upstream said: user ${USERNAME} is over quota` } }),
+      { status, headers: { 'content-type': 'application/json' } },
+    )
+    // A reply the client can't read: the runner asks again.
+    const unreadable = () => new Response(`upstream said: user ${USERNAME} is over quota`, { status: 200, headers: { 'content-type': 'application/json' } })
+    const r = await run({ replies: [unreadable, toolReply('done')] })
+    expect(r.result.stopReason).toBe('done_called')
+    const retried = r.lines.filter((l) => l.message.includes('re-asking'))
+    expect(retried.length).toBeGreaterThan(0)
+    for (const l of retried) expect(l.level).toBe('debug')
+    const shown = r.lines.filter((l) => l.level !== 'debug').map((l) => `${l.message}\n${l.details ?? ''}`).join('\n')
+    expect(shown).not.toContain('upstream said')
+    expect(shown).not.toContain(USERNAME)
+
+    resetFakeModel()
+    const failed = await run({ replies: [supplierError(400)] })
+    const errors = failed.lines.filter((l) => l.level === 'error').map((l) => l.message)
+    expect(errors).toContain(`[generator] ${LLM_CALL_FAILED}`)
+    expect(errors.join('\n')).not.toContain('upstream said')
+    expect(failed.lines.some((l) => l.level === 'debug' && l.message.includes('LLM error: upstream said'))).toBe(true)
+  }, 20_000)
 })

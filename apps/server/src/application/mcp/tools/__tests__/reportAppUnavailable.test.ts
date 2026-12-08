@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  APP_UNAVAILABLE_RULE, PAGE_SHOWS_MAX_CHARS, appUnavailableForRun, cleanPageShows, getReportAppUnavailableTool,
+  APP_UNAVAILABLE_RULE, PAGE_SHOWS_MAX_CHARS, appUnavailableForRun,
+  APP_UNAVAILABLE_REASONS, cleanPageShows, getReportAppUnavailableTool,
 } from '../reportAppUnavailable.js'
 
 const hideNothing = (text: string) => text
@@ -44,14 +45,54 @@ describe('cleanPageShows', () => {
 })
 
 describe('appUnavailableForRun', () => {
+  type Line = { level: string; message: string; words?: { stage: string; result: string } }
+  const run = () => {
+    const lines: Line[] = []
+    const r = appUnavailableForRun({
+      hide: (t) => t.split('Shelf-Key-2291').join('***'),
+      stage: 'write',
+      log: (level, message, _d, _a, _m, words) => { lines.push({ level, message, ...(words ? { words } : {}) }) },
+    })
+    return { r, lines }
+  }
+
   it('keeps the first report and ignores later ones', () => {
-    const r = appUnavailableForRun({ hide: hideNothing })
+    const { r } = run()
     expect(r.stopped()).toBe(false)
     expect(r.error()).toBeNull()
-    r.handle({ pageShows: 'The installer.' })
-    r.handle({ pageShows: 'Something else.' })
+    r.handle({ seen: 'error-or-setup-page', pageShows: 'The installer.' })
+    r.handle({ seen: 'unreachable', pageShows: 'Something else.' })
     expect(r.stopped()).toBe(true)
-    expect(r.error()?.message).toContain('The page showed: "The installer"')
+    expect(r.error()?.message).toBe(APP_UNAVAILABLE_REASONS['error-or-setup-page'])
+  })
+
+  it.each([
+    ['unreachable', 'unreachable'],
+    ['error-or-setup-page', 'error-or-setup-page'],
+    ['sign-in-page', 'sign-in-page'],
+    ['a page I made up', 'other'],
+    [undefined, 'other'],
+  ] as const)('gives the fixed reason for %s', (seen, kind) => {
+    const { r, lines } = run()
+    r.handle({ seen, pageShows: 'x' })
+    expect(r.error()?.message).toBe(APP_UNAVAILABLE_REASONS[kind])
+    expect(lines[0]).toEqual({
+      level: 'error',
+      message: `write · app-down · ${APP_UNAVAILABLE_REASONS[kind]}`,
+      words: { stage: 'write', result: 'app-down' },
+    })
+  })
+
+  it("keeps the agent's words out of every line but debug, and out of the saved reason", () => {
+    const pageShows = 'Nothing — http://library-app:3000 refuses the connection; typed Shelf-Key-2291'
+    const { r, lines } = run()
+    r.handle({ seen: 'unreachable', pageShows })
+    const shown = lines.filter((l) => l.level !== 'debug').map((l) => l.message).join('\n') + r.error()!.message
+    expect(shown).not.toContain('library-app')
+    expect(shown).not.toContain('refuses')
+    expect(lines.filter((l) => l.level === 'debug').map((l) => l.message)).toEqual([
+      'What the agent said the page showed: "Nothing — http://library-app:3000 refuses the connection; typed ***"',
+    ])
   })
 })
 

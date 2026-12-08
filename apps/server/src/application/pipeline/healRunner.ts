@@ -46,7 +46,7 @@ import { runOutputDir } from '@server/infrastructure/playwright/runFolderNames.j
 import * as path from 'path'
 import { TokenTracker } from '@server/application/agents/tokenTracker.js'
 import { runMcpHealer, restoreScript, type HealAttempt, type HealerFailureInput, type PostHealFailure } from '@server/application/agents/healer.js'
-import { PRECONDITION_CONSUMED_DECLINE } from '@server/application/agents/preconditionConsumedFastPath.js'
+import { PRECONDITION_CONSUMED_DECLINE, USED_UP_SETUP_UNMARKED } from '@server/application/agents/preconditionConsumedFastPath.js'
 import type { HealPlanContext } from '@server/application/agents/prompts/healer.js'
 import { runPlaywright, loadFailureGrounding, isNarrowableSpecFile } from '@server/infrastructure/playwright/index.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
@@ -70,7 +70,17 @@ import { finishPassCleanups, needsCleanupRepair, type RunCleanups } from './clea
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
 import type { ITestCleanupUnconfirmed, TestCleanupOutcome } from '@server/db/models/testCleanup.js'
 import { scriptCheckContextOf, type ScriptCheckContext } from '@server/application/scriptProcessing/index.js'
-import { failedTestParts, logRunLine, notRepairedParts, repairedParts, scriptChangeSaid } from './runLogLines.js'
+import { failedTestParts, logRunLine, notRepairedParts, repairDeclinedParts, repairedParts, scriptChangeSaid, type RepairDeclinedFor } from './runLogLines.js'
+
+/** Which fixed reason a declined repair gets in the run log. The healer
+ * sets a code for the declines it decides itself; any other reason is the
+ * AI's own words, logged only at debug. */
+export function repairDeclinedFor(declineReason: string): RepairDeclinedFor {
+  if (declineReason === USED_UP_SETUP_UNMARKED) return 'used-up-unmarked'
+  if (declineReason === 'heal-dropped-check') return 'dropped-check'
+  if (declineReason === 'heal-failed-typecheck') return 'failed-typecheck'
+  return 'declined'
+}
 
 const MAX_HEAL_ATTEMPTS = parseInt(process.env.MAX_HEAL_ATTEMPTS || '2', 10)
 
@@ -748,7 +758,11 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
           `so it can't run again as written. The next plan gives it a new value each run.`,
         )
       } else if (a.declineReason) {
-        log('warn', `Healer declined "${a.testName}": ${a.declineReason}`)
+        // A fixed reason in the run log. The AI's own reason, when it gave
+        // one, goes to debug: it's the AI's words, shown to every reader.
+        const why = repairDeclinedFor(a.declineReason)
+        logRunLine(log, 'warn', repairDeclinedParts(a.testName, why))
+        if (why === 'declined') log('debug', `The repair's own reason for "${a.testName}": ${a.declineReason}`)
         // A declined cleanup repair is no failed test step, so there is
         // nothing for hint extraction to draw on.
         if (repairKeyFor(a) !== undefined) continue
