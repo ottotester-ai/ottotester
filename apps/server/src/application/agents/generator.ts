@@ -1073,6 +1073,10 @@ export async function setUpForExploration(opts: {
  * quoted by. */
 const TRIED_WORDS_SHOWN = 8
 
+/** A field of an item as text, or '' when it isn't text: an item read out
+ * of a refused report was never checked against the schema. */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+
 /** What a bullet says when the writer gave no plain words on the app. */
 export const NOT_SEEN_IN_APP = "OttoTester couldn't see this step working in the app."
 
@@ -1087,10 +1091,10 @@ function notSeenStepName(
   planSteps: NonNullable<TestCaseRow['mcpSteps']>,
   proposed: Parameters<typeof proposedStepOf>[2],
 ): string {
-  const step = item.step !== undefined ? proposedStepOf(item.step, planSteps, proposed) : undefined
+  const step = typeof item.step === 'number' ? proposedStepOf(item.step, planSteps, proposed) : undefined
   if (step?.number !== undefined) return step.words ? `Step ${step.number} ("${step.words}")` : `Step ${step.number}`
   if (step?.words) return `The step "${step.words}"`
-  const tried = (item.approach?.trim() || item.hypothesis.trim()).split(/\s+/).filter(Boolean)
+  const tried = (textOf(item.approach) || textOf(item.hypothesis)).split(/\s+/).filter(Boolean)
   const said = tried.length > TRIED_WORDS_SHOWN ? `${tried.slice(0, TRIED_WORDS_SHOWN).join(' ').replace(/[,;:.]+$/, '')}…` : tried.join(' ')
   return `The step where OttoTester tried "${said}"`
 }
@@ -1105,7 +1109,7 @@ export async function sendBackNotSeenWorking(opts: {
 }): Promise<void> {
   const { testCase, notSeen, hadScript, scriptPath, runId, log } = opts
   // The writer's own words, for the saved test and the log.
-  const notes = notSeen.map(i => (i.outcomeNotes?.trim() || i.hypothesis).trim())
+  const notes = notSeen.map(i => textOf(i.outcomeNotes) || textOf(i.hypothesis))
   const count = notSeen.length === 1 ? 'one step' : `${notSeen.length} steps`
   const reason = `OttoTester couldn't see ${count} working in the app, so it didn't save a test with guessed checks.`
   try { fs.unlinkSync(scriptPath) } catch { /* not on disk is fine */ }
@@ -1132,7 +1136,7 @@ export async function sendBackNotSeenWorking(opts: {
       // Each bullet is the step, then what the app did instead. The
       // writer's notes are about its own work as often as the app's, so
       // they stay out of it.
-      const steps = notSeen.map((i, n) => `${names[n]}: ${i.seenInApp?.trim() || NOT_SEEN_IN_APP}`)
+      const steps = notSeen.map((i, n) => `${names[n]}: ${textOf(i.seenInApp) || NOT_SEEN_IN_APP}`)
       await candidateTestRepo.recordWriteProblem(testCase.candidateTestId, { reason, steps, runId })
     } catch (err: any) {
       log('warn', `Failed to record why "${testCase.name}" was not written: ${err?.message ?? err}`)

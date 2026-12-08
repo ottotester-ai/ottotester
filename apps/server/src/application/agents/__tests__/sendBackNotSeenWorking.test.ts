@@ -113,6 +113,14 @@ describe("the step a sent-back reason names", () => {
     }
   })
 
+  it('still sends the test back when a refused report has fields that are not text', async () => {
+    const log = vi.fn()
+    const malformed = item({ step: '2', approach: { locator: '#x' }, seenInApp: {}, outcomeNotes: 7 })
+    await sendBackNotSeenWorking({ testCase, notSeen: malformed, hadScript: false, scriptPath: specFile(), runId: 'run-1', log })
+    expect(shownSteps()).toEqual([`The step where OttoTester tried "Preview opens the document viewer": OttoTester couldn't see this step working in the app.`])
+    expect(log).toHaveBeenCalledWith('warn', expect.stringContaining('Preview opens the document viewer'))
+  })
+
   it("keeps the writer's note on the saved test, and the log names the step before it", async () => {
     const log = vi.fn()
     await sendBackNotSeenWorking({ testCase, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE }), hadScript: true, scriptPath: specFile(), runId: 'run-1', log })
