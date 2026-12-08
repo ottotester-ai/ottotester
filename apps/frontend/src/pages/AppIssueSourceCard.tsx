@@ -1624,67 +1624,65 @@ export function IssueSourceBrowser({
       {issues.length === 0 && !cursor && !loading && !error && !busy ? (
         <p className="text-xs text-muted-foreground py-2">{empty}</p>
       ) : issues.length > 0 ? (
-        <div className="overflow-x-auto mt-2">
-          <Table aria-label="Issues" className="text-xs" containerClassName="overflow-visible">
-            <TableHeader className="border-border">
-              <TableRow>
-                <TableHead className="h-auto px-0 py-1.5 pr-2 w-6" aria-label="Select">
+        <Table aria-label="Issues" className="text-xs" containerClassName="mt-2">
+          <TableHeader className="border-border">
+            <TableRow>
+              <TableHead className="h-auto px-0 py-1.5 pr-2 w-6" aria-label="Select">
+                <Checkbox
+                  aria-label="Select all issues"
+                  checked={allVisibleSelected}
+                  indeterminate={!allVisibleSelected && issues.some((i) => selected.has(i.externalId))}
+                  onCheckedChange={() => toggleAll()}
+                />
+              </TableHead>
+              <TableHead className={ISSUE_HEAD} isRowHeader>Key</TableHead>
+              <TableHead className={ISSUE_HEAD}>Summary</TableHead>
+              <TableHead className={ISSUE_HEAD}>{byLabel ? 'Sorted as' : 'Type'}</TableHead>
+              <TableHead className={ISSUE_HEAD}>Status</TableHead>
+              <TableHead className="h-auto px-0 py-1.5">Import</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="[&>tr:last-child]:border-b">
+            {issues.map((i) => (
+              <TableRow key={i.externalId} id={i.externalId} className="border-border/60 hover:bg-transparent">
+                <TableCell className="p-0 py-1.5 pr-2">
                   <Checkbox
-                    aria-label="Select all issues"
-                    checked={allVisibleSelected}
-                    indeterminate={!allVisibleSelected && issues.some((i) => selected.has(i.externalId))}
-                    onCheckedChange={() => toggleAll()}
+                    aria-label={`Select ${i.displayKey}`}
+                    checked={selected.has(i.externalId)}
+                    onCheckedChange={() => toggle(i)}
                   />
-                </TableHead>
-                <TableHead className={ISSUE_HEAD} isRowHeader>Key</TableHead>
-                <TableHead className={ISSUE_HEAD}>Summary</TableHead>
-                <TableHead className={ISSUE_HEAD}>{byLabel ? 'Sorted as' : 'Type'}</TableHead>
-                <TableHead className={ISSUE_HEAD}>Status</TableHead>
-                <TableHead className="h-auto px-0 py-1.5">Import</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="[&>tr:last-child]:border-b">
-              {issues.map((i) => (
-                <TableRow key={i.externalId} id={i.externalId} className="border-border/60 hover:bg-transparent">
-                  <TableCell className="p-0 py-1.5 pr-2">
-                    <Checkbox
-                      aria-label={`Select ${i.displayKey}`}
-                      checked={selected.has(i.externalId)}
-                      onCheckedChange={() => toggle(i)}
-                    />
-                  </TableCell>
-                  <TableCell className={cn('p-0 py-1.5 pr-3 font-mono whitespace-nowrap', i.url && isWebAddress(i.url) ? 'text-primary' : 'text-foreground')}>
-                    {i.url && isWebAddress(i.url) ? (
-                      <a
-                        href={i.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={`Opens ${i.url.replace(/^https?:\/\//, '')} in a new tab`}
-                        className="inline-flex items-center gap-[3px] underline decoration-primary/35 underline-offset-2 hover:decoration-primary"
-                      >
-                        <Highlight text={i.displayKey} terms={keyTerms} />
-                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span className="sr-only"> (opens in a new tab)</span>
-                      </a>
-                    ) : (
+                </TableCell>
+                <TableCell className={cn('p-0 py-1.5 pr-3 font-mono whitespace-nowrap', i.url && isWebAddress(i.url) ? 'text-primary' : 'text-foreground')}>
+                  {i.url && isWebAddress(i.url) ? (
+                    <a
+                      href={i.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Opens ${i.url.replace(/^https?:\/\//, '')} in a new tab`}
+                      className="inline-flex items-center gap-[3px] underline decoration-primary/35 underline-offset-2 hover:decoration-primary"
+                    >
                       <Highlight text={i.displayKey} terms={keyTerms} />
-                    )}
-                  </TableCell>
-                  <TableCell className="p-0 py-1.5 pr-3"><Highlight text={i.summary} terms={titleTerms} /></TableCell>
-                  <TableCell className="p-0 py-1.5 pr-3 whitespace-nowrap">
-                    {byLabel ? <SortedAs issue={i} binding={binding} /> : i.type.name}
-                  </TableCell>
-                  <TableCell className="p-0 py-1.5 pr-3 whitespace-nowrap text-muted-foreground">
-                    {i.status}
-                    {/* Closed as not to be built: listed, but not counted. */}
-                    {i.notPlanned && <span className="mt-0.5 block text-[10px]">Left out of coverage</span>}
-                  </TableCell>
-                  <TableCell className="p-0 py-1.5 whitespace-nowrap"><ImportStatusBadge s={statuses[i.externalId]} fieldPrefix={fieldPrefix} /></TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+                      <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  ) : (
+                    <Highlight text={i.displayKey} terms={keyTerms} />
+                  )}
+                </TableCell>
+                <TableCell className="p-0 py-1.5 pr-3"><Highlight text={i.summary} terms={titleTerms} /></TableCell>
+                <TableCell className="p-0 py-1.5 pr-3 whitespace-nowrap">
+                  {byLabel ? <SortedAs issue={i} binding={binding} /> : i.type.name}
+                </TableCell>
+                <TableCell className="p-0 py-1.5 pr-3 whitespace-nowrap text-muted-foreground">
+                  {i.status}
+                  {/* Closed as not to be built: listed, but not counted. */}
+                  {i.notPlanned && <span className="mt-0.5 block text-[10px]">Left out of coverage</span>}
+                </TableCell>
+                <TableCell className="p-0 py-1.5 whitespace-nowrap"><ImportStatusBadge s={statuses[i.externalId]} fieldPrefix={fieldPrefix} /></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       ) : null}
 
       <div className="mt-2 flex items-center gap-3">

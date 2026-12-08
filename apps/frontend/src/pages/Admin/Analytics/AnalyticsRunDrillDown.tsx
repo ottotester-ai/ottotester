@@ -169,53 +169,49 @@ export function RunDrillDownContent({ runId }: { runId: string }) {
           order makes the table scannable across runs. */}
       <div className="rounded-lg border bg-card p-4">
         <h3 className="text-sm font-medium mb-3">By agent</h3>
-        <div className="overflow-x-auto">
-          <Table aria-label="By agent" containerClassName="overflow-visible">
-            <TableHeader className="text-xs">
-              <TableRow>
-                {['Agent', 'Model', 'Iters', 'Input', 'Output', 'Cache R / W', 'Cost', 'Duration'].map((h) => (
-                  <TableHead key={h} className={HEAD}>{h}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {orderAgents(Object.keys(runMetrics.byAgent)).map(agent => {
-                const row = runMetrics.byAgent[agent]
-                return (
-                  <TableRow key={agent} id={agent} className={ROW}>
-                    <TableCell className={cn(CELL, 'font-mono')}>{agent}</TableCell>
-                    <TableCell className={cn(CELL, 'font-mono text-xs text-muted-foreground')}>
-                      {agentModels[agent] ?? '—'}
-                    </TableCell>
-                    <TableCell className={CELL}>{row.iters}</TableCell>
-                    <TableCell className={CELL}>{row.promptTokens.toLocaleString()}</TableCell>
-                    <TableCell className={CELL}>{row.completionTokens.toLocaleString()}</TableCell>
-                    <TableCell className={CELL}>
-                      {row.cacheReadTokens.toLocaleString()} / {row.cacheWriteTokens.toLocaleString()}
-                    </TableCell>
-                    <TableCell className={CELL}>
-                      {dollars(row.costCents)}
-                      {/* Where this agent's figure came from. Three
-                          states: an agent can use several models in a run and
-                          they need not agree. */}
-                      <CostSourceNote source={row.costSource} />
-                    </TableCell>
-                    <TableCell className={CELL}>{formatAgentDuration(row.durationMs)}</TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <Table aria-label="By agent">
+          <TableHeader className="text-xs">
+            <TableRow>
+              {['Agent', 'Model', 'Iters', 'Input', 'Output', 'Cache R / W', 'Cost', 'Duration'].map((h) => (
+                <TableHead key={h} className={HEAD}>{h}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {orderAgents(Object.keys(runMetrics.byAgent)).map(agent => {
+              const row = runMetrics.byAgent[agent]
+              return (
+                <TableRow key={agent} id={agent} className={ROW}>
+                  <TableCell className={cn(CELL, 'font-mono')}>{agent}</TableCell>
+                  <TableCell className={cn(CELL, 'font-mono text-xs text-muted-foreground')}>
+                    {agentModels[agent] ?? '—'}
+                  </TableCell>
+                  <TableCell className={CELL}>{row.iters}</TableCell>
+                  <TableCell className={CELL}>{row.promptTokens.toLocaleString()}</TableCell>
+                  <TableCell className={CELL}>{row.completionTokens.toLocaleString()}</TableCell>
+                  <TableCell className={CELL}>
+                    {row.cacheReadTokens.toLocaleString()} / {row.cacheWriteTokens.toLocaleString()}
+                  </TableCell>
+                  <TableCell className={CELL}>
+                    {dollars(row.costCents)}
+                    {/* Where this agent's figure came from. Three
+                        states: an agent can use several models in a run and
+                        they need not agree. */}
+                    <CostSourceNote source={row.costSource} />
+                  </TableCell>
+                  <TableCell className={CELL}>{formatAgentDuration(row.durationMs)}</TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
       </div>
 
       {/* Per-test scores */}
       {scores.length > 0 && (
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium mb-3">Per-test scores</h3>
-          <div className="overflow-x-auto">
-            <PerTestScoresTable scores={scores} />
-          </div>
+          <PerTestScoresTable scores={scores} />
         </div>
       )}
 
@@ -482,7 +478,7 @@ function PerTestScoresTable({ scores }: { scores: RunDrillDownPayload['scores'] 
   }
 
   return (
-    <Table aria-label="Per-test scores" containerClassName="overflow-visible">
+    <Table aria-label="Per-test scores">
       <TableHeader className="text-xs">
         <TableRow>
           <TableHead className={HEAD}>Test</TableHead>
