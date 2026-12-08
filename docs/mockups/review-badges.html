@@ -75,6 +75,7 @@
   .tip dl { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; margin: 4px 0 0; font-size: 12px; }
   .tip dt { margin: 0; }
   .tip dd { margin: 0; text-align: right; white-space: nowrap; color: var(--muted-foreground); }
+  .tip .sub { font-weight: 600; margin-top: 6px; }
   .tip .miss { color: var(--muted-foreground); font-style: italic; }
   .tip .bold { font-weight: 700; color: var(--foreground); }
   .sr { margin-top: 8px; font-size: 12px; color: var(--muted-foreground); border-left: 3px solid var(--border); padding-left: 8px; }
@@ -98,6 +99,7 @@
   .muted { font-size: 12px; color: var(--muted-foreground); }
   .box { font-size: 14px; border: 1px solid var(--border); background: hsl(220 14% 96% / .4); border-radius: 6px; padding: 8px 12px; }
   .box.red { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+  .tname { font-size: 14px; font-weight: 600; margin-top: 4px; }
   .foot { font-size: 12px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 12px; }
 
   /* Test's own page */
@@ -149,6 +151,9 @@
       <div class="row"><span class="num">4.</span><span class="check"></span><div style="min-width:0">
         <div class="name">Filter the Leave List by date range</div>
         <div class="meta"><span class="p">P3</span><span class="badge off press">● Plan</span><span class="badge ok press">● Script</span><span class="date">12/02/2026</span></div></div></div>
+      <div class="row"><span class="num">5.</span><span class="check"></span><div style="min-width:0">
+        <div class="name">Leave requests: filter and approve (imported)</div>
+        <div class="meta"><span class="p">P2</span><span class="badge ok press">● Plan</span><span class="badge bad press">● Script</span><span class="date">12/03/2026</span></div></div></div>
     </div>
   </div>
 
@@ -172,6 +177,10 @@
         <div class="name">Filter the Leave List by date range</div>
         <div class="meta"><span class="p">P3</span><span class="badge off press">Plan</span><span class="badge ok press">Script</span><span class="date">12/02/2026</span></div></div></div>
       <div class="rule">The plan review has no usable scores: gray, and it still opens.</div>
+      <div class="row"><span class="num">5.</span><span class="check"></span><div style="min-width:0">
+        <div class="name">Leave requests: filter and approve (imported)</div>
+        <div class="meta"><span class="p">P2</span><span class="badge ok press">Plan</span><span class="badge warn press new">Script</span><span class="date">12/03/2026</span></div></div></div>
+      <div class="rule">An imported script with two tests, scored 3, 0, 0, 0, 0 and 1, 4, 4, 4, 4. The badge takes the average of all ten scores, 2: amber. Today it is red, from one score of the weaker test.</div>
     </div>
   </div>
 </div>
@@ -252,6 +261,31 @@
     </div>
     <div class="sr">Screen reader: <b>Plan: Plan review. Covers test objective, not scored for this test. Strong checks, not scored for this test. Steps can run, not scored for this test.</b></div>
     <div class="why">Gray, and pressing it still opens the review. An out-of-date review stays gray with today's sentence, unchanged.</div>
+  </div>
+
+  <div>
+    <span class="tag proposed">An imported script with two tests</span><br>
+    <div class="tip">
+      <div class="t">Script review</div>
+      <div class="sub">Filter by status</div>
+      <dl>
+        <dt>Covers test objective</dt><dd>3 out of 4</dd>
+        <dt>Strong checks</dt><dd>0 out of 4</dd>
+        <dt>Reliable on re-runs</dt><dd>0 out of 4</dd>
+        <dt>Finds elements reliably</dt><dd>0 out of 4</dd>
+        <dt>Easy to maintain</dt><dd>0 out of 4</dd>
+      </dl>
+      <div class="sub">Approve a request</div>
+      <dl>
+        <dt>Covers test objective</dt><dd>1 out of 4</dd>
+        <dt>Strong checks</dt><dd>4 out of 4</dd>
+        <dt>Reliable on re-runs</dt><dd>4 out of 4</dd>
+        <dt>Finds elements reliably</dt><dd>4 out of 4</dd>
+        <dt>Easy to maintain</dt><dd>4 out of 4</dd>
+      </dl>
+    </div>
+    <div class="sr">Screen reader: <b>Script: Script review. Filter by status: Covers test objective 3 out of 4, Strong checks 0 out of 4, … Approve a request: Covers test objective 1 out of 4, Strong checks 4 out of 4, …</b></div>
+    <div class="why">Each test's scores sit under its name, as in the drawer. A script with one test shows no test name.</div>
   </div>
 </div>
 
@@ -349,6 +383,31 @@
       </div>
       <div class="df"><span class="btn-o">Close</span></div>
     </div>
+  </div>
+
+  <div>
+    <span class="tag proposed">An imported script with two tests</span>
+    <div class="drawer">
+      <div class="dh"><div style="flex:1;min-width:0">
+        <div class="eyebrow">Script review</div>
+        <div class="dtitle">Leave requests: filter and approve (imported)</div>
+        <div class="dsub">Reviewed 12/03/2026, 4:02 PM, when the script was written</div>
+      </div><span class="x">✕</span></div>
+      <div class="db">
+        <div class="tname new">Filter by status</div>
+        <div class="score"><h4>Covers test objective <span class="badge ok">● 3 out of 4</span></h4>
+          <div class="cap">What the test does</div><div class="txt">Picks "Pending" in the status filter.</div></div>
+        <div class="score"><h4>Strong checks <span class="badge bad">● 0 out of 4</span></h4>
+          <div class="cap">Its strongest check</div><div class="txt">None: the test only clicks the filter.</div></div>
+        <div class="muted">… its other three scores.</div>
+        <div class="tname new">Approve a request</div>
+        <div class="score"><h4>Covers test objective <span class="badge bad">● 1 out of 4</span></h4>
+          <div class="cap">What the test does</div><div class="txt">Approves the first request in the list.</div></div>
+        <div class="muted">… its other four scores, each 4 out of 4.</div>
+      </div>
+      <div class="df"><span class="btn-o">Close</span></div>
+    </div>
+    <div class="why">No scores in the header. Each test's name sits above its own score sections, in the order of the script. A script with one test shows no test name.</div>
   </div>
 </div>
 
