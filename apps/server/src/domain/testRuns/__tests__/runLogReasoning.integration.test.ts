@@ -132,3 +132,16 @@ describe.skipIf(!mongoReachable)('AI reasoning in a saved run log', () => {
     expect(stored[0]!.details).toContain(USERNAME)
   })
 })
+
+describe.skipIf(!mongoReachable)('a run log read with a level from a request', () => {
+  it('matches the level as plain text, so a query object widens nothing', async () => {
+    const runId = 'run-level'
+    await testRunLogRepo.append(runId, WORKSPACE, 'info', 'an info line')
+    await testRunLogRepo.append(runId, WORKSPACE, 'warn', 'a warn line')
+    expect((await testRunLogRepo.getByRun(runId, { level: 'warn' })).map((r) => r.message)).toEqual(['a warn line'])
+    const widened = { $ne: 'nothing' } as unknown as 'warn'
+    expect(await testRunLogRepo.getByRun(runId, { level: widened })).toEqual([])
+    expect(await testRunLogRepo.countByRun(runId, widened)).toBe(0)
+    expect(await testRunLogRepo.countByRun(runId)).toBe(2)
+  })
+})

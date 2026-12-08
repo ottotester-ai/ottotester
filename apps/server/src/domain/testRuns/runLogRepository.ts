@@ -43,6 +43,13 @@ export function withoutReasoning(row: TestRunLogRow): TestRunLogRow {
   return actions === -1 ? rest : { ...rest, details: row.details.slice(actions + 2) }
 }
 
+/** The filter for a run's lines, at one level or all. Both values come
+ * from a request, so each is matched as a plain string with `$eq`: a
+ * query object such as `?level[$ne]=info` can't widen the match. */
+function byRun(runId: string, level?: LogLevel): Record<string, unknown> {
+  return { runId: { $eq: String(runId) }, ...(level ? { level: { $eq: String(level) } } : {}) }
+}
+
 export class TestRunLogRepository {
   /** Process-local sequence counter per runId. */
   private counters = new Map<string, number>()
@@ -88,16 +95,12 @@ export class TestRunLogRepository {
 
   async getByRun(runId: string, opts: GetByRunOptions = {}): Promise<TestRunLogRow[]> {
     const { offset = 0, limit = 500, level } = opts
-    const filter: Record<string, unknown> = { runId }
-    if (level) filter.level = level
-    const rows = await TestRunLog.find(filter).sort({ sequence: 1 }).skip(offset).limit(limit).lean<TestRunLogRow[]>()
+    const rows = await TestRunLog.find(byRun(runId, level)).sort({ sequence: 1 }).skip(offset).limit(limit).lean<TestRunLogRow[]>()
     return rows.map(withoutReasoning)
   }
 
   async countByRun(runId: string, level?: LogLevel): Promise<number> {
-    const filter: Record<string, unknown> = { runId }
-    if (level) filter.level = level
-    return TestRunLog.countDocuments(filter)
+    return TestRunLog.countDocuments(byRun(runId, level))
   }
 
   async deleteByRun(runId: string): Promise<void> {
