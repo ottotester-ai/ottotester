@@ -24,7 +24,7 @@ import { biAPI, runTypeDisplayLabel, type RetrievedHintEntry, type RetrievedHint
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { cn, formatLocalDateTime } from '@/lib/utils'
 import { Tooltip } from '@/components/ui/tooltip'
-import { Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui'
+import { Disclosure, DisclosurePanel, DisclosureTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
 import { badgeVariants } from '@/components/ui/badge'
 import { DimensionRadar, type RadarAxis } from '@/components/bi/DimensionRadar'
 import { DimensionLegend } from '@/components/bi/qualityCharts/DimensionLegend'
@@ -169,58 +169,49 @@ export function RunDrillDownContent({ runId }: { runId: string }) {
           order makes the table scannable across runs. */}
       <div className="rounded-lg border bg-card p-4">
         <h3 className="text-sm font-medium mb-3">By agent</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr className="text-left border-b">
-                <th className="py-2 pr-4">Agent</th>
-                <th className="py-2 pr-4">Model</th>
-                <th className="py-2 pr-4">Iters</th>
-                <th className="py-2 pr-4">Input</th>
-                <th className="py-2 pr-4">Output</th>
-                <th className="py-2 pr-4">Cache R / W</th>
-                <th className="py-2 pr-4">Cost</th>
-                <th className="py-2 pr-4">Duration</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orderAgents(Object.keys(runMetrics.byAgent)).map(agent => {
-                const row = runMetrics.byAgent[agent]
-                return (
-                  <tr key={agent} className="border-b last:border-b-0">
-                    <td className="py-2 pr-4 font-mono">{agent}</td>
-                    <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">
-                      {agentModels[agent] ?? '—'}
-                    </td>
-                    <td className="py-2 pr-4">{row.iters}</td>
-                    <td className="py-2 pr-4">{row.promptTokens.toLocaleString()}</td>
-                    <td className="py-2 pr-4">{row.completionTokens.toLocaleString()}</td>
-                    <td className="py-2 pr-4">
-                      {row.cacheReadTokens.toLocaleString()} / {row.cacheWriteTokens.toLocaleString()}
-                    </td>
-                    <td className="py-2 pr-4">
-                      {dollars(row.costCents)}
-                      {/* Where this agent's figure came from. Three
-                          states: an agent can use several models in a run and
-                          they need not agree. */}
-                      <CostSourceNote source={row.costSource} />
-                    </td>
-                    <td className="py-2 pr-4">{formatAgentDuration(row.durationMs)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Table aria-label="By agent">
+          <TableHeader className="text-xs">
+            <TableRow>
+              {['Agent', 'Model', 'Iters', 'Input', 'Output', 'Cache R / W', 'Cost', 'Duration'].map((h) => (
+                <TableHead key={h} className={HEAD}>{h}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {orderAgents(Object.keys(runMetrics.byAgent)).map(agent => {
+              const row = runMetrics.byAgent[agent]
+              return (
+                <TableRow key={agent} id={agent} className={ROW}>
+                  <TableCell className={cn(CELL, 'font-mono')}>{agent}</TableCell>
+                  <TableCell className={cn(CELL, 'font-mono text-xs text-muted-foreground')}>
+                    {agentModels[agent] ?? '—'}
+                  </TableCell>
+                  <TableCell className={CELL}>{row.iters}</TableCell>
+                  <TableCell className={CELL}>{row.promptTokens.toLocaleString()}</TableCell>
+                  <TableCell className={CELL}>{row.completionTokens.toLocaleString()}</TableCell>
+                  <TableCell className={CELL}>
+                    {row.cacheReadTokens.toLocaleString()} / {row.cacheWriteTokens.toLocaleString()}
+                  </TableCell>
+                  <TableCell className={CELL}>
+                    {dollars(row.costCents)}
+                    {/* Where this agent's figure came from. Three
+                        states: an agent can use several models in a run and
+                        they need not agree. */}
+                    <CostSourceNote source={row.costSource} />
+                  </TableCell>
+                  <TableCell className={CELL}>{formatAgentDuration(row.durationMs)}</TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
       </div>
 
       {/* Per-test scores */}
       {scores.length > 0 && (
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium mb-3">Per-test scores</h3>
-          <div className="overflow-x-auto">
-            <PerTestScoresTable scores={scores} />
-          </div>
+          <PerTestScoresTable scores={scores} />
         </div>
       )}
 
@@ -454,6 +445,11 @@ function formatAgentDuration(durationMs: number | undefined): string {
   return `${(durationMs / 1000).toFixed(1)}s`
 }
 
+/** The drill-down's two tables keep their tighter spacing and plain rows. */
+const HEAD = 'h-auto px-0 py-2 pr-4 font-bold'
+const CELL = 'p-0 py-2 pr-4'
+const ROW = 'hover:bg-transparent'
+
 /** Pivot the flat scores array into one row per test × dimension
  * columns. Filters out the anti-pattern flag entries because they're
  * 0/1 booleans and clutter the dimension columns; we surface them
@@ -482,35 +478,35 @@ function PerTestScoresTable({ scores }: { scores: RunDrillDownPayload['scores'] 
   }
 
   return (
-    <table className="w-full text-sm">
-      <thead className="text-xs text-muted-foreground">
-        <tr className="text-left border-b">
-          <th className="py-2 pr-4">Test</th>
+    <Table aria-label="Per-test scores">
+      <TableHeader className="text-xs">
+        <TableRow>
+          <TableHead className={HEAD}>Test</TableHead>
           {DIMENSIONS.map(d => (
-            <th key={d} className="py-2 pr-4">{d}</th>
+            <TableHead key={d} className={HEAD}>{d}</TableHead>
           ))}
-          <th className="py-2 pr-4">Flags</th>
-        </tr>
-      </thead>
-      <tbody>
+          <TableHead className={HEAD}>Flags</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {Array.from(byTest.entries()).map(([testName, row]) => (
-          <tr key={testName} className="border-b last:border-b-0">
-            <td className="py-2 pr-4 font-mono">{testName}</td>
+          <TableRow key={testName} id={testName} className={ROW}>
+            <TableCell className={cn(CELL, 'font-mono')}>{testName}</TableCell>
             {DIMENSIONS.map(d => (
-              <td key={d} className="py-2 pr-4">
+              <TableCell key={d} className={CELL}>
                 {row[d] !== undefined ? row[d] : '—'}
-              </td>
+              </TableCell>
             ))}
-            <td className="py-2 pr-4">
+            <TableCell className={CELL}>
               {FLAGS.filter(f => row[f] === 1).map(f => (
                 <span key={f} className="inline-block mr-1 px-1.5 py-0.5 rounded text-xs bg-destructive/10 text-destructive">
                   {FLAG_LABEL[f] ?? f}
                 </span>
               ))}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   )
 }

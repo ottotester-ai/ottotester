@@ -22,14 +22,17 @@
  * - **A row's own action** is `onAction` on `TableRow`: a click anywhere on
  *   it, or Enter on it, runs it. A button or link inside the row keeps its
  *   press to itself.
- * - **A cell's hover text** is `title`, set on the cell itself, since React
- *   Aria drops it.
+ * - **A cell's or head's hover text** is `title`, set on the element
+ *   itself, since React Aria drops it.
+ * - **A checkbox in a head** (select all) is the screen's own, not React
+ *   Aria's row selection.
  * - **One column is the row's name** (`isRowHeader` on its `TableHead`);
  *   without one, the first column is.
  */
 import * as React from 'react'
 import {
   Cell as AriaCell,
+  CheckboxContext,
   Column as AriaColumn,
   Row as AriaRow,
   Table as AriaTable,
@@ -225,12 +228,16 @@ export interface TableHeadProps {
   isRowHeader?: boolean
   /** A name for a head that shows none (an actions column). */
   'aria-label'?: string
+  /** Hover text, set on the head itself. */
+  title?: string
   colSpan?: number
 }
 
-function TableHead({ children, className, id, sortable, isRowHeader, ...rest }: TableHeadProps) {
+function TableHead({ children, className, id, sortable, isRowHeader, title, ...rest }: TableHeadProps) {
+  const ref = useTitle<HTMLTableCellElement>(title)
   return (
     <AriaColumn
+      ref={ref}
       id={id}
       allowsSorting={sortable}
       isRowHeader={isRowHeader}
@@ -242,9 +249,14 @@ function TableHead({ children, className, id, sortable, isRowHeader, ...rest }: 
         className,
       )}
     >
-      {({ sortDirection }: ColumnRenderProps) =>
-        typeof children === 'function' ? children({ sortDirection }) : children
-      }
+      {({ sortDirection }: ColumnRenderProps) => (
+        // React Aria's header offers a checkbox the job of selecting every
+        // row, and a checkbox without that job throws. These tables do their
+        // own selecting, so a head's checkbox keeps its own job.
+        <CheckboxContext.Provider value={null}>
+          {typeof children === 'function' ? children({ sortDirection }) : children}
+        </CheckboxContext.Provider>
+      )}
     </AriaColumn>
   )
 }
@@ -259,13 +271,7 @@ export interface TableCellProps {
 }
 
 function TableCell({ children, className, colSpan, title, id }: TableCellProps) {
-  // Set on the cell once React Aria attaches it, and again when the text
-  // changes; React Aria drops a `title` prop.
-  const ref = React.useCallback((el: HTMLTableCellElement | null) => {
-    if (!el) return
-    if (title) el.setAttribute('title', title)
-    else el.removeAttribute('title')
-  }, [title])
+  const ref = useTitle<HTMLTableCellElement>(title)
   return (
     <AriaCell
       ref={ref}
@@ -279,6 +285,16 @@ function TableCell({ children, className, colSpan, title, id }: TableCellProps) 
       {children}
     </AriaCell>
   )
+}
+
+/** A ref that sets `title` on the element once React Aria attaches it,
+ * and again when the text changes; React Aria drops a `title` prop. */
+function useTitle<T extends HTMLElement>(title: string | undefined) {
+  return React.useCallback((el: T | null) => {
+    if (!el) return
+    if (title) el.setAttribute('title', title)
+    else el.removeAttribute('title')
+  }, [title])
 }
 
 /** A sortable head's label with ` ▲` or ` ▼` after it while it's the
