@@ -482,3 +482,37 @@ describe('ActivityLog — debug lines', () => {
     expect(within(screen.getByRole('radiogroup', { name: 'Show' })).getByRole('radio', { name: /All lines\s*1/ })).toBeInTheDocument()
   })
 })
+
+describe('ActivityLog — links to the test and step a line names', () => {
+  const linked = (testRef?: { kind: 'test' | 'proposed'; id: string }): TestLog => ({
+    timestamp: new Date('2026-12-08T10:00:00Z'), level: 'warn', agent: 'executor',
+    message: "run · failed · test: Filter loans by date · step 2: Open the loans page · the page didn't load",
+    words: { stage: 'run', result: 'failed', test: 'Filter loans by date', stepNumber: 2, stepWords: 'Open the loans page', ...(testRef ? { testRef } : {}) },
+  })
+  const paramsOf = (name: string | RegExp) => new URL(screen.getByRole('link', { name }).getAttribute('href')!, 'http://x').searchParams
+
+  it("open a written test, and its step, in the run's app and variant", () => {
+    render(<ActivityLog logs={[linked({ kind: 'test', id: 'tc-filter' })]} appId="app-1" variantId="v-1" />)
+    const test = paramsOf('Filter loans by date')
+    expect(test.get('selected')).toBe('test-tc-filter')
+    expect(test.get('step')).toBeNull()
+    expect(test.get('appId')).toBe('app-1')
+    const step = paramsOf('Step 2: Open the loans page')
+    expect(step.get('selected')).toBe('test-tc-filter')
+    expect(step.get('step')).toBe('2')
+    expect(step.get('variantId')).toBe('v-1')
+  })
+
+  it('open a proposed test on the Proposed tab', () => {
+    render(<ActivityLog logs={[linked({ kind: 'proposed', id: 'cand-1' })]} />)
+    const step = paramsOf('Step 2: Open the loans page')
+    expect(step.get('stage')).toBe('proposed')
+    expect(step.get('suggestion')).toBe('cand-1')
+  })
+
+  it('are left out for a line with no test to link to', () => {
+    render(<ActivityLog logs={[linked()]} />)
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText('Filter loans by date')).toBeInTheDocument()
+  })
+})

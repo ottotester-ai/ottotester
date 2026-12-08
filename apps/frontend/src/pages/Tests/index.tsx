@@ -78,7 +78,7 @@ import { TestDetail } from './components/TestDetail'
 import { ReviewDrawer } from './components/ReviewDrawer'
 import { TestsSidebar } from './components/TestsSidebar'
 import { useTestsData } from './useTestsData'
-import { useTestsSelection, parseStage, type TestsStage } from './useTestsSelection'
+import { useTestsSelection, parseStage, parseStepParam, type TestsStage } from './useTestsSelection'
 import { ProposedSources, type IssueSourceState } from './ProposedSources'
 
 /**
@@ -249,6 +249,9 @@ function WorkspaceTestsPage() {
 
   // Lifecycle stage, driven by a stable `?stage=` value.
   const stage = parseStage(searchParams.get('stage'))
+  // A link from a run log line opens a test at one of its steps
+  // (`testsPageHref`): the step to point out.
+  const linkedStep = parseStepParam(searchParams.get('step'))
   function setStage(next: TestsStage) {
     setSearchParams((prev) => {
       const out = new URLSearchParams(prev)
@@ -697,6 +700,7 @@ function WorkspaceTestsPage() {
             }}
             focusCandidateId={focusSuggestionId}
             onFocusCandidateHandled={clearFocusSuggestion}
+            highlightStep={linkedStep}
           />
         </TabsContent>
 
@@ -871,6 +875,7 @@ function WorkspaceTestsPage() {
                       onSelectTest={(id) => setSelection({ kind: 'test', id })}
                       suggestionsById={suggestionsById}
                       onOpenSuggestion={openSuggestion}
+                      highlightStep={linkedStep}
                     />
                   ) : selection.kind === 'test' && !selectedTest ? (
                     <div className="flex items-center justify-center h-full text-muted-foreground">

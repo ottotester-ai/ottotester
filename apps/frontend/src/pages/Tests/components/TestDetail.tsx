@@ -57,7 +57,7 @@ import {
   X,
 } from 'lucide-react'
 import { CopyIconButton } from '@/components/CopyIconButton'
-import { formatDateTime, listInWords } from '@/lib/utils'
+import { formatDateTime, listInWords, scrollIntoViewOnMount } from '@/lib/utils'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { foldRoleName, isSignInStep } from '@ottotester/shared-types'
 import { PrioritySelect } from '@/components/PrioritySelect'
@@ -136,6 +136,9 @@ export interface TestDetailProps {
    * the Suggestion chip. `undefined` while unknown: the chip then stays
    * hidden rather than guessing whether this test is linked. */
   suggestionsById?: ReadonlyMap<string, { name: string; active: boolean }>
+  /** A step to point out, from 1: a link from a run log line opened the
+   * test at it. It's marked and scrolled into view. */
+  highlightStep?: number
   /** Open a suggestion on the Proposed tab. */
   onOpenSuggestion?: (candidateId: string) => void
 }
@@ -188,6 +191,7 @@ export function TestDetail({
   onSelectTest,
   suggestionsById,
   onOpenSuggestion,
+  highlightStep,
 }: TestDetailProps) {
   const tz = useUserTimezone()
   const toast = useToast()
@@ -202,6 +206,13 @@ export function TestDetail({
   // going to run (the English plan is the source spec; the script
   // is what gets executed and what fails).
   const [viewMode, setViewMode] = usePersistedState<ViewMode>('tests-view-mode', 'script')
+  // A link that opened the test at a step shows the steps: the script-only
+  // view has none, so it switches to side by side, keeping the script.
+  useEffect(() => {
+    if (highlightStep !== undefined && viewMode === 'script') setViewMode('side-by-side')
+    // Once per link: a later switch back to the script view stays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightStep, testCase.id])
   const [editMode, setEditMode] = usePersistedState<EditMode>('tests-edit-mode', 'read')
   // Details drawer open/closed. Per-browser, same as the View
   // and Mode toggles above — a layout preference, not per-user state.
@@ -1423,7 +1434,12 @@ export function TestDetail({
           ) : (testCase.mcpSteps ?? []).length > 0 ? (
             <ol className="list-decimal list-inside space-y-2 mt-1">
               {testCase.mcpSteps.map((step, i) => (
-                <li key={i} className="text-sm">
+                <li
+                  key={i}
+                  ref={i + 1 === highlightStep ? scrollIntoViewOnMount : undefined}
+                  aria-current={i + 1 === highlightStep ? 'step' : undefined}
+                  className={i + 1 === highlightStep ? 'text-sm rounded-md bg-primary/10 ring-2 ring-primary px-2 py-1' : 'text-sm'}
+                >
                   <span>{step.perform || <span className="text-muted-foreground italic">(no action)</span>}</span>
                   {step.expect.length > 0 && (
                     <ul className="list-none pl-5 mt-0.5 space-y-0.5">

@@ -5,7 +5,8 @@
  * carried them.
  *
  * Real Mongo and the real repository, behind the real route. The run
- * lookup and sign-in are stood in for, as in the route's other tests.
+ * lookup, the run's tests and proposed tests, and sign-in are stood in for,
+ * as in the route's other tests.
  */
 import mongoose from 'mongoose'
 import express, { type Express } from 'express'
@@ -14,7 +15,17 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@server/application/pipeline/orchestrator.js', () => ({ getRunningTestsInWorkspaces: () => [] }))
-vi.mock('@server/domain/testRuns/runRepository.js', () => ({ existsByIdInWorkspace: async () => true }))
+vi.mock('@server/domain/testRuns/runRepository.js', () => ({
+  existsByIdInWorkspace: async () => true,
+  findOneByIdInWorkspace: async () => ({ variantId: 'var-1', applicationId: 'app-1' }),
+}))
+// The run's tests and proposed tests, by name, for older lines' links.
+vi.mock('@server/domain/testCases/index.js', () => ({
+  testCaseRepo: { findAllByVariant: async () => [{ _id: 'tc-filter', name: 'Filter loans by date' }, { _id: 'tc-a', name: 'Twin' }, { _id: 'tc-b', name: 'Twin' }] },
+}))
+vi.mock('@server/domain/candidateTests/candidateTestRepository.js', () => ({
+  listActiveForApp: async () => [{ _id: 'cand-sort', name: 'Sort loans (signed in)' }, { _id: 'cand-filter', name: 'Filter loans by date' }],
+}))
 vi.mock('@server/application/runs/customerRunView.js', () => ({ toCustomerRun: (r: unknown) => r }))
 vi.mock('@server/infrastructure/auth/middleware.js', () => {
   const passthrough = () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next()
@@ -82,14 +93,14 @@ describe.skipIf(!mongoReachable)("a run log line's words, through the logs route
     await testRunLogRepo.append('run-new', WORKSPACE, 'info', 'Planner — using a model', undefined, 'planner')
 
     const [line, plain] = await linesOf('run-new')
-    expect(line!.words).toEqual({ stage: 'repair', result: 'not-repaired', test: 'Filter loans by date', stepNumber: 1, stepWords: 'Open the loans page' })
+    expect(line!.words).toEqual({ stage: 'repair', result: 'not-repaired', test: 'Filter loans by date', stepNumber: 1, stepWords: 'Open the loans page', testRef: { kind: 'test', id: 'tc-filter' } })
     expect(plain!.words).toBeUndefined()
   })
 
   it("keep the words saved with a line, even when its text reads otherwise", async () => {
     const words = { stage: 'write' as const, result: 'not-seen' as const, test: 'Sort loans (signed in)', stepNumber: 3 }
     await testRunLogRepo.append('run-kept', WORKSPACE, 'warn', 'run · failed · test: Something else', undefined, 'generator', undefined, words)
-    expect((await linesOf('run-kept'))[0]!.words).toEqual(words)
+    expect((await linesOf('run-kept'))[0]!.words).toEqual({ ...words, testRef: { kind: 'proposed', id: 'cand-sort' } })
   })
 
   it("are read from the text of a row saved before lines carried them, and only from the fixed words", async () => {
@@ -98,11 +109,35 @@ describe.skipIf(!mongoReachable)("a run log line's words, through the logs route
       { runId: 'run-old', workspaceId: WORKSPACE, sequence: 1, level: 'warn', message: '✗ Filter loans by date (8.2s)' },
     ])
     const [line, tick] = await linesOf('run-old')
-    expect(line!.words).toEqual({ stage: 'run', result: 'failed', test: 'Filter loans by date', stepNumber: 2, stepWords: 'Open the loans page' })
+    expect(line!.words).toEqual({ stage: 'run', result: 'failed', test: 'Filter loans by date', stepNumber: 2, stepWords: 'Open the loans page', testRef: { kind: 'test', id: 'tc-filter' } })
     expect(tick!.words).toBeUndefined()
   })
 
   it('refuse a stage or result outside the fixed lists when saving', async () => {
     await expect(testRunLogRepo.append('run-bad', WORKSPACE, 'info', 'x', undefined, undefined, undefined, { stage: 'writing', result: 'done' } as never)).rejects.toThrow()
+  })
+
+  it('come back with the link a line saved', async () => {
+    const parts = { ...notRepairedParts({ test: 'Filter loans by date', tries: [] }), testRef: { kind: 'test' as const, id: 'tc-saved' } }
+    await testRunLogRepo.append('run-linked', WORKSPACE, 'warn', runLogLine(parts), undefined, 'healer', undefined, runLogWordsFor(parts))
+    expect(((await linesOf('run-linked'))[0]!.words as { testRef?: unknown }).testRef).toEqual({ kind: 'test', id: 'tc-saved' })
+  })
+
+  it("link an older line by its test's name: a write line to its proposed test, any other to its written test", async () => {
+    await TestRunLog.create([
+      { runId: 'run-names', workspaceId: WORKSPACE, sequence: 0, level: 'warn', message: 'write · not-seen · test: Sort loans (signed in) · step 3: page 2 keeps the sort' },
+      { runId: 'run-names', workspaceId: WORKSPACE, sequence: 1, level: 'warn', message: 'write · refused · test: Filter loans by date · writing it again' },
+      { runId: 'run-names', workspaceId: WORKSPACE, sequence: 2, level: 'warn', message: 'run · failed · test: Filter loans by date · step 2: Open the loans page' },
+      { runId: 'run-names', workspaceId: WORKSPACE, sequence: 3, level: 'warn', message: 'run · failed · test: Twin' },
+      { runId: 'run-names', workspaceId: WORKSPACE, sequence: 4, level: 'warn', message: 'run · failed · test: Nobody' },
+    ])
+    const refs = (await linesOf('run-names')).map(l => (l.words as { testRef?: unknown } | undefined)?.testRef)
+    expect(refs).toEqual([
+      { kind: 'proposed', id: 'cand-sort' },
+      { kind: 'proposed', id: 'cand-filter' },
+      { kind: 'test', id: 'tc-filter' },
+      undefined,
+      undefined,
+    ])
   })
 })

@@ -176,3 +176,19 @@ describe('TestDetail — Add as a proposed test', () => {
     expect(await screen.findByText(/A different proposed test already uses this wording/)).toBeInTheDocument()
   })
 })
+
+describe('TestDetail — a link that opens a test at a step', () => {
+  it('points out that step, and no other', () => {
+    const steps = [{ perform: 'Open the loans page', expect: [] }, { perform: 'Pick Returned in Status', expect: [] }]
+    const testCase = { id: 'tc-1', name: 'Filter loans by date', status: 'scripted', description: '', mcpSteps: steps }
+    render(
+      <MemoryRouter>
+        <TestDetail testCase={testCase as never} merged={{ ...testCase, scriptCode: '' } as never} allCases={[]} allSuites={[]}
+          onReload={vi.fn()} onSelectTest={vi.fn()} suggestionsById={SUGGESTIONS} onOpenSuggestion={vi.fn()} highlightStep={2} />
+      </MemoryRouter>,
+    )
+    const marked = document.querySelectorAll('[aria-current="step"]')
+    expect(marked).toHaveLength(1)
+    expect(marked[0]!.textContent).toContain('Pick Returned in Status')
+  })
+})

@@ -70,7 +70,7 @@ import { finishPassCleanups, needsCleanupRepair, type RunCleanups } from './clea
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
 import type { ITestCleanupUnconfirmed, TestCleanupOutcome } from '@server/db/models/testCleanup.js'
 import { scriptCheckContextOf, type ScriptCheckContext } from '@server/application/scriptProcessing/index.js'
-import { failedTestParts, logRunLine, notRepairedParts, repairedParts, scriptChangeSaid } from './runLogLines.js'
+import { failedTestParts, logRunLine, notRepairedParts, repairedParts, scriptChangeSaid, withTestRef, writtenTestRef } from './runLogLines.js'
 
 const MAX_HEAL_ATTEMPTS = parseInt(process.env.MAX_HEAL_ATTEMPTS || '2', 10)
 
@@ -551,6 +551,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         failedStep: latest?.failedStep,
         failureKind: latest?.failureKind,
         planSteps: caseByTest.get(keyOf(f))?.mcpSteps ?? undefined,
+        testRef: writtenTestRef(caseByTest.get(keyOf(f))?._id),
         tries: [],
       })
     }
@@ -738,7 +739,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         // the AI's own description of it.
         const change = scriptChangeSaid(a.preHealCode, a.postHealCode, caseOf(a)?.mcpSteps ?? undefined)
         triesByTest.set(keyOf(a), [...(triesByTest.get(keyOf(a)) ?? []), change])
-        logRunLine(log, 'info', { stage: 'repair', result: 'retried', test: a.testName, said: [change, 'running it again to check'] })
+        logRunLine(log, 'info', withTestRef({ stage: 'repair', result: 'retried', test: a.testName, said: [change, 'running it again to check'] }, writtenTestRef(caseOf(a)?._id)))
       } else if (a.declineReason === PRECONDITION_CONSUMED_DECLINE) {
         // Not a script the healer failed to fix: the test is fine, and an
         // earlier run used up its setup. The healer marked it, so its next
@@ -850,7 +851,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             log(result.status === 'passed' ? 'info' : 'warn',
               `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
             // Which plan step failed and why, in fixed words.
-            const failedLine = failedTestParts('repair', result, caseOfResult(result)?.mcpSteps ?? undefined)
+            const failedLine = withTestRef(failedTestParts('repair', result, caseOfResult(result)?.mcpSteps ?? undefined), writtenTestRef(caseOfResult(result)?._id))
             if (failedLine) logRunLine(log, 'warn', failedLine)
             onProgress(progress)
           },
@@ -1086,6 +1087,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
               failedStep: still?.failedStep,
               failureKind: still?.failureKind,
               planSteps: caseOf(a)?.mcpSteps ?? undefined,
+              testRef: writtenTestRef(caseOf(a)?._id),
               tries: triesByTest.get(keyOf(a)) ?? [],
             })
           }
@@ -1126,7 +1128,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             } else {
               savedFixes.add(keyOf(a))
               stillFailing.delete(keyOf(a))
-              logRunLine(log, 'info', repairedParts(a.testName))
+              logRunLine(log, 'info', withTestRef(repairedParts(a.testName), writtenTestRef(caseOf(a)?._id)))
             }
             // The fields the heal made for values it typed as fixed text join
             // the plan with the saved script; their columns were added before
