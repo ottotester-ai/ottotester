@@ -67,7 +67,7 @@
  * JSON inside a `<pre>` — never via `dangerouslySetInnerHTML`. React's
  * text-content escaping handles any embedded `<` / `&` / quotes.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Badge,
@@ -87,8 +87,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  useSplitDisclosure,
-  SPLIT_PANEL_CLASS,
 } from '@/components/ui'
 import {
   adminAuditAPI,
@@ -518,25 +516,20 @@ export function AuditPage() {
             </p>
           )}
           <div className="border rounded-md">
-            <Table>
+            {/* Sorted on the server, newest first by default: the shared
+                header shows the order and asks the page to flip it. */}
+            <Table
+              aria-label="Audit events"
+              sort={{ column: 'ts', direction: filter.sortDir === 'desc' ? 'descending' : 'ascending' }}
+              onSort={toggleSort}
+            >
               <TableHeader>
                 <TableRow>
-                  {/* `aria-sort` is only valid on the column header (the
-                      `<th>`), not on a nested button. A review caught
-                      this, so it moved here so assistive tech announces
-                      the current sort state. The button remains the
-                      interactive control. */}
-                  <TableHead aria-sort={filter.sortDir === 'desc' ? 'descending' : 'ascending'}>
-                    <Button
-                      variant="bare"
-                      type="button"
-                      onPress={toggleSort}
-                      className="inline-flex items-center gap-1 hover:text-foreground"
-                      aria-label={`Sort by timestamp ${filter.sortDir === 'desc' ? 'ascending' : 'descending'}`}
-                    >
+                  <TableHead id="ts" sortable>
+                    <span className="inline-flex items-center gap-1">
                       Timestamp
                       <span aria-hidden="true">{filter.sortDir === 'desc' ? '↓' : '↑'}</span>
-                    </Button>
+                    </span>
                   </TableHead>
                   <TableHead>Actor</TableHead>
                   <TableHead>Action</TableHead>
@@ -549,10 +542,7 @@ export function AuditPage() {
                   <TableHead>Meta</TableHead>
                 </TableRow>
               </TableHeader>
-              {/* The last event's closed details row is hidden but still the
-                  table's last row, so the row above it drops its bottom
-                  border too, as the last visible row did before. */}
-              <TableBody className="[&_tr:has(+tr[hidden]:last-child)]:border-0">
+              <TableBody>
                 {rows.map((ev) => (
                   <AuditEventRowView
                     key={ev._id}
@@ -721,9 +711,10 @@ function AuditEventRowView({
 }) {
   const tz = useUserTimezone()
   const [expanded, setExpanded] = useState(false)
-  // The details are a second table row, which nothing can wrap together
-  // with the Show button, so the two are linked through useSplitDisclosure.
-  const details = useSplitDisclosure<HTMLTableRowElement>({ expanded, onExpandedChange: setExpanded })
+  // The details are a panel in a row below, shown while open. The Show
+  // button names that panel only while it's there, so it never points at
+  // something missing.
+  const panelId = useId()
   const hasMeta = event.meta && Object.keys(event.meta).length > 0
   const hasBefore = event.before && Object.keys(event.before).length > 0
   const hasAfter = event.after && Object.keys(event.after).length > 0
@@ -781,10 +772,12 @@ function AuditEventRowView({
         <TableCell className="align-top">
           {expandable ? (
             <Button
-              ref={details.triggerRef}
-              {...details.triggerProps}
               variant="outline"
               size="sm"
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={expanded ? panelId : undefined}
+              onPress={() => setExpanded((v) => !v)}
             >
               {expanded ? 'Hide' : 'Show'}
             </Button>
@@ -793,13 +786,10 @@ function AuditEventRowView({
           )}
         </TableCell>
       </TableRow>
-      {expandable && (
-        // Always in the table, empty and hidden while closed. A table row
-        // keeps its row role.
-        <TableRow ref={details.panelRef} {...details.panelProps} role="row" className={SPLIT_PANEL_CLASS}>
-          {expanded && (
+      {expandable && expanded && (
+        <TableRow>
           <TableCell colSpan={TABLE_COLSPAN} className="bg-muted/40">
-            <div className="space-y-2">
+            <div id={panelId} className="space-y-2">
               {event.failureReason && (
                 <div>
                   <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
@@ -819,7 +809,6 @@ function AuditEventRowView({
               )}
             </div>
           </TableCell>
-          )}
         </TableRow>
       )}
     </>

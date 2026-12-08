@@ -394,7 +394,7 @@ export function UsersPage() {
           )}
 
           <div className="border rounded-md">
-            <Table>
+            <Table aria-label="Users">
               <TableHeader>
                 <TableRow>
                   <TableHead>Email</TableHead>
@@ -416,15 +416,11 @@ export function UsersPage() {
                 {rows?.map((row) => (
                   <TableRow
                     key={row.id}
-                    onClick={() => setDetailUserId(row.id)}
+                    onAction={() => setDetailUserId(row.id)}
                     className="cursor-pointer hover:bg-muted/30"
                   >
                     <TableCell className="font-medium">
-                      {/* The row's click is for the mouse; this button is
-                          how the keyboard opens the same detail. */}
-                      <Button variant="bare" type="button" onPress={() => setDetailUserId(row.id)} className="text-left">
-                        {row.email}
-                      </Button>
+                      {row.email}
                       {row.isOrphan && (
                         // Gray: a fact about the account, not an alarm.
                         <Badge variant="statusOff" className="ml-2">
@@ -663,7 +659,7 @@ function UserDetailDialog({
                   </p>
                 ) : (
                   <div className="border rounded-md">
-                    <Table>
+                    <Table aria-label="Organizations">
                       <TableHeader>
                         <TableRow>
                           <TableHead>Org</TableHead>
@@ -693,7 +689,7 @@ function UserDetailDialog({
                   </p>
                 ) : (
                   <div className="border rounded-md">
-                    <Table>
+                    <Table aria-label="Workspaces">
                       <TableHeader>
                         <TableRow>
                           <TableHead>Workspace</TableHead>

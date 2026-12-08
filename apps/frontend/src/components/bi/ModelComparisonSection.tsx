@@ -40,9 +40,8 @@ import {
 } from '@/lib/api'
 import { useAnalyticsScopeKey } from './scope'
 import { ChartShell } from './ChartShell'
-import { SortableHeader } from './SortableHeader'
 import { getDimensionDefinition } from './qualityCharts/dimensionDefinitions'
-import { Select, ToggleButton, ToggleButtonGroup } from '@/components/ui'
+import { Select, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, ToggleButton, ToggleButtonGroup } from '@/components/ui'
 
 interface Props { filter: BiFilter }
 
@@ -340,6 +339,16 @@ function AgentPicker({
   )
 }
 
+/** A numeric column's head, matched to its right-aligned cells. */
+const HEAD = 'h-auto py-2 px-2 text-right'
+
+/** A sortable head's label, with ▲ or ▼ after it while it is the sorted
+ * column. */
+function withArrow(label: string) {
+  return ({ sortDirection }: { sortDirection?: 'ascending' | 'descending' }) =>
+    `${label}${sortDirection ? (sortDirection === 'ascending' ? ' ▲' : ' ▼') : ''}`
+}
+
 function LeaderboardTable({
   rows,
   compositeLabel,
@@ -352,6 +361,7 @@ function LeaderboardTable({
   // The candidate agent grains per (model, pass) and counts proposals /
   // candidates, not runs / tests — relabel those columns.
   const hasPass = rows.some(r => r.pass)
+  const headClass = (key: LeaderboardSortKey) => `${HEAD} transition-colors ${sortKey === key ? 'text-foreground' : ''}`
 
   const sorted = useMemo(() => {
     const arr = [...rows]
@@ -388,47 +398,51 @@ function LeaderboardTable({
 
   return (
     <div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-xs text-muted-foreground">
-              <th className="py-2 pr-4 font-medium">Model</th>
-              <SortableHeader label="Scores" active={sortKey === 'scoreCount'} direction={direction} onPress={() => toggleSort('scoreCount')} className="text-right" />
-              <th className="py-2 px-2 font-medium text-right">{hasPass ? 'Proposals' : 'Runs'}</th>
-              <SortableHeader label={`Mean ${compositeLabel}`} active={sortKey === 'meanQuality'} direction={direction} onPress={() => toggleSort('meanQuality')} className="text-right" />
-              <SortableHeader label={hasPass ? 'Tokens / cand.' : 'Tokens / run'} active={sortKey === 'tokensPerRun'} direction={direction} onPress={() => toggleSort('tokensPerRun')} className="text-right" />
-              <SortableHeader label="Time / run" active={sortKey === 'durationMsPerRun'} direction={direction} onPress={() => toggleSort('durationMsPerRun')} className="text-right" />
-              <SortableHeader label="Iters / run" active={sortKey === 'itersPerRun'} direction={direction} onPress={() => toggleSort('itersPerRun')} className="text-right" />
-              <SortableHeader label={hasPass ? '¢ / cand.' : '¢ / test'} active={sortKey === 'costCentsPerTest'} direction={direction} onPress={() => toggleSort('costCentsPerTest')} className="text-right" />
-              <SortableHeader label={`${compositeLabel} / $`} active={sortKey === 'qualityPerDollar'} direction={direction} onPress={() => toggleSort('qualityPerDollar')} className="text-right" />
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map(r => (
-              // Key includes the pass: the candidate agent lists a model once
-              // per pass, so `r.model` alone would collide.
-              <tr key={r.pass ? `${r.pass}::${r.model}` : r.model} className="border-b last:border-b-0">
-                <td className="py-2 pr-4 align-top">
-                  {r.pass && (
-                    <span className="mr-1.5 rounded bg-muted px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      {r.pass}
-                    </span>
-                  )}
-                  <code className="text-xs">{r.model}</code>
-                </td>
-                <td className="py-2 px-2 text-right tabular-nums">{r.scoreCount}</td>
-                <td className="py-2 px-2 text-right tabular-nums text-muted-foreground">{r.runCount}</td>
-                <td className="py-2 px-2 text-right tabular-nums">{r.meanQuality.toFixed(1)}</td>
-                <td className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatTokens(r.tokensPerRun)}</td>
-                <td className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatDurationMs(r.durationMsPerRun)}</td>
-                <td className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatNum1(r.itersPerRun)}</td>
-                <td className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatCents(r.costCentsPerTest)}</td>
-                <td className="py-2 px-2 text-right tabular-nums font-medium">{formatNum2(r.qualityPerDollar)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        aria-label="Model leaderboard"
+        containerClassName="overflow-x-auto"
+        className="text-sm"
+        sort={{ column: sortKey, direction: direction === 'asc' ? 'ascending' : 'descending' }}
+        onSort={(column) => toggleSort(column as LeaderboardSortKey)}
+      >
+        <TableHeader className="text-xs">
+          <TableRow>
+            <TableHead className="h-auto py-2 pl-0 pr-4">Model</TableHead>
+            <TableHead id="scoreCount" sortable className={headClass('scoreCount')}>{withArrow('Scores')}</TableHead>
+            <TableHead className={HEAD}>{hasPass ? 'Proposals' : 'Runs'}</TableHead>
+            <TableHead id="meanQuality" sortable className={headClass('meanQuality')}>{withArrow(`Mean ${compositeLabel}`)}</TableHead>
+            <TableHead id="tokensPerRun" sortable className={headClass('tokensPerRun')}>{withArrow(hasPass ? 'Tokens / cand.' : 'Tokens / run')}</TableHead>
+            <TableHead id="durationMsPerRun" sortable className={headClass('durationMsPerRun')}>{withArrow('Time / run')}</TableHead>
+            <TableHead id="itersPerRun" sortable className={headClass('itersPerRun')}>{withArrow('Iters / run')}</TableHead>
+            <TableHead id="costCentsPerTest" sortable className={headClass('costCentsPerTest')}>{withArrow(hasPass ? '¢ / cand.' : '¢ / test')}</TableHead>
+            <TableHead id="qualityPerDollar" sortable className={headClass('qualityPerDollar')}>{withArrow(`${compositeLabel} / $`)}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sorted.map(r => (
+            // Key includes the pass: the candidate agent lists a model once
+            // per pass, so `r.model` alone would collide.
+            <TableRow key={r.pass ? `${r.pass}::${r.model}` : r.model} className="border-b last:border-b-0 hover:bg-transparent">
+              <TableCell className="py-2 pl-0 pr-4 align-top">
+                {r.pass && (
+                  <span className="mr-1.5 rounded bg-muted px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {r.pass}
+                  </span>
+                )}
+                <code className="text-xs">{r.model}</code>
+              </TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums">{r.scoreCount}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums text-muted-foreground">{r.runCount}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums">{r.meanQuality.toFixed(1)}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatTokens(r.tokensPerRun)}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatDurationMs(r.durationMsPerRun)}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatNum1(r.itersPerRun)}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatCents(r.costCentsPerTest)}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums font-medium">{formatNum2(r.qualityPerDollar)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       <div className="text-xs text-muted-foreground mt-2">
         {compositeLabel}/$ = mean {compositeLabel} ÷ (¢ per test ÷ 100). Cost,
         tokens, and time are the selected agent's own spend per run, joined from

@@ -191,7 +191,7 @@ export function OrgMembers({ org }: { org: OrgWithRole }) {
         />
       )}
 
-      <Table>
+      <Table aria-label="Members">
         <TableHeader>
           <TableRow>
             <TableHead>User</TableHead>

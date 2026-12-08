@@ -59,11 +59,10 @@ export {
   Table,
   TableHeader,
   TableBody,
-  TableFooter,
   TableHead,
   TableRow,
   TableCell,
-  TableCaption,
+  type TableSort,
 } from './table'
 export { EmptyState } from './emptyState'
 export { Progress } from './progress'

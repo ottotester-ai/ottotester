@@ -184,7 +184,7 @@ function RecentRunsCard({ runs }: { runs: TracedRunRow[] }) {
           <p className="text-sm text-muted-foreground">No recent run matches that id.</p>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table aria-label="Runs with traces">
               <TableHeader>
                 <TableRow>
                   <TableHead>Run</TableHead>

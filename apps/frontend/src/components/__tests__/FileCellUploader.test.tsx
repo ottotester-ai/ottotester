@@ -162,11 +162,17 @@ describe('FileCellUploader — uploading state', () => {
     })
     expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument()
 
+    // The bar has a name, and a screen reader hears its value change as
+    // the upload goes.
+    const bar = screen.getByRole('progressbar', { name: 'Uploading a file' })
+    expect(bar).toHaveAttribute('aria-valuenow', '0')
     // Drive a progress event — the percent text should update.
     fake.capturedProgress(0.42)
     await waitFor(() => {
       expect(screen.getByText(/Uploading 42%/)).toBeInTheDocument()
     })
+    expect(bar).toHaveAttribute('aria-valuenow', '42')
+    expect(bar).toHaveAttribute('aria-valuetext', '42%')
 
     // Resolve the upload — calls onUploaded with the returned file.
     const ref = makeRef({ originalName: 'a.pdf' })

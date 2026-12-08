@@ -133,7 +133,7 @@ export function OrgWorkspaces({ org }: { org: OrgWithRole }) {
       )}
 
       <div className="border rounded-md">
-        <Table>
+        <Table aria-label="Workspaces">
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>

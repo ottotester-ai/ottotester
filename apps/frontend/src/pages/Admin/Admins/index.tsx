@@ -159,7 +159,7 @@ export function AdminsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="border rounded-md">
-            <Table>
+            <Table aria-label="Platform admins">
               <TableHeader>
                 <TableRow>
                   <TableHead>Email</TableHead>

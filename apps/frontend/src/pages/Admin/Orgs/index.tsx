@@ -138,7 +138,7 @@ export function OrgsPage() {
           />
 
           <div className="border rounded-md">
-            <Table>
+            <Table aria-label="Organizations">
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>

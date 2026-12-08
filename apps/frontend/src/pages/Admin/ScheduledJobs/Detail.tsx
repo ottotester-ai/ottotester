@@ -334,7 +334,7 @@ function OverviewTab({
             {recentRuns.length === 0 ? (
               <p className="text-sm text-muted-foreground">No runs recorded yet.</p>
             ) : (
-              <Table>
+              <Table aria-label="Recent runs">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Run id</TableHead>
@@ -484,7 +484,7 @@ function RunHistoryTab({
         {filtered.length === 0 ? (
           <p className="text-sm text-muted-foreground">No runs match this filter.</p>
         ) : (
-          <Table>
+          <Table aria-label="Run history">
             <TableHeader>
               <TableRow>
                 <TableHead>Run id</TableHead>

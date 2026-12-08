@@ -32,6 +32,16 @@ interface ComparisonTableProps {
   bLabel: string
 }
 
+/** What each class's table holds, for a screen reader. */
+const TABLE_NAME: Record<ComparisonClass, string> = {
+  regressions: 'Regressions',
+  fixes: 'Fixes',
+  stablePass: 'Passing in both',
+  stableFail: 'Failing in both',
+  added: 'Added tests',
+  removed: 'Removed tests',
+}
+
 const EMPTY_COPY: Record<ComparisonClass, string> = {
   regressions: 'No regressions — nothing passing in A started failing in B. 🎉',
   fixes: 'No fixes — nothing failing in A recovered in B.',
@@ -58,7 +68,7 @@ export function ComparisonTable({
 
   return (
     <div className="space-y-2">
-      <Table>
+      <Table aria-label={TABLE_NAME[cls]}>
         <TableHeader>
           <TableRow>
             <TableHead>Test</TableHead>

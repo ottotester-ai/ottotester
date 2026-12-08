@@ -123,7 +123,7 @@ export function SystemFixturesPage() {
             // regardless of content length. Without it, a fixture with
             // a long URL pattern blows out the column and shifts the
             // alignment of the others (same lesson PromptsPage learned).
-            <Table className="table-fixed">
+            <Table aria-label="System fixtures" className="table-fixed">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[18%]">ID</TableHead>
@@ -136,15 +136,15 @@ export function SystemFixturesPage() {
               <TableBody>
                 {rows.map((row) => {
                   const href = `/admin/system-fixtures/${encodeURIComponent(row.id)}`
-                  // A row can't be a link, so the id is the link: Tab
-                  // reaches it and Enter opens the fixture. A mouse click
-                  // anywhere else on the row still opens it too, through
-                  // the row's own onClick. The link sits inside the cell,
-                  // so the `table-fixed` column geometry isn't disturbed.
+                  // The row's own action opens the fixture: a click anywhere
+                  // on it, or Enter once Tab reaches it. The id stays a link,
+                  // so it can still be opened in a new tab. The link sits
+                  // inside the cell, so the `table-fixed` column geometry
+                  // isn't disturbed.
                   return (
                     <TableRow
                       key={row.id}
-                      onClick={() => navigate(href)}
+                      onAction={() => navigate(href)}
                       className="cursor-pointer"
                     >
                       <TableCell className="font-mono text-xs truncate" title={row.id}>

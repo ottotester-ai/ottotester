@@ -129,10 +129,8 @@ describe('SystemFixturesPage', () => {
     renderPage()
     const link = await screen.findByRole('link', { name: 'View Login.gov fixture (id loginGov)' })
     expect(link).toHaveAttribute('href', '/admin/system-fixtures/loginGov')
-    // The row itself is not a link or a tab stop.
-    const row = link.closest('tr')
-    expect(row).not.toHaveAttribute('role')
-    expect(row).not.toHaveAttribute('tabindex')
+    // The row is a grid row, not a link: the link is the id inside it.
+    expect(link.closest('tr')).toHaveAttribute('role', 'row')
   })
 
   it('opens the fixture page once when the id link is pressed', async () => {
@@ -149,17 +147,19 @@ describe('SystemFixturesPage', () => {
     expect(log.at(-1)).toBe('/admin/system-fixtures')
   })
 
-  it('opens the fixture page from the keyboard: Tab reaches the link, Enter opens it', async () => {
+  it('opens the fixture page from the keyboard: Tab reaches the row, Enter opens it once', async () => {
     listMock.mockResolvedValueOnce(SAMPLE)
     const log: string[] = []
     renderWithLog(log)
     const user = userEvent.setup()
-    const link = await screen.findByRole('link', { name: 'View Login.gov fixture (id loginGov)' })
+    const row = (await screen.findByText('Login.gov')).closest('tr')!
+    expect(row).toHaveAttribute('role', 'row')
     // Other links (the page's header) come first in the tab order.
-    for (let i = 0; i < 10 && document.activeElement !== link; i++) await user.tab()
-    expect(link).toHaveFocus()
+    for (let i = 0; i < 10 && document.activeElement !== row; i++) await user.tab()
+    expect(row).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(log).toEqual(['/admin/system-fixtures', '/admin/system-fixtures/loginGov'])
+    // One Back lands on the list, so Enter made one move, not two.
     act(() => goBack())
     expect(log.at(-1)).toBe('/admin/system-fixtures')
   })
@@ -171,5 +171,7 @@ describe('SystemFixturesPage', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Login.gov'))
     expect(log).toEqual(['/admin/system-fixtures', '/admin/system-fixtures/loginGov'])
+    act(() => goBack())
+    expect(log.at(-1)).toBe('/admin/system-fixtures')
   })
 })

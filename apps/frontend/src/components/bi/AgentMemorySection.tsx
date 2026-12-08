@@ -20,7 +20,7 @@ import ReactECharts from 'echarts-for-react'
 import { biAPI, type BiFilter, type AgentMemoryChartsPayload, type AgentMemoryHintRow } from '@/lib/api'
 import { useAnalyticsScopeKey } from './scope'
 import { ChartShell } from './ChartShell'
-import { SortableHeader } from './SortableHeader'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
 
 /** Display label for a hint row in the analytics views.
  *
@@ -180,38 +180,45 @@ function EffectivenessTable({
     return <EmptyBody msg="No hint retrievals in this window." />
   }
 
+  const headClass = (key: SortKey) =>
+    `h-auto py-2 px-2 text-right transition-colors ${sortKey === key ? 'text-foreground' : ''}`
+
   return (
     <div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-xs text-muted-foreground">
-              <th className="py-2 pr-4 font-medium">Hint</th>
-              <SortableHeader label="Shown" active={sortKey === 'shownCount'} direction={direction} onPress={() => toggleSort('shownCount')} className="text-right" />
-              <SortableHeader label="Mean TQI shown" active={sortKey === 'meanTqiWhenShown'} direction={direction} onPress={() => toggleSort('meanTqiWhenShown')} className="text-right" />
-              <SortableHeader label="Mean TQI baseline" active={sortKey === 'meanTqiBaseline'} direction={direction} onPress={() => toggleSort('meanTqiBaseline')} className="text-right" />
-              <SortableHeader label="Pass rate shown" active={sortKey === 'passRateWhenShown'} direction={direction} onPress={() => toggleSort('passRateWhenShown')} className="text-right" />
-              <th className="py-2 pl-4 font-medium text-right">Pass rate baseline</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.slice(0, 100).map(h => (
-              <tr key={h.hintId} className="border-b last:border-b-0">
-                <td className="py-2 pr-4 align-top">
-                  <div className="truncate max-w-[420px]" title={hintDisplayLabel(h)}>
-                    {hintDisplayLabel(h)}
-                  </div>
-                </td>
-                <td className="py-2 px-2 text-right tabular-nums">{h.shownCount}</td>
-                <td className="py-2 px-2 text-right tabular-nums">{formatTqi(h.meanTqiWhenShown)}</td>
-                <td className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatTqi(h.meanTqiBaseline)}</td>
-                <td className="py-2 px-2 text-right tabular-nums">{formatRate(h.passRateWhenShown)}</td>
-                <td className="py-2 pl-4 text-right tabular-nums text-muted-foreground">{formatRate(h.passRateBaseline)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        aria-label="Per-hint effectiveness"
+        containerClassName="overflow-x-auto"
+        className="text-sm"
+        sort={{ column: sortKey, direction: direction === 'asc' ? 'ascending' : 'descending' }}
+        onSort={(column) => toggleSort(column as SortKey)}
+      >
+        <TableHeader className="text-xs">
+          <TableRow>
+            <TableHead className="h-auto py-2 pl-0 pr-4">Hint</TableHead>
+            <TableHead id="shownCount" sortable className={headClass('shownCount')}>{withArrow('Shown')}</TableHead>
+            <TableHead id="meanTqiWhenShown" sortable className={headClass('meanTqiWhenShown')}>{withArrow('Mean TQI shown')}</TableHead>
+            <TableHead id="meanTqiBaseline" sortable className={headClass('meanTqiBaseline')}>{withArrow('Mean TQI baseline')}</TableHead>
+            <TableHead id="passRateWhenShown" sortable className={headClass('passRateWhenShown')}>{withArrow('Pass rate shown')}</TableHead>
+            <TableHead className="h-auto py-2 pl-4 pr-0 text-right">Pass rate baseline</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sorted.slice(0, 100).map(h => (
+            <TableRow key={h.hintId} className="border-b last:border-b-0 hover:bg-transparent">
+              <TableCell className="py-2 pl-0 pr-4 align-top">
+                <div className="truncate max-w-[420px]" title={hintDisplayLabel(h)}>
+                  {hintDisplayLabel(h)}
+                </div>
+              </TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums">{h.shownCount}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums">{formatTqi(h.meanTqiWhenShown)}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums text-muted-foreground">{formatTqi(h.meanTqiBaseline)}</TableCell>
+              <TableCell className="py-2 px-2 text-right tabular-nums">{formatRate(h.passRateWhenShown)}</TableCell>
+              <TableCell className="py-2 pl-4 pr-0 text-right tabular-nums text-muted-foreground">{formatRate(h.passRateBaseline)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       <div className="text-xs text-muted-foreground mt-2">
         {baselineKind === 'heuristic'
           ? 'Baseline = filter-matched runs that did NOT see this hint (heuristic, not a controlled comparison).'
@@ -228,6 +235,13 @@ function EffectivenessTable({
       setDirection('desc')
     }
   }
+}
+
+/** A sortable head's label, with ▲ or ▼ after it while it is the sorted
+ * column. */
+function withArrow(label: string) {
+  return ({ sortDirection }: { sortDirection?: 'ascending' | 'descending' }) =>
+    `${label}${sortDirection ? (sortDirection === 'ascending' ? ' ▲' : ' ▼') : ''}`
 }
 
 function SectionGrid({ children }: { children: React.ReactNode }) {

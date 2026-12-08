@@ -11,7 +11,7 @@
  * Mock pattern mirrors `Config.test.tsx` — the API client is mocked
  * at module scope so no network harness is needed.
  */
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -380,9 +380,28 @@ describe('PricingPage — cost category', () => {
     ])
     renderPage()
     await screen.findByText('m:aaa')
-    await user.click(screen.getByRole('button', { name: /^Cost$/ }))
+    await user.click(screen.getByRole('columnheader', { name: /^Cost$/ }))
     const order = screen.getAllByText(/^m:/).map((el) => el.textContent)
     expect(order).toEqual(['m:zzz', 'm:mmm', 'm:aaa'])
+  })
+
+  it('sorts by cost from the keyboard: Enter on the column head', async () => {
+    const user = userEvent.setup()
+    apiState.list.mockResolvedValue([
+      makeRow({ _id: 's1', namePattern: 'm:aaa', provider: 'x', costCategory: 'premium' }),
+      makeRow({ _id: 's2', namePattern: 'm:zzz', provider: 'x', costCategory: 'low' }),
+      makeRow({ _id: 's3', namePattern: 'm:mmm', provider: 'x', costCategory: 'high' }),
+    ])
+    renderPage()
+    await screen.findByText('m:aaa')
+    const head = screen.getByRole('columnheader', { name: /^Cost$/ })
+    expect(head).toHaveAttribute('aria-sort', 'none')
+    act(() => head.focus())
+    await user.keyboard('{Enter}')
+    await waitFor(() =>
+      expect(screen.getAllByText(/^m:/).map((el) => el.textContent)).toEqual(['m:zzz', 'm:mmm', 'm:aaa']),
+    )
+    expect(screen.getByRole('columnheader', { name: /^Cost/ })).toHaveAttribute('aria-sort', 'ascending')
   })
 })
 
@@ -409,12 +428,12 @@ describe('PricingPage — sortable rates, capabilities, derived provider', () =>
    * state change we actually depend on. */
   async function sortBy(name: RegExp, times = 1): Promise<void> {
     for (let i = 0; i < times; i++) {
-      const header = await screen.findByRole('button', { name })
-      const before = header.closest('th')?.getAttribute('aria-sort') ?? null
+      const header = await screen.findByRole('columnheader', { name })
+      const before = header.getAttribute('aria-sort') ?? null
       fireEvent.click(header)
       await waitFor(() =>
         expect(
-          screen.getByRole('button', { name }).closest('th')?.getAttribute('aria-sort') ?? null,
+          screen.getByRole('columnheader', { name }).getAttribute('aria-sort') ?? null,
         ).not.toBe(before),
       )
     }
@@ -856,10 +875,10 @@ describe('PricingPage — additive filters', () => {
     await screen.findByText('x:tools-low')
     await addFilter('toolCalling', 'Yes')
     await waitFor(() => expect(names()).toHaveLength(2))
-    // The sortable headers are buttons whose text is the column name; 'Model'
+    // The sortable headers are column heads named by the column; 'Model'
     // also appears in the card title, so scope the lookup to the header row.
     const header = screen.getAllByRole('row')[0]!
-    fireEvent.click(within(header).getByRole('button', { name: /Model/i }))
+    fireEvent.click(within(header).getByRole('columnheader', { name: /^Model/i }))
     await waitFor(() => {
       // Order may change; membership must not.
       expect(names()).toHaveLength(2)
@@ -1325,17 +1344,17 @@ describe('PricingPage — presets, columns and kept view', () => {
     renderPage()
     await screen.findByText('x:fits')
     const header = screen.getAllByRole('row')[0]!
-    fireEvent.click(within(header).getByRole('button', { name: /Context/i }))
+    fireEvent.click(within(header).getByRole('columnheader', { name: /Context/i }))
     await waitFor(() => expect(names()[0]).toBe('x:small-window'))
     expect(names()[3]).toBe('x:unknown')
-    fireEvent.click(within(screen.getAllByRole('row')[0]!).getByRole('button', { name: /Context/i }))
+    fireEvent.click(within(screen.getAllByRole('row')[0]!).getByRole('columnheader', { name: /Context/i }))
     await waitFor(() => expect(names()[3]).toBe('x:unknown'))
   })
 
   it('sorts by tool calling, unknown last', async () => {
     renderPage()
     await screen.findByText('x:fits')
-    fireEvent.click(within(screen.getAllByRole('row')[0]!).getByRole('button', { name: /Tool calling/i }))
+    fireEvent.click(within(screen.getAllByRole('row')[0]!).getByRole('columnheader', { name: /Tool calling/i }))
     await waitFor(() => expect(names()[3]).toBe('x:unknown'))
   })
 
@@ -1778,7 +1797,7 @@ describe('PricingPage — Free cost level', () => {
     ])
     renderPage()
     await screen.findByText('m:aaa')
-    await user.click(screen.getByRole('button', { name: /^Cost$/ }))
+    await user.click(screen.getByRole('columnheader', { name: /^Cost$/ }))
     const order = screen.getAllByText(/^m:/).map((el) => el.textContent)
     expect(order).toEqual(['m:zzz', 'm:mmm', 'm:aaa'])
   })
