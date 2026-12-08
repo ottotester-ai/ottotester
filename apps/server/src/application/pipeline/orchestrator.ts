@@ -114,7 +114,7 @@ import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
-import { failedRunLine } from './runLogLines.js'
+import { failedRunParts, logRunLine } from './runLogLines.js'
 import { runMultiRowExecution } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -133,7 +133,7 @@ import {
 import { DEFAULT_PLAYWRIGHT_TIMEOUT_MS, FIXTURE_TIMEOUT_FLOOR_MS, resolveFixturesTimeoutMs } from '@server/domain/runTemplates/timeoutDefaults.js'
 import { enrichSignInTimeout } from '@server/infrastructure/playwright/signInTimeoutMessage.js'
 import { hasCopyOutcome, recordResult, summarizeResults } from './resultDedup.js'
-import { runSummaryHasFailure } from '@ottotester/shared-types'
+import { runSummaryHasFailure, type RunLogWords } from '@ottotester/shared-types'
 import { entitlement } from '@server/application/entitlement/index.js'
 import { runCreditsUsed } from '@server/application/runs/customerRunView.js'
 import { isSpendingRefusal } from '@server/application/entitlement/refusal.js'
@@ -341,6 +341,21 @@ export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers' | '
   return maskWholeWords(sanitizeBearers(text, run.bearers), run.logOnlyValues)
 }
 
+/** A line's words as the run log may hold them: its test and step words
+ * masked by the same rule as its text (`maskForRunLog`), and the stage and
+ * result, which are fixed words, as they are. */
+export function maskWordsForRunLog(
+  words: RunLogWords | undefined,
+  run: Pick<RunningTest, 'bearers' | 'logOnlyValues'> | undefined,
+): RunLogWords | undefined {
+  if (!words) return undefined
+  return {
+    ...words,
+    ...(words.test !== undefined ? { test: maskForRunLog(words.test, run) } : {}),
+    ...(words.stepWords !== undefined ? { stepWords: maskForRunLog(words.stepWords, run) } : {}),
+  }
+}
+
 function log(
   progress: TestRunProgress,
   level: 'info' | 'warn' | 'error' | 'debug',
@@ -359,6 +374,9 @@ function log(
    * name mirrors `TokenTracker.modelSpec` (and avoids the Mongoose
    * `Document.model` collision on the persisted row). */
   modelSpec?: string,
+  /** The line's stage and result words, when `logRunLine` built it. Its
+   * test and step words are masked like the text. */
+  words?: RunLogWords,
 ) {
   // Sanitize before persist + before push into progress.logs (which
   // is what gets shipped via the WebSocket broadcast). One redaction
@@ -367,6 +385,7 @@ function log(
   const workspaceId = runningTest?.workspaceId
   const sanitizedMessage = maskForRunLog(message, runningTest)
   const sanitizedDetails = details ? maskForRunLog(details, runningTest) : details
+  const sanitizedWords = maskWordsForRunLog(words, runningTest)
   // Agent attribution: an explicit override wins, otherwise the
   // tag is derived from the run's current phase at this single choke
   // point — so every channel (in-memory progress.logs → WS broadcast,
@@ -381,6 +400,7 @@ function log(
     details: sanitizedDetails,
     agent,
     ...(modelSpec ? { modelSpec } : {}),
+    ...(sanitizedWords ? { words: sanitizedWords } : {}),
   }
   progress.logs.push(entry)
   // Skip Mongo persistence when workspaceId is missing rather than
@@ -404,7 +424,7 @@ function log(
   // so the silent-failure trail is visible if the schema changes
   // again or the connection blips.
   testRunLogRepo
-    .append(progress.runId, workspaceId, level, sanitizedMessage, sanitizedDetails, agent, modelSpec)
+    .append(progress.runId, workspaceId, level, sanitizedMessage, sanitizedDetails, agent, modelSpec, sanitizedWords)
     .catch(err => {
       console.error('[orchestrator.log] testRunLogRepo.append failed:', err)
     })
@@ -1348,7 +1368,7 @@ async function executeTestRun(
         tokenTracker,
         isCancelled: () => runningTest.cancelled,
         onProgress,
-        log: (level, message, details, agent, modelSpec) => { log(progress, level, message, details, agent, modelSpec); onProgress(progress) },
+        log: (level, message, details, agent, modelSpec, words) => { log(progress, level, message, details, agent, modelSpec, words); onProgress(progress) },
         // One list for the run log, the traces and the agents' tool results.
         hiddenValues: () => runningTest.bearers,
         hideValues: (values) => {
@@ -2794,8 +2814,8 @@ async function executeTestRun(
             ? `✗ ${enriched}`
             : `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
         // Which plan step failed and why, in fixed words.
-        const failedLine = failedRunLine(result, testsForLines, lineMaps)
-        if (failedLine) log(progress, 'warn', failedLine)
+        const failedLine = failedRunParts(result, testsForLines, lineMaps)
+        if (failedLine) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', failedLine)
         onProgress(progress)
       },
       // What the live run card names, set as each test actually starts.
@@ -3160,7 +3180,7 @@ async function executeTestRun(
           cleanups: runCleanups,
           isCancelled: () => runningTest.cancelled,
           onProgress,
-          log: (level, msg, details, agent, modelSpec) => { log(progress, level, msg, details, agent, modelSpec); onProgress(progress) },
+          log: (level, msg, details, agent, modelSpec, words) => { log(progress, level, msg, details, agent, modelSpec, words); onProgress(progress) },
           hiddenValues: () => runningTest.bearers,
           phaseSpan: healingSpan,
           applicationDomain: variantApplicationDomain || undefined,
@@ -3318,7 +3338,7 @@ async function executeTestRun(
           isCancelled: () => runningTest.cancelled,
           onProgress,
           onRowPassFinished: dataRowIndex => computeRunIssues(undefined, dataRowIndex),
-          log: (level, msg, details, agent, modelSpec) => { log(progress, level, msg, details, agent, modelSpec); onProgress(progress) },
+          log: (level, msg, details, agent, modelSpec, words) => { log(progress, level, msg, details, agent, modelSpec, words); onProgress(progress) },
         })
         // Each row's report, for the row picker on Detailed test results.
         // Kept on the run, as the tests left without a result are below.

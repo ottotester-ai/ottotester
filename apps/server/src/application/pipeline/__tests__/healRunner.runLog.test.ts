@@ -10,6 +10,7 @@
 import { noRunUser } from '../../../infrastructure/playwright/__tests__/_runUser.js'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { TestResult } from '@server/types/index.js'
+import { runLogWordsOfOldLine, type RunLogWords } from '@ottotester/shared-types'
 
 const hoisted = vi.hoisted(() => ({
   runMcpHealer: vi.fn(),
@@ -81,7 +82,7 @@ function playwrightStreams(...passes: Array<Array<[string, Status]>>) {
   }
 }
 
-function buildCtx(logs: string[]): Parameters<typeof runHealLoop>[0] {
+function buildCtx(logs: string[], withWords?: Array<{ message: string; words?: RunLogWords }>): Parameters<typeof runHealLoop>[0] {
   return {
     runId: 'run-1',
     runDir: '/tmp/run-1',
@@ -101,7 +102,7 @@ function buildCtx(logs: string[]): Parameters<typeof runHealLoop>[0] {
     testNameToId: new Map(),
     isCancelled: () => false,
     onProgress: () => {},
-    log: (_level, message) => { logs.push(message) },
+    log: (_level, message, _details, _agent, _modelSpec, words) => { logs.push(message); withWords?.push({ message, words }) },
     hintTracker: { recordFailure: vi.fn() } as never,
     extraEnv: { AUTH_ADMIN_USERNAME: 'admin' },
   }
@@ -197,5 +198,41 @@ describe('the repair lines in the run log', () => {
     expect(logs.filter(l => l.startsWith('repair · not-repaired'))).toEqual([
       "repair · not-repaired · test: B · step 2: Click Search · the step's element never appeared · look at step 2 in the app, then edit the step or the test",
     ])
+  })
+})
+
+describe("the repair lines' words", () => {
+  it('reach the run log with every repair line, as data matching the line', async () => {
+    hoisted.runMcpHealer
+      .mockResolvedValueOnce({ attempts: [claimedFix('B', script('/loans', 'Grace'), script('/web/loans', 'Grace')), claimedFix('D', script('/a', 'x'), script('/b', 'x'))] })
+      .mockResolvedValueOnce({ attempts: [claimedFix('B', script('/web/loans', 'Grace'), script('/web/loans', 'Grace H.'))] })
+    playwrightStreams(
+      [['A', 'passed'], ['B', 'failed'], ['D', 'passed']],
+      [['A', 'passed'], ['B', 'failed'], ['D', 'passed']],
+    )
+    const logs: string[] = []
+    const withWords: Array<{ message: string; words?: RunLogWords }> = []
+
+    await runHealLoop({ ...buildCtx(logs, withWords), checkpoint: { checkpoint: vi.fn(async () => true) } as never })
+
+    const lines = withWords.filter(l => l.message.startsWith('repair · '))
+    expect(lines.map(l => l.words?.result)).toEqual(expect.arrayContaining(['retried', 'repaired', 'failed', 'not-repaired', 'done']))
+    for (const line of lines) expect(line.words).toEqual(runLogWordsOfOldLine(line.message))
+    expect(lines.find(l => l.words?.result === 'not-repaired')?.words).toEqual({ stage: 'repair', result: 'not-repaired', test: 'B', stepNumber: 2, stepWords: 'Click Search' })
+  })
+
+  it("pass on the healer's own line's words to the run log", async () => {
+    const words: RunLogWords = { stage: 'repair', result: 'done' }
+    hoisted.runMcpHealer.mockImplementation(async (ctx: { log: (...a: unknown[]) => void }) => {
+      ctx.log('info', 'repair · done · changed 0 of 1 failing test, running them again to check', undefined, undefined, undefined, words)
+      return { attempts: [] }
+    })
+    hoisted.parseFailuresFromResultsJson.mockReturnValue([{ testName: 'B', file: 'tests/B.spec.ts', error: 'boom' }])
+    const logs: string[] = []
+    const withWords: Array<{ message: string; words?: RunLogWords }> = []
+
+    await runHealLoop({ ...buildCtx(logs, withWords), checkpoint: { checkpoint: vi.fn(async () => true) } as never })
+
+    expect(withWords.find(l => l.message.startsWith('repair · done · changed 0'))?.words).toEqual(words)
   })
 })

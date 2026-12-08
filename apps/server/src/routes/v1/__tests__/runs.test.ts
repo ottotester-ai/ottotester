@@ -467,4 +467,13 @@ describe('GET /api/v1/runs/:id/logs', () => {
     expect(body.offset).toBe(0)
     expect(body.limit).toBe(100)
   })
+
+  it("returns each line's words as the repository read them", async () => {
+    const words = { stage: 'run', result: 'failed', test: 'Filter loans by date', stepNumber: 2, stepWords: 'Open the loans page' }
+    hoisted.runFindById.mockResolvedValueOnce({ _id: 'run-1', workspaceId: 'ws-1' })
+    hoisted.logsGet.mockResolvedValueOnce([{ level: 'warn', message: 'run · failed · test: Filter loans by date', words }])
+    hoisted.logsCount.mockResolvedValueOnce(1)
+    const body = await (await fetch(`${url}/runs/run-1/logs`)).json() as { logs: Array<{ words?: unknown }> }
+    expect(body.logs[0]!.words).toEqual(words)
+  })
 })

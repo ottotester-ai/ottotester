@@ -6,6 +6,7 @@ import type { CopyRef } from '@server/db/models/plannedDataField.js'
 import type { ITestCleanup, ITestCleanupWithoutResult } from '@server/db/models/testCleanup.js'
 import type { IDataRowReport } from '@server/db/models/TestRun.js'
 import type { ErrorType } from '@server/infrastructure/playwright/failureCategorizer.js'
+import type { RunLogWords } from '@ottotester/shared-types'
 
 export type VariantStatus = 'production' | 'staging' | 'testing' | 'training' | 'development' | 'custom'
 export type FieldType = 'text' | 'email' | 'number' | 'select' | 'toggle' | 'date' | 'textarea'
@@ -415,6 +416,9 @@ export interface TestLog {
    * Field name mirrors `TokenTracker.modelSpec` and avoids the
    * Mongoose `Document.model` collision on the persisted row. */
   modelSpec?: string
+  /** The line's stage and result words, and the test and step it names,
+   * when it carries them (`logRunLine`). */
+  words?: RunLogWords
 }
 
 export type TestRunPhase = 'planning' | 'generating' | 'executing' | 'processing' | 'preparing' | 'healing' | 'verifying' | 'healed'

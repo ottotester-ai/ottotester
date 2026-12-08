@@ -29,7 +29,7 @@ import type { BrowserConfig } from '@server/infrastructure/playwright/index.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { LogFn } from '@server/application/agents/types.js'
 import { recordResult, summarizeResults } from './resultDedup.js'
-import { failedTestLine, planStepsForResult } from './runLogLines.js'
+import { failedTestParts, logRunLine, planStepsForResult } from './runLogLines.js'
 import { finishPassCleanups, type RunCleanups } from './cleanupEvidence.js'
 import { writeRunStepConfig } from './runArtifacts.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -276,10 +276,10 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
           `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
         // Which plan step failed and why, in fixed words.
         // The plan is found by the result's own spec, then its title.
-        const failedLine = failedTestLine('run', result, planStepsForResult({ name: title, file: result.file }, testCasesForFiles, {
+        const failedLine = failedTestParts('run', result, planStepsForResult({ name: title, file: result.file }, testCasesForFiles, {
           replayScriptIdByName: ctx.replayScriptIdByName, testNameToId: testCaseIdByName, runDir: ctx.runDir,
         }))
-        if (failedLine) log('warn', failedLine)
+        if (failedLine) logRunLine(log, 'warn', failedLine)
         onProgress(progress)
       },
       // Counted within this row's pass, like the run step it stands in for.

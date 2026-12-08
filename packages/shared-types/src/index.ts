@@ -85,3 +85,8 @@ export {
   type ModelRecommendation,
   type RecommendationBasis,
 } from './modelRecommendations.js'
+
+// The run log's stage and result words: the server writes them on each
+// line and the run log screen filters on them.
+export { RUN_LOG_STAGES, RUN_LOG_RESULTS, runLogWordsOfOldLine } from './runLogWords.js'
+export type { RunLogStage, RunLogResult, RunLogWords } from './runLogWords.js'

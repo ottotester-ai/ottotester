@@ -65,7 +65,7 @@ import {
 import { testCaseRepo, isSignInStep, providesState, chainOf, linksFromRows, orderByLinks } from '@server/domain/testCases/index.js'
 import { appAddressesOf, runAppAddress, stepsWithFullAddresses } from '@server/domain/testCases/appAddress.js'
 import { loadChainRows, runsSignedIn } from '@server/application/pipeline/runArtifacts.js'
-import { runLogLine } from '@server/application/pipeline/runLogLines.js'
+import { logRunLine } from '@server/application/pipeline/runLogLines.js'
 import {
   loadTraceNeighborhood,
   resolveHealerTraceNeighborhoodEnabled,
@@ -1074,10 +1074,10 @@ export async function runMcpHealer(
 
   const healedCount = attempts.filter(a => a.healerClaimedFix).length
   // Not "fixed": only the re-run after this says whether a change holds.
-  log('info', runLogLine({
+  logRunLine(log, 'info', {
     stage: 'repair', result: 'done',
     said: [`changed ${healedCount} of ${failures.length} failing test${failures.length === 1 ? '' : 's'}, running them again to check`],
-  }))
+  })
   // Patch the accumulated iteration total onto the execution record
   // (initialized on first iteration with 0; every failure's run
   // accumulated into `totalIterationsConsumed`).

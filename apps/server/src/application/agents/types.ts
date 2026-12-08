@@ -3,6 +3,7 @@
  */
 import type { TokenTracker } from './tokenTracker.js'
 import type { TestRunRequest, TestRunProgress, LogAgent } from '@server/types/index.js'
+import type { RunLogWords } from '@ottotester/shared-types'
 import type { BrowserConfig } from '@server/infrastructure/playwright/index.js'
 import type { RunUserLease } from '@server/infrastructure/playwright/testUser.js'
 import type { Span as OtelSpan } from '@opentelemetry/api'
@@ -35,6 +36,11 @@ export type LogFn = (
    * non-LLM-call log lines (which is most of them). Additive — every
    * existing call site (2-, 3-, or 4-arg) remains assignable. */
   modelSpec?: string,
+  /** The line's stage and result words as data, when `logRunLine` built
+   * it. Saved on the row beside the text, for the run log's filters. A
+   * forwarder that drops it leaves the line with no words, never wrong
+   * ones. Additive, like the fields before it. */
+  words?: RunLogWords,
 ) => void
 
 export interface AgentContext {

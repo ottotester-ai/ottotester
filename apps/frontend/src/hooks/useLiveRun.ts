@@ -95,6 +95,7 @@ function toLogs(progress: TestRunProgress): TestRun['logs'] {
     message: l.message,
     details: l.details,
     agent: l.agent,
+    ...(l.words ? { words: l.words } : {}),
   }))
 }
 

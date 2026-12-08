@@ -522,3 +522,24 @@ describe('describeCurrentTest', () => {
     expect(describeCurrentTest({ ...base, activity: 'checking' })).toBe('checking the fix to "Sign in" (2 of 3)')
   })
 })
+
+describe("useLiveRun — a line's stage and result words", () => {
+  const words = { stage: 'run', result: 'failed', test: 'Filter loans by date', stepNumber: 2, stepWords: 'Open the loans page' }
+  const line = { timestamp: '2026-12-08T10:00:00Z', level: 'warn', message: 'run · failed · test: Filter loans by date', agent: 'executor', words }
+
+  it('keeps them on a live update', async () => {
+    const { result } = renderHook(() => useLiveRun())
+    await act(async () => { await result.current.start('tpl-1') })
+    const onProgress = api.createWebSocketConnection.mock.calls[0][1] as (p: unknown) => void
+    act(() => { onProgress(progress({ logs: [line] })) })
+    expect(result.current.run?.logs[0]?.words).toEqual(words)
+  })
+
+  it('keeps them when it reattaches to a run in flight', async () => {
+    api.getActiveRuns.mockResolvedValue(['run-9'])
+    api.getTestRunStatus.mockResolvedValue(progress({ status: 'running', logs: [line] }))
+    const { result } = renderHook(() => useLiveRun())
+    await act(async () => { await result.current.resume('app-1', 'v-1') })
+    expect(result.current.run?.logs[0]?.words).toEqual(words)
+  })
+})
