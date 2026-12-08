@@ -239,10 +239,13 @@ export function draftSection(version, date, groups, { thanks = '', cut } = {}) {
  * `changes` holds, per commit: its short id, and the changes it belongs to,
  * each as `whoMustSign` reads a pull request (`opener`, `commits`,
  * `commitCount`). A commit with no merged pull request is one change with no
- * opener. `complete` is false when GitHub gave only part of a list.
+ * opener. `fromPull` marks a change that is a pull request, so one whose
+ * opener's account is gone is told apart. `complete` is false when GitHub
+ * gave only part of a list.
  *
  * Returns the usernames to thank, each account once, sorted ignoring case,
- * and the short ids of the changes with someone GitHub has no account for.
+ * and the short ids of the changes with someone GitHub has no account for,
+ * the opener of a pull request included.
  */
 export function contributors(changes, { lists, maintainers }) {
   const people = new Map()
@@ -252,8 +255,10 @@ export function contributors(changes, { lists, maintainers }) {
       for (const [account, login] of whoMustSign(change, lists).people) {
         if (!maintainers.has(account) && !people.has(account)) people.set(account, login)
       }
+      // A pull request with no opener: GitHub no longer has their account.
+      const noOpener = change.fromPull && !change.opener
       const nobody = change.commits.some((c) => c.authors.some((a) => authorKind(a, lists) === 'unknown'))
-      if (nobody || !change.complete) unknown.add(commit.short)
+      if (noOpener || nobody || !change.complete) unknown.add(commit.short)
     }
   }
   const logins = [...people.values()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
@@ -377,6 +382,7 @@ export function readChanges(node) {
     : pulls.map((pr) => {
       const commits = [own, ...pr.commits.nodes.map((n) => readCommit(n.commit))]
       return {
+        fromPull: true,
         opener: pr.author && { account: pr.author.databaseId, login: pr.author.login, isPerson: pr.author.__typename === 'User' },
         commits,
         commitCount: pr.commits.totalCount + 1,

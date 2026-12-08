@@ -357,6 +357,18 @@ describe('thanking contributors', () => {
     assert.match(log, new RegExp(`GitHub has no account for someone in these changes.*${unknownShort}`))
   })
 
+  test("prints the change when a pull request's opener has no account any more", () => {
+    const repo = repository()
+    const answers = {}
+    const sha = repo.commit('fix: from someone who left GitHub')
+    const pullWithoutOpener = { ...pull({ login: '', id: null }, []), author: null }
+    answers[sha] = commitNode(sha.slice(0, 7), [person('erin', 70)], [pullWithoutOpener])
+
+    const { section, log } = draftOf(repo, 'v1.1.0', fakeGh(answers))
+    assert.ok(section.includes('Thanks to @erin for their contributions.'))
+    assert.match(log, new RegExp(`GitHub has no account for someone in these changes.*${sha.slice(0, 7)}`))
+  })
+
   test('leaves the line out, and says why and which changes, when GitHub does not answer in time', () => {
     const repo = repository()
     const sha = repo.commit('fix: anything')
