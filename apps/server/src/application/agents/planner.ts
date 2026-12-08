@@ -188,13 +188,17 @@ export class PlanningFailedError extends Error {
  * `BrowserStepTooSlowError` for it first. The step-limit case needs
  * the run's budget to name it. Exported for its test.
  */
+/** The run's reason when the AI supplier refuses the planning call. */
+export const PLANNING_CALL_REFUSED = "The AI supplier refused the planning call. Check the planner's model under Global Admin > AI Models, then run it again."
+
 export function planningFailureOf(
   result: Pick<AgentResult, 'failure' | 'error'> & Partial<Pick<AgentResult, 'stopReason'>>,
   budget?: Pick<PlannerBudget, 'steps' | 'perTest' | 'tests' | 'prerequisiteRoom'>,
   canChangeBudgets = false,
 ): PlanningFailedError | null {
   if (result.failure === 'supplierRefused') {
-    return new PlanningFailedError(`The AI supplier refused the planning call: ${result.error || 'no message given'}`)
+    // Fixed: the supplier's own text is only in the run's debug lines.
+    return new PlanningFailedError(PLANNING_CALL_REFUSED)
   }
   // The runner's own words: they say whether the model kept hitting the
   // output limit or the supplier went quiet, and blaming the supplier

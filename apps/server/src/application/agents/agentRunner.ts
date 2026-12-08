@@ -1118,7 +1118,9 @@ export class AgentRunner {
           message: null,
           iterations: this.iteration,
           stopReason: 'error',
-          error: supplierMessage,
+          // Fixed: this reaches the run's saved reason and log lines. The
+          // supplier's own text is in the debug line above.
+          error: LLM_CALL_FAILED,
           failure: 'supplierRefused',
         }
       }

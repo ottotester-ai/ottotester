@@ -26,7 +26,7 @@ vi.mock('ai', async () => {
 
 const { AgentRunner, LLM_CALL_FAILED } = await import('@server/application/agents/agentRunner.js')
 const { TokenTracker } = await import('@server/application/agents/tokenTracker.js')
-const { planningFailureOf, PlanningFailedError } = await import('@server/application/agents/planner.js')
+const { planningFailureOf, PlanningFailedError, PLANNING_CALL_REFUSED } = await import('@server/application/agents/planner.js')
 const { supplierErrorText } = await import('@server/infrastructure/llm/index.js')
 
 let runDir: string
@@ -72,7 +72,7 @@ describe('the supplier refuses the planning call', () => {
     calls.generateText.mockRejectedValue(supplierError({ body }))
     const result = await runner().run('plan')
     expect(result).toMatchObject({ success: false, stopReason: 'error', failure: 'supplierRefused' })
-    expect(result.error).toBe('thinking blocks in the latest assistant message cannot be modified')
+    expect(result.error).toBe(LLM_CALL_FAILED)
     expect(logs.some((l) => l.includes('LLM error: thinking blocks in the latest assistant message'))).toBe(true)
     // The supplier's words at debug only; everyone sees a fixed line.
     expect(shown).toContain(`[planner] ${LLM_CALL_FAILED}`)
@@ -85,11 +85,14 @@ describe('the supplier refuses the planning call', () => {
     expect(supplierErrorText(supplierError({ body }))).toBe('Provider returned error: messages.1: thinking blocks cannot be modified')
   })
 
-  it('falls back to the error message when the body has none, or is not JSON', async () => {
+  it('falls back to the error message when the body has none, or is not JSON, in the debug line', async () => {
     calls.generateText.mockRejectedValue(supplierError({ message: 'Invalid model id', body: JSON.stringify({ other: 1 }) }))
-    expect((await runner().run('plan')).error).toBe('Invalid model id')
+    expect((await runner().run('plan')).error).toBe(LLM_CALL_FAILED)
+    expect(logs.some((l) => l.includes('LLM error: Invalid model id'))).toBe(true)
     calls.generateText.mockRejectedValue(supplierError({ message: 'Bad gateway', body: '<html>oops</html>' }))
-    expect((await runner().run('plan')).error).toBe('Bad gateway')
+    expect((await runner().run('plan')).error).toBe(LLM_CALL_FAILED)
+    expect(logs.some((l) => l.includes('LLM error: Bad gateway'))).toBe(true)
+    expect(shown.join('\n')).not.toMatch(/Invalid model id|Bad gateway/)
   })
 
   it('keeps the message whole, only cutting a runaway reply', () => {
@@ -101,10 +104,10 @@ describe('the supplier refuses the planning call', () => {
 })
 
 describe('what the planner does with a failed call', () => {
-  it('fails the run with the supplier’s words when the call was refused', () => {
+  it('fails the run with a fixed reason when the call was refused', () => {
     const failure = planningFailureOf({ failure: 'supplierRefused', error: 'Invalid model id' })
     expect(failure).toBeInstanceOf(PlanningFailedError)
-    expect(failure!.message).toBe('The AI supplier refused the planning call: Invalid model id')
+    expect(failure!.message).toBe(PLANNING_CALL_REFUSED)
   })
 
   it('gives the runner\'s timeout reason, not a refusal, when the call ran out of time', () => {
