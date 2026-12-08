@@ -134,6 +134,69 @@ const FAILING = [
     what: 'a control made with a React Aria hook on a plain element',
     use: BUTTON,
   },
+  {
+    case: 'a router link spreading an object that holds buttonVariants',
+    text: UI + "import { Link } from 'react-router-dom'\nconst look = { className: buttonVariants({ variant: 'outline' }) }\nexport const A = () => <Link to=\"/runs\" {...look}>Runs</Link>\n",
+    line: 4,
+    what: 'a link styled with buttonVariants',
+    use: BUTTON,
+  },
+  {
+    case: 'a router link whose className is a local name set to buttonVariants',
+    text: UI + "import { Link } from 'react-router-dom'\nconst cls = buttonVariants({ size: 'sm' })\nexport const A = () => <Link to=\"/runs\" className={cls}>Runs</Link>\n",
+    line: 4,
+    what: 'a link styled with buttonVariants',
+    use: BUTTON,
+  },
+  {
+    case: "a router link whose className it can't read",
+    text: "import { Link } from 'react-router-dom'\nexport const A = ({ className }: { className: string }) => <Link to=\"/runs\" className={className}>Runs</Link>\n",
+    line: 2,
+    what: "a link whose className it can't read (`className`)",
+    use: BUTTON,
+  },
+  {
+    case: "a router link with a spread it can't read",
+    text: "import { Link } from 'react-router-dom'\nimport { makeProps } from './props'\nexport const A = () => <Link to=\"/runs\" {...makeProps()}>Runs</Link>\n",
+    line: 3,
+    what: "props spread from `makeProps()`, which it can't read",
+    use: BUTTON,
+  },
+  {
+    case: 'a listed attribute inside a nested spread',
+    text: UI + "const props = { 'aria-expanded': true }\nexport const A = () => <Button {...{ ...props }}>More</Button>\n",
+    line: 3,
+    what: 'aria-expanded set by hand',
+    use: 'Disclosure',
+  },
+  {
+    case: "a React Aria hook's props inside a nested spread",
+    text: "import { useButton } from 'react-aria'\nexport function A() {\n  const { buttonProps } = useButton({}, null as never)\n  const props = { ...buttonProps }\n  return <div {...props}>Go</div>\n}\n",
+    line: 5,
+    what: 'a control made with a React Aria hook on a plain element',
+    use: BUTTON,
+  },
+  {
+    case: 'a React Aria hook from a namespace import',
+    text: "import * as aria from 'react-aria'\nexport function A() {\n  const { buttonProps } = aria.useButton({}, null as never)\n  return <div {...buttonProps}>Go</div>\n}\n",
+    line: 4,
+    what: 'a control made with a React Aria hook on a plain element',
+    use: BUTTON,
+  },
+  {
+    case: "a role it can't read, in a spread object",
+    text: "import { pickRole } from './roles'\nconst props = { role: pickRole() }\nexport const A = () => <div {...props} />\n",
+    line: 3,
+    what: "a role it can't read (`role: pickRole()`)",
+    use: BUTTON,
+  },
+  {
+    case: 'a control role chosen in a spread object',
+    text: "export const A = ({ on }: { on: boolean }) => {\n  const props = { role: on ? 'switch' : undefined }\n  return <span {...props} />\n}\n",
+    line: 3,
+    what: "role: 'switch' set by hand",
+    use: 'Switch',
+  },
 ]
 
 for (const c of FAILING) {
@@ -182,6 +245,22 @@ const PASSING = {
     '  )',
     '}',
   ].join('\n'),
+  // A role chosen from fixed words that aren't controls, and router links
+  // whose class is a function of isActive or a local helper's result.
+  [`${FE}pages/Readable.tsx`]: [
+    "import { Link, NavLink } from 'react-router-dom'",
+    "import { cn } from '@/lib/utils'",
+    "function tone(ok: boolean) {",
+    "  return ok ? 'text-green-700' : 'text-red-700'",
+    "}",
+    "export const R = ({ isError, ok }: { isError: boolean; ok: boolean }) => (",
+    "  <>",
+    "    <p role={isError ? 'alert' : 'status'}>Saved</p>",
+    "    <NavLink to=\"/a\" className={({ isActive }) => cn('px-2', isActive && 'font-bold')}>A</NavLink>",
+    "    <Link to=\"/b\" className={cn('h-5', tone(ok))}>B</Link>",
+    "  </>",
+    ")",
+  ].join('\n'),
   // Inputs no shared control covers.
   [`${FE}pages/Inputs.tsx`]: 'export const I = () => (<><input type="hidden" value="1" /><input type="color" /></>)\n',
   // The shared parts themselves, and tests, are skipped.
@@ -220,6 +299,14 @@ test('fails on a second use one entry could match', async () => {
   const { status, out } = await runOn({ [PRINT]: printFile(['Result', 'Error type', 'Result']), [LIST]: printList })
   assert.equal(status, 1, out)
   assert.ok(out.includes(`${PRINT}:9  a plain <table>`), out)
+})
+
+test('fails on a second table on the same line as an approved one', async () => {
+  const oneLine = `export const R = () => (\n  <div><table><thead><tr><th>Result</th></tr></thead></table><table><thead><tr><th>Result</th></tr></thead></table></div>\n)\n`
+  const list = JSON.stringify({ exceptions: [{ file: PRINT, element: 'table', marker: '>Result</th>', reason: 'Print layout.' }] })
+  const { status, out } = await runOn({ [PRINT]: oneLine, [LIST]: list })
+  assert.equal(status, 1, out)
+  assert.ok(out.includes(`${PRINT}:2  a plain <table>`), out)
 })
 
 test('fails on an entry that approves nothing', async () => {

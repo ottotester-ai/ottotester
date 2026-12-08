@@ -15,16 +15,23 @@
  *   - an `<input>` of a type a shared control covers, including one with no
  *     `type` (a text box) and text-like types such as `url` and `email`;
  *   - `role` set to `button`, `menu`, `menuitem`, `tab`, `switch`,
- *     `checkbox` or `radio`, in JSX or in an object of props;
+ *     `checkbox` or `radio`, in JSX or in an object of props, or a role it
+ *     can't read. A choice between fixed words (`isError ? 'alert' :
+ *     'status'`) is read word by word;
  *   - `aria-pressed` or `aria-expanded` set by hand;
  *   - `onClick` on the shared `Button` or `Chip`;
  *   - a link (`<a>`, or a router `Link` or `NavLink`) styled with
- *     `buttonVariants`;
+ *     `buttonVariants`, directly, through a local name or helper, or in a
+ *     spread; and a link whose class it can't read (a prop passed on);
  *   - a spread of props onto a plain element or onto `Button` or `Chip`
  *     that it can't resolve. It reads a spread of an object written in the
  *     same file, and lets through one that comes from a shared part (the
- *     props a `components/ui` hook returns). Any other is reported as
- *     needing a look, never passed unread.
+ *     props a `components/ui` hook returns). It goes into spreads inside
+ *     spreads. Any other is reported as needing a look, never passed
+ *     unread.
+ *
+ * Each finding is kept by where it starts, so two uses on one line are
+ * two findings, and each needs its own exception.
  *
  * Attributes are read whether quoted or in braces. A shared part imported
  * under another name still counts as shared. Comments and strings are
@@ -182,7 +189,7 @@ export function findHandMade(source, fileName = 'file.tsx') {
   const lineAt = node => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
   const found = []
   const add = (node, element, what, family, whole = node) =>
-    found.push({ line: lineAt(node), element, what, family, source: whole.getText(sf) })
+    found.push({ pos: node.getStart(sf), line: lineAt(node), element, what, family, source: whole.getText(sf) })
 
   // Imports: local name → where it came from.
   /** @type {Map<string, { shared: boolean, imported: string | null, module: string }>} */
@@ -208,16 +215,31 @@ export function findHandMade(source, fileName = 'file.tsx') {
   // (a React Aria control hook), or `unknown`.
   /** @type {Map<string, ts.Node | string>} */
   const decls = new Map()
+  /** Name → the expression it was set to, whatever that was. */
+  const inits = new Map()
+  /**
+   * What a call calls: its import, and the name it has there. For a
+   * namespace import (`aria.useButton`) the name is the property's.
+   */
+  const callee = expr => {
+    if (!expr || !ts.isCallExpression(expr)) return null
+    let c = expr.expression
+    let last = null
+    while (ts.isPropertyAccessExpression(c)) {
+      last = c.name.text
+      c = c.expression
+    }
+    if (!ts.isIdentifier(c)) return null
+    const imp = imports.get(c.text)
+    if (!imp) return null
+    return { imp, name: imp.imported ?? last }
+  }
   /** Where a call's props come from, or null for a call of anything else. */
   const callOrigin = expr => {
-    if (!expr || !ts.isCallExpression(expr)) return null
-    let callee = expr.expression
-    while (ts.isPropertyAccessExpression(callee)) callee = callee.expression
-    if (!ts.isIdentifier(callee)) return null
-    const imp = imports.get(callee.text)
-    if (!imp) return null
-    if (imp.shared) return 'shared'
-    if (isReactAria(imp.module)) return ARIA_CONTROL_HOOKS[imp.imported] ?? (imp.imported === 'mergeProps' ? null : 'library')
+    const c = callee(expr)
+    if (!c) return null
+    if (c.imp.shared) return 'shared'
+    if (isReactAria(c.imp.module)) return ARIA_CONTROL_HOOKS[c.name] ?? (c.name === 'mergeProps' ? null : 'library')
     return null
   }
   /** A destructured name takes after what it was taken from. */
@@ -226,12 +248,14 @@ export function findHandMade(source, fileName = 'file.tsx') {
     for (const el of name.elements) if (!ts.isOmittedExpression(el)) noteNames(el.name, from)
   }
   const noteBinding = (name, init) => {
+    if (ts.isIdentifier(name) && init) inits.set(name.text, init)
     const origin = callOrigin(init)
     if (ts.isIdentifier(name)) decls.set(name.text, origin ?? init ?? 'unknown')
     else noteNames(name, origin ?? (init && ts.isIdentifier(init) && decls.get(init.text) === 'param' ? 'param' : 'unknown'))
   }
   const collect = node => {
     if (ts.isVariableDeclaration(node)) noteBinding(node.name, node.initializer)
+    else if (ts.isFunctionDeclaration(node) && node.name) inits.set(node.name.text, node)
     else if (ts.isParameter(node)) noteNames(node.name, 'param')
     ts.forEachChild(node, collect)
   }
@@ -255,18 +279,96 @@ export function findHandMade(source, fileName = 'file.tsx') {
     const imp = imports.get(tag.text)
     return !!imp && /^react-router/.test(imp.module) && ROUTER_LINKS.has(imp.imported ?? '')
   }
-  const callsButtonVariants = node => {
-    let hit = false
-    const look = n => {
-      if (hit) return
-      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
-        const imp = imports.get(n.expression.text)
-        if (imp?.shared && imp.imported === 'buttonVariants') hit = true
-      }
-      ts.forEachChild(n, look)
+  /**
+   * Whether a class value uses `buttonVariants`: `yes`, `no`, or `unknown`
+   * when a part that holds a class is a name it can't follow (a prop, the
+   * result of a local helper). It reads the parts that can hold a class:
+   * strings and templates, both sides of `?:`, the right of `&&`, the
+   * arguments of an imported helper (`cn`), and what a function returns
+   * (`({ isActive }) => cn(...)` on a router link). A condition (`isActive`)
+   * is never a class, so it isn't read. Local names are followed.
+   */
+  const buttonLook = (node, depth = 0) => {
+    if (!node || depth > 12) return depth > 12 ? 'unknown' : 'no'
+    const all = parts => (parts.includes('yes') ? 'yes' : parts.includes('unknown') ? 'unknown' : 'no')
+    const n = node
+    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n)) return buttonLook(n.expression, depth + 1)
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isNumericLiteral(n)) return 'no'
+    if (n.kind === ts.SyntaxKind.NullKeyword || n.kind === ts.SyntaxKind.UndefinedKeyword || n.kind === ts.SyntaxKind.FalseKeyword || n.kind === ts.SyntaxKind.TrueKeyword) return 'no'
+    if (ts.isTemplateExpression(n)) return all(n.templateSpans.map(sp => buttonLook(sp.expression, depth + 1)))
+    if (ts.isConditionalExpression(n)) return all([buttonLook(n.whenTrue, depth + 1), buttonLook(n.whenFalse, depth + 1)])
+    if (ts.isBinaryExpression(n)) {
+      const op = n.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) return buttonLook(n.right, depth + 1)
+      if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken || op === ts.SyntaxKind.PlusToken) return all([buttonLook(n.left, depth + 1), buttonLook(n.right, depth + 1)])
+      return 'no'
     }
-    look(node)
-    return hit
+    if (ts.isArrayLiteralExpression(n)) return all(n.elements.map(e => buttonLook(e, depth + 1)))
+    if (ts.isObjectLiteralExpression(n)) return 'no' // `cn({ 'a': on })`: keys are strings
+    if (ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)) {
+      if (!n.body) return 'unknown'
+      if (!ts.isBlock(n.body)) return buttonLook(n.body, depth + 1)
+      const returns = []
+      const findReturns = x => {
+        if (ts.isReturnStatement(x)) returns.push(buttonLook(x.expression, depth + 1))
+        else if (!ts.isFunctionLike(x)) ts.forEachChild(x, findReturns)
+      }
+      ts.forEachChild(n.body, findReturns)
+      return all(returns)
+    }
+    if (ts.isCallExpression(n)) {
+      const c = callee(n)
+      if (c?.imp.shared && c.name === 'buttonVariants') return 'yes'
+      if (c) return all(n.arguments.map(a => buttonLook(a, depth + 1)))
+      // A local helper: follow it when it's a function set in this file.
+      if (ts.isIdentifier(n.expression) && inits.has(n.expression.text)) return buttonLook(inits.get(n.expression.text), depth + 1)
+      return 'unknown'
+    }
+    if (ts.isIdentifier(n)) {
+      const init = inits.get(n.text)
+      if (init) return buttonLook(init, depth + 1)
+      const imp = imports.get(n.text)
+      if (imp) return imp.shared && imp.imported === 'buttonVariants' ? 'yes' : 'no'
+      return 'unknown'
+    }
+    return 'unknown'
+  }
+  /** Reports a link's class when it uses `buttonVariants`, or can't be read. */
+  const checkLinkClass = (value, node, whole) => {
+    if (!value) return
+    const r = buttonLook(value)
+    if (r === 'yes') add(node, 'link buttonVariants', 'a link styled with buttonVariants', 'Button', whole)
+    else if (r === 'unknown') add(node, 'link class', `a link whose className it can't read (\`${value.getText(sf).slice(0, 60)}\`)`, 'Button', whole)
+  }
+
+  /**
+   * The words a role can be, when it's a fixed word or a choice between
+   * fixed words (`isError ? 'alert' : 'status'`), following local names;
+   * null when some part can't be read.
+   */
+  const roleWords = (n, depth = 0) => {
+    if (!n || depth > 8) return null
+    if (ts.isJsxExpression(n)) return roleWords(n.expression, depth + 1)
+    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n)) return roleWords(n.expression, depth + 1)
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return [n.text]
+    if (n.kind === ts.SyntaxKind.UndefinedKeyword || n.kind === ts.SyntaxKind.NullKeyword) return []
+    if (ts.isConditionalExpression(n)) {
+      const a = roleWords(n.whenTrue, depth + 1)
+      const b = roleWords(n.whenFalse, depth + 1)
+      return a && b ? [...a, ...b] : null
+    }
+    if (ts.isIdentifier(n) && n.text === 'undefined') return []
+    if (ts.isIdentifier(n) && inits.has(n.text)) return roleWords(inits.get(n.text), depth + 1)
+    return null
+  }
+  /** Reports a role set by hand, or one it can't read. */
+  const checkRole = (value, node, whole, how, shown = node) => {
+    const words = roleWords(value)
+    if (words === null) {
+      add(node, 'role', `a role it can't read (\`${shown.getText(sf).slice(0, 60)}\`)`, 'Button', whole)
+      return
+    }
+    for (const w of words) if (ROLES[w]) add(node, `role=${w}`, how(w), ROLES[w], whole)
   }
 
   /** Checks one `role`, `aria-*` or `onClick` setting, from JSX or an object. */
@@ -292,8 +394,8 @@ export function findHandMade(source, fileName = 'file.tsx') {
       return join([resolve(expr.right, depth + 1), expr.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ? none : resolve(expr.left, depth + 1)])
     }
     if (ts.isCallExpression(expr)) {
-      const callee = expr.expression
-      if (ts.isIdentifier(callee) && imports.get(callee.text)?.imported === 'mergeProps' && isReactAria(imports.get(callee.text).module)) {
+      const c = callee(expr)
+      if (c && c.name === 'mergeProps' && isReactAria(c.imp.module)) {
         return join(expr.arguments.map(a => resolve(a, depth + 1)))
       }
       const origin = callOrigin(expr)
@@ -313,10 +415,12 @@ export function findHandMade(source, fileName = 'file.tsx') {
   }
 
   /** Reads a spread; reports what it carries, or that it needs a look. */
-  const checkSpread = (attr, el, ctx) => {
-    const r = resolve(attr.expression)
-    if (r === 'unknown') {
-      add(attr, 'spread', `props spread from \`${attr.expression.getText(sf)}\`, which it can't read`, ctx.family, el)
+  const checkSpread = (attr, el, ctx) => checkCarried(resolve(attr.expression), attr.expression, attr, el, ctx, 0)
+
+  /** Checks what a spread carries, going into the spreads inside it. */
+  const checkCarried = (r, expr, attr, el, ctx, depth) => {
+    if (r === 'unknown' || depth > 8) {
+      add(attr, 'spread', `props spread from \`${expr.getText(sf)}\`, which it can't read`, ctx.family, el)
       return
     }
     for (const family of r.families) add(attr, `hook ${family}`, `a control made with a React Aria hook on a plain element`, family, el)
@@ -324,12 +428,18 @@ export function findHandMade(source, fileName = 'file.tsx') {
       for (const p of obj.properties) {
         if (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) {
           const name = propName(p.name)
-          const v = ts.isPropertyAssignment(p) && (ts.isStringLiteral(p.initializer) || ts.isNoSubstitutionTemplateLiteral(p.initializer)) ? p.initializer.text : null
-          // `role` in an object is caught on its own; only the others here.
-          if (name && name !== 'role') checkProp(name, v, attr, el, ctx)
+          if (!name) continue
+          const init = ts.isPropertyAssignment(p) ? p.initializer : null
+          const v = init && (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) ? init.text : null
+          if (name === 'role') {
+            // A literal role in an object is caught where it's written; any
+            // other is read here, through a choice of words or a local name.
+            if (v === null) checkRole(init ?? p.name, attr, el, w => `role: '${w}' set by hand`, p)
+          } else if (name === 'className' && ctx.isLink) {
+            checkLinkClass(init ?? p.name, attr, el)
+          } else checkProp(name, v, attr, el, ctx)
         } else if (ts.isSpreadAssignment(p)) {
-          const inner = resolve(p.expression)
-          if (inner === 'unknown') add(attr, 'spread', `props spread from \`${p.expression.getText(sf)}\`, which it can't read`, ctx.family, el)
+          checkCarried(resolve(p.expression), p.expression, attr, el, ctx, depth + 1)
         }
       }
     }
@@ -341,9 +451,11 @@ export function findHandMade(source, fileName = 'file.tsx') {
     const attr = name => attrs.find(a => ts.isJsxAttribute(a) && propName(a.name) === name)
     const shared = sharedTag(tag)
     const intrinsic = isIntrinsic(tag)
+    const isLink = (intrinsic && tag.text === 'a') || isRouterLink(tag)
     const ctx = {
       onClickFamily: shared === 'Button' || shared === 'Chip' ? shared : null,
       family: intrinsic && ELEMENTS[tag.text] ? ELEMENTS[tag.text] : 'Button',
+      isLink,
     }
 
     if (intrinsic && ELEMENTS[tag.text]) {
@@ -360,17 +472,17 @@ export function findHandMade(source, fileName = 'file.tsx') {
     }
     for (const a of attrs) {
       if (ts.isJsxSpreadAttribute(a)) {
-        if (intrinsic || ctx.onClickFamily) checkSpread(a, whole, ctx)
+        if (intrinsic || ctx.onClickFamily || isLink) checkSpread(a, whole, ctx)
         continue
       }
       const name = propName(a.name)
       if (!name) continue
-      checkProp(name, staticText(a.initializer), a, whole, ctx)
-    }
-    const isLink = (intrinsic && tag.text === 'a') || isRouterLink(tag)
-    const cls = attr('className')
-    if (isLink && cls && cls.initializer && callsButtonVariants(cls.initializer)) {
-      add(opening, 'link buttonVariants', 'a link styled with buttonVariants', 'Button', whole)
+      if (name === 'className' && isLink) {
+        const v = a.initializer
+        checkLinkClass(v && ts.isJsxExpression(v) ? v.expression : v, opening, whole)
+      } else if (name === 'role') {
+        checkRole(a.initializer, a, whole, w => `role="${w}" set by hand`)
+      } else checkProp(name, staticText(a.initializer), a, whole, ctx)
     }
   }
 
@@ -387,10 +499,11 @@ export function findHandMade(source, fileName = 'file.tsx') {
     ts.forEachChild(node, visit)
   }
   visit(sf)
-  // A spread checked twice (as JSX and as an object) reports once.
+  // A spread checked twice (as JSX and as an object) reports once. Keyed
+  // by where it starts, so two uses on one line stay two.
   const seen = new Set()
   return found.filter(f => {
-    const k = `${f.line}|${f.element}|${f.what}`
+    const k = `${f.pos}|${f.element}|${f.what}`
     if (seen.has(k)) return false
     seen.add(k)
     return true
