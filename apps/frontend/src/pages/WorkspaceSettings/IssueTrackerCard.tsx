@@ -1080,7 +1080,7 @@ function ConnectedTrackerBlock({
       label: testing ? 'Checking…' : 'Test connection',
       icon: <RefreshCw className="h-3.5 w-3.5" />,
       disabled: testing,
-      onClick: () => void handleTest(),
+      onAction: () => void handleTest(),
     },
     // A connection through an app install has no credentials to update.
     ...(descriptor.credentialSchema.length > 0 && !viaInstall
@@ -1088,7 +1088,7 @@ function ConnectedTrackerBlock({
           key: 'update',
           label: viaToken ? 'Replace token' : 'Update credentials',
           icon: <KeyRound className="h-3.5 w-3.5" />,
-          onClick: () => setUpdateOpen(true),
+          onAction: () => setUpdateOpen(true),
         }]
       : []),
     {
@@ -1097,7 +1097,7 @@ function ConnectedTrackerBlock({
       icon: <Trash2 className="h-3.5 w-3.5" />,
       danger: true,
       separator: true,
-      onClick: () => setDisconnectOpen(true),
+      onAction: () => setDisconnectOpen(true),
     },
   ]
 
@@ -1451,7 +1451,7 @@ function FinishConnectingBlock({
             icon: <Trash2 className="h-3.5 w-3.5" />,
             danger: true,
             separator: true,
-            onClick: () => setDisconnectOpen(true),
+            onAction: () => setDisconnectOpen(true),
           },
         ]}
       >

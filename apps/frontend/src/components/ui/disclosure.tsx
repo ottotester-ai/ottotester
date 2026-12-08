@@ -134,11 +134,12 @@ export const SPLIT_PANEL_CLASS = '[&[hidden]]:hidden'
  * `SPLIT_PANEL_CLASS`. The button gets `aria-expanded` and `aria-controls`,
  * and the panel is named by the button.
  */
-/** React Aria's button props, less its old `onClick`: `onPress` covers it. */
-function pressProps<T extends { onClick?: unknown }>(props: T): Omit<T, 'onClick'> {
-  const { onClick: _unused, ...rest } = props
-  void _unused
-  return rest
+/** React Aria's button props, less its deprecated click handler:
+ * `onPress` covers it, and the shared `Button` takes no other. */
+function pressProps<T extends object>(props: T): Omit<T, 'onClick'> {
+  const rest = { ...props } as Record<string, unknown>
+  delete rest.onClick
+  return rest as Omit<T, 'onClick'>
 }
 
 export function useSplitDisclosure<P extends HTMLElement = HTMLDivElement>({

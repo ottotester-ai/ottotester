@@ -78,7 +78,7 @@ function makeSlot(lookup: Partial<{
     },
     repositories: <div data-testid="slot-repositories">repositories</div>,
     usedBy: <div data-testid="slot-used-by">used by apps</div>,
-    menuItems: [{ key: 'reauthorize', label: 'Re-authorize / refresh access', onClick: vi.fn() }],
+    menuItems: [{ key: 'reauthorize', label: 'Re-authorize / refresh access', onAction: vi.fn() }],
     installLine: 'Organization · Installation #7',
     installOnlyAbility: 'Post checks on pull requests',
     installPurpose: 'posting checks on pull requests',

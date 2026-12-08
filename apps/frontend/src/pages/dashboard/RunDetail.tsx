@@ -633,7 +633,7 @@ export function SummaryRow({
     subText?: string
     /** When set, the tile is interactive — only the Issues tile uses
      * this, to scroll to the Issues card. */
-    onClick?: () => void
+    onPress?: () => void
   }
   const cards: Card[] = [
     {
@@ -673,14 +673,14 @@ export function SummaryRow({
       display: consoleCount + networkCount,
       numericDelta: null,
       subText: `${consoleCount} console · ${networkCount} network`,
-      onClick: onIssuesClick,
+      onPress: onIssuesClick,
     })
   }
   return (
     <div className={cards.length === 5 ? "grid grid-cols-2 md:grid-cols-5 gap-3" : "grid grid-cols-2 md:grid-cols-4 gap-3"}>
       {cards.map((c) => {
         const numericDelta = c.numericDelta
-        const clickable = !!c.onClick
+        const clickable = !!c.onPress
         // A button holds only inline content, so inside the Issues tile's
         // button the lines are spans drawn as blocks; elsewhere they're divs.
         const Line = clickable ? 'span' : 'div'
@@ -724,7 +724,7 @@ export function SummaryRow({
               variant="bare"
               type="button"
               title="View issues"
-              onPress={c.onClick}
+              onPress={c.onPress}
               className="block w-full text-left rounded-lg border bg-card text-card-foreground shadow-xs cursor-pointer transition-colors hover:border-primary"
             >
               {body}

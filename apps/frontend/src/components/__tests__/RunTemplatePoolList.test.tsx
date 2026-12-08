@@ -119,7 +119,7 @@ describe('RunTemplatePoolList', () => {
 
   it('offers the row action the caller asked for', async () => {
     const onClick = vi.fn()
-    renderList({ rowAction: { label: 'Schedule', title: 'Run on a timetable', onClick } })
+    renderList({ rowAction: { label: 'Schedule', title: 'Run on a timetable', onPress: onClick } })
     await userEvent.click((await screen.findAllByRole('button', { name: /^Schedule$/ }))[0])
     expect(onClick).toHaveBeenCalledWith(expect.objectContaining({ id: 'tpl-1' }))
   })

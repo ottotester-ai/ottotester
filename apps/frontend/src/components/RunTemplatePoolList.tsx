@@ -48,7 +48,7 @@ export interface RunTemplatePoolListProps {
   /** Singular noun for the count, e.g. "schedule". Pluralized with an s. */
   usageNoun?: string
   /** Optional per-row action, e.g. "Schedule". */
-  rowAction?: { label: string; title: string; onClick: (template: UnifiedRunTemplate) => void }
+  rowAction?: { label: string; title: string; onPress: (template: UnifiedRunTemplate) => void }
   /** Suites, for the replay editor's test-selection field. */
   suites?: TestSuite[]
   /** Called after a create, an edit or a delete, so a caller showing counts
@@ -148,7 +148,7 @@ export function RunTemplatePoolList({
               )}
               {rowAction && (
                 <span title={rowAction.title} className="shrink-0">
-                  <Button variant="outline" size="sm" onPress={() => rowAction.onClick(t)}>
+                  <Button variant="outline" size="sm" onPress={() => rowAction.onPress(t)}>
                     {rowAction.label}
                   </Button>
                 </span>

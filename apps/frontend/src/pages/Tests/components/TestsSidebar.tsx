@@ -461,14 +461,14 @@ export function TestsSidebar({
                       width="narrow"
                       className="w-5 h-5"
                       items={[
-                        { key: 'rename', label: 'Rename', onClick: () => onRenameSuite(g.suite!.id) },
-                        { key: 'edit', label: 'Edit tests', onClick: () => onSelect({ kind: 'suite', id: g.suite!.id }) },
+                        { key: 'rename', label: 'Rename', onAction: () => onRenameSuite(g.suite!.id) },
+                        { key: 'edit', label: 'Edit tests', onAction: () => onSelect({ kind: 'suite', id: g.suite!.id }) },
                         {
                           key: 'delete',
                           label: 'Delete suite',
                           danger: true,
                           separator: true,
-                          onClick: () => onDeleteSuite(g.suite!),
+                          onAction: () => onDeleteSuite(g.suite!),
                         },
                       ]}
                     />

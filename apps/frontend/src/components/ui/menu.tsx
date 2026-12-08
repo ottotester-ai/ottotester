@@ -44,7 +44,8 @@ export interface MenuItem {
   trailing?: ReactNode
   /** Optional leading icon, sized by the menu rather than the caller. */
   icon?: ReactNode
-  onClick: () => void
+  /** Runs when the item is chosen, by mouse, Enter or Space. */
+  onAction: () => void
   disabled?: boolean
   /** Renders in the destructive color. Pair with `separator` so a
    * destructive item is never adjacent to a safe one it could be
@@ -178,7 +179,7 @@ export function Menu({
           selectionMode={selectedKey !== undefined ? 'single' : undefined}
           selectedKeys={selectedKey !== undefined ? [selectedKey] : undefined}
           disallowEmptySelection={selectedKey !== undefined}
-          onAction={(key) => byKey.get(String(key))?.onClick()}
+          onAction={(key) => byKey.get(String(key))?.onAction()}
           className="outline-hidden"
         >
           {heading ? (

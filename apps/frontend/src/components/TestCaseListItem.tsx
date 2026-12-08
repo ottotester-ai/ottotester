@@ -13,11 +13,11 @@ export function healthIcon(tc: { lastPassedAt?: Date | string | null; lastFailed
     : { Icon: CheckCircle2, cls: 'text-green-500' }
 }
 
-export function TestCaseListItem({ index, name, isActive, onClick, subtitle, date, lastPassedAt, lastFailedAt }: {
+export function TestCaseListItem({ index, name, isActive, onPress, subtitle, date, lastPassedAt, lastFailedAt }: {
   index: number
   name: string
   isActive: boolean
-  onClick: () => void
+  onPress: () => void
   subtitle?: string
   date?: Date | string
   lastPassedAt?: Date | string | null
@@ -33,7 +33,7 @@ export function TestCaseListItem({ index, name, isActive, onClick, subtitle, dat
     <Button
       variant="bare"
       className={`w-full text-left px-3 py-2 rounded-md transition-colors ${isActive ? 'bg-primary/10 border border-primary/30' : 'hover:bg-muted/50'}`}
-      onPress={onClick}
+      onPress={onPress}
     >
       <div className="flex items-start gap-2">
         <span className="text-xs text-muted-foreground w-5 shrink-0 mt-0.5">{index}.</span>

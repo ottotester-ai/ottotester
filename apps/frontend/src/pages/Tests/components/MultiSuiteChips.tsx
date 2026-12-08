@@ -247,7 +247,7 @@ export function MultiSuiteChips({
             label: s.name,
             trailing: <span className="text-[10px] text-muted-foreground">{s.testCaseIds.length} tests</span>,
             disabled: busy,
-            onClick: () => void addToSuite(s),
+            onAction: () => void addToSuite(s),
           }))}
         />
       )}
