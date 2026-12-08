@@ -262,7 +262,15 @@ describe('runJudge — bounded retry on missing tool call', () => {
     const log = (level: string, msg: string) => { logs.push({ level, msg }) }
     await runJudge(req(), log)
     await runJudge(req(), log)
-    expect(logs).toEqual([{ level: 'warn', msg: "review · skipped · the script review didn't run: its AI call ran out of time · this run's new scripts weren't reviewed" }])
+    // Read by the error's type: a supplier's words about a time-out are a failed call.
+    expect(logs).toEqual([{ level: 'warn', msg: "review · skipped · the script review didn't run: its AI call failed · this run's new scripts weren't reviewed" }])
+  })
+
+  it('says a review was skipped when every try came back without its answer', async () => {
+    hoisted.callLlmMock.mockResolvedValue({ toolCalls: [] })
+    const logs: Array<{ level: string; msg: string }> = []
+    await expect(runJudge(req(), (level, msg) => { logs.push({ level, msg }) })).resolves.toBeNull()
+    expect(logs.filter(l => l.msg.startsWith('review ·'))).toEqual([{ level: 'warn', msg: "review · skipped · the script review didn't run: its AI model sent no usable answer · this run's new scripts weren't reviewed" }])
   })
 
   it('selects submitAudit among multiple returned tool calls without retrying', async () => {

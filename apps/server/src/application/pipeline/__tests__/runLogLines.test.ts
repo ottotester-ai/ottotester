@@ -249,13 +249,26 @@ describe('the lines for runs that stop early and steps that are skipped', () => 
     const { learningSkippedParts, runLogLine } = await import('../runLogLines.js')
     expect(runLogLine(learningSkippedParts({ kind: 'call-failed' })))
       .toBe("finish · skipped · learning from this run didn't run: its AI call failed · this run added no hints for later runs; its results are unchanged")
+    expect(runLogLine(learningSkippedParts({ kind: 'no-answer' })))
+      .toBe("finish · skipped · learning from this run didn't run: its AI model sent no usable answer · this run added no hints for later runs; its results are unchanged")
+  })
+
+  it("doesn't say no hints came when another part of learning found some", async () => {
+    const { learningSkippedParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(learningSkippedParts({ kind: 'call-failed' }, true)))
+      .toBe("finish · skipped · part of learning from this run didn't run: its AI call failed · hints from the rest were still kept; its results are unchanged")
   })
 
   it('reads why from the error by kind, never by its words', async () => {
     const { skippedWhyOf } = await import('../runLogLines.js')
     const { ModelUnavailableError } = await import('@server/application/modelVerification/availability.js')
     expect(skippedWhyOf(new ModelUnavailableError('extractor', 'openrouter:gone/model', 'notListed'))).toEqual({ kind: 'model-unavailable', model: 'openrouter:gone/model' })
-    expect(skippedWhyOf(new Error("The LLM call exceeded the gate's 300s wall-clock budget."))).toEqual({ kind: 'timed-out' })
+    const { LlmGateTimeoutError } = await import('@server/infrastructure/llm/index.js')
+    const { ExtractorNoAnswerError } = await import('@server/domain/hints/index.js')
+    expect(skippedWhyOf(new LlmGateTimeoutError(300_000))).toEqual({ kind: 'timed-out' })
+    expect(skippedWhyOf(new ExtractorNoAnswerError())).toEqual({ kind: 'no-answer' })
+    // A supplier's words that only mention a time-out are a failed call.
+    expect(skippedWhyOf(new Error('upstream said: timeout while ETIMEDOUT'))).toEqual({ kind: 'call-failed' })
     expect(skippedWhyOf(new Error('provider said: sk-secret-123 is invalid'))).toEqual({ kind: 'call-failed' })
   })
 

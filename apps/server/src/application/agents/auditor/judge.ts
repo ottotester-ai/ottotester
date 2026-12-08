@@ -221,7 +221,12 @@ export async function runJudge<T>(
         recovered: Boolean(toolCall),
       })
     }
-    if (!toolCall) return null
+    if (!toolCall) {
+      // Every try came back without the forced answer: the review didn't
+      // run, the same as a failed call, and says so once.
+      if (!req.agentLabel && log) logRunLineOnce(log, 'warn', reviewSkippedParts(req.ctx.kind, { kind: 'no-answer' }))
+      return null
+    }
     // Defensive re-validation. The AI SDK validates the model's
     // tool args against the schema, but it hands over an answer that fails
     // that check anyway, marked invalid. We do NOT re-ask: the auditor runs

@@ -3177,7 +3177,7 @@ export async function runGeneratorPhase(
             usageSink: ctx.tokenTracker.asUsageSink(),
           })
           // Learning that didn't happen says so, once a run, in fixed words.
-          if (extracted.failedWith !== undefined) logRunLineOnce(log, 'warn', learningSkippedParts(skippedWhyOf(extracted.failedWith)))
+          if (extracted.failedWith !== undefined) logRunLineOnce(log, 'warn', learningSkippedParts(skippedWhyOf(extracted.failedWith), extracted.candidates.length > 0))
           if (extracted.candidates.length > 0) {
             // Group by sourceTestName so per-test provenance reaches
             // the persisted hint doc — same shape as the orchestrator's
@@ -3506,7 +3506,7 @@ export async function runPostVerifyGeneratorHintExtraction(
         usageSink: ctx.usageSink,
       })
       // Learning that didn't happen says so, in fixed words.
-      if (extracted.failedWith !== undefined) logRunLineOnce(ctx.log, 'warn', learningSkippedParts(skippedWhyOf(extracted.failedWith)))
+      if (extracted.failedWith !== undefined) logRunLineOnce(ctx.log, 'warn', learningSkippedParts(skippedWhyOf(extracted.failedWith), extracted.candidates.length > 0))
       if (extracted.candidates.length > 0) {
         // Partial-failure semantics preserved from the inline version:
         // each `upsertHints` group commits independently; a later group

@@ -37,7 +37,7 @@ describe('a review that fails', () => {
   it('never stops the run, and says it was skipped', () => {
     expect(orchestrator).not.toMatch(/rethrowSetupRefusal/)
     for (const kind of ['plan-quality', 'gen-quality', 'generator-hint-adoption', 'heal-quality']) {
-      expect(orchestrator).toContain(`reviewSkippedParts('${kind}', skippedWhyOf(err))`)
+      expect(orchestrator).toMatch(new RegExp(`sayReviewSkipped\\([^\\n]*'auditor'[^\\n]*, '${kind}', err\\)`))
     }
     expect(orchestrator).not.toMatch(/Auditor \((generator|healer|generator hint adoption)\) failed: \$\{/)
   })
@@ -45,10 +45,13 @@ describe('a review that fails', () => {
 
 describe('learning that fails', () => {
   it('says it was skipped, at the end of the run and in the writer', () => {
-    expect(orchestrator).toMatch(/const learningFailed = failureResult\.failedWith \?\? healResult\.failedWith\s*if \(learningFailed !== undefined\) logLearningSkipped\(progress, learningFailed\)/)
+    // Partial when the other source still found hints.
+    expect(orchestrator).toMatch(/const learningFailed = failureResult\.failedWith \?\? healResult\.failedWith\s*if \(learningFailed !== undefined\) \{\s*logLearningSkipped\(progress, learningFailed, failureResult\.candidates\.length \+ healResult\.candidates\.length > 0\)/)
     expect(orchestrator).toMatch(/logLearningSkipped\(progress, extractErr\)/)
     expect(orchestrator).not.toMatch(/Hint extraction failed: \$\{/)
     expect(generator.match(/logRunLineOnce\([^\n]*learningSkippedParts\(skippedWhyOf\(/g)).toHaveLength(3)
+    // Partial when the call still left hints, at the two that read a result.
+    expect(generator.match(/learningSkippedParts\(skippedWhyOf\(extracted\.failedWith\), extracted\.candidates\.length > 0\)/g)).toHaveLength(2)
     expect(generator).not.toMatch(/Mid-run hint extraction failed/)
   })
 })

@@ -48,7 +48,7 @@ vi.mock('@server/domain/hints/analyzerContext.js', async () => {
   }
 })
 
-import { extractFromFailures, extractFromHeals, extractFromGenerationPlans, groupBySourceTest } from '@server/domain/hints/extractor.js'
+import { extractFromFailures, extractFromHeals, extractFromGenerationPlans, groupBySourceTest, ExtractorNoAnswerError } from '@server/domain/hints/extractor.js'
 import type { FailureItem } from '@server/domain/hints/runtimeTracker.js'
 import type { HealAttempt } from '@server/application/agents/healer.js'
 import type { GeneratorAttempt } from '@server/application/agents/generator.js'
@@ -253,6 +253,8 @@ describe('extractFromFailures', () => {
       baseContext,
     )
     expect(result.candidates).toEqual([])
+    // Handed back like a failed call, so learning says it didn't run.
+    expect(result.failedWith).toBeInstanceOf(ExtractorNoAnswerError)
   })
 
   // Pre-extraction analyzer-context wiring.
@@ -1289,6 +1291,19 @@ describe('extraction discipline', () => {
       const retryExtraction = hoisted.callLlmMock.mock.calls[2][0]
       expect(retryExtraction.userPrompt).toContain('actionability gate')
       expect(retryExtraction.userPrompt).toContain('no specific selector named')
+    })
+
+    it("hands back the retry's failure, so learning that came to nothing says so", async () => {
+      const exploded = new Error('retry exploded')
+      hoisted.callLlmMock
+        .mockResolvedValueOnce(llmReturns([{ category: 'selector', insight: 'use better selectors', sourceTest: 'login' }]))
+        .mockResolvedValueOnce(judgeReturns({ actionable: false, rejectionReason: 'no specific selector named' }))
+        .mockRejectedValueOnce(exploded)
+
+      const result = await extractFromFailures([{ phase: 'execution', error: 'novel failure', testName: 'login' }], baseContext)
+
+      expect(result.candidates).toEqual([])
+      expect(result.failedWith).toBe(exploded)
     })
 
     it('does NOT trigger a SECOND retry when the second-pass hints also fail (bounded loop)', async () => {

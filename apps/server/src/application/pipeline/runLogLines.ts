@@ -19,6 +19,8 @@ import type { TestResult } from '@server/types/index.js'
 import { RUN_LOG_RESULTS, RUN_LOG_STAGES, type RunLogResult, type RunLogStage, type RunLogTestRef, type RunLogWords } from '@ottotester/shared-types'
 import { healthDestinationOf, type ResultScriptMaps } from './healthUpdater.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
+import { LlmGateTimeoutError } from '@server/infrastructure/llm/index.js'
+import { ExtractorNoAnswerError } from '@server/domain/hints/index.js'
 
 // The fixed lists, shared with the run log screen.
 export { RUN_LOG_STAGES, RUN_LOG_RESULTS }
@@ -134,6 +136,7 @@ export function logRunLineOnce(log: LogWithWords, level: 'info' | 'warn' | 'erro
 export type SkippedWhy =
   | { kind: 'model-unavailable'; model: string }
   | { kind: 'timed-out' }
+  | { kind: 'no-answer' }
   | { kind: 'call-failed' }
 
 /** The reviews a run makes, by the judge's kind. */
@@ -150,6 +153,7 @@ const PICK_ANOTHER = 'pick another model under Global Admin > AI Models > Assign
 function skippedSaid(why: SkippedWhy): { because: string; next?: string } {
   if (why.kind === 'model-unavailable') return { because: `its model, ${oneLine(why.model)}, isn't available on this install`, next: PICK_ANOTHER }
   if (why.kind === 'timed-out') return { because: 'its AI call ran out of time' }
+  if (why.kind === 'no-answer') return { because: 'its AI model sent no usable answer' }
   return { because: 'its AI call failed' }
 }
 
@@ -165,18 +169,25 @@ export function reviewSkippedParts(kind: string, why: SkippedWhy): RunLogParts {
 }
 
 /** Learning from the run (finding hints for later runs) that didn't run.
- * The run goes on, and its results don't change. */
-export function learningSkippedParts(why: SkippedWhy): RunLogParts {
+ * The run goes on, and its results don't change. `partial` when another
+ * part of learning still found hints, so the line doesn't say none came. */
+export function learningSkippedParts(why: SkippedWhy, partial = false): RunLogParts {
   const { because, next } = skippedSaid(why)
-  return { stage: 'finish', result: 'skipped', said: [`learning from this run didn't run: ${because}`, 'this run added no hints for later runs; its results are unchanged', ...(next ? [next] : [])] }
+  return {
+    stage: 'finish', result: 'skipped',
+    said: partial
+      ? [`part of learning from this run didn't run: ${because}`, 'hints from the rest were still kept; its results are unchanged', ...(next ? [next] : [])]
+      : [`learning from this run didn't run: ${because}`, 'this run added no hints for later runs; its results are unchanged', ...(next ? [next] : [])],
+  }
 }
 
-/** Why a review or learning call failed, read from the error by kind, never
- * by its words beyond a time limit's. */
+/** Why a review or learning call failed, read from the error's type, never
+ * its words: a supplier's message can say anything. */
 export function skippedWhyOf(err: unknown): SkippedWhy {
   if (err instanceof ModelUnavailableError) return { kind: 'model-unavailable', model: err.modelSpec }
-  const message = err instanceof Error ? err.message : String(err)
-  return /timed? ?out|time limit|wall-clock budget|ETIMEDOUT|AbortError/i.test(message) ? { kind: 'timed-out' } : { kind: 'call-failed' }
+  if (err instanceof LlmGateTimeoutError) return { kind: 'timed-out' }
+  if (err instanceof ExtractorNoAnswerError) return { kind: 'no-answer' }
+  return { kind: 'call-failed' }
 }
 
 /** The stage a run was in, from its saved phase, as a line names it. */

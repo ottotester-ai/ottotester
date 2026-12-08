@@ -324,6 +324,15 @@ function recordPromptVersionOnActiveSpan(prompt: ComposedPrompt): void {
  * produce `reasoning: undefined` — the AgentExecution row falls back
  * to `null` for that field, which is the documented schema state for
  * old runs. */
+/** The extractor's model answered without its `done` call: no candidates
+ * came of it, the same as a failed call. Fixed words only. */
+export class ExtractorNoAnswerError extends Error {
+  constructor() {
+    super('The extractor model sent no usable answer.')
+    this.name = 'ExtractorNoAnswerError'
+  }
+}
+
 export interface ExtractionLlmResult {
   candidates: ExtractedCandidate[]
   reasoning?: string
@@ -405,8 +414,8 @@ async function runExtractionLlmCall(args: {
 
     const toolCall = llmResult.toolCalls[0]
     if (!toolCall || toolCall.toolName !== 'done') {
-      args.log?.('warn', `Hint extractor (${agentLabel}) did not return expected done tool call`)
-      return { candidates: [] }
+      // Handed back like a failed call, for the caller's fixed line.
+      return { candidates: [], failedWith: new ExtractorNoAnswerError() }
     }
 
     const result = toolCall.args as AnalyzerDoneInput
@@ -746,7 +755,9 @@ ${retryAddendum}`,
   return {
     candidates: finalized.candidates,
     ...(finalized.reasoning ? { reasoning: finalized.reasoning } : {}),
-    ...(firstPass.failedWith !== undefined ? { failedWith: firstPass.failedWith } : {}),
+    // The first call's failure, or the retry's: either leaves none of
+    // its candidates.
+    ...((firstPass.failedWith ?? finalized.failedWith) !== undefined ? { failedWith: firstPass.failedWith ?? finalized.failedWith } : {}),
     executionRecord: buildExecutionRecord(
       context.config,
       composedSystemPrompt,
@@ -912,6 +923,9 @@ async function finalizeCandidates(args: {
   candidates: ExtractedCandidate[]
   reasoning?: string
   iterationsConsumed: number
+  /** The retry's error, when the retry call failed: its candidates are
+   * then none, the same as a failed first call. */
+  failedWith?: unknown
 }> {
   const { context, llmCandidates, llmReasoning, catalogCandidates = [], retry } = args
   const cap = resolveAnalyzerMaxHintsPerTest()
@@ -926,6 +940,7 @@ async function finalizeCandidates(args: {
   let accepted = gate.accepted
   let reasoning = llmReasoning
   let iterationsConsumed = 1
+  let failedWith: unknown
 
   if (retry && gate.rejections.length > 0 && trimmed.length > 0) {
     context.log?.(
@@ -940,6 +955,7 @@ async function finalizeCandidates(args: {
     accepted = secondGate.accepted
     reasoning = second.reasoning ?? llmReasoning
     iterationsConsumed = 2
+    failedWith = second.failedWith
   }
 
   // Trim the COMBINED set, not each half. The cap's contract is per
@@ -951,6 +967,7 @@ async function finalizeCandidates(args: {
     candidates: trimCandidatesByTest([...catalogCandidates, ...accepted], cap, context.log),
     ...(reasoning ? { reasoning } : {}),
     iterationsConsumed,
+    ...(failedWith !== undefined ? { failedWith } : {}),
   }
 }
 

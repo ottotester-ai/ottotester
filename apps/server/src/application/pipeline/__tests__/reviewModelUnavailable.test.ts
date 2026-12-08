@@ -1,0 +1,50 @@
+/**
+ * A review whose model this install can't use. The settings screens refuse
+ * to save such a model, so no real run can be set up with one; this drives
+ * the real repair review (`auditHealerBatch`), whose model check refuses it,
+ * through the run's own handler for a failed review (`sayReviewSkipped`).
+ * The run log gets one fixed "review · skipped" line, and the handler never
+ * throws, so the run carries on.
+ */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import type { ISupplierListing } from '@server/db/biModels/SupplierListing.js'
+
+const { __setAvailabilityForTests, __resetAvailability, ModelUnavailableError } = await import('@server/application/modelVerification/availability.js')
+const { auditHealerBatch } = await import('@server/application/agents/auditor/stages/healer.js')
+const { sayReviewSkipped } = await import('../orchestrator.js')
+
+const saved = { ...process.env }
+
+beforeEach(() => {
+  process.env.AUDITOR_ENABLED = 'true'
+  process.env.MODEL_API_KEY_OPENAI = 'sk-test-not-real'
+  const at = new Date()
+  // OpenAI was listed, and the reviewer's model wasn't among its models.
+  __setAvailabilityForTests([{ _id: 'openai', outcome: 'listed', at, listedAt: at, listedCount: 1, ids: ['openai:gpt-listed'] } as ISupplierListing])
+})
+
+afterEach(() => {
+  process.env = { ...saved }
+  __resetAvailability()
+})
+
+describe('a review whose model this install cannot use', () => {
+  it('says once that it was skipped and why, and never stops the run', async () => {
+    const heal = { testName: 'Filter loans', testCaseId: 'tc-1', originalSource: 'a', healedSource: 'b', healedTestPassed: true } as never
+    const err = await auditHealerBatch(
+      { runId: 'run-1', workspaceId: 'ws-1', orgId: 'org-1' },
+      [heal],
+      {},
+    ).then(() => undefined, (e: unknown) => e)
+    // The real review refuses the model before any call.
+    expect(err).toBeInstanceOf(ModelUnavailableError)
+
+    const lines: Array<{ level: string; message: string }> = []
+    expect(() => sayReviewSkipped((level, message) => { lines.push({ level, message }) }, 'heal-quality', err)).not.toThrow()
+
+    expect(lines.filter(l => l.level !== 'debug')).toEqual([{
+      level: 'warn',
+      message: `review · skipped · the repair review didn't run: its model, ${(err as InstanceType<typeof ModelUnavailableError>).modelSpec}, isn't available on this install · this run's repairs weren't reviewed · pick another model under Global Admin > AI Models > Assignments`,
+    }])
+  })
+})

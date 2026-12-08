@@ -255,11 +255,25 @@ export function finishedRunView(progress: TestRunProgress, costSettled: boolean)
  * technical message out of what the run page shows. One check, so a new
  * kind of explainable failure is added here and nowhere else.
  */
+/**
+ * A review stage that failed: one fixed line saying it was skipped, why and
+ * what it means, with the error's own text at debug. Never throws: a review
+ * never stops the run.
+ */
+export function sayReviewSkipped(
+  logTo: (level: 'info' | 'warn' | 'error' | 'debug', message: string, details?: string, agent?: undefined, modelSpec?: undefined, words?: RunLogWords) => void,
+  kind: string,
+  err: unknown,
+): void {
+  logTo('debug', 'A review failed', err instanceof Error ? err.message : String(err))
+  logRunLine(logTo, 'warn', reviewSkippedParts(kind, skippedWhyOf(err)))
+}
+
 /** Learning from the run that didn't happen: one fixed line, and the
  * error's own text at debug. The run's results don't change. */
-function logLearningSkipped(progress: TestRunProgress, err: unknown): void {
+function logLearningSkipped(progress: TestRunProgress, err: unknown, partial = false): void {
   log(progress, 'debug', 'Learning from the run failed', err instanceof Error ? err.message : String(err))
-  logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', learningSkippedParts(skippedWhyOf(err)))
+  logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', learningSkippedParts(skippedWhyOf(err), partial))
 }
 
 /**
@@ -1023,7 +1037,9 @@ async function executeTestRun(
   // results are kept as they ran. Such a run sends the run.failed alert,
   // with its reason, instead of run.completed.
   let connectionLimitFailed = false
-  const failIfConnectionsRefused = async (): Promise<void> => {
+  /** `sayStopped`: end the run log with the stopped line now. The main
+   * path says it after its test counts, so the counts never read last. */
+  const failIfConnectionsRefused = async (sayStopped = true): Promise<void> => {
     const alreadyFailed = progress.status === 'failed'
     if (progress.status !== 'completed' && !alreadyFailed) return
     let reason: string
@@ -1044,6 +1060,7 @@ async function executeTestRun(
     connectionLimitFailed = true
     progress.status = 'failed'
     progress.errorReason = reason
+    if (sayStopped) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(reason))
     void runRepo.updateRunStatus(runningTest.id, { errorReason: reason }).catch((err) => {
       log(progress, 'warn', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
     })
@@ -1832,8 +1849,7 @@ async function executeTestRun(
                 // A review never stops the run: one fixed line says it
                 // was skipped and why, and the error's own text is debug.
                 plannerAuditError = err instanceof Error ? err.message : String(err)
-                agentCtx.log('debug', `Plan review failed: ${plannerAuditError}`, undefined, 'auditor')
-                logRunLine((level, message, ...rest) => agentCtx.log(level, message, ...rest), 'warn', reviewSkippedParts('plan-quality', skippedWhyOf(err)))
+                sayReviewSkipped((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'plan-quality', err)
               } finally {
                 // Soft-failure flag — auditor:plan-quality is a
                 // best-effort secondary stage. Recording its failure on
@@ -2217,8 +2233,7 @@ async function executeTestRun(
                 auditorSuccess = true
               } catch (err: any) {
                 auditorError = err?.message ?? String(err)
-                agentCtx.log('debug', `Script review failed: ${auditorError}`, undefined, 'auditor')
-                logRunLine((level, message, ...rest) => agentCtx.log(level, message, ...rest), 'warn', reviewSkippedParts('gen-quality', skippedWhyOf(err)))
+                sayReviewSkipped((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'gen-quality', err)
               } finally {
                 // Soft failure: gen-quality auditor is also a
                 // best-effort secondary stage. See the matching plan-
@@ -3116,8 +3131,7 @@ async function executeTestRun(
         genAuditorSuccess = true
       } catch (err: any) {
         genAuditorError = err?.message ?? String(err)
-        log(progress, 'debug', `Hint review failed: ${genAuditorError}`)
-        logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', reviewSkippedParts('generator-hint-adoption', skippedWhyOf(err)))
+        sayReviewSkipped((level, message, details, _agent, modelSpec, words) => log(progress, level, message, details, 'auditor', modelSpec, words), 'generator-hint-adoption', err)
       } finally {
         endAndRecordAgentSpan(genAuditorSpanStarted, 'auditor', {
           success: genAuditorSuccess,
@@ -3323,8 +3337,7 @@ async function executeTestRun(
             healAuditorSuccess = true
           } catch (err: any) {
             healAuditorError = err?.message ?? String(err)
-            log(progress, 'debug', `Repair review failed: ${healAuditorError}`)
-            logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', reviewSkippedParts('heal-quality', skippedWhyOf(err)))
+            sayReviewSkipped((level, message, details, _agent, modelSpec, words) => log(progress, level, message, details, 'auditor', modelSpec, words), 'heal-quality', err)
           } finally {
             // Soft failure: heal-quality auditor is best-effort
             // like the plan-quality + gen-quality stages above
@@ -3557,9 +3570,12 @@ async function executeTestRun(
           )
           const failureResult = await extractFromFailures(pending, extractionContext)
           const healResult = await extractFromHeals(allVerifiedHeals, extractionContext)
-          // Learning that didn't happen says so, once, in fixed words.
+          // Learning that didn't happen says so, once, in fixed words: all
+          // of it, or the part that failed while the rest still found hints.
           const learningFailed = failureResult.failedWith ?? healResult.failedWith
-          if (learningFailed !== undefined) logLearningSkipped(progress, learningFailed)
+          if (learningFailed !== undefined) {
+            logLearningSkipped(progress, learningFailed, failureResult.candidates.length + healResult.candidates.length > 0)
+          }
 
           // Per-test provenance: group candidates by `sourceTestName`
           // and call `upsertHints` once per group, mirroring the legacy
@@ -3728,7 +3744,7 @@ async function executeTestRun(
     })
 
     progress.status = loadFailure ? 'failed' : 'completed'
-    await failIfConnectionsRefused()
+    await failIfConnectionsRefused(false)
     progress.phase = undefined
     progress.progress = 100
     progress.summary = summarizeResults(progress.results, { generationFailed: generationFailures.length })
@@ -3792,7 +3808,10 @@ async function executeTestRun(
     const setupFailedSuffix = progress.summary.setupFailed
       ? `, ${progress.summary.setupFailed} setup step${progress.summary.setupFailed === 1 ? '' : 's'} failed`
       : ''
-    log(progress, 'info', `Test run complete: ${progress.summary.passed} passed, ${progress.summary.failed} failed, ${progress.summary.skipped} skipped${genFailedSuffix}${setupFailedSuffix}`)
+    // A run the connection limit failed says its counts, then ends with
+    // its stopped line, so it never reads as complete.
+    log(progress, 'info', `${connectionLimitFailed ? 'Tests ran' : 'Test run complete'}: ${progress.summary.passed} passed, ${progress.summary.failed} failed, ${progress.summary.skipped} skipped${genFailedSuffix}${setupFailedSuffix}`)
+    if (connectionLimitFailed) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(progress.errorReason))
     onProgress(progress)
 
     // Fire run.failed when the happy path completes with at least one
