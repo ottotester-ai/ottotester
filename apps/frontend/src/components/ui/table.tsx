@@ -70,11 +70,14 @@ function Table({ children, className, containerClassName, sort, onSort, ...rest 
   const shift = React.useRef(false)
   const note = (e: { shiftKey: boolean }) => { shift.current = e.shiftKey }
   const descriptor: SortDescriptor | undefined = sort ? { column: sort.column, direction: sort.direction } : undefined
+  const keep = useKeepSidewaysScroll()
   return (
     <div
+      ref={keep.boxRef}
       className={cn('relative w-full overflow-auto', containerClassName)}
       onPointerDownCapture={note}
       onKeyDownCapture={note}
+      onFocusCapture={keep.onFocusCapture}
     >
       <AriaTable
         aria-label={rest['aria-label']}
@@ -88,6 +91,51 @@ function Table({ children, className, containerClassName, sort, onSort, ...rest 
       </AriaTable>
     </div>
   )
+}
+
+/**
+ * Keeps a table from scrolling sideways when focus lands on a cell or head
+ * that was already in view. React Aria, when a focus moves the page at all
+ * (Tab into a table below the window, or an arrow key down a long one),
+ * centers the whole table sideways before showing the cell or row, which
+ * can hide the start of a wide table's first column. So the box's sideways
+ * scroll from before the focus is noted, and once React Aria has scrolled,
+ * put back for a row, or for a cell or head that shows fully there too.
+ */
+function useKeepSidewaysScroll() {
+  const boxRef = React.useRef<HTMLDivElement>(null)
+  const pending = React.useRef<{ left: number } | null>(null)
+  const onFocusCapture = React.useCallback(() => {
+    const box = boxRef.current
+    if (!box || pending.current) return
+    pending.current = { left: box.scrollLeft }
+    const restore = () => {
+      const p = pending.current
+      const el = box.ownerDocument.activeElement
+      if (!p || !(el instanceof HTMLElement) || !box.contains(el)) return
+      const shift = box.scrollLeft - p.left
+      if (shift === 0) return
+      // A whole row is wider than the box anyway; scrolling sideways
+      // doesn't show it any better.
+      if (el.getAttribute('role') === 'row') {
+        box.scrollLeft = p.left
+        return
+      }
+      const b = box.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
+      // Where the element would be with the old scroll put back.
+      if (r.left + shift >= b.left && r.right + shift <= b.right) box.scrollLeft = p.left
+    }
+    // React Aria scrolls in an effect after the focus; check after it.
+    requestAnimationFrame(() => {
+      restore()
+      setTimeout(() => {
+        restore()
+        pending.current = null
+      }, 50)
+    })
+  }, [])
+  return { boxRef, onFocusCapture }
 }
 
 function TableHeader({ children, className }: { children: React.ReactNode; className?: string }) {
