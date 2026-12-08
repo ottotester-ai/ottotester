@@ -83,7 +83,7 @@ if (!mongoReachable) {
     for (const tc of planned.filter((t) => written.includes(t._id))) {
       const doc = await TestScript.create({
         workspaceId: 'ws-1', applicationId: 'app-1', variantId: 'variant-1', testCaseId: tc._id, name: tc.name,
-        scriptCode: `// testCaseId=${tc._id}\n`, hash: `h-${tc._id}`, createdByRunId: runId,
+        scriptCode: `// testCaseId=${tc._id}\n`, hash: `h-${runId}-${tc._id}`, createdByRunId: runId,
       })
       idByTestCase.set(tc._id, String(doc._id))
     }
