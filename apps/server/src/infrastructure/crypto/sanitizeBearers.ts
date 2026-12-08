@@ -62,14 +62,14 @@ export function sanitizeBearers(text: string, secrets: ReadonlyArray<string>): s
 /** A sign-in step's fields, as far as masking needs them. */
 type SignInStep = { username?: string } & { [K in EncryptedBearerField]?: string }
 
-/** The values to mask for a run's saved sign-ins, in two lists. The one
+/** The values of a run's saved sign-ins, in two lists. The one
  * collector for both, so they can't drift apart.
  *
  * - `secrets`: each step's password, token, TOTP secret and client secret.
  *   Masked everywhere: the run log, the traces and what the AIs see.
- * - `usernames`: each step's username. Masked in the run log only. It isn't
- *   secret to the AIs: a page that shows "Signed in as <name>" must still
- *   read that way to them, or a test could end up checking for `***`. */
+ * - `usernames`: each step's username. Not masked anywhere: a test's result
+ *   can depend on which username signed in, so the run log shows it. Listed
+ *   here so the two lists keep coming from one place. */
 export function signInValuesOf(credentials: ReadonlyArray<{ steps?: ReadonlyArray<SignInStep> }>): { secrets: string[]; usernames: string[] } {
   const secrets: string[] = []
   const usernames: string[] = []
@@ -83,46 +83,4 @@ export function signInValuesOf(credentials: ReadonlyArray<{ steps?: ReadonlyArra
     }
   }
   return { secrets, usernames }
-}
-
-/** A letter, digit or `_`: part of a word. */
-function isWordChar(ch: string | undefined): boolean {
-  return ch !== undefined && (/[\p{L}\p{N}_]/u).test(ch)
-}
-
-/** Whether the character at `i` joins the word next to it. A `.` does only
- * between two word characters, as inside `jane.doe`: a sentence's last
- * full stop doesn't. */
-function joinsWord(text: string, i: number): boolean {
-  const ch = text[i]
-  if (ch === '.') return isWordChar(text[i - 1]) && isWordChar(text[i + 1])
-  return isWordChar(ch)
-}
-
-/** Replace each of `words` in `text` with `***`, only where it stands as a
- * whole word: the characters on either side aren't letters, digits, `_`,
- * or a `.` inside a word. For usernames, which are often ordinary words
- * ("admin", "test"): masking every substring would turn "administrator"
- * into "***istrator". Secrets stay with `sanitizeBearers`, which masks
- * them anywhere.
- *
- * Scans by hand, no regex built from the words, so callers pass any
- * content without escaping. Longest first, as in `sanitizeBearers`. */
-export function maskWholeWords(text: string, words: ReadonlyArray<string>): string {
-  if (!text || words.length === 0) return text
-  const ordered = [...new Set(words.filter(w => typeof w === 'string' && w.length >= 2))].sort((a, b) => b.length - a.length)
-  let out = text
-  for (const word of ordered) {
-    let from = 0
-    let next = ''
-    for (let at = out.indexOf(word); at !== -1; at = out.indexOf(word, at + 1)) {
-      const end = at + word.length
-      if (joinsWord(out, at - 1) || joinsWord(out, end)) continue
-      next += out.slice(from, at) + REDACTION
-      from = end
-      at = end - 1
-    }
-    out = next + out.slice(from)
-  }
-  return out
 }

@@ -1,52 +1,45 @@
 /**
- * The run log masks a run's sign-in usernames as well as its secrets, while
- * the agents' hidden list keeps only the secrets. `maskForRunLog` is the rule
- * `log()` applies to every line, saved and streamed; the lists come from the
- * one collector, `signInValuesOf`, as the run start builds them.
+ * The run log masks a run's secrets and shows its sign-in usernames: a
+ * test's result can depend on which username signed in. `maskForRunLog` is
+ * the rule `log()` applies to every line, saved and streamed; the secrets
+ * come from the one collector, `signInValuesOf`, as the run start takes them.
  */
 import { describe, expect, it } from 'vitest'
 import { signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
 
-const { maskForRunLog } = await import('@server/application/pipeline/orchestrator.js')
+const { maskForRunLog, maskWordsForRunLog } = await import('@server/application/pipeline/orchestrator.js')
 
 const USERNAME = 'librarian@example.test'
 const PASSWORD = 'Shelf-Key-2291'
 const credentials = [{ steps: [{ username: USERNAME, password: PASSWORD }] }]
 
-/** The two lists as the run start sets them. */
+/** The run's masked list as the run start sets it. */
 function runOf() {
-  const { secrets, usernames } = signInValuesOf(credentials)
-  return { bearers: secrets, logOnlyValues: usernames }
+  return { bearers: signInValuesOf(credentials).secrets }
 }
 
 describe('maskForRunLog', () => {
-  it('masks both the username and the password in a line', () => {
-    expect(maskForRunLog(`Signed in as ${USERNAME} with ${PASSWORD}.`, runOf())).toBe('Signed in as *** with ***.')
+  it('masks the password and shows the username', () => {
+    expect(maskForRunLog(`Signed in as ${USERNAME} with ${PASSWORD}.`, runOf())).toBe(`Signed in as ${USERNAME} with ***.`)
   })
 
-  it('leaves the username off the list the agents hide', () => {
-    const run = runOf()
-    expect(run.bearers).toEqual([PASSWORD])
-    expect(run.bearers).not.toContain(USERNAME)
+  it('masks a password anywhere, even inside a word', () => {
+    expect(maskForRunLog(`typed x${PASSWORD}x`, runOf())).toBe('typed x***x')
+  })
+
+  it('leaves the username off the masked list', () => {
+    expect(runOf().bearers).toEqual([PASSWORD])
   })
 
   it('leaves a line as it is before the run is known', () => {
-    expect(maskForRunLog(`Signed in as ${USERNAME}`, undefined)).toBe(`Signed in as ${USERNAME}`)
-  })
-
-  it('masks a username only as a whole word, and a password anywhere', () => {
-    const run = { bearers: ['hunter22'], logOnlyValues: ['admin'] }
-    expect(maskForRunLog('Signed in as admin on the administrator page, for admins', run))
-      .toBe('Signed in as *** on the administrator page, for admins')
-    expect(maskForRunLog('typed xhunter22x', run)).toBe('typed x***x')
+    expect(maskForRunLog(`Typed ${PASSWORD}`, undefined)).toBe(`Typed ${PASSWORD}`)
   })
 })
 
 describe('maskWordsForRunLog', () => {
-  it("masks a line's test and step words by the same rule, and leaves its stage and result", async () => {
-    const { maskWordsForRunLog } = await import('@server/application/pipeline/orchestrator.js')
+  it("masks a line's test and step words by the same rule, and leaves its stage and result", () => {
     const words = { stage: 'run' as const, result: 'failed' as const, test: `Sign in as ${USERNAME}`, stepNumber: 2, stepWords: `Type ${PASSWORD}` }
-    expect(maskWordsForRunLog(words, runOf())).toEqual({ stage: 'run', result: 'failed', test: 'Sign in as ***', stepNumber: 2, stepWords: 'Type ***' })
+    expect(maskWordsForRunLog(words, runOf())).toEqual({ stage: 'run', result: 'failed', test: `Sign in as ${USERNAME}`, stepNumber: 2, stepWords: 'Type ***' })
     expect(maskWordsForRunLog(undefined, runOf())).toBeUndefined()
   })
 })
