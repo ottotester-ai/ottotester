@@ -1,7 +1,6 @@
 /**
- * A bound test's row: its name is the link to the binding page, so Tab
- * and Enter reach it, and a mouse click anywhere else in the row opens
- * it too. The Open button does the same. Each opens the page once, not
+ * A bound test's row: its name is the link to the binding page, and the
+ * row opens it too, on a click anywhere else on it or Enter on it. The Open button does the same. Each opens the page once, not
  * once for the link or button and again for the row.
  */
 import { useEffect } from 'react'
@@ -10,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { describe, it, expect } from 'vitest'
 
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui'
 import { BoundTestRow } from '../TestDataBoundTestsPanel'
 
 const LIST = '/test-data/set-1'
@@ -37,11 +37,16 @@ function Harness({ log }: { log: string[] }) {
     log.push(location.pathname)
   }, [location.key, location.pathname, log])
   return (
-    <table>
-      <tbody>
+    <Table aria-label="Tests using this Set">
+      <TableHeader>
+        <TableRow>
+          {['Test', 'Consumption', 'Status', 'Updated', 'Open'].map((h) => <TableHead key={h}>{h}</TableHead>)}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         <BoundTestRow binding={binding} href={HREF} onOpen={() => navigate(HREF)} />
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   )
 }
 
@@ -56,13 +61,11 @@ function renderRow() {
 }
 
 describe('BoundTestRow', () => {
-  it("makes the test's name a link to its binding page, and the row no tab stop", () => {
+  it("makes the test's name a link to its binding page, and names the row by it", () => {
     renderRow()
     const link = screen.getByRole('link', { name: 'Open Search patents' })
     expect(link).toHaveAttribute('href', HREF)
-    const row = link.closest('tr')
-    expect(row).not.toHaveAttribute('role')
-    expect(row).not.toHaveAttribute('tabindex')
+    expect(screen.getByRole('rowheader')).toHaveTextContent('Search patents')
   })
 
   it('opens the binding page once when the name link is pressed', async () => {
@@ -89,6 +92,14 @@ describe('BoundTestRow', () => {
     const user = userEvent.setup()
     const log = renderRow()
     await user.click(screen.getByText('Reusable'))
+    expect(log).toEqual([LIST, HREF])
+  })
+
+  it('opens the binding page once on Enter on its row', async () => {
+    const user = userEvent.setup()
+    const log = renderRow()
+    ;(screen.getByRole('rowheader').closest('[role="row"]') as HTMLElement).focus()
+    await user.keyboard('{Enter}')
     expect(log).toEqual([LIST, HREF])
   })
 })

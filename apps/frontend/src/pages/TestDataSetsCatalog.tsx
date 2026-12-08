@@ -47,6 +47,12 @@ import {
   type SearchableSelectOption,
   Tooltip,
   Select,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@/components/ui'
 import {
   testDataAPI,
@@ -331,18 +337,19 @@ export default function TestDataSetsCatalog() {
 
       {filtered.length > 0 && (
         <Card className="overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-muted-foreground text-xs uppercase tracking-wider">
-              <tr>
-                <th className="text-left px-3 py-2 font-medium">Name</th>
-                <th className="text-left px-3 py-2 font-medium">Columns</th>
-                <th className="text-right px-3 py-2 font-medium">Rows</th>
-                <th className="text-right px-3 py-2 font-medium">Used by</th>
-                <th className="text-left px-3 py-2 font-medium">Last modified</th>
-                <th className="px-3 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label="Sets">
+            <TableHeader className="border-0 bg-muted/40 text-xs uppercase tracking-wider">
+              <TableRow>
+                <TableHead className="h-auto px-3 py-2">Name</TableHead>
+                <TableHead className="h-auto px-3 py-2">Columns</TableHead>
+                <TableHead className="h-auto px-3 py-2 text-right">Rows</TableHead>
+                <TableHead className="h-auto px-3 py-2 text-right">Used by</TableHead>
+                <TableHead className="h-auto px-3 py-2">Last modified</TableHead>
+                <TableHead className="h-auto px-3 py-2" aria-label="Delete" />
+              </TableRow>
+            </TableHeader>
+            {/* Rows draw the line above them, the last one too. */}
+            <TableBody className="[&>tr:last-child]:border-t">
               {filtered.map((s) => (
                 <CatalogRow
                   key={s._id}
@@ -355,8 +362,8 @@ export default function TestDataSetsCatalog() {
                   onDelete={() => handleDelete(s)}
                 />
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </Card>
       )}
 
@@ -633,15 +640,15 @@ function CatalogRow({
   ].filter((part): part is string => part !== null)
 
   return (
-    // A row can't be a link, so the Set's name is the link: Tab reaches
-    // it and Enter opens the Set. A mouse click anywhere else on the row
-    // still opens it too, through the row's own onClick. Same shape
-    // SystemFixtures uses.
-    <tr
-      className="border-t cursor-pointer hover:bg-muted/30 transition-colors"
-      onClick={onOpen}
+    // The row opens the Set on a click anywhere on it, or Enter on it.
+    // The name stays a link too, so it can open in a new tab; the links
+    // and Delete keep their own press.
+    <TableRow
+      id={set._id}
+      className="border-b-0 border-t hover:bg-muted/30"
+      onAction={onOpen}
     >
-      <td className="px-3 py-3">
+      <TableCell className="px-3 py-3">
         <Button
           variant="bare"
           href={href}
@@ -659,8 +666,8 @@ function CatalogRow({
               ? `${origin.join(' · ')} · ${formatRelative(new Date(set.updatedAt), tz)}`
               : `Updated ${formatRelative(new Date(set.updatedAt), tz)}`}
         </div>
-      </td>
-      <td className="px-3 py-3 text-muted-foreground">
+      </TableCell>
+      <TableCell className="px-3 py-3 text-muted-foreground">
         <div className="flex items-center gap-1 flex-wrap">
           {/* Column names are tags, so the shared Chip with no press or
               link: the Set's name is the link. */}
@@ -679,11 +686,11 @@ function CatalogRow({
             </span>
           )}
         </div>
-      </td>
-      <td className="px-3 py-3 text-right tabular-nums">
+      </TableCell>
+      <TableCell className="px-3 py-3 text-right tabular-nums">
         {set.rowCount.toLocaleString()}
-      </td>
-      <td className="px-3 py-3 text-right">
+      </TableCell>
+      <TableCell className="px-3 py-3 text-right">
         {set.usedByCount === 0 ? (
           <span className="text-muted-foreground tabular-nums">—</span>
         ) : (
@@ -697,8 +704,8 @@ function CatalogRow({
             {set.usedByCount.toLocaleString()}
           </Button>
         )}
-      </td>
-      <td className="px-3 py-3 text-muted-foreground text-xs">
+      </TableCell>
+      <TableCell className="px-3 py-3 text-muted-foreground text-xs">
         {set.lastModifiedBy ? (
           <div className="flex flex-col">
             <span className="text-foreground">{set.lastModifiedBy.name}</span>
@@ -707,8 +714,8 @@ function CatalogRow({
         ) : (
           <span>{formatLocalDateTime(set.updatedAt, tz)}</span>
         )}
-      </td>
-      <td className="px-3 py-3 w-12">
+      </TableCell>
+      <TableCell className="px-3 py-3 w-12">
         <Button
           variant="bare"
           type="button"
@@ -718,8 +725,8 @@ function CatalogRow({
         >
           <Trash2 className="h-4 w-4" />
         </Button>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }
 

@@ -39,6 +39,12 @@ import {
   DialogHeader,
   DialogTitle,
   SearchField,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@/components/ui'
 import {
   dataBindingsAPI,
@@ -131,17 +137,18 @@ export function TestDataBoundTestsPanel({
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-muted-foreground text-xs uppercase tracking-wider">
-              <tr>
-                <th className="text-left px-3 py-2 font-medium">Test</th>
-                <th className="text-left px-3 py-2 font-medium">Consumption</th>
-                <th className="text-left px-3 py-2 font-medium">Status</th>
-                <th className="text-right px-3 py-2 font-medium">Updated</th>
-                <th className="px-3 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label="Tests using this Set">
+            <TableHeader className="border-0 bg-muted/40 text-xs uppercase tracking-wider">
+              <TableRow>
+                <TableHead className="h-auto px-3 py-2">Test</TableHead>
+                <TableHead className="h-auto px-3 py-2">Consumption</TableHead>
+                <TableHead className="h-auto px-3 py-2">Status</TableHead>
+                <TableHead className="h-auto px-3 py-2 text-right">Updated</TableHead>
+                <TableHead className="h-auto px-3 py-2" aria-label="Open" />
+              </TableRow>
+            </TableHeader>
+            {/* Rows draw the line above them, the last one too. */}
+            <TableBody className="[&>tr:last-child]:border-t">
               {bindings.map((b) => {
                 const href = wp(`/test-data/${setId}/bindings/${b.scriptId}`)
                 return (
@@ -153,8 +160,8 @@ export function TestDataBoundTestsPanel({
                   />
                 )
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </Card>
       )}
 
@@ -182,15 +189,16 @@ export function BoundTestRow({
   const tz = useUserTimezone()
   const consLabel = binding.consumption === 'single-use' ? 'Single-use' : 'Reusable'
 
-  // A row can't be a link, so the test's name is the link: Tab reaches
-  // it and Enter opens the binding. A mouse click anywhere else on the
-  // row still opens it too, through the row's own onClick.
+  // The row opens the binding on a click anywhere on it, or Enter on it.
+  // The name and the Open button stay links too, so they can open in a
+  // new tab, and keep their own press.
   return (
-    <tr
-      className="border-t hover:bg-muted/30 cursor-pointer transition-colors"
-      onClick={onOpen}
+    <TableRow
+      id={binding._id}
+      className="border-b-0 border-t hover:bg-muted/30"
+      onAction={onOpen}
     >
-      <td className="px-3 py-3">
+      <TableCell className="px-3 py-3">
         <Button
           variant="bare"
           href={href}
@@ -203,16 +211,16 @@ export function BoundTestRow({
           {Object.keys(binding.fieldMappings).length} field mapping
           {Object.keys(binding.fieldMappings).length === 1 ? '' : 's'}
         </div>
-      </td>
-      <td className="px-3 py-3">
+      </TableCell>
+      <TableCell className="px-3 py-3">
         {consLabel}
         {binding.consumption === 'single-use' && (
           <div className="text-[10px] text-muted-foreground mt-0.5">
             Shared across tests using this Set
           </div>
         )}
-      </td>
-      <td className="px-3 py-3">
+      </TableCell>
+      <TableCell className="px-3 py-3">
         {/* Soft statuses: amber needs a look, gray is set aside, green is
             in use. "detached" says plainly that the test's source is gone. */}
         {binding.wasOrphaned && (
@@ -230,11 +238,11 @@ export function BoundTestRow({
             ● active
           </Badge>
         )}
-      </td>
-      <td className="px-3 py-3 text-right text-muted-foreground text-xs">
+      </TableCell>
+      <TableCell className="px-3 py-3 text-right text-muted-foreground text-xs">
         {formatLocalDateTime(binding.updatedAt, tz)}
-      </td>
-      <td className="px-3 py-3 w-12">
+      </TableCell>
+      <TableCell className="px-3 py-3 w-12">
         <Button
           size="sm"
           variant="ghost"
@@ -246,8 +254,8 @@ export function BoundTestRow({
         >
           <ExternalLink className="h-4 w-4" />
         </Button>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }
 

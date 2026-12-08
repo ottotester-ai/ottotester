@@ -969,6 +969,9 @@ function MatrixTable(props: MatrixTableProps) {
   // so the column still reads as "system" without shouting.
   return (
     <div ref={containerRef} className="overflow-auto h-full">
+      {/* Its own table on purpose, not the shared Table: the shared one
+          takes the arrow keys, Home, End and typing from the text, number
+          and date boxes in its cells. An approved exception. */}
       <table className="w-full text-sm border-separate border-spacing-0">
         <thead className="sticky top-0 z-10 bg-background">
           <tr>
