@@ -449,6 +449,11 @@ function formatAgentDuration(durationMs: number | undefined): string {
   return `${(durationMs / 1000).toFixed(1)}s`
 }
 
+/** The drill-down's two tables keep their tighter spacing and plain rows. */
+const HEAD = 'h-auto px-0 py-2 pr-4 font-bold'
+const CELL = 'p-0 py-2 pr-4'
+const ROW = 'hover:bg-transparent'
+
 /** Pivot the flat scores array into one row per test × dimension
  * columns. Filters out the anti-pattern flag entries because they're
  * 0/1 booleans and clutter the dimension columns; we surface them
@@ -457,11 +462,6 @@ function formatAgentDuration(durationMs: number | undefined): string {
  * (the backend stores it as int after the weighted formula). The
  * TQI-summary cells format means with toFixed(2); per-test cells
  * stay as-stored. */
-/** The drill-down's two tables keep their tighter spacing and plain rows. */
-const HEAD = 'h-auto px-0 py-2 pr-4 font-bold'
-const CELL = 'p-0 py-2 pr-4'
-const ROW = 'hover:bg-transparent'
-
 function PerTestScoresTable({ scores }: { scores: RunDrillDownPayload['scores'] }) {
   const DIMENSIONS = ['tqi', 'behaviorCorrectness', 'assertionQuality', 'flakeResistance', 'locatorStrategy', 'maintainability'] as const
   const FLAGS = ['emptyAssertion', 'urlRegexOr', 'silentSkipGuard', 'wholePageVisible', 'cantFail', 'caughtCheck', 'signInPageCheck'] as const
