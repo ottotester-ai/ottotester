@@ -880,18 +880,45 @@ export function testBlocksIn(sf: ts.SourceFile, isTeamFile?: (specifier: string)
 
 /**
  * Each test's title and the code of its body, in `testBlocksIn`'s order,
- * for a reviewer to read test by test. A file that takes `test` from no
- * import it can tell (a bare snippet, or a company's own test kit) is read
- * for calls to `test` itself. A body written as a block is given without
- * its braces.
+ * for a reviewer to read test by test. The title is exactly as written,
+ * neither trimmed nor shortened, since a review's scores are saved under
+ * it and two titles that differ only in spacing are two tests. The test
+ * function is Playwright's under any name, the team's own, or a test kit's
+ * (`kitTestNames`), so a kit's `test` beside Playwright's `base` is read
+ * too; a file with none of these (a bare snippet) is read for calls to
+ * `test` itself. A body written as a block is given without its braces.
  */
 export function testBodiesIn(sf: ts.SourceFile, isTeamFile?: (specifier: string) => boolean): Array<{ title: string; body: string }> {
-  const names = testFunctionNames(sf, isTeamFile)
+  const names = new Set([...testFunctionNames(sf, isTeamFile), ...kitTestNames(sf)])
   return testCallsIn(sf, names.size > 0 ? names : new Set(['test'])).map(({ call, title }) => {
-    const fn = unwrap(call.arguments[call.arguments.length - 1]!) as ts.ArrowFunction | ts.FunctionExpression
-    const body = ts.isBlock(fn.body) ? sf.text.slice(fn.body.getStart(sf) + 1, fn.body.getEnd() - 1) : fn.body.getText(sf)
-    return { title: titleText(title, sf), body }
+    // A declared function found here always has a body (`testFunctionOf`).
+    const fnBody = testFunctionOf(call.arguments[call.arguments.length - 1]!, sf)!.body!
+    const body = ts.isBlock(fnBody) ? sf.text.slice(fnBody.getStart(sf) + 1, fnBody.getEnd() - 1) : fnBody.getText(sf)
+    return { title: literalTitle(title, sf), body }
   })
+}
+
+/** A title argument exactly as written: a plain title's text, or the code
+ * of one worked out when it runs, with nothing trimmed or shortened. */
+function literalTitle(e: ts.Expression, sf: ts.SourceFile): string {
+  const u = unwrap(e)
+  return stringOf(u) ?? (ts.isTemplateExpression(u) ? u.getText(sf).slice(1, -1) : u.getText(sf))
+}
+
+/** The names a file gives a `test` it imports from a package that isn't
+ * Playwright, such as a company's own test kit, by name
+ * (`import { test } from '@acme/kit'`). Another test tool's `test` is left
+ * out. */
+function kitTestNames(sf: ts.SourceFile): Set<string> {
+  const out = new Set<string>()
+  for (const st of sf.statements) {
+    if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue
+    const from = st.moduleSpecifier.text
+    const bindings = st.importClause?.namedBindings
+    if (OTHER_TEST_TOOLS.has(from) || PLAYWRIGHT_TEST.has(from) || !bindings || !ts.isNamedImports(bindings)) continue
+    for (const el of bindings.elements) if (!el.isTypeOnly && (el.propertyName ?? el.name).text === 'test') out.add(el.name.text)
+  }
+  return out
 }
 
 /** Where each of a file's tests is written, in `testBlocksIn`'s order. */
@@ -908,6 +935,25 @@ interface TestCall {
   inLoop: boolean
 }
 
+/** The function a call is given to run: one written in place, or one the
+ * file declares by name at its top level (`test('named', check)`), which
+ * Playwright runs the same way. Undefined for anything else. */
+function testFunctionOf(arg: ts.Expression, sf: ts.SourceFile): ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration | undefined {
+  const e = unwrap(arg)
+  if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) return e
+  if (!ts.isIdentifier(e)) return undefined
+  for (const st of sf.statements) {
+    if (ts.isFunctionDeclaration(st) && st.name?.text === e.text && st.body) return st
+    if (!ts.isVariableStatement(st)) continue
+    for (const d of st.declarationList.declarations) {
+      if (!ts.isIdentifier(d.name) || d.name.text !== e.text || !d.initializer) continue
+      const init = unwrap(d.initializer)
+      if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) return init
+    }
+  }
+  return undefined
+}
+
 function testCallsIn(sf: ts.SourceFile, testNames: ReadonlySet<string>): TestCall[] {
   const out: TestCall[] = []
   const visit = (n: ts.Node, inLoop: boolean): void => {
@@ -917,8 +963,8 @@ function testCallsIn(sf: ts.SourceFile, testNames: ReadonlySet<string>): TestCal
     }
     if (ts.isCallExpression(n)) {
       const last = n.arguments[n.arguments.length - 1]
-      const fn = last !== undefined ? unwrap(last) : undefined
-      const runs = fn !== undefined && (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))
+      const fn = last !== undefined ? testFunctionOf(last, sf) : undefined
+      const runs = fn !== undefined
       const members: string[] = []
       let callee = unwrap(n.expression)
       while (ts.isPropertyAccessExpression(callee)) {
@@ -933,7 +979,9 @@ function testCallsIn(sf: ts.SourceFile, testNames: ReadonlySet<string>): TestCal
         const titled = n.arguments.length >= 2 && !ts.isArrowFunction(unwrap(first)) && !ts.isFunctionExpression(unwrap(first))
         if (modifiers.every(m => BLOCK_MODIFIERS.has(m))) {
           if (isDescribe) {
-            visit((fn as ts.ArrowFunction | ts.FunctionExpression).body, inLoop)
+            // A describe's own function, not a named one written elsewhere.
+            if (ts.isFunctionDeclaration(fn)) return
+            visit(fn.body!, inLoop)
             return
           }
           if (titled) {

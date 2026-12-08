@@ -404,6 +404,50 @@ describe('extractTestBlocks — Playwright spec parser', () => {
     expect(blocks.some(b => b.body.includes('/login'))).toBe(false)
   })
 
+  it('keeps each title exactly as written, so two that differ only in spacing stay two tests', () => {
+    const blocks = extractTestBlocks([
+      IMPORT,
+      "test('a  b', async ({ page }) => { await page.goto('/two') })",
+      "test('a b', async ({ page }) => { await page.goto('/one') })",
+      "test('  padded  ', async ({ page }) => { await page.goto('/p') })",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['a  b', 'a b', '  padded  '])
+  })
+
+  it('finds a test whose body is a function the file names, beside an inline one', () => {
+    const blocks = extractTestBlocks([
+      IMPORT,
+      "async function check({ page }) { await page.goto('/named') }",
+      "const arrow = async ({ page }) => { await page.goto('/arrow') }",
+      "test('inline', async ({ page }) => { await page.goto('/inline') })",
+      "test('named', check)",
+      "test('named arrow', arrow)",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['inline', 'named', 'named arrow'])
+    expect(blocks[1].body).toContain("await page.goto('/named')")
+    expect(blocks[2].body).toContain("await page.goto('/arrow')")
+  })
+
+  it("reads a test kit's own test beside Playwright's imported under another name", () => {
+    const blocks = extractTestBlocks([
+      "import { test as base } from '@playwright/test'",
+      "import { test } from '@acme/test-kit'",
+      "base('from playwright', async ({ page }) => { await page.goto('/p') })",
+      "test('from the kit', async ({ page }) => { await page.goto('/k') })",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['from playwright', 'from the kit'])
+  })
+
+  it("doesn't read another test tool's test as Playwright's", () => {
+    const blocks = extractTestBlocks([
+      "import { test as base } from '@playwright/test'",
+      "import { test } from 'vitest'",
+      "base('from playwright', async ({ page }) => { await page.goto('/p') })",
+      "test('a unit test', () => { expect(1).toBe(1) })",
+    ].join('\n'))
+    expect(blocks.map(b => b.testName)).toEqual(['from playwright'])
+  })
+
   it('keeps a file of mixed forms in the order written, all twelve', () => {
     const forms = (n: number) =>
       n % 4 === 0 ? `test('t${n}', { tag: '@smoke' }, async ({ page }) => { await page.goto('/${n}') })`
