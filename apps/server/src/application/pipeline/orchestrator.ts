@@ -1194,7 +1194,7 @@ async function executeTestRun(
   }
 
   try {
-    log(progress, 'info', `Run artifacts: ${repoHandle.artifactsPath}`)
+    log(progress, 'debug', `Run artifacts: ${repoHandle.artifactsPath}`)
 
     // Link the worktree's node_modules now, at the top of the run, not only
     // before execute (further down). The planner and generator explore the

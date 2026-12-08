@@ -22,7 +22,7 @@ import { APICallError } from 'ai'
 
 const calls = planner
 
-const { runPlannerPhase, PlanningFailedError } = await import('../planner.js')
+const { runPlannerPhase, PlanningFailedError, PLANNING_CALL_REFUSED } = await import('../planner.js')
 const { runFailureReason } = await import('@server/application/pipeline/orchestrator.js')
 
 planner.budget = { steps: 30, perTest: 10, tests: 3, prerequisiteRoom: 0, source: 'server' }
@@ -48,7 +48,7 @@ function context() {
     maxTestCases: 3,
     aiInstructions: 'Test the home page heading.',
     isCancelled: () => cancelled,
-    log: (_level, msg) => logs.push(msg),
+    log: (level, msg) => logs.push(level === 'debug' ? `debug: ${msg}` : msg),
   })
 }
 
@@ -81,14 +81,14 @@ function refusal() {
 }
 
 describe('the planning phase when the AI supplier fails the call', () => {
-  it("fails the run with the supplier's words when the call is refused", async () => {
+  it("fails the run with a fixed reason when the call is refused, never the supplier's words", async () => {
     calls.generateText.mockRejectedValue(refusal())
     const err = await runPlannerPhase(context(), mcpClient).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(PlanningFailedError)
-    expect(runFailureReason(err)).toBe(
-      'The AI supplier refused the planning call: Provider returned error: thinking blocks cannot be modified',
-    )
-    expect(logs).toContain('Planner failed: Provider returned error: thinking blocks cannot be modified')
+    expect(runFailureReason(err)).toBe(PLANNING_CALL_REFUSED)
+    // At no level of the run log: the supplier's words are only in the
+    // planner's server-only debug file.
+    expect(logs.join('\n')).not.toContain('thinking blocks')
   })
 
   it('fails the run as a timeout when the supplier never answers', async () => {

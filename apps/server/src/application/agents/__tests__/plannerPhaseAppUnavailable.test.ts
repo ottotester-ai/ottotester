@@ -39,7 +39,7 @@ const SECRET = 'db-pass-4471'
 
 /** The most detailed log level, where a tool's arguments are logged. */
 function context() {
-  const base = plannerContext({ runDir, maxTestCases: 3, aiInstructions: 'Test the dashboard.', log: (_level, msg) => logs.push(msg) }) as { request: object }
+  const base = plannerContext({ runDir, maxTestCases: 3, aiInstructions: 'Test the dashboard.', log: (level, msg) => logs.push(`${level}: ${msg}`) }) as { request: object }
   return { ...base, request: { ...base.request, logLevel: 'trace' }, hiddenValues: () => [SECRET] } as never
 }
 
@@ -56,7 +56,7 @@ const mcpClient = {
  * typing into it. The typing must never run once the report is made. */
 function reportThenType(pageShows: string) {
   const toolCalls = [
-    { toolCallId: 'call-1', toolName: 'report_app_unavailable', input: { pageShows } },
+    { toolCallId: 'call-1', toolName: 'report_app_unavailable', input: { seen: 'error-or-setup-page', pageShows } },
     { toolCallId: 'call-2', toolName: 'browser_type', input: { element: 'Database name', target: 'e4', text: 'app', intent: 'Fill the installer' } },
   ]
   return {
@@ -72,7 +72,7 @@ function reportThenType(pageShows: string) {
 }
 
 describe('the planning phase when the app shows a setup page', () => {
-  it('stops at the report, saves no plan, and fails the run with what the page showed', async () => {
+  it('stops at the report, saves no plan, and fails the run with the fixed reason for what it saw', async () => {
     planner.generateText.mockResolvedValue(reportThenType(
       `The app's installer at https://app.test/install?token=${SECRET}&step=2, asking for a database password ${SECRET}.`,
     ))
@@ -81,15 +81,15 @@ describe('the planning phase when the app shows a setup page', () => {
 
     expect(err).toBeInstanceOf(AppUnavailableError)
     expect(runFailureReason(err)).toBe(
-      'The app showed a setup or error page instead of the app, so the run stopped. ' +
-      'The page showed: "The app\'s installer at https://app.test/install, asking for a database password ***". ' +
-      'Check that the app is running and set up, then run again.',
+      'The app showed an error or setup page in place of the app, so the run stopped. Check that the app is running and set up, then run it again.',
     )
     // One model call, and nothing after the report.
     expect(planner.generateText).toHaveBeenCalledTimes(1)
     expect(browserCalls).toEqual([])
-    expect(logs.some(l => l.includes("the app isn't there to test") && !l.includes(SECRET))).toBe(true)
-    // The raw description never reaches the run log; only the cleaned copy.
+    expect(logs).toContain('error: plan · app-down · The app showed an error or setup page in place of the app, so the run stopped. Check that the app is running and set up, then run it again.')
+    // The agent's description is at debug only, cleaned; never the raw one.
+    expect(logs.filter(l => !l.startsWith('debug:')).join('\n')).not.toContain('installer')
     expect(logs.join('\n')).not.toContain('step=2')
+    expect(logs.join('\n')).not.toContain(SECRET)
   })
 })

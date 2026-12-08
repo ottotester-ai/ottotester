@@ -62,6 +62,11 @@ import type { TestIntent } from '@server/db/models/TestPlan.js'
  * couldn't fix. */
 export const PRECONDITION_CONSUMED_DECLINE = 'precondition-consumed'
 
+/** A decline's reason when a used-up setup couldn't be marked: an
+ * ordinary decline, so it is reported and drawn on like any other. */
+export const USED_UP_SETUP_UNMARKED =
+  "The test's setup was used up by an earlier run, but the test couldn't be marked, so its next plan won't know to make its data new."
+
 export type PreconditionConsumedClassification =
   | {
       /** Both signals fired AND the test is not intent='negative'.

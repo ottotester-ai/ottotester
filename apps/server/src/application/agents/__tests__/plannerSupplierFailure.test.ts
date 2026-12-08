@@ -24,17 +24,21 @@ vi.mock('ai', async () => {
   return { ...actual, generateText: calls.generateText }
 })
 
-const { AgentRunner } = await import('@server/application/agents/agentRunner.js')
+const { AgentRunner, LLM_CALL_FAILED } = await import('@server/application/agents/agentRunner.js')
 const { TokenTracker } = await import('@server/application/agents/tokenTracker.js')
-const { planningFailureOf, PlanningFailedError } = await import('@server/application/agents/planner.js')
+const { planningFailureOf, PlanningFailedError, PLANNING_CALL_REFUSED } = await import('@server/application/agents/planner.js')
 const { supplierErrorText } = await import('@server/infrastructure/llm/index.js')
 
 let runDir: string
+/** The planner's server-only debug file. */
+const debugFile = () => fs.readFileSync(path.join(runDir, 'planner-agent.log'), 'utf-8')
 let logs: string[]
+let shown: string[]
 
 beforeEach(() => {
   calls.generateText.mockReset()
   logs = []
+  shown = []
   runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'planner-supplier-'))
 })
 afterEach(() => {
@@ -60,7 +64,7 @@ function runner() {
     orgId: 'org-test',
     runDir,
     model: 'openrouter:anthropic/claude-sonnet-5',
-    log: (_level, msg) => logs.push(msg),
+    log: (level, msg) => { logs.push(msg); if (level !== 'debug') shown.push(msg) },
   })
 }
 
@@ -70,8 +74,12 @@ describe('the supplier refuses the planning call', () => {
     calls.generateText.mockRejectedValue(supplierError({ body }))
     const result = await runner().run('plan')
     expect(result).toMatchObject({ success: false, stopReason: 'error', failure: 'supplierRefused' })
-    expect(result.error).toBe('thinking blocks in the latest assistant message cannot be modified')
-    expect(logs.some((l) => l.includes('LLM error: thinking blocks in the latest assistant message'))).toBe(true)
+    expect(result.error).toBe(LLM_CALL_FAILED)
+    expect(debugFile()).toContain('thinking blocks in the latest assistant message')
+    expect(logs.join('\n')).not.toContain('thinking blocks')
+    // The supplier's words at debug only; everyone sees a fixed line.
+    expect(shown).toContain(`[planner] ${LLM_CALL_FAILED}`)
+    expect(shown.join('\n')).not.toContain('thinking blocks')
   })
 
   it("adds the maker's own reply that an aggregator forwards", () => {
@@ -80,11 +88,14 @@ describe('the supplier refuses the planning call', () => {
     expect(supplierErrorText(supplierError({ body }))).toBe('Provider returned error: messages.1: thinking blocks cannot be modified')
   })
 
-  it('falls back to the error message when the body has none, or is not JSON', async () => {
+  it('falls back to the error message when the body has none, or is not JSON, in the debug line', async () => {
     calls.generateText.mockRejectedValue(supplierError({ message: 'Invalid model id', body: JSON.stringify({ other: 1 }) }))
-    expect((await runner().run('plan')).error).toBe('Invalid model id')
+    expect((await runner().run('plan')).error).toBe(LLM_CALL_FAILED)
+    expect(debugFile()).toContain('Invalid model id')
     calls.generateText.mockRejectedValue(supplierError({ message: 'Bad gateway', body: '<html>oops</html>' }))
-    expect((await runner().run('plan')).error).toBe('Bad gateway')
+    expect((await runner().run('plan')).error).toBe(LLM_CALL_FAILED)
+    expect(debugFile()).toContain('Bad gateway')
+    expect(logs.join('\n')).not.toMatch(/Invalid model id|Bad gateway/)
   })
 
   it('keeps the message whole, only cutting a runaway reply', () => {
@@ -96,10 +107,10 @@ describe('the supplier refuses the planning call', () => {
 })
 
 describe('what the planner does with a failed call', () => {
-  it('fails the run with the supplier’s words when the call was refused', () => {
+  it('fails the run with a fixed reason when the call was refused', () => {
     const failure = planningFailureOf({ failure: 'supplierRefused', error: 'Invalid model id' })
     expect(failure).toBeInstanceOf(PlanningFailedError)
-    expect(failure!.message).toBe('The AI supplier refused the planning call: Invalid model id')
+    expect(failure!.message).toBe(PLANNING_CALL_REFUSED)
   })
 
   it('gives the runner\'s timeout reason, not a refusal, when the call ran out of time', () => {

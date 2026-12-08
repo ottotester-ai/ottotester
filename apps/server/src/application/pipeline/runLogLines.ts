@@ -506,3 +506,23 @@ export function writeDoneParts(written: number, total: number, notWritten: numbe
   })
 }
 
+/* ── Slice 4: lines that used to quote the AI ───────────────────────── */
+
+/** Why a repair left a test as it was, as the code knows it. */
+export type RepairDeclinedFor = 'declined' | 'used-up-unmarked' | 'dropped-check' | 'failed-typecheck'
+
+const REPAIR_DECLINED_SAID: Record<RepairDeclinedFor, readonly string[]> = {
+  declined: ['the repair left the test as it was', 'look at the failure in the app, then edit the test or its plan'],
+  'used-up-unmarked': [
+    "an earlier run used up the test's setup data, and the test couldn't be marked to make it new",
+    "edit the test's plan so it makes its data new each run",
+  ],
+  'dropped-check': ["the repair took away or loosened the test's checks, so it was put back", 'look at the failure in the app, then edit the test'],
+  'failed-typecheck': ["the repaired script didn't compile, so it was put back", 'look at the failure in the app, then edit the test'],
+}
+
+/** The line for a test a repair left as it was, with a fixed reason. Never
+ * the AI's own reason, which goes to debug. */
+export function repairDeclinedParts(test: string, why: RepairDeclinedFor): RunLogParts {
+  return { stage: 'repair', result: 'not-repaired', test, said: REPAIR_DECLINED_SAID[why] }
+}
