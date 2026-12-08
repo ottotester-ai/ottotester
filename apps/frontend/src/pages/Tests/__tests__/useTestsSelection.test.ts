@@ -14,6 +14,7 @@
  *   - `sort` param: every valid value + default fallback
  */
 import { describe, it, expect } from 'vitest'
+import { parseStepParam, testsPageHref } from '../useTestsSelection'
 import {
   DEFAULT_GROUP_BY,
   DEFAULT_SORT_BY,
@@ -134,5 +135,35 @@ describe('parseStage', () => {
     expect(parseStage('')).toBe('active')
     expect(parseStage('garbage')).toBe('active')
     expect(parseStage('Proposed')).toBe('active') // case-sensitive on purpose
+  })
+})
+
+describe('a link that opens a test at a step', () => {
+  it('reads the step only as a whole number from 1', () => {
+    expect(parseStepParam('3')).toBe(3)
+    for (const bad of [null, '', '0', '-1', '1.5', '2a', ' 2']) expect(parseStepParam(bad)).toBeUndefined()
+  })
+
+  it('opens a written test on the Active tab, at its step, in its app and variant', () => {
+    const href = testsPageHref({ kind: 'test', id: 'tc-1', step: 2, appId: 'app-1', variantId: 'v-1' })
+    const params = new URL(href, 'http://x').searchParams
+    expect(href.startsWith('/tests?')).toBe(true)
+    expect(params.get('selected')).toBe('test-tc-1')
+    expect(params.get('stage')).toBeNull()
+    expect(params.get('step')).toBe('2')
+    expect(params.get('appId')).toBe('app-1')
+    expect(params.get('variantId')).toBe('v-1')
+  })
+
+  it("opens a proposed test on the Proposed tab, by the address its Suggestion chip uses", () => {
+    const params = new URL(testsPageHref({ kind: 'proposed', id: 'cand-1' }), 'http://x').searchParams
+    expect(params.get('stage')).toBe('proposed')
+    expect(params.get('suggestion')).toBe('cand-1')
+    expect(params.get('step')).toBeNull()
+  })
+
+  it('sends a variant only with its app', () => {
+    const params = new URL(testsPageHref({ kind: 'test', id: 'tc-1', variantId: 'v-1' }), 'http://x').searchParams
+    expect(params.get('variantId')).toBeNull()
   })
 })

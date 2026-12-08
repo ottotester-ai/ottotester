@@ -16,13 +16,13 @@
 import type { ErrorType } from '@server/infrastructure/playwright/failureCategorizer.js'
 import { planStepOfTitle, type PlanStepWords } from '@server/application/scriptProcessing/outputChecks.js'
 import type { TestResult } from '@server/types/index.js'
-import { RUN_LOG_RESULTS, RUN_LOG_STAGES, type RunLogResult, type RunLogStage, type RunLogWords } from '@ottotester/shared-types'
+import { RUN_LOG_RESULTS, RUN_LOG_STAGES, type RunLogResult, type RunLogStage, type RunLogTestRef, type RunLogWords } from '@ottotester/shared-types'
 import { healthDestinationOf, type ResultScriptMaps } from './healthUpdater.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
 
 // The fixed lists, shared with the run log screen.
 export { RUN_LOG_STAGES, RUN_LOG_RESULTS }
-export type { RunLogStage, RunLogResult, RunLogWords }
+export type { RunLogStage, RunLogResult, RunLogTestRef, RunLogWords }
 
 /** A plan step as a line names it; one the plan doesn't have; or a step of
  * a test whose plan wasn't found. Never the script's own step title: a
@@ -50,7 +50,18 @@ export type RunLogParts = {
   test?: string
   step?: LineStep
   said?: readonly string[]
+  /** The test the line links to. Not part of the text. */
+  testRef?: RunLogTestRef
 }
+
+/** `parts`, linked to `ref` when there is one. */
+export function withTestRef<P extends RunLogParts | undefined>(parts: P, ref: RunLogTestRef | undefined): P {
+  return parts && ref ? { ...parts, testRef: ref } : parts
+}
+
+/** The link for a written test, by its id. */
+export const writtenTestRef = (id: string | undefined | null): RunLogTestRef | undefined =>
+  id ? { kind: 'test', id } : undefined
 
 /** One run log line: the stage and result words, then the test, the step,
  * and what is said, joined by " · ". */
@@ -76,6 +87,7 @@ export function runLogWordsFor(parts: RunLogParts): RunLogWords {
     ...(parts.test ? { test: oneLine(parts.test) } : {}),
     ...(step && typeof step.number === 'number' ? { stepNumber: step.number } : {}),
     ...(stepWords ? { stepWords: stepWords.length > STEP_WORDS_LIMIT ? `${stepWords.slice(0, STEP_WORDS_LIMIT - 1)}…` : stepWords } : {}),
+    ...(parts.testRef ? { testRef: { kind: parts.testRef.kind, id: parts.testRef.id } } : {}),
   }
 }
 
@@ -286,10 +298,19 @@ export function planStepsForResult(
   tests: readonly RunTestForLine[],
   maps: ResultScriptMaps,
 ): readonly PlanStepWords[] | undefined {
+  return testForResult(result, tests, maps)?.mcpSteps ?? undefined
+}
+
+/** The test of `tests` a result belongs to, by the same lookup as
+ * `planStepsForResult`. Undefined when none is found. */
+export function testForResult<T extends RunTestForLine>(
+  result: Pick<TestResult, 'name' | 'file'>,
+  tests: readonly T[],
+  maps: ResultScriptMaps,
+): T | undefined {
   const to = healthDestinationOf(result, maps)
   if (!to) return undefined
-  const test = to.by === 'testCase' ? tests.find(tc => tc._id === to.id) : tests.find(tc => tc.testScriptId === to.id)
-  return test?.mcpSteps ?? undefined
+  return to.by === 'testCase' ? tests.find(tc => tc._id === to.id) : tests.find(tc => tc.testScriptId === to.id)
 }
 
 /** The line for a test that failed in the run itself, with its own test's
@@ -309,7 +330,8 @@ export function failedRunParts(
   tests: readonly RunTestForLine[],
   maps: ResultScriptMaps,
 ): RunLogParts | undefined {
-  return failedTestParts('run', result, planStepsForResult(result, tests, maps))
+  const test = testForResult(result, tests, maps)
+  return withTestRef(failedTestParts('run', result, test?.mcpSteps ?? undefined), writtenTestRef(test?._id))
 }
 
 /** The line for a test whose repair the re-run confirmed. */
@@ -333,6 +355,8 @@ export function notRepairedLine(parts: {
   planSteps?: readonly PlanStepWords[]
   /** What each try changed, oldest first (`scriptChangeSaid`). */
   tries: readonly string[]
+  /** The test the line links to. */
+  testRef?: RunLogTestRef
 }): string {
   return runLogLine(notRepairedParts(parts))
 }
@@ -343,7 +367,7 @@ export function notRepairedParts(parts: Parameters<typeof notRepairedLine>[0]): 
   const step = lineStepOf(parts.failedStep, parts.planSteps)
   const tried = parts.tries.length === 0 ? []
     : [`tried ${parts.tries.length === 1 ? 'once' : `${parts.tries.length} times`}: ${parts.tries.join(', then ')}`]
-  return { stage: 'repair', result: 'not-repaired', test: parts.test, step, said: [words.did, ...tried, words.next(step)] }
+  return { stage: 'repair', result: 'not-repaired', test: parts.test, step, said: [words.did, ...tried, words.next(step)], ...(parts.testRef ? { testRef: parts.testRef } : {}) }
 }
 
 /** The kinds of change a repair can make to a script, in the order a line

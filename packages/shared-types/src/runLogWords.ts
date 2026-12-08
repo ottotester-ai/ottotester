@@ -19,6 +19,13 @@ export const RUN_LOG_RESULTS = [
 ] as const
 export type RunLogResult = typeof RUN_LOG_RESULTS[number]
 
+/** The test a line links to: a written test, or a proposed test. A line's
+ * step number is that test's own step. */
+export interface RunLogTestRef {
+  kind: 'test' | 'proposed'
+  id: string
+}
+
 /** A line's words as data, saved on its log row. */
 export interface RunLogWords {
   stage: RunLogStage
@@ -29,6 +36,8 @@ export interface RunLogWords {
   stepNumber?: number
   /** The plan step's own words, as the line shows them. */
   stepWords?: string
+  /** The test the line links to, when the line names one the run knows. */
+  testRef?: RunLogTestRef
 }
 
 const STAGE_SET: ReadonlySet<string> = new Set(RUN_LOG_STAGES)

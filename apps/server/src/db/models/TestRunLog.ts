@@ -85,6 +85,13 @@ const TestRunLogSchema = new Schema<ITestRunLog>({
       test: String,
       stepNumber: Number,
       stepWords: String,
+      testRef: {
+        type: new Schema({
+          kind: { type: String, enum: ['test', 'proposed'], required: true },
+          id: { type: String, required: true },
+        }, { _id: false }),
+        required: false,
+      },
     }, { _id: false }),
     required: false,
   },
