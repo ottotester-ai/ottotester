@@ -328,3 +328,10 @@ export function isWebAddress(href: string): boolean {
     return false
   }
 }
+
+/** A ref that scrolls its element into view once it's on the page, as
+ * little as needed. Where there's no layout to scroll (a test's page), it
+ * does nothing. */
+export function scrollIntoViewOnMount(el: HTMLElement | null): void {
+  el?.scrollIntoView?.({ block: 'nearest' })
+}

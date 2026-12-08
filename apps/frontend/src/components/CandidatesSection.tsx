@@ -55,7 +55,7 @@ import { useTrackerDescriptors } from '@/hooks/useTrackerDescriptors'
 import { normalizeIntent } from '@/lib/intent'
 import { PRIORITY_BADGE } from '@/lib/priorityBadge'
 import { INTENT_BADGE, INTENT_NEUTRAL } from '@/lib/intentBadge'
-import { formatDateTime } from '@/lib/utils'
+import { formatDateTime, scrollIntoViewOnMount } from '@/lib/utils'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { triggerRun } from '@/lib/api'
 import { useMaxTestCasesPerRun } from '@/hooks/useRunLimits'
@@ -206,6 +206,9 @@ interface Props {
    * so the page can drop the request. */
   focusCandidateId?: string | null
   onFocusCandidateHandled?: () => void
+  /** A step to point out, from 1, on the test `focusCandidateId` opens: a
+   * link from a run log line opened it at that step. */
+  highlightStep?: number
 }
 
 /** Each tier's status tone, from the shared soft status set: gray while
@@ -542,6 +545,7 @@ export function CandidatesSection({
   onShowUncounted,
   focusCandidateId,
   onFocusCandidateHandled,
+  highlightStep,
 }: Props) {
   // Absolute jumps out of this section are built with the shared
   // workspace-path helper, which reads the active workspace from app
@@ -1020,6 +1024,9 @@ export function CandidatesSection({
     () => (selectedId ? candidates.find(c => c._id === selectedId) ?? null : null),
     [candidates, selectedId],
   )
+  /** The test a link opened at `highlightStep`. Its step stays pointed out
+   * while it's the one open. */
+  const [linkedStepFor, setLinkedStepFor] = useState<string | null>(null)
 
   // Open the suggestion a test's chip asked for. An archived one is not
   // in the default Active list, so the filter widens first and this runs
@@ -1042,6 +1049,7 @@ export function CandidatesSection({
       setFilterSource('all')
       setSearchText('')
       setSelectedId(focusCandidateId)
+      setLinkedStepFor(focusCandidateId)
     }
     onFocusCandidateHandled?.()
   }, [focusCandidateId, loading, loadedIncludeInactive, includeInactive, candidates, filterStatus, onFocusCandidateHandled])
@@ -1958,6 +1966,7 @@ export function CandidatesSection({
                   // busyAction mid-operation and allow overlapping
                   // mutations.
                   busy={busyAction !== null}
+                  highlightStep={selected._id === linkedStepFor ? highlightStep : undefined}
                 />
               )
             }
@@ -2092,6 +2101,7 @@ function CandidateDetailPanel({
   onSetPriority,
   onSetIntent,
   busy,
+  highlightStep,
 }: {
   candidate: CandidateTest
   /** Why this test can't be created, or null when it can. Written under the
@@ -2127,6 +2137,8 @@ function CandidateDetailPanel({
   onSetPriority: (priority: TestCasePriority | null) => void
   onSetIntent: (intent: TestIntent | null) => void
   busy: boolean
+  /** A step to point out, from 1. It's marked and scrolled into view. */
+  highlightStep?: number
 }) {
   const tz = useUserTimezone()
   const { requirement, filename, sourceTest } = origin
@@ -2369,7 +2381,12 @@ function CandidateDetailPanel({
           <span className="text-xs font-medium leading-none text-muted-foreground">Steps</span>
           <ol className="text-sm mt-1 space-y-2">
             {candidate.steps.map((s, i) => (
-              <li key={i} className="leading-relaxed">
+              <li
+                key={i}
+                ref={i + 1 === highlightStep ? scrollIntoViewOnMount : undefined}
+                aria-current={i + 1 === highlightStep ? 'step' : undefined}
+                className={i + 1 === highlightStep ? 'leading-relaxed rounded-md bg-primary/10 ring-2 ring-primary px-2 py-1' : 'leading-relaxed'}
+              >
                 <div className="font-medium">
                   {i + 1}. {s.perform || <em className="font-normal text-muted-foreground">(verify only)</em>}
                 </div>

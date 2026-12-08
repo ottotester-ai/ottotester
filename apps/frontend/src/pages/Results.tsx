@@ -350,7 +350,7 @@ function WorkspaceResults() {
                 current run's detail lives here rather than only in the pane.
                 Same rows the past-run detail renders (RunResultRows). */}
             <RunResultRows results={liveRun.run.results} />
-            <ActivityLog logs={liveRun.run.logs} isRunning={liveRun.run.status === 'running'} phase={liveRun.phase ?? undefined} />
+            <ActivityLog logs={liveRun.run.logs} isRunning={liveRun.run.status === 'running'} phase={liveRun.phase ?? undefined} appId={liveRun.run.applicationId} variantId={liveRun.run.variantId} />
           </div>
         )}
 
@@ -534,7 +534,7 @@ function WorkspaceResults() {
                   <RunResultRows results={selectedRun.results} />
 
                   {/* Activity Log */}
-                  <ActivityLog runId={selectedRun.id} isRunning={selectedRun.status === 'running'} />
+                  <ActivityLog runId={selectedRun.id} isRunning={selectedRun.status === 'running'} appId={selectedRun.applicationId} variantId={selectedRun.variantId} />
                 </div>
               )
             }

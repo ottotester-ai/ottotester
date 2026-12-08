@@ -57,7 +57,7 @@ import {
   X,
 } from 'lucide-react'
 import { CopyIconButton } from '@/components/CopyIconButton'
-import { formatDateTime, listInWords } from '@/lib/utils'
+import { formatDateTime, listInWords, scrollIntoViewOnMount } from '@/lib/utils'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { foldRoleName, isSignInStep } from '@ottotester/shared-types'
 import { PrioritySelect } from '@/components/PrioritySelect'
@@ -136,6 +136,9 @@ export interface TestDetailProps {
    * the Suggestion chip. `undefined` while unknown: the chip then stays
    * hidden rather than guessing whether this test is linked. */
   suggestionsById?: ReadonlyMap<string, { name: string; active: boolean }>
+  /** A step to point out, from 1: a link from a run log line opened the
+   * test at it. It's marked and scrolled into view. */
+  highlightStep?: number
   /** Open a suggestion on the Proposed tab. */
   onOpenSuggestion?: (candidateId: string) => void
 }
@@ -188,6 +191,7 @@ export function TestDetail({
   onSelectTest,
   suggestionsById,
   onOpenSuggestion,
+  highlightStep,
 }: TestDetailProps) {
   const tz = useUserTimezone()
   const toast = useToast()
@@ -201,8 +205,23 @@ export function TestDetail({
   // first thing the operator sees is the Playwright code that's
   // going to run (the English plan is the source spec; the script
   // is what gets executed and what fails).
-  const [viewMode, setViewMode] = usePersistedState<ViewMode>('tests-view-mode', 'script')
-  const [editMode, setEditMode] = usePersistedState<EditMode>('tests-edit-mode', 'read')
+  const [savedViewMode, setSavedViewMode] = usePersistedState<ViewMode>('tests-view-mode', 'script')
+  const [savedEditMode, setSavedEditMode] = usePersistedState<EditMode>('tests-edit-mode', 'read')
+  // A link that opened the test at a step shows that step for this visit:
+  // the plan in read view, beside the script when the script-only view was
+  // picked. The saved choices are left alone, and come back once the person
+  // picks a view or mode, or opens the test without a step.
+  const linkVisitOf = (step: number | undefined) => (step !== undefined ? `${testCase.id}:${step}` : null)
+  const [linkVisit, setLinkVisit] = useState<string | null>(() => linkVisitOf(highlightStep))
+  useEffect(() => {
+    setLinkVisit(linkVisitOf(highlightStep))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightStep, testCase.id])
+  const followingLink = linkVisit !== null && linkVisit === linkVisitOf(highlightStep)
+  const viewMode: ViewMode = followingLink && savedViewMode === 'script' ? 'side-by-side' : savedViewMode
+  const editMode: EditMode = followingLink ? 'read' : savedEditMode
+  const setViewMode = (next: ViewMode) => { setLinkVisit(null); setSavedViewMode(next) }
+  const setEditMode = (next: EditMode) => { setLinkVisit(null); setSavedEditMode(next) }
   // Details drawer open/closed. Per-browser, same as the View
   // and Mode toggles above — a layout preference, not per-user state.
   const [detailsOpen, setDetailsOpen] = usePersistedState<boolean>('tests-details-open', false)
@@ -1423,7 +1442,12 @@ export function TestDetail({
           ) : (testCase.mcpSteps ?? []).length > 0 ? (
             <ol className="list-decimal list-inside space-y-2 mt-1">
               {testCase.mcpSteps.map((step, i) => (
-                <li key={i} className="text-sm">
+                <li
+                  key={i}
+                  ref={i + 1 === highlightStep ? scrollIntoViewOnMount : undefined}
+                  aria-current={i + 1 === highlightStep ? 'step' : undefined}
+                  className={i + 1 === highlightStep ? 'text-sm rounded-md bg-primary/10 ring-2 ring-primary px-2 py-1' : 'text-sm'}
+                >
                   <span>{step.perform || <span className="text-muted-foreground italic">(no action)</span>}</span>
                   {step.expect.length > 0 && (
                     <ul className="list-none pl-5 mt-0.5 space-y-0.5">
