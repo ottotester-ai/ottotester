@@ -97,7 +97,7 @@ describe('the streaming reporter', () => {
   })
 })
 
-describe('the failing step and kind of failure (#92)', () => {
+describe('the failing step and kind of failure', () => {
   it("sends the title of the test's own first failing step, not a hook's or a passing one's", () => {
     const lines: string[] = []
     const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {

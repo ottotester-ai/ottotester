@@ -2788,8 +2788,8 @@ async function executeTestRun(
           enriched
             ? `✗ ${enriched}`
             : `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
-        // Which plan step failed and why, in fixed words (#92).
-        const failedLine = failedRunLine(result, mcpTestCases)
+        // Which plan step failed and why, in fixed words.
+        const failedLine = failedRunLine(result, mcpTestCases, runDir)
         if (failedLine) log(progress, 'warn', failedLine)
         onProgress(progress)
       },

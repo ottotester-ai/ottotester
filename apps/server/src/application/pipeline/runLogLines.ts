@@ -1,6 +1,6 @@
 /**
  * The shape of a run log line a tester reads, and the fixed words for a
- * test that didn't end well (#92).
+ * test that didn't end well.
  *
  * Every such line starts with a stage word and a result word from the fixed
  * lists below, then names the test and the plan step where they apply, then
@@ -15,6 +15,8 @@
  */
 import type { ErrorType } from '@server/infrastructure/playwright/failureCategorizer.js'
 import { planStepOfTitle, type PlanStepWords } from '@server/application/scriptProcessing/outputChecks.js'
+import { runRelativeFile } from '@server/infrastructure/playwright/resultKey.js'
+import { readProvenanceTestCaseId } from './resultParser.js'
 
 /** Where in a run a line comes from. */
 export const RUN_LOG_STAGES = ['setup', 'plan', 'write', 'run', 'repair', 'review', 'finish'] as const
@@ -125,13 +127,43 @@ export function failedTestLine(
   return runLogLine({ stage, result: words.result, test: result.name, step, said: [words.did, words.next(step)] })
 }
 
-/** The line for a test that failed in the run itself, its plan found by
- * the test's name among the run's tests, or undefined for one that passed. */
+/** A test of the run, as the lines read it to find a result's plan. */
+export type RunTestForLine = { _id?: string; name: string; file?: string | null; mcpSteps?: readonly PlanStepWords[] | null }
+
+/**
+ * The plan steps of the test a result belongs to. Two tests can share a
+ * title, so it goes by the test id in the result's spec header first
+ * (`readProvenanceTestCaseId`), then by the spec file and title, and by the
+ * title alone only when one test has it. Undefined when none of these
+ * names one test: the line then names the step by its title alone.
+ */
+export function planStepsForResult(
+  result: { name: string; file?: string },
+  tests: readonly RunTestForLine[],
+  runDir: string | undefined,
+): readonly PlanStepWords[] | undefined {
+  const steps = (tc: RunTestForLine | undefined) => tc?.mcpSteps ?? undefined
+  const own = runDir && result.file ? readProvenanceTestCaseId(runDir, result.file) : null
+  if (own) {
+    const byId = tests.find(tc => tc._id === own)
+    if (byId) return steps(byId)
+  }
+  const file = result.file && runDir ? runRelativeFile(runDir, result.file) : undefined
+  const sameFile = (tc: RunTestForLine) => !!file && !!tc.file && tc.file.replace(/\\/g, '/') === file
+  const byFile = tests.filter(tc => sameFile(tc) && tc.name === result.name)
+  if (byFile.length === 1) return steps(byFile[0])
+  const byName = tests.filter(tc => tc.name === result.name)
+  return byName.length === 1 ? steps(byName[0]) : undefined
+}
+
+/** The line for a test that failed in the run itself, with its own test's
+ * plan (`planStepsForResult`), or undefined for one that passed. */
 export function failedRunLine(
-  result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType },
-  tests: ReadonlyArray<{ name: string; mcpSteps?: readonly PlanStepWords[] | null }>,
+  result: { name: string; status: string; file?: string; failedStep?: string; failureKind?: ErrorType },
+  tests: readonly RunTestForLine[],
+  runDir: string | undefined,
 ): string | undefined {
-  return failedTestLine('run', result, tests.find(tc => tc.name === result.name)?.mcpSteps ?? undefined)
+  return failedTestLine('run', result, planStepsForResult(result, tests, runDir))
 }
 
 /** The line for a test whose repair the re-run confirmed. */

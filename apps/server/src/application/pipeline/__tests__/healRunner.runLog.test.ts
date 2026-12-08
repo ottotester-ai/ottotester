@@ -1,5 +1,5 @@
 /**
- * The repair's lines in the run log (#92): what each try changed, read from
+ * The repair's lines in the run log: what each try changed, read from
  * the scripts and never from the AI's description; "repaired" only when the
  * re-run passed; and, once the tries are over, one line for a test still
  * failing naming its step, why, what each try changed, and what to do next.
@@ -166,5 +166,23 @@ describe('the repair lines in the run log', () => {
 
     expect(logs).toContain('repair · repaired · test: B · the re-run passed, so the repaired script is saved')
     expect(logs.filter(l => l.startsWith('repair · not-repaired'))).toEqual([])
+  })
+
+  it("still names a test it couldn't repair when saving the record of the try fails", async () => {
+    const { recordFailedHealAttempt } = await import('@server/domain/testScripts/scriptRepository.js')
+    vi.mocked(recordFailedHealAttempt).mockRejectedValueOnce(new Error('database unreachable'))
+    hoisted.runMcpHealer
+      .mockResolvedValueOnce({ attempts: [claimedFix('B', script('/loans', 'Grace'), script('/web/loans', 'Grace'))] })
+      .mockResolvedValueOnce({ attempts: [] })
+    hoisted.parseFailuresFromResultsJson.mockReturnValue([{ testName: 'B', file: 'tests/B.spec.ts', error: 'boom' }])
+    playwrightStreams([['B', 'failed']])
+    const logs: string[] = []
+
+    await runHealLoop({ ...buildCtx(logs), checkpoint: { checkpoint: vi.fn(async () => true) } as never })
+
+    expect(logs.filter(l => l.startsWith('repair · not-repaired'))).toEqual([
+      "repair · not-repaired · test: B · step 2: Click Search · the step's element never appeared · " +
+      'tried once: changed the page address in step 1 · look at step 2 in the app, then edit the step or the test',
+    ])
   })
 })

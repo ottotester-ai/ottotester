@@ -481,7 +481,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
 
   /** What each try changed, per test (`keyOf`), oldest first, and each
    * test's latest failed re-run, for the line naming a test the repair
-   * couldn't fix once the tries are over (#92). */
+   * couldn't fix once the tries are over. */
   const triesByTest = new Map<string, string[]>()
   const stillFailing = new Map<string, Parameters<typeof notRepairedLine>[0]>()
 
@@ -720,7 +720,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       if (a.prerequisiteValueMissing) continue
       if (a.healerClaimedFix) {
         // What the try changed, from the scripts before and after, never
-        // the AI's own description of it (#92).
+        // the AI's own description of it.
         const change = scriptChangeSaid(a.preHealCode, a.postHealCode, caseOf(a)?.mcpSteps ?? undefined)
         triesByTest.set(keyOf(a), [...(triesByTest.get(keyOf(a)) ?? []), change])
         log('info', runLogLine({ stage: 'repair', result: 'retried', test: a.testName, said: [change, 'running it again to check'] }))
@@ -834,7 +834,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             if (!check.repairs) progress.summary = summarizeResults(progress.results, progress.summary)
             log(result.status === 'passed' ? 'info' : 'warn',
               `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
-            // Which plan step failed and why, in fixed words (#92).
+            // Which plan step failed and why, in fixed words.
             const failedLine = failedTestLine('repair', result, caseOfResult(result)?.mcpSteps ?? undefined)
             if (failedLine) log('warn', failedLine)
             onProgress(progress)
@@ -1059,6 +1059,21 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
           // A repair that held is done whether or not it can be saved: another
           // attempt can't fix a write.
           if (repairKey && held) repairsHeld.add(repairKey)
+          // A test whose change didn't hold gets one line once the tries are
+          // over; its re-run's line already said where and why. Noted before
+          // anything is saved, so a failed save can't drop it. Not for a
+          // cleanup repair: its test passed, and what's left is its cleanup,
+          // which its own lines report.
+          if (!held && !repair) {
+            const still = checkResultOf(checkResults, ctx.runDir, a)
+            stillFailing.set(keyOf(a), {
+              test: a.testName,
+              failedStep: still?.failedStep,
+              failureKind: still?.failureKind,
+              planSteps: caseOf(a)?.mcpSteps ?? undefined,
+              tries: triesByTest.get(keyOf(a)) ?? [],
+            })
+          }
           let saved = false
           // From the healed spec's own header first, so a fix of one of two
           // tests that share a title is saved to its own script.
@@ -1123,17 +1138,6 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
                 a.originalError,
                 a.changesDescription || 'Attempted heal — verify failed',
               )
-              const still = checkResultOf(checkResults, ctx.runDir, a)
-              const line = {
-                test: a.testName,
-                failedStep: still?.failedStep,
-                failureKind: still?.failureKind,
-                planSteps: caseOf(a)?.mcpSteps ?? undefined,
-                tries: triesByTest.get(keyOf(a)) ?? [],
-              }
-              // Its re-run's line already said where and why; the line for
-              // the test comes once the tries are over.
-              stillFailing.set(keyOf(a), line)
             } catch (err) {
               log('warn', `Failed to record heal audit for "${a.testName}": ${err instanceof Error ? err.message : String(err)}`)
             }

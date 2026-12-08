@@ -929,7 +929,7 @@ export async function runMcpHealer(
                 }
                 attempt.healerClaimedFix = true
                 // Kept for the repair's audit, but not logged: the run log
-                // says what changed from the scripts themselves (#92).
+                // says what changed from the scripts themselves.
                 attempt.changesDescription = doneResult.changes
               } else if (doneResult.preconditionConsumed === true && failure.plan?.intent !== 'negative') {
                 // The AI found what the fast-path's error-text rule can't:

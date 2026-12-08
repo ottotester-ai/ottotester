@@ -438,10 +438,10 @@ describe('runMultiRowExecution — two rows with the same label', () => {
   })
 })
 
-describe('runMultiRowExecution — the line for a test that failed (#92)', () => {
+describe('runMultiRowExecution — the line for a test that failed', () => {
   it('names the plan step that failed and why, in fixed words, under its ✗ line', async () => {
     hoisted.findByTestCaseIds.mockResolvedValue([{ testCaseId: 'tc-1', name: 'My Test', scriptCode: '//spec' }])
-    hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', file: 'tests/my.spec.ts', mcpSteps: [{ perform: 'Open the page' }, { perform: 'Click Save' }] }])
+    hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', name: 'My Test', file: 'tests/my.spec.ts', mcpSteps: [{ perform: 'Open the page' }, { perform: 'Click Save' }] }])
     hoisted.resolveRowLabels.mockResolvedValue([undefined, undefined])
     hoisted.runPlaywright.mockImplementation(async (opts: unknown) => {
       const done = (opts as { onTestComplete: (r: unknown) => void }).onTestComplete

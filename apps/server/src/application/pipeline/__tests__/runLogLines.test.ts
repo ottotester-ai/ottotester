@@ -1,5 +1,5 @@
 /**
- * The run log's line for a test that didn't end well (#92): the stage and
+ * The run log's line for a test that didn't end well: the stage and
  * result words, the test, the plan step by its number and words, what the
  * app did and what to do next, all in fixed words, and never the error's
  * or the AI's own text.
@@ -42,7 +42,7 @@ describe('runLogLine', () => {
     expect(line.endsWith('…')).toBe(true)
   })
 
-  it('has the stage and result words #92 lists', () => {
+  it('has the fixed stage and result words', () => {
     expect(RUN_LOG_STAGES).toEqual(['setup', 'plan', 'write', 'run', 'repair', 'review', 'finish'])
     expect(RUN_LOG_RESULTS).toContain('error')
     expect(RUN_LOG_RESULTS).toContain('not-repaired')
