@@ -104,6 +104,14 @@ function tableElement(over: Partial<TableProps> = {}) {
 }
 
 describe('QualityReportTable', () => {
+  it("names each row by its first data column, not the arrow's", () => {
+    renderTable({
+      data: [{ name: 'alpha', score: 1 }, { name: 'beta', score: 2 }],
+      totalLoaded: 2,
+    })
+    expect(screen.getAllByRole('rowheader').map((c) => c.textContent)).toEqual(['beta', 'alpha'])
+  })
+
   it('renders data rows', () => {
     renderTable()
     expect(screen.getByText('alpha')).toBeInTheDocument()

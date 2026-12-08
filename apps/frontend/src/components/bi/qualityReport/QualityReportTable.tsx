@@ -172,7 +172,7 @@ export function QualityReportTable<TRow extends RowData>({
         <TableHeader className="bg-muted/50 border-b-0">
           <TableRow>
             {expandable && <TableHead aria-label="Details" className="w-8 h-auto border-b border-input p-0" />}
-            {table.getHeaderGroups()[0]?.headers.map(header => {
+            {table.getHeaderGroups()[0]?.headers.map((header, index) => {
               const sorted = header.column.getIsSorted()
               const canSort = header.column.getCanSort()
               return (
@@ -180,6 +180,9 @@ export function QualityReportTable<TRow extends RowData>({
                   key={header.id}
                   id={header.column.id}
                   sortable={canSort}
+                  // The first data column names each row, not the arrow's
+                  // column before it.
+                  isRowHeader={index === 0}
                   className="h-auto border-b border-input px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wide"
                 >
                   {flexRender(header.column.columnDef.header, header.getContext())}
