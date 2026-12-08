@@ -18,6 +18,9 @@ import { planStepOfTitle, type PlanStepWords } from '@server/application/scriptP
 import type { TestResult } from '@server/types/index.js'
 import { RUN_LOG_RESULTS, RUN_LOG_STAGES, type RunLogResult, type RunLogStage, type RunLogTestRef, type RunLogWords } from '@ottotester/shared-types'
 import { healthDestinationOf, type ResultScriptMaps } from './healthUpdater.js'
+import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
+import { LlmGateTimeoutError } from '@server/infrastructure/llm/index.js'
+import { ExtractorNoAnswerError } from '@server/domain/hints/index.js'
 
 // The fixed lists, shared with the run log screen.
 export { RUN_LOG_STAGES, RUN_LOG_RESULTS }
@@ -106,6 +109,118 @@ type LogWithWords = (
  */
 export function logRunLine(log: LogWithWords, level: 'info' | 'warn' | 'error', parts: RunLogParts): void {
   log(level, runLogLine(parts), undefined, undefined, undefined, runLogWordsFor(parts))
+}
+
+/** The lines each logger has said once (`logRunLineOnce`). Weak: a logger
+ * goes with its run or stage. */
+const SAID_ONCE = new WeakMap<object, Set<string>>()
+
+/**
+ * Log the line built from `parts` unless this logger has already said it.
+ * For a line many calls would each say, such as a review or learning that
+ * didn't run: the run log says it once.
+ */
+export function logRunLineOnce(log: LogWithWords, level: 'info' | 'warn' | 'error', parts: RunLogParts): void {
+  const line = runLogLine(parts)
+  const said = SAID_ONCE.get(log) ?? new Set<string>()
+  if (said.has(line)) return
+  said.add(line)
+  SAID_ONCE.set(log, said)
+  logRunLine(log, level, parts)
+}
+
+/* ── Runs that stop early, and steps that are skipped ──────────────── */
+
+/** Why a review or learning didn't run, in fixed words. The supplier's own
+ * error text never goes in a line: it goes to debug. */
+export type SkippedWhy =
+  | { kind: 'model-unavailable'; model: string }
+  | { kind: 'timed-out' }
+  | { kind: 'no-answer' }
+  | { kind: 'call-failed' }
+
+/** The reviews a run makes, by the judge's kind. */
+const REVIEW_NAMES: Readonly<Record<string, { name: string; what: string }>> = {
+  'plan-quality': { name: 'the plan review', what: "this run's plan wasn't reviewed" },
+  'gen-quality': { name: 'the script review', what: "this run's new scripts weren't reviewed" },
+  'heal-quality': { name: 'the repair review', what: "this run's repairs weren't reviewed" },
+  'hint-adoption': { name: 'the hint review', what: "this run's use of hints wasn't reviewed" },
+  'generator-hint-adoption': { name: 'the hint review', what: "this run's use of hints wasn't reviewed" },
+}
+
+const PICK_ANOTHER = 'pick another model under Global Admin > AI Models > Assignments'
+
+function skippedSaid(why: SkippedWhy): { because: string; next?: string } {
+  if (why.kind === 'model-unavailable') return { because: `its model, ${oneLine(why.model)}, isn't available on this install`, next: PICK_ANOTHER }
+  if (why.kind === 'timed-out') return { because: 'its AI call ran out of time' }
+  if (why.kind === 'no-answer') return { because: 'its AI model sent no usable answer' }
+  return { because: 'its AI call failed' }
+}
+
+/**
+ * A review that didn't run: which one, why in fixed words, what that means
+ * for this run, and what to do when there is something to do. The run goes
+ * on: a review never stops it.
+ */
+export function reviewSkippedParts(kind: string, why: SkippedWhy): RunLogParts {
+  const review = REVIEW_NAMES[kind] ?? { name: 'a review', what: "part of this run wasn't reviewed" }
+  const { because, next } = skippedSaid(why)
+  return { stage: 'review', result: 'skipped', said: [`${review.name} didn't run: ${because}`, review.what, ...(next ? [next] : [])] }
+}
+
+/** Learning from the run (finding hints for later runs) that didn't run.
+ * The run goes on, and its results don't change. `partial` when another
+ * part of learning still found hints, so the line doesn't say none came. */
+export function learningSkippedParts(why: SkippedWhy, partial = false): RunLogParts {
+  const { because, next } = skippedSaid(why)
+  return {
+    stage: 'finish', result: 'skipped',
+    said: partial
+      ? [`part of learning from this run didn't run: ${because}`, 'hints from the rest were still kept; its results are unchanged', ...(next ? [next] : [])]
+      : [`learning from this run didn't run: ${because}`, 'this run added no hints for later runs; its results are unchanged', ...(next ? [next] : [])],
+  }
+}
+
+/** Why a review or learning call failed, read from the error's type, never
+ * its words: a supplier's message can say anything. */
+export function skippedWhyOf(err: unknown): SkippedWhy {
+  if (err instanceof ModelUnavailableError) return { kind: 'model-unavailable', model: err.modelSpec }
+  if (err instanceof LlmGateTimeoutError) return { kind: 'timed-out' }
+  if (err instanceof ExtractorNoAnswerError) return { kind: 'no-answer' }
+  return { kind: 'call-failed' }
+}
+
+/** The stage a run was in, from its saved phase, as a line names it. */
+const PHASE_SAID: Readonly<Record<string, string>> = {
+  planning: 'planning tests',
+  generating: 'writing tests',
+  executing: 'running tests',
+  healing: 'repairing tests',
+}
+
+/** The saved reason of a run the server restart cut off. Fixed words. */
+export function restartReason(phase: string | undefined): string {
+  const during = phase && PHASE_SAID[phase] ? ` while it was ${PHASE_SAID[phase]}` : ''
+  return `The server restarted${during}, so this run stopped. Run it again.`
+}
+
+/** The last line of a run the server restart cut off. */
+export function restartStoppedParts(phase: string | undefined): RunLogParts {
+  const during = phase && PHASE_SAID[phase] ? ` while this run was ${PHASE_SAID[phase]}` : ''
+  return { stage: 'finish', result: 'stopped', said: [`the server restarted${during}`, 'run it again'] }
+}
+
+/** The last line of a run that stopped early: its saved reason, which says
+ * what to do next. With no reason the run can explain, fixed words. */
+export function runStoppedParts(reason: string | undefined): RunLogParts {
+  return reason?.trim()
+    ? { stage: 'finish', result: 'stopped', said: [reason.trim().replace(/\.$/, '')] }
+    : { stage: 'finish', result: 'stopped', said: ["the run stopped on an error OttoTester didn't expect", "run it again, and if it stops the same way, report it with the run's details"] }
+}
+
+/** The last line of a run its person canceled. */
+export function runCanceledParts(): RunLogParts {
+  return { stage: 'finish', result: 'stopped', said: ['the run was canceled', 'run it again for its results'] }
 }
 
 /** The plan step a failing `test.step` title names: `not-in-plan` when no

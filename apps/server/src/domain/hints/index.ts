@@ -20,7 +20,7 @@
 import * as hintRepo from './hintRepository.js'
 import type { Hint, StoredHints } from './types.js'
 
-export { extractFromFailures, extractFromHeals, extractFromGenerationPlans, groupBySourceTest, type ExtractionContext, type ExtractedCandidate, type ExtractionKind } from './extractor.js'
+export { extractFromFailures, extractFromHeals, extractFromGenerationPlans, groupBySourceTest, ExtractorNoAnswerError, type ExtractionContext, type ExtractedCandidate, type ExtractionKind } from './extractor.js'
 export { HintRuntimeTracker, type FailureItem } from './runtimeTracker.js'
 export { HintStore } from './hintStore.js'
 export { matchPattern, hasPatternMatch, getPatternRules } from './patternMatcher.js'

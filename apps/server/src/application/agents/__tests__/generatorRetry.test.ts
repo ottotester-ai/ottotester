@@ -3178,3 +3178,31 @@ test('sort', async ({ page }) => {
     expect(result.generationFailed).toEqual([{ name: tc.name, reason: SUMMARY }])
   })
 })
+
+describe('runGeneratorPhase — a learning model this install cannot use', () => {
+  const saved = { ...process.env }
+  afterEach(async () => {
+    process.env = { ...saved }
+    const { __resetAvailability } = await import('@server/application/modelVerification/availability.js')
+    __resetAvailability()
+  })
+
+  it('writes its tests anyway, and says once that learning was skipped', async () => {
+    const { __setAvailabilityForTests } = await import('@server/application/modelVerification/availability.js')
+    process.env.MODEL_API_KEY_OPENAI = 'sk-test-not-real'
+    process.env.GENERATOR_MODEL = 'openai:gpt-listed'
+    process.env.EXTRACTOR_MODEL = 'openai:gpt-gone'
+    const at = new Date()
+    __setAvailabilityForTests([{ _id: 'openai', outcome: 'listed', at, listedAt: at, listedCount: 1, ids: ['openai:gpt-listed'] } as never])
+    const tc = makeTestCase()
+    queueRun({ writeFileForTestCase: tc })
+    const logs: Array<[string, string]> = []
+
+    const result = await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [tc], 'variant-1', makeCheckpoint())
+
+    expect(result.scriptsGenerated).toBe(1)
+    expect(logs.filter(([, msg]) => msg.startsWith('finish · skipped'))).toEqual([
+      ['warn', "finish · skipped · learning from this run didn't run: its model, openai:gpt-gone, isn't available on this install · this run added no hints for later runs; its results are unchanged · pick another model under Global Admin > AI Models > Assignments"],
+    ])
+  })
+})

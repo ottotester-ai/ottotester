@@ -231,3 +231,74 @@ describe('the write lines', () => {
       .toBe("write · not-written · test: Sort loans · the script failed its checks: a check passes on any page · run it again, and if it's refused again, edit the test's plan")
   })
 })
+
+describe('the lines for runs that stop early and steps that are skipped', () => {
+  it('says which review was skipped, why, and what it means, and the run goes on', async () => {
+    const { reviewSkippedParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(reviewSkippedParts('plan-quality', { kind: 'call-failed' })))
+      .toBe("review · skipped · the plan review didn't run: its AI call failed · this run's plan wasn't reviewed")
+    expect(runLogLine(reviewSkippedParts('heal-quality', { kind: 'timed-out' })))
+      .toBe("review · skipped · the repair review didn't run: its AI call ran out of time · this run's repairs weren't reviewed")
+    expect(runLogLine(reviewSkippedParts('gen-quality', { kind: 'model-unavailable', model: 'openrouter:gone/model' })))
+      .toBe("review · skipped · the script review didn't run: its model, openrouter:gone/model, isn't available on this install · this run's new scripts weren't reviewed · pick another model under Global Admin > AI Models > Assignments")
+    expect(runLogLine(reviewSkippedParts('something-new', { kind: 'call-failed' })))
+      .toBe("review · skipped · a review didn't run: its AI call failed · part of this run wasn't reviewed")
+  })
+
+  it('says learning was skipped, and that the results are unchanged', async () => {
+    const { learningSkippedParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(learningSkippedParts({ kind: 'call-failed' })))
+      .toBe("finish · skipped · learning from this run didn't run: its AI call failed · this run added no hints for later runs; its results are unchanged")
+    expect(runLogLine(learningSkippedParts({ kind: 'no-answer' })))
+      .toBe("finish · skipped · learning from this run didn't run: its AI model sent no usable answer · this run added no hints for later runs; its results are unchanged")
+  })
+
+  it("doesn't say no hints came when another part of learning found some", async () => {
+    const { learningSkippedParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(learningSkippedParts({ kind: 'call-failed' }, true)))
+      .toBe("finish · skipped · part of learning from this run didn't run: its AI call failed · hints from the rest were still kept; its results are unchanged")
+  })
+
+  it('reads why from the error by kind, never by its words', async () => {
+    const { skippedWhyOf } = await import('../runLogLines.js')
+    const { ModelUnavailableError } = await import('@server/application/modelVerification/availability.js')
+    expect(skippedWhyOf(new ModelUnavailableError('extractor', 'openrouter:gone/model', 'notListed'))).toEqual({ kind: 'model-unavailable', model: 'openrouter:gone/model' })
+    const { LlmGateTimeoutError } = await import('@server/infrastructure/llm/index.js')
+    const { ExtractorNoAnswerError } = await import('@server/domain/hints/index.js')
+    expect(skippedWhyOf(new LlmGateTimeoutError(300_000))).toEqual({ kind: 'timed-out' })
+    expect(skippedWhyOf(new ExtractorNoAnswerError())).toEqual({ kind: 'no-answer' })
+    // A supplier's words that only mention a time-out are a failed call.
+    expect(skippedWhyOf(new Error('upstream said: timeout while ETIMEDOUT'))).toEqual({ kind: 'call-failed' })
+    expect(skippedWhyOf(new Error('provider said: sk-secret-123 is invalid'))).toEqual({ kind: 'call-failed' })
+  })
+
+  it('says a run the restart cut off stopped, while it was doing what, and to run it again', async () => {
+    const { restartReason, restartStoppedParts, runLogLine } = await import('../runLogLines.js')
+    expect(restartReason('generating')).toBe('The server restarted while it was writing tests, so this run stopped. Run it again.')
+    expect(restartReason(undefined)).toBe('The server restarted, so this run stopped. Run it again.')
+    expect(runLogLine(restartStoppedParts('healing'))).toBe('finish · stopped · the server restarted while this run was repairing tests · run it again')
+    expect(runLogLine(restartStoppedParts('nonsense'))).toBe('finish · stopped · the server restarted · run it again')
+  })
+
+  it('ends a stopped run with its reason, or fixed words when it has none', async () => {
+    const { runCanceledParts, runStoppedParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(runStoppedParts('The app refused the saved login for the "librarian" role. Check that role, then run again.')))
+      .toBe('finish · stopped · The app refused the saved login for the "librarian" role. Check that role, then run again')
+    expect(runLogLine(runStoppedParts(undefined)))
+      .toBe("finish · stopped · the run stopped on an error OttoTester didn't expect · run it again, and if it stops the same way, report it with the run's details")
+    expect(runLogLine(runCanceledParts())).toBe('finish · stopped · the run was canceled · run it again for its results')
+  })
+
+  it('says a line once per logger', async () => {
+    const { logRunLineOnce, learningSkippedParts } = await import('../runLogLines.js')
+    const lines: string[] = []
+    const log = (_level: string, message: string) => { lines.push(message) }
+    logRunLineOnce(log, 'warn', learningSkippedParts({ kind: 'call-failed' }))
+    logRunLineOnce(log, 'warn', learningSkippedParts({ kind: 'call-failed' }))
+    logRunLineOnce(log, 'warn', learningSkippedParts({ kind: 'timed-out' }))
+    expect(lines).toHaveLength(2)
+    const other: string[] = []
+    logRunLineOnce((_l: string, m: string) => { other.push(m) }, 'warn', learningSkippedParts({ kind: 'call-failed' }))
+    expect(other).toHaveLength(1)
+  })
+})

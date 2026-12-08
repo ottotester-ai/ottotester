@@ -46,6 +46,7 @@ import { loadAppSettingsCache, readInternalAddressesEnv, readTracingSettings, fl
 import { DataTooNewError, scheduleVersionCommit } from './db/versionGuard.js'
 import * as variantRepo from './domain/variants/variantRepository.js'
 import * as runRepo from './domain/testRuns/runRepository.js'
+import { reapRunsCutOffByRestart } from './application/runs/restartedRuns.js'
 import { reapInterruptedVariantScans } from './application/agents/variantScan.js'
 import { TestData } from './db/models/TestData.js'
 import applicationsRouter from './routes/applications.js'
@@ -1895,7 +1896,8 @@ async function startServer() {
     }
 
     // Clean up orphaned "running" test runs from previous server crashes
-    const orphanedCount = await runRepo.reapOrphanedRunningRuns()
+    // Each gets a saved reason and a last line saying to run it again.
+    const orphanedCount = await reapRunsCutOffByRestart()
     if (orphanedCount > 0) {
       console.log(`Cleaned up ${orphanedCount} orphaned running test runs`)
     }

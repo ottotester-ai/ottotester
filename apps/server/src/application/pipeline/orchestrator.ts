@@ -107,14 +107,14 @@ import {
   type ObservabilityProvider,
   type TraceHandle,
 } from '@server/infrastructure/observability/index.js'
-import { context as otelContext } from '@opentelemetry/api'
+import { context as otelContext, trace as otelTrace } from '@opentelemetry/api'
 
 // Pipeline step modules
 import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
-import { failedRunParts, logRunLine } from './runLogLines.js'
+import { failedRunParts, learningSkippedParts, logRunLine, reviewSkippedParts, runCanceledParts, runStoppedParts, skippedWhyOf } from './runLogLines.js'
 import { runMultiRowExecution } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -252,6 +252,63 @@ export function finishedRunView(progress: TestRunProgress, costSettled: boolean)
  * technical message out of what the run page shows. One check, so a new
  * kind of explainable failure is added here and nowhere else.
  */
+/** An error's type, a fixed word the code chose, for a debug line. Its
+ * message can quote a supplier or the AI, so it never goes in the run log
+ * at any level. */
+function errorKindOf(err: unknown): string {
+  return err instanceof Error && /^[A-Za-z]+$/.test(err.name) ? err.name : 'Error'
+}
+
+/** An error's own text, kept on the run's trace span only, never in the run
+ * log, which everyone who can open the run reads. */
+function keepErrorOffTheLog(event: string, err: unknown): void {
+  otelTrace.getActiveSpan()?.addEvent(event, { error: (err instanceof Error ? err.message : String(err)).slice(0, 2000) })
+}
+
+/** A line's words, from the arguments a review's logger was handed after
+ * its message (`logRunLine` puts them sixth), so a review's "skipped" line
+ * keeps its stage and result on the way through the stage's logger. */
+export function wordsOf(rest: readonly unknown[]): RunLogWords | undefined {
+  const words = rest[3]
+  return words && typeof words === 'object' && 'stage' in words && 'result' in words ? words as RunLogWords : undefined
+}
+
+/**
+ * A review stage that failed: one fixed line saying it was skipped, why and
+ * what it means, with the error's own text at debug. Never throws: a review
+ * never stops the run.
+ */
+export function sayReviewSkipped(
+  logTo: (level: 'info' | 'warn' | 'error' | 'debug', message: string, details?: string, agent?: undefined, modelSpec?: undefined, words?: RunLogWords) => void,
+  kind: string,
+  err: unknown,
+): void {
+  logTo('debug', `A review failed (${errorKindOf(err)})`)
+  keepErrorOffTheLog('review.failed', err)
+  logRunLine(logTo, 'warn', reviewSkippedParts(kind, skippedWhyOf(err)))
+}
+
+/** Learning from the run that didn't happen: one fixed line, and the
+ * error's own text at debug. The run's results don't change. */
+function logLearningSkipped(progress: TestRunProgress, err: unknown, partial = false): void {
+  log(progress, 'debug', `Learning from the run failed (${errorKindOf(err)})`)
+  keepErrorOffTheLog('learning.failed', err)
+  logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', learningSkippedParts(skippedWhyOf(err), partial))
+}
+
+/**
+ * The last line of a run that stopped: its reason in fixed words, when the
+ * run can explain it, else fixed words saying it stopped unexpectedly. The
+ * error's own text goes to debug: it can quote anything.
+ */
+function logRunStopped(progress: TestRunProgress, err: unknown): void {
+  log(progress, 'debug', `Test run failed (${errorKindOf(err)})`)
+  keepErrorOffTheLog('run.failed', err)
+  // A model this install can't use says which, and where to pick another.
+  const reason = runFailureReason(err) ?? (err instanceof ModelUnavailableError ? err.message : undefined)
+  logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(reason))
+}
+
 export function runFailureReason(err: unknown): string | null {
   if (isSpendingRefusal(err)) return err.upgradeHint ? `${err.message} ${err.upgradeHint}` : err.message
   if (err instanceof PlanningFailedError) return err.message
@@ -683,7 +740,7 @@ export async function startTestRun(
 
   executeTestRun(runningTest, browserConfig, onProgress).catch((error) => {
     progress.status = 'failed'
-    log(progress, 'error', 'Test run failed', error.message)
+    logRunStopped(progress, error)
     onProgress(progress)
   }).finally(async () => {
     // Usually given back already by the run's own cleanup; this catches a
@@ -700,7 +757,7 @@ export function cancelTestRun(runId: string): boolean {
   if (runningTest) {
     runningTest.cancelled = true
     runningTest.progress.status = 'cancelled'
-    log(runningTest.progress, 'warn', 'Test run canceled by user')
+    logRunLine((level, message, ...rest) => log(runningTest.progress, level, message, ...rest), 'warn', runCanceledParts())
     return true
   }
   return false
@@ -999,7 +1056,9 @@ async function executeTestRun(
   // results are kept as they ran. Such a run sends the run.failed alert,
   // with its reason, instead of run.completed.
   let connectionLimitFailed = false
-  const failIfConnectionsRefused = async (): Promise<void> => {
+  /** `sayStopped`: end the run log with the stopped line now. The main
+   * path says it after its test counts, so the counts never read last. */
+  const failIfConnectionsRefused = async (sayStopped = true): Promise<void> => {
     const alreadyFailed = progress.status === 'failed'
     if (progress.status !== 'completed' && !alreadyFailed) return
     let reason: string
@@ -1020,6 +1079,7 @@ async function executeTestRun(
     connectionLimitFailed = true
     progress.status = 'failed'
     progress.errorReason = reason
+    if (sayStopped) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(reason))
     void runRepo.updateRunStatus(runningTest.id, { errorReason: reason }).catch((err) => {
       log(progress, 'warn', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
     })
@@ -1798,14 +1858,15 @@ async function executeTestRun(
                     // plan-quality judge reuses the auditor config and
                     // honors per-org/plan model selection below the
                     // per-run override.
-                    { log: (level, msg) => agentCtx.log(level, msg, undefined, 'auditor'), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
+                    { log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
                   )
                 })
                 plannerAuditSuccess = true
               } catch (err) {
-                rethrowSetupRefusal(err)
+                // A review never stops the run: one fixed line says it
+                // was skipped and why, and the error's own text is debug.
                 plannerAuditError = err instanceof Error ? err.message : String(err)
-                agentCtx.log('warn', `[orchestrator] planner audit threw despite best-effort contract: ${plannerAuditError}`)
+                sayReviewSkipped((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'plan-quality', err)
               } finally {
                 // Soft-failure flag — auditor:plan-quality is a
                 // best-effort secondary stage. Recording its failure on
@@ -2156,7 +2217,7 @@ async function executeTestRun(
                       // `generator`. Stamp `'auditor'` explicitly so every
                       // line the gen-quality judge emits carries the right
                       // tag.
-                      log: (level, msg) => agentCtx.log(level, msg, undefined, 'auditor'),
+                      log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
                       // Thread the per-run `agentConfig.auditor`
                       // override (if any) through so the auditor's
                       // model + temperature respect request-level
@@ -2188,9 +2249,8 @@ async function executeTestRun(
                 })
                 auditorSuccess = true
               } catch (err: any) {
-                rethrowSetupRefusal(err)
                 auditorError = err?.message ?? String(err)
-                agentCtx.log('warn', `Auditor (generator) failed: ${auditorError}`)
+                sayReviewSkipped((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'gen-quality', err)
               } finally {
                 // Soft failure: gen-quality auditor is also a
                 // best-effort secondary stage. See the matching plan-
@@ -3081,15 +3141,14 @@ async function executeTestRun(
               request,
               orgAgentModels,
               usageSink: tokenTracker.asUsageSink(),
-              log: (level, msg) => log(progress, level, msg, undefined, 'auditor'),
+              log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
             },
           )
         })
         genAuditorSuccess = true
       } catch (err: any) {
-        rethrowSetupRefusal(err)
         genAuditorError = err?.message ?? String(err)
-        log(progress, 'warn', `Auditor (generator hint adoption) failed: ${genAuditorError}`)
+        sayReviewSkipped((level, message, details, _agent, modelSpec, words) => log(progress, level, message, details, 'auditor', modelSpec, words), 'generator-hint-adoption', err)
       } finally {
         endAndRecordAgentSpan(genAuditorSpanStarted, 'auditor', {
           success: genAuditorSuccess,
@@ -3288,15 +3347,14 @@ async function executeTestRun(
                   // its lines `healer`. Stamp `'auditor'` explicitly so
                   // every line `runHealAuditors` emits carries the right
                   // tag.
-                  log: (level, msg) => log(progress, level, msg, undefined, 'auditor'),
+                  log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
                 },
               )
             })
             healAuditorSuccess = true
           } catch (err: any) {
-            rethrowSetupRefusal(err)
             healAuditorError = err?.message ?? String(err)
-            log(progress, 'warn', `Auditor (healer) failed: ${healAuditorError}`)
+            sayReviewSkipped((level, message, details, _agent, modelSpec, words) => log(progress, level, message, details, 'auditor', modelSpec, words), 'heal-quality', err)
           } finally {
             // Soft failure: heal-quality auditor is best-effort
             // like the plan-quality + gen-quality stages above
@@ -3529,6 +3587,12 @@ async function executeTestRun(
           )
           const failureResult = await extractFromFailures(pending, extractionContext)
           const healResult = await extractFromHeals(allVerifiedHeals, extractionContext)
+          // Learning that didn't happen says so, once, in fixed words: all
+          // of it, or the part that failed while the rest still found hints.
+          const learningFailed = failureResult.failedWith ?? healResult.failedWith
+          if (learningFailed !== undefined) {
+            logLearningSkipped(progress, learningFailed, failureResult.candidates.length + healResult.candidates.length > 0)
+          }
 
           // Per-test provenance: group candidates by `sourceTestName`
           // and call `upsertHints` once per group, mirroring the legacy
@@ -3618,7 +3682,7 @@ async function executeTestRun(
          })
         } catch (extractErr) {
           extractorError = extractErr instanceof Error ? extractErr.message : String(extractErr)
-          log(progress, 'warn', `Hint extraction failed: ${extractorError}`)
+          logLearningSkipped(progress, extractErr)
         } finally {
           endAndRecordAgentSpan(extractorSpanStarted, 'extractor', {
             success: extractorSuccess,
@@ -3697,7 +3761,7 @@ async function executeTestRun(
     })
 
     progress.status = loadFailure ? 'failed' : 'completed'
-    await failIfConnectionsRefused()
+    await failIfConnectionsRefused(false)
     progress.phase = undefined
     progress.progress = 100
     progress.summary = summarizeResults(progress.results, { generationFailed: generationFailures.length })
@@ -3761,7 +3825,12 @@ async function executeTestRun(
     const setupFailedSuffix = progress.summary.setupFailed
       ? `, ${progress.summary.setupFailed} setup step${progress.summary.setupFailed === 1 ? '' : 's'} failed`
       : ''
-    log(progress, 'info', `Test run complete: ${progress.summary.passed} passed, ${progress.summary.failed} failed, ${progress.summary.skipped} skipped${genFailedSuffix}${setupFailedSuffix}`)
+    // One last line by the run's status: a run that failed (the connection
+    // limit, a load failure) says its counts, then ends with its stopped
+    // line and saved reason, so it never reads as complete.
+    const endedFailed = progress.status === 'failed'
+    log(progress, 'info', `${endedFailed ? 'Tests ran' : 'Test run complete'}: ${progress.summary.passed} passed, ${progress.summary.failed} failed, ${progress.summary.skipped} skipped${genFailedSuffix}${setupFailedSuffix}`)
+    if (endedFailed) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(progress.errorReason))
     onProgress(progress)
 
     // Fire run.failed when the happy path completes with at least one
@@ -3859,7 +3928,7 @@ async function executeTestRun(
 
   } catch (err) {
     progress.status = 'failed'
-    log(progress, 'error', 'Test run failed', err instanceof Error ? err.message : String(err))
+    logRunStopped(progress, err)
     // A failure the run can explain in plain words: the account may not
     // spend, the AI supplier refused or never answered the planning call,
     // or a browser action ran past the run's limit.
@@ -4362,15 +4431,3 @@ async function recordPrerequisiteSkips(
   }
 }
 
-/**
- * Let a setup refusal through a best-effort stage.
- *
- * The auditor stages swallow their own failures so a judge that breaks
- * never fails the run it is judging. A model this install cannot use is not
- * that kind of failure: it is a setup problem the operator has to fix, and
- * swallowing it would let the run carry on without the agent the operator
- * thinks is running. So it stops the run like any other agent's would.
- */
-export function rethrowSetupRefusal(err: unknown): void {
-  if (err instanceof ModelUnavailableError) throw err
-}

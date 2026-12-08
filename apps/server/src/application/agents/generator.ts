@@ -38,8 +38,9 @@ import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain/testScripts/scriptWriter.js'
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
-import { logRunLine, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
+import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
+import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
 import {
   upsertHints,
@@ -1141,6 +1142,21 @@ function notSeenStepsOf(
   })
 }
 
+/**
+ * The learning model's settings, or undefined when this install can't use
+ * that model: learning is then skipped for the run, said once in fixed
+ * words, and the run goes on. Any other error is thrown as before.
+ */
+export function learningConfigOrSkip<T>(resolve: () => T, log: Parameters<typeof logRunLineOnce>[0]): T | undefined {
+  try {
+    return resolve()
+  } catch (err) {
+    if (!(err instanceof ModelUnavailableError)) throw err
+    logRunLineOnce(log, 'warn', learningSkippedParts(skippedWhyOf(err)))
+    return undefined
+  }
+}
+
 export async function sendBackNotSeenWorking(opts: {
   testCase: TestCaseRow
   notSeen: ReturnType<typeof itemsNotSeenWorking>
@@ -1304,7 +1320,9 @@ export async function runGeneratorPhase(
   // `request.agentConfig.extractor`. Pre-resolve here so the per-test
   // loop below doesn't re-run env reads on every iteration.
   const generatorConfig = resolveAgentConfig('generator', request, ctx.orgAgentModels)
-  const extractorConfig = resolveAgentConfig('extractor', request, ctx.orgAgentModels)
+  // Learning is optional: a learning model this install can't use skips
+  // learning for the run, said once, and writing goes on.
+  const extractorConfig = learningConfigOrSkip(() => resolveAgentConfig('extractor', request, ctx.orgAgentModels), log)
 
   // Capability gate for the generator, before the per-test loop makes
   // any billable call. The extractor is NOT gated here: it declares no hard
@@ -3100,7 +3118,7 @@ export async function runGeneratorPhase(
         })),
         (msg) => log('warn', msg),
       )
-      if (pending.length > 0) {
+      if (pending.length > 0 && extractorConfig) {
         // Two-level phase→agent hierarchy: this mid-run extractor
         // call is a first-class `agent:extractor` span nested inside
         // the active `phase:generation` (sibling of `agent:generator`,
@@ -3178,6 +3196,8 @@ export async function runGeneratorPhase(
             // this run, like the hint save below.
             usageSink: ctx.tokenTracker.asUsageSink(),
           })
+          // Learning that didn't happen says so, once a run, in fixed words.
+          if (extracted.failedWith !== undefined) logRunLineOnce(log, 'warn', learningSkippedParts(skippedWhyOf(extracted.failedWith), extracted.candidates.length > 0))
           if (extracted.candidates.length > 0) {
             // Group by sourceTestName so per-test provenance reaches
             // the persisted hint doc — same shape as the orchestrator's
@@ -3243,7 +3263,7 @@ export async function runGeneratorPhase(
          })
         } catch (err) {
           extractorError = err instanceof Error ? err.message : String(err)
-          log('warn', `Mid-run hint extraction failed for "${testCase.name}": ${extractorError}`)
+          logRunLineOnce(log, 'warn', learningSkippedParts(skippedWhyOf(err)))
         } finally {
           endAndRecordAgentSpan(extractorStarted, 'extractor', {
             success: extractorSuccess,
@@ -3457,7 +3477,8 @@ export async function runPostVerifyGeneratorHintExtraction(
   const plansToExtract = attempts.filter(a => a.plan || (a.observations?.length ?? 0) > 0)
   if (plansToExtract.length === 0) return { hintsAdded: 0, attemptsVerified }
 
-  const extractorConfig = resolveAgentConfig('extractor', ctx.request, ctx.orgAgentModels)
+  const extractorConfig = learningConfigOrSkip(() => resolveAgentConfig('extractor', ctx.request, ctx.orgAgentModels), ctx.log)
+  if (!extractorConfig) return { hintsAdded: 0, attemptsVerified }
 
   // Sibling-of-generator span pattern preserved across the move.
   // The old inline version parented this under `phase:generation`
@@ -3505,6 +3526,8 @@ export async function runPostVerifyGeneratorHintExtraction(
         // gen-hints extraction's spend lands in RunMetrics.
         usageSink: ctx.usageSink,
       })
+      // Learning that didn't happen says so, in fixed words.
+      if (extracted.failedWith !== undefined) logRunLineOnce(ctx.log, 'warn', learningSkippedParts(skippedWhyOf(extracted.failedWith), extracted.candidates.length > 0))
       if (extracted.candidates.length > 0) {
         // Partial-failure semantics preserved from the inline version:
         // each `upsertHints` group commits independently; a later group

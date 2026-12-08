@@ -120,8 +120,10 @@ describe('runJudge with a model that answers in prose every time', () => {
     expect(result).toBeNull()
     expect(bodies).toHaveLength(3)
     const warnings = logs.filter(l => l.level === 'warn')
-    expect(warnings).toHaveLength(1)
+    expect(warnings).toHaveLength(2)
     expect(warnings[0]!.msg).toContain('judge returned no submitAudit tool call (attempt 3/3')
+    // Then the review says, in fixed words, that it was skipped.
+    expect(warnings[1]!.msg).toBe("review · skipped · the plan review didn't run: its AI model sent no usable answer · this run's plan wasn't reviewed")
     expect(logs.some(l => l.msg.includes('judge call failed'))).toBe(false)
   })
 })

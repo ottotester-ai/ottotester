@@ -20,10 +20,11 @@ describe('a run over the connection limit', () => {
     const sites = [
       "progress.status = runningTest.cancelled ? 'cancelled' : 'completed'\n      await failIfConnectionsRefused()",
       "progress.status = 'completed'\n      await failIfConnectionsRefused()",
-      "progress.status = loadFailure ? 'failed' : 'completed'\n    await failIfConnectionsRefused()",
+      // The main path says its stopped line after its test counts.
+      "progress.status = loadFailure ? 'failed' : 'completed'\n    await failIfConnectionsRefused(false)",
     ]
     for (const site of sites) expect(orchestrator).toContain(site)
-    expect([...orchestrator.matchAll(/await failIfConnectionsRefused\(\)/g)]).toHaveLength(3)
+    expect([...orchestrator.matchAll(/await failIfConnectionsRefused\((false)?\)/g)]).toHaveLength(3)
     // No other place marks a run completed.
     expect([...orchestrator.matchAll(/progress\.status = [^\n]*'completed'/g)]).toHaveLength(3)
   })
@@ -84,5 +85,11 @@ describe('a run over the connection limit', () => {
     // The other early exit sends run.completed only for a completed run.
     expect(orchestrator).toContain("if (generationFailures.length > 0 && progress.status === 'completed') await notifyRunCompleted()")
     expect([...orchestrator.matchAll(/await notifyRunCompleted\(/g)]).toHaveLength(3)
+  })
+
+  it('ends the run with its stopped line: at once on the early paths, after the counts on the main one', () => {
+    expect(orchestrator).toMatch(/progress\.errorReason = reason\s*if \(sayStopped\) logRunLine\([^\n]*runStoppedParts\(reason\)\)/)
+    // By the run's status, so a load failure ends the same way.
+    expect(orchestrator).toMatch(/const endedFailed = progress\.status === 'failed'\s*log\(progress, 'info', `\$\{endedFailed \? 'Tests ran' : 'Test run complete'\}[^\n]*\n\s*if \(endedFailed\) logRunLine\([^\n]*runStoppedParts\(progress\.errorReason\)\)/)
   })
 })

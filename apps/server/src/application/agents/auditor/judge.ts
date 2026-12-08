@@ -22,6 +22,7 @@ import { trace as otelTrace } from '@opentelemetry/api'
 import { callLlm, type CallBilling } from '@server/infrastructure/llm/index.js'
 import type { LlmUsageSink } from '@server/infrastructure/llm/usageSink.js'
 import { getProvider } from '@server/infrastructure/observability/index.js'
+import { logRunLineOnce, reviewSkippedParts, skippedWhyOf } from '@server/application/pipeline/runLogLines.js'
 
 /** The forced tool's name. Surfacing the constant prevents drift
  * between the registration site (build the tool with this name) and
@@ -220,7 +221,12 @@ export async function runJudge<T>(
         recovered: Boolean(toolCall),
       })
     }
-    if (!toolCall) return null
+    if (!toolCall) {
+      // Every try came back without the forced answer: the review didn't
+      // run, the same as a failed call, and says so once.
+      if (!req.agentLabel && log) logRunLineOnce(log, 'warn', reviewSkippedParts(req.ctx.kind, { kind: 'no-answer' }))
+      return null
+    }
     // Defensive re-validation. The AI SDK validates the model's
     // tool args against the schema, but it hands over an answer that fails
     // that check anyway, marked invalid. We do NOT re-ask: the auditor runs
@@ -232,7 +238,14 @@ export async function runJudge<T>(
     return checkJudgeAnswer(req.schema, toolCall.args, { agentLabel, model: req.model }, log)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('warn', `[${agentLabel}] judge call failed: ${msg}`)
+    // The supplier's own words can say anything, so they go on the trace,
+    // never in the run log. A review the run makes says, in fixed words,
+    // that it was skipped and why; another judge keeps a fixed warning.
+    otelTrace.getActiveSpan()?.addEvent('judge.callFailed', { stage: agentLabel, model: req.model, error: msg.slice(0, 2000) })
+    // Once per review: its calls share the stage's logger, so a review
+    // whose every call fails says it once.
+    if (!req.agentLabel && log) logRunLineOnce(log, 'warn', reviewSkippedParts(req.ctx.kind, skippedWhyOf(err)))
+    else log?.('warn', `[${agentLabel}] judge call failed, so its answer was skipped`)
     return null
   }
 }

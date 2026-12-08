@@ -750,16 +750,32 @@ export async function findRunByExternalCheckRunId(
   return { runId: doc._id, workspaceId: doc.workspaceId, templateId: doc.templateId }
 }
 
-/** Bulk-flip every still-`running` run to `failed`, stamping
- * `completedAt`. Called once at server startup to reap runs whose host
- * process crashed mid-execution. Returns the count of affected docs so
- * the caller can log it. */
-export async function reapOrphanedRunningRuns(): Promise<number> {
-  const result = await TestRun.updateMany(
-    { status: 'running' },
-    { status: 'failed', completedAt: new Date() },
-  )
-  return result.modifiedCount ?? 0
+/** A run the server restart cut off, as the reaper found it. */
+export interface ReapedRun {
+  runId: string
+  workspaceId: string
+  /** The phase it was in, as saved. */
+  currentPhase?: string
+}
+
+/** Flip every still-`running` run to `failed`, stamping `completedAt` and
+ * the reason `reasonFor` gives for its saved phase. Called once at server
+ * startup to reap runs whose host process stopped mid-run. Each run is
+ * flipped only while it is still running, so one that finished meanwhile
+ * keeps its outcome. Returns the runs it flipped. */
+export async function reapOrphanedRunningRuns(reasonFor: (currentPhase: string | undefined) => string): Promise<ReapedRun[]> {
+  const running = await TestRun.find({ status: 'running' }).select('_id workspaceId currentPhase').lean<Array<{ _id: string; workspaceId: string; currentPhase?: string }>>()
+  const reaped: ReapedRun[] = []
+  for (const run of running) {
+    const result = await TestRun.updateOne(
+      { _id: run._id, status: 'running' },
+      { status: 'failed', completedAt: new Date(), errorReason: reasonFor(run.currentPhase) },
+    )
+    if ((result.modifiedCount ?? 0) > 0) {
+      reaped.push({ runId: run._id, workspaceId: run.workspaceId, ...(run.currentPhase ? { currentPhase: run.currentPhase } : {}) })
+    }
+  }
+  return reaped
 }
 
 // ── Deletes ────────────────────────────────────────────────────────────
