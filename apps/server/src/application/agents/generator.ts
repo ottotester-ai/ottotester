@@ -38,7 +38,7 @@ import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain/testScripts/scriptWriter.js'
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
-import { logRunLine, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
+import { logRunLine, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
 import {
@@ -82,7 +82,7 @@ import { snapshotTokens, deltaTokens, elapsedMs } from '@server/application/bi/a
 import { recordAgentExecution } from '@server/application/bi/agentExecutionHelpers.js'
 import type { ArtifactTokenUsage } from '@server/db/biModels/tokenUsage.js'
 import type { IAgentModelDefaults } from '@server/db/models/AppSettings.js'
-import { GENERATOR_STEPS_PER_SCRIPT_LABEL } from '@ottotester/shared-types'
+import { GENERATOR_STEPS_PER_SCRIPT_LABEL, type RunLogTestRef } from '@ottotester/shared-types'
 
 const planRepo = new TestPlanRepository()
 
@@ -1088,6 +1088,12 @@ export async function setUpForExploration(opts: {
   return { ok: true, client: client!, pass, values: values.values }
 }
 
+/** The test a write line links to: its proposed test, whose steps the
+ * person reads, when it came from one; else the test itself. */
+export function writeLineRef(testCase: { _id: string; candidateTestId?: string | null }): RunLogTestRef | undefined {
+  return testCase.candidateTestId ? { kind: 'proposed', id: testCase.candidateTestId } : writtenTestRef(testCase._id)
+}
+
 /** Most words of what the writer tried that a step it can't name is
  * quoted by. */
 const TRIED_WORDS_SHOWN = 8
@@ -1184,13 +1190,18 @@ export async function sendBackNotSeenWorking(opts: {
   // what became of the test and what to do next. The writer's own notes stay
   // on the saved reason above, never in the log.
   const lineSteps = stepsOf.map(step => (step ? { ...(step.number !== undefined ? { number: step.number } : {}), words: step.words } : undefined))
-  for (const step of lineSteps) logRunLine(log, 'warn', notSeenParts(testCase.name, step))
+  // Its steps are the proposed test's when that was read, so the lines
+  // link there; else to the test itself, while it's kept.
+  const lineRef: RunLogTestRef | undefined = proposed && testCase.candidateTestId
+    ? { kind: 'proposed', id: testCase.candidateTestId }
+    : keep ? writtenTestRef(testCase._id) : undefined
+  for (const step of lineSteps) logRunLine(log, 'warn', withTestRef(notSeenParts(testCase.name, step), lineRef))
   const kept: NotWrittenKept = hadScript ? 'script'
     : testCase.type === 'fixture' ? 'setup'
       : isPrerequisiteTest(testCase) ? 'prerequisite'
         : testCase.candidateTestId ? 'proposed' : 'removed'
   // About the first step it couldn't see; an unnamed one is "that step".
-  logRunLine(log, 'warn', notWrittenParts(testCase.name, kept, lineSteps[0]))
+  logRunLine(log, 'warn', withTestRef(notWrittenParts(testCase.name, kept, lineSteps[0]), lineRef))
 }
 
 export async function runGeneratorPhase(
@@ -1455,7 +1466,7 @@ export async function runGeneratorPhase(
    * back for a setup step or prerequisite test it needs says that. */
   const blockTestCase = async (id: string, name: string, reason: string, kind: BlockedKind, needsPrerequisite = false): Promise<void> => {
     await stopTestCase(id, name, reason, kind)
-    logRunLine(log, 'warn', skippedNotWrittenParts(name, kind === 'sign-in' ? 'sign-in' : kind === 'prerequisite' || needsPrerequisite ? 'needs-prerequisite' : 'setup'))
+    logRunLine(log, 'warn', withTestRef(skippedNotWrittenParts(name, kind === 'sign-in' ? 'sign-in' : kind === 'prerequisite' || needsPrerequisite ? 'needs-prerequisite' : 'setup'), writtenTestRef(id)))
   }
 
   // Fail-loud preflight #1 — fixture spec files on disk. Deferred
@@ -2547,7 +2558,7 @@ export async function runGeneratorPhase(
         // then writes nothing.
         if (repairing && !(testCase.file && specHasContent())) {
           repairNotWritten = repairSummary
-          logRunLine(log, 'warn', writeStoppedParts(testCase.name, 'repair-wrote-nothing'))
+          logRunLine(log, 'warn', withTestRef(writeStoppedParts(testCase.name, 'repair-wrote-nothing'), writeLineRef(testCase)))
           break
         }
         repairing = false
@@ -2556,7 +2567,7 @@ export async function runGeneratorPhase(
           correctiveAddendum = SILENT_DONE_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget)
           refusedBefore = undefined
           if (attempt < retryBudget) {
-            logRunLine(log, 'warn', sentBackParts(testCase.name, { check: 'no-script', refused: writeRejectionRecorder.lastReason }, 'rewrite'))
+            logRunLine(log, 'warn', withTestRef(sentBackParts(testCase.name, { check: 'no-script', refused: writeRejectionRecorder.lastReason }, 'rewrite'), writeLineRef(testCase)))
           }
           continue
         }
@@ -2633,7 +2644,7 @@ export async function runGeneratorPhase(
         const refusedAgain = refusedFor !== undefined && refusedFor === refusedBefore && typeCheck.ok
         refusedBefore = refusedFor
         if (refusedAgain && attempt < retryBudget) {
-          logRunLine(log, 'warn', writeStoppedParts(testCase.name, 'same-checks'))
+          logRunLine(log, 'warn', withTestRef(writeStoppedParts(testCase.name, 'same-checks'), writeLineRef(testCase)))
           break
         }
         // All of it at once: an attempt told of one kind of problem fixes
@@ -2665,7 +2676,7 @@ export async function runGeneratorPhase(
             addenda.push(OUTSIDE_TEST_DATA_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, outside, draft !== undefined))
           }
         }
-        if (sentBack.length > 0) logRunLine(log, 'warn', sentBackParts(testCase.name, sentBack, draft !== undefined ? 'repair' : 'rewrite'))
+        if (sentBack.length > 0) logRunLine(log, 'warn', withTestRef(sentBackParts(testCase.name, sentBack, draft !== undefined ? 'repair' : 'rewrite'), writeLineRef(testCase)))
         if (addenda.length > 0) {
           correctiveAddendum = addenda.join('\n\n')
           // Empty a spec the contract rejected so the next attempt starts
@@ -2696,7 +2707,7 @@ export async function runGeneratorPhase(
         // let the spec fall through to the executor — the gate never
         // blocks an artifact, it only tries to improve it.
         // The count only: the compiler's own words quote the script.
-        logRunLine(log, 'warn', stillNotCompilingParts(testCase.name, retryBudget, typeCheck.diagnostics.length))
+        logRunLine(log, 'warn', withTestRef(stillNotCompilingParts(testCase.name, retryBudget, typeCheck.diagnostics.length), writeLineRef(testCase)))
         break
       }
       // Record the per-script token delta unconditionally — the
@@ -2747,7 +2758,7 @@ export async function runGeneratorPhase(
           error: reason,
           testName: testCase.name,
         })
-        logRunLine(log, 'warn', refusedNotWrittenParts(testCase.name, reason))
+        logRunLine(log, 'warn', withTestRef(refusedNotWrittenParts(testCase.name, reason), writeLineRef(testCase)))
         generationFailed.push({ name: testCase.name, reason })
       }
       // The empty file the server made for the browser tool goes again

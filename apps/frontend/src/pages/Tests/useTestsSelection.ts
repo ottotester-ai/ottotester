@@ -99,6 +99,9 @@ export function useTestsSelection(): TestsSelectionState {
           const serialized = serializeSelection(next)
           if (serialized) out.set('selected', serialized)
           else out.delete('selected')
+          // The step a run log link pointed out belongs to the test it
+          // opened, so picking another drops it.
+          out.delete('step')
           return out
         },
         { replace: true },
@@ -138,4 +141,42 @@ export function useTestsSelection(): TestsSelectionState {
   )
 
   return { selection, groupBy, sortBy, setSelection, setGroupBy, setSortBy }
+}
+
+/** Parse `?step=`, the step a link opened a test at: a whole number from 1,
+ * or undefined. Exported for unit tests. */
+export function parseStepParam(raw: string | null): number | undefined {
+  if (!raw || !/^[1-9]\d*$/.test(raw)) return undefined
+  return Number(raw)
+}
+
+/**
+ * The Tests page address that opens one test, at one of its steps when
+ * `step` is given: a written test on the Active tab (`?selected=test-<id>`),
+ * or a proposed test on the Proposed tab (`?stage=proposed&suggestion=<id>`,
+ * the address a test's Suggestion chip already opens).
+ * `appId` and `variantId` travel together, so the page shows the test's own
+ * app and variant (the handoff the page reads on load). The path is before
+ * the workspace's own prefix.
+ */
+export function testsPageHref(to: {
+  kind: 'test' | 'proposed'
+  id: string
+  step?: number
+  appId?: string
+  variantId?: string
+}): string {
+  const params = new URLSearchParams()
+  if (to.kind === 'proposed') {
+    params.set('stage', 'proposed')
+    params.set('suggestion', to.id)
+  } else {
+    params.set('selected', serializeSelection({ kind: 'test', id: to.id })!)
+  }
+  if (to.step !== undefined) params.set('step', String(to.step))
+  if (to.appId) {
+    params.set('appId', to.appId)
+    if (to.variantId) params.set('variantId', to.variantId)
+  }
+  return `/tests?${params.toString()}`
 }

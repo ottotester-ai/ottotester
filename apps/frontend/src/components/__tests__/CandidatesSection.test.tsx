@@ -420,6 +420,28 @@ describe('CandidatesSection — Restore and opening a suggestion from a test', (
   })
 })
 
+describe('CandidatesSection — a link that opens a proposed test at a step', () => {
+  it("points out that step on the test it opened, and only that one", async () => {
+    const steps = [
+      { perform: 'Search for "the"', expect: [{ kind: 'freeform', description: 'Three results show' }] },
+      { perform: 'Go to page 2', expect: [{ kind: 'freeform', description: 'The sort holds' }] },
+    ]
+    apiState.listCandidates.mockResolvedValue([{ ...makeCandidate({ _id: 'c2', name: 'Bravo' }), steps }])
+    render(
+      <CandidatesSection appId="app-1" referenceDocs={[{ id: 'd1', filename: 'spec.docx' }]}
+        variants={[{ id: 'v-1', name: 'Production' }]} selectedVariantId="v-1"
+        scriptedStatus={makeStatus()} focusCandidateId="c2" onFocusCandidateHandled={vi.fn()} highlightStep={2} />,
+    )
+    const marked = await waitFor(() => {
+      const el = document.querySelector('[aria-current="step"]')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
+    expect(marked.textContent).toContain('Go to page 2')
+    expect(document.querySelectorAll('[aria-current="step"]')).toHaveLength(1)
+  })
+})
+
 describe('CandidatesSection — empty state', () => {
   it('tells the operator to add a document here, not on another page', async () => {
     render(<CandidatesSection appId="app-1" />)

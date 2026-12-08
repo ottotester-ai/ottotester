@@ -21,7 +21,9 @@ import {
   DisclosureTrigger,
   DisclosurePanel,
 } from '@/components/ui'
-import type { RunLogWords } from '@ottotester/shared-types'
+import type { RunLogTestRef, RunLogWords } from '@ottotester/shared-types'
+import { useWorkspacePath } from '@/hooks/useWorkspacePath'
+import { testsPageHref } from '@/pages/Tests/useTestsSelection'
 import { RESULT_BADGE, RUN_LOG_FILTERS, testsNotCreated, type RunLogFilterId } from './runLogFilters'
 import { testRunsAPI } from '@/lib/api'
 import type { TestRunPhase } from '@/lib/api'
@@ -44,6 +46,9 @@ interface ActivityLogProps {
   phase?: TestRunPhase
   /** Start collapsed/expanded. Defaults to expanded. */
   defaultExpanded?: boolean
+  /** The run's app and variant, so a line's link opens its test in them. */
+  appId?: string
+  variantId?: string
 }
 
 /**
@@ -236,10 +241,13 @@ function LogRow({
   log,
   expanded,
   onToggle,
+  hrefOf,
 }: {
   log: TestLog
   expanded: boolean
   onToggle: () => void
+  /** The address that opens a line's test, at a step when given. */
+  hrefOf: (ref: RunLogTestRef, step?: number) => string
 }) {
   const tz = useUserTimezone()
   const agent = toDisplayAgent(log.agent)
@@ -283,10 +291,20 @@ function LogRow({
         <Disclosure expanded={expanded} onExpandedChange={onToggle}>
           {words?.test && (
             <span className="block text-xs font-medium text-foreground">
-              {words.test}
+              {/* A test the line links to opens it; its numbered step opens
+                  it at that step. A line with no link names them only. */}
+              {words.testRef ? (
+                <Button variant="link" className="h-auto p-0 text-xs font-medium" href={hrefOf(words.testRef)}>
+                  {words.test}
+                </Button>
+              ) : words.test}
               {(words.stepNumber !== undefined || words.stepWords) && (
                 <span className="ml-2.5 font-normal text-muted-foreground">
-                  {words.stepNumber !== undefined
+                  {words.testRef && words.stepNumber !== undefined ? (
+                    <Button variant="link" className="h-auto p-0 text-xs font-normal" href={hrefOf(words.testRef, words.stepNumber)}>
+                      {`Step ${words.stepNumber}${words.stepWords ? `: ${words.stepWords}` : ''}`}
+                    </Button>
+                  ) : words.stepNumber !== undefined
                     ? `Step ${words.stepNumber}${words.stepWords ? `: ${words.stepWords}` : ''}`
                     : `Step: ${words.stepWords}`}
                 </span>
@@ -372,7 +390,10 @@ async function allLogsOf(runId: string) {
   }
 }
 
-export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = true }: ActivityLogProps) {
+export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = true, appId, variantId }: ActivityLogProps) {
+  const wp = useWorkspacePath()
+  const hrefOf = (ref: RunLogTestRef, step?: number) =>
+    wp(testsPageHref({ kind: ref.kind, id: ref.id, ...(step !== undefined ? { step } : {}), ...(appId ? { appId } : {}), ...(variantId ? { variantId } : {}) }))
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [filter, setFilter] = useState('')
   /** Agents currently selected in the pill filter. Empty set = no
@@ -715,6 +736,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
                       log={log}
                       expanded={expandedRows.get(sourceIndex) === true}
                       onToggle={() => toggleRow(sourceIndex)}
+                      hrefOf={hrefOf}
                     />
                   ))}
                 </TableBody>

@@ -103,3 +103,15 @@ describe('runLogWordsOfOldLine', () => {
     expect(runLogWordsOfOldLine('The AI said: run · failed')).toBeUndefined()
   })
 })
+
+describe("a line's link to its test", () => {
+  it('is saved with the words and never changes the text', async () => {
+    const { withTestRef, writtenTestRef } = await import('../runLogLines.js')
+    const parts: RunLogParts = { stage: 'run', result: 'failed', test: 'T', step: { number: 2, words: 'Open it' } }
+    const linked = withTestRef(parts, writtenTestRef('tc-1'))
+    expect(runLogLine(linked)).toBe(runLogLine(parts))
+    expect(runLogWordsFor(linked).testRef).toEqual({ kind: 'test', id: 'tc-1' })
+    expect(withTestRef(parts, writtenTestRef(undefined))).toBe(parts)
+    expect(withTestRef(undefined, writtenTestRef('tc-1'))).toBeUndefined()
+  })
+})
