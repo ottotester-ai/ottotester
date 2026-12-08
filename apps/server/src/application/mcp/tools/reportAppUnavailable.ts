@@ -46,7 +46,7 @@ export type AppUnavailableSeen = typeof APP_UNAVAILABLE_SEEN[number]
 /** The fixed reason for each thing the agent can have seen, and a general
  * one for a report that names none of them. Each says what to do next. */
 export const APP_UNAVAILABLE_REASONS: Record<AppUnavailableSeen | 'other', string> = {
-  unreachable: "The app couldn't be reached: the connection was refused or timed out, so the run stopped. Check that the app is running at its address, then run it again.",
+  unreachable: "The app couldn't be reached at its address, so the run stopped. Check that the app is running and its address is right, then run it again.",
   'error-or-setup-page': 'The app showed an error or setup page in place of the app, so the run stopped. Check that the app is running and set up, then run it again.',
   'sign-in-page': "The app kept going back to its sign-in page, so the run stopped. Check the test account's sign-in under Test Data, then run it again.",
   other: "The app wasn't there to test, so the run stopped. Check that the app is running and set up, then run it again.",
@@ -87,7 +87,7 @@ export function getReportAppUnavailableTool() {
           seen: {
             type: 'string',
             enum: [...APP_UNAVAILABLE_SEEN],
-            description: 'What you saw in place of the app: "unreachable" when the browser couldn\'t load it at all (the connection was refused or timed out), "error-or-setup-page" for a server error page, an installer or a setup wizard, "sign-in-page" when the app keeps going back to its sign-in page.',
+            description: 'What you saw in place of the app: "unreachable" when the browser couldn\'t load it at all (its address didn\'t resolve, or the connection was refused or timed out), "error-or-setup-page" for a server error page, an installer or a setup wizard, "sign-in-page" when the app keeps going back to its sign-in page.',
           },
           pageShows: {
             type: 'string',

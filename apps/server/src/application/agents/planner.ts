@@ -638,7 +638,7 @@ export async function runPlannerPhase(
   trimMcpCatalog(mcpClient, PLANNER_MCP_ALLOWLIST, 'Planner', log)
 
   const variantId = (request.variant as any)?.id || `auto-${Buffer.from(request.variant.baseUrl).toString('base64').slice(0, 12)}`
-  log('info', `Looking for existing tests: appId=${request.applicationId}, variantId=${variantId}`)
+  log('debug', `Looking for existing tests: appId=${request.applicationId}, variantId=${variantId}`)
   const existingPlan = await planRepo.find(request.applicationId, variantId)
   const existingCases = existingPlan
     ? await testCaseRepo.findByPlan(existingPlan._id)
