@@ -586,6 +586,10 @@ export function TestDetail({
   const isFixture = testCase.type === 'fixture'
   const builtInHelperName = useBuiltInHelperName(testCase.sourceLibraryId)
   const isBlocked = testCase.status === 'blocked'
+  /** Blocked while OttoTester was writing it: its steps couldn't be seen
+   * working, or a test it needs isn't ready. A sign-in block keeps its own
+   * wording, and so does an older block that saved no kind. */
+  const writingBlock = isBlocked && (testCase.blockedKind === 'generation' || testCase.blockedKind === 'prerequisite')
   const scriptCode = merged?.scriptCode ?? ''
   /** Run this test is offered only when there is a script AND settings to
    * run it with. A test that was never written, or whose write was blocked,
@@ -1469,7 +1473,7 @@ export function TestDetail({
         {/* Blocked reason */}
         {isBlocked && testCase.blockedReason && (
           <div className="p-3 rounded-md bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800">
-            <h3 className="text-sm font-medium text-red-800 dark:text-red-200 mb-1">Blocked</h3>
+            <h3 className="text-sm font-medium text-red-800 dark:text-red-200 mb-1">{writingBlock ? "Couldn't write this test" : 'Blocked'}</h3>
             <p className="text-sm text-red-700 dark:text-red-300">{testCase.blockedReason}</p>
             {testCase.canRetrySignInBlock && (
               <div className="mt-3 flex items-center gap-3">
@@ -1547,7 +1551,19 @@ export function TestDetail({
                 </p>
               </>
             ) : isBlocked ? (
-              <p>Script could not be generated — see the Blocked reason on the English pane.</p>
+              <>
+                <p>
+                  {testCase.blockedKind === 'sign-in'
+                    ? "OttoTester couldn't write this test's script, because its sign-in isn't ready."
+                    : "OttoTester couldn't write this test's script."}
+                </p>
+                {/* The reason itself, with the steps it names, so the
+                    tester needn't look for it elsewhere. */}
+                {testCase.blockedReason && <p className="text-left text-foreground whitespace-pre-line">{testCase.blockedReason}</p>}
+                {testCase.blockedKind === 'generation' && <p>Edit the steps named above, then write it again.</p>}
+                {testCase.blockedKind === 'prerequisite' && <p>Get the test it needs written first, then write this one again.</p>}
+                {testCase.blockedKind === 'sign-in' && <p>Check its role on the Credentials tab of Test Data, then try again.</p>}
+              </>
             ) : (
               <p>No script available.</p>
             )}

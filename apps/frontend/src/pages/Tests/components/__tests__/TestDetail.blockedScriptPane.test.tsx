@@ -1,0 +1,139 @@
+/**
+ * A test OttoTester couldn't write. Its script pane says so and shows the
+ * reason right there, with the steps it names, and what to do next, in
+ * plain words. The red box on the Test Case pane says "Couldn't write this
+ * test" for a writing block; a sign-in block keeps its own wording.
+ */
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+
+const navigate = vi.hoisted(() => vi.fn())
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('react-router-dom')),
+  useNavigate: () => navigate,
+}))
+
+const api = vi.hoisted(() => ({
+  listForVariant: vi.fn(),
+  triggerRun: vi.fn(),
+  updateTestCase: vi.fn(),
+  // The variant's saved logins, as the test-data read returns them.
+  testDataGet: vi.fn(),
+  // Saving the Run Tests settings, which Run this test must never do.
+  updateReplay: vi.fn(),
+}))
+
+vi.mock('@/lib/api', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>('@/lib/api')
+  return {
+    ...actual,
+    runTemplatesAPI: { listForVariant: api.listForVariant },
+    // The per-run ceiling the Resume settings read.
+    runLimitsAPI: { get: vi.fn(async () => ({ maxTestCasesPerRun: 5 })) },
+    triggerRun: api.triggerRun,
+    replayTemplatesAPI: { update: api.updateReplay, create: api.updateReplay },
+    testCasesAPI: { history: vi.fn(async () => []) },
+    testDataAPI: { get: api.testDataGet },
+    testPlansAPI: { updateTestCase: api.updateTestCase },
+  }
+})
+
+vi.mock('@/hooks/useAppContext', () => ({
+  useAppContext: () => ({
+    selectedAppId: 'app-1',
+    selectedVariantId: 'v-1',
+    selectedVariant: { id: 'v-1', name: 'Staging' },
+  }),
+  useAppContextOptional: () => null,
+}))
+vi.mock('@/hooks/useIdentity', () => ({ useIdentityReady: () => ({ user: { id: 'u-1' } }) }))
+vi.mock('@/hooks/useToast', () => ({ useToast: () => vi.fn() }))
+
+// The editor panes pull in Monaco and a diff engine; neither is the subject.
+vi.mock('../MonacoCodePane', () => ({ MonacoCodePane: () => <div /> }))
+vi.mock('../DiffPane', () => ({ DiffPane: () => <div /> }))
+vi.mock('../HistoryPanel', () => ({ HistoryPanel: () => <div /> }))
+
+const { TestDetail } = await import('../TestDetail')
+
+const CASE = {
+  id: 'tc-1',
+  name: 'Checkout with a saved card',
+  status: 'scripted',
+  description: '',
+  mcpSteps: [],
+}
+
+function detailFor(overrides: Record<string, unknown> = {}) {
+  const merged = { ...CASE, ...overrides, scriptCode: overrides.scriptCode ?? 'test("x", async () => {})' }
+  return (
+    <MemoryRouter>
+      <TestDetail
+        testCase={{ ...CASE, ...overrides } as never}
+        merged={merged as never}
+        allCases={[]}
+        allSuites={[]}
+        onReload={vi.fn()}
+        onSelectTest={vi.fn()}
+      />
+    </MemoryRouter>
+  )
+}
+
+function renderDetail(overrides: Record<string, unknown> = {}) {
+  return render(detailFor(overrides))
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  api.listForVariant.mockReset().mockResolvedValue([])
+  api.testDataGet.mockReset().mockResolvedValue({ credentials: [] })
+})
+
+const REASON = "OttoTester couldn't see one step working in the app, so it didn't save a test with guessed checks. Step 3 (\"Pick Returned in Status\"): the Status list never opened."
+
+/** A blocked test with no script, of the given kind. */
+function blocked(blockedKind: string | undefined, blockedReason = REASON) {
+  return detailFor({ status: 'blocked', blockedKind, blockedReason, scriptCode: '', scriptId: undefined })
+}
+
+async function showScript() {
+  await userEvent.click(within(screen.getByRole('radiogroup', { name: 'View' })).getByRole('radio', { name: 'Test Script' }))
+}
+
+describe("TestDetail — a test OttoTester couldn't write", () => {
+  it('shows the reason in the script pane, with the steps it names and what to do next', async () => {
+    render(blocked('generation'))
+    await showScript()
+    expect(screen.getByText("OttoTester couldn't write this test's script.")).toBeTruthy()
+    expect(screen.getByText(REASON)).toBeTruthy()
+    expect(screen.getByText('Edit the steps named above, then write it again.')).toBeTruthy()
+    // Nothing sends the tester to another pane.
+    expect(screen.queryByText(/English pane|Blocked reason/)).toBeNull()
+  })
+
+  it('says to get the test it needs written first, when that is what stopped it', async () => {
+    render(blocked('prerequisite', 'This test needs a prerequisite test that is not ready.'))
+    await showScript()
+    expect(screen.getByText('Get the test it needs written first, then write this one again.')).toBeTruthy()
+  })
+
+  it('names the red box "Couldn\'t write this test" for a writing block', async () => {
+    render(blocked('generation'))
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'View' })).getByRole('radio', { name: 'Test Case' }))
+    expect(screen.getByRole('heading', { name: "Couldn't write this test" })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Blocked' })).toBeNull()
+  })
+
+  it('keeps a sign-in block\'s own wording', async () => {
+    render(blocked('sign-in', 'The app refused the saved login for the "librarian" role.'))
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'View' })).getByRole('radio', { name: 'Test Case' }))
+    expect(screen.getByRole('heading', { name: 'Blocked' })).toBeTruthy()
+    await showScript()
+    expect(screen.getByText("OttoTester couldn't write this test's script, because its sign-in isn't ready.")).toBeTruthy()
+    expect(screen.getByText('Check its role on the Credentials tab of Test Data, then try again.')).toBeTruthy()
+    expect(screen.queryByText('Edit the steps named above, then write it again.')).toBeNull()
+  })
+})
