@@ -28,7 +28,8 @@
  * question rather than returning nothing.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Button, Label, Card, CardContent, Select, RadioGroup, Radio } from '@/components/ui'
+import { cn } from '@/lib/utils'
+import { Button, Label, Card, CardContent, Select, RadioGroup, Radio, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
 import type { Team, UserDisplayMap, WorkspaceMembership, WorkspaceSummary } from '@/lib/api'
 import { teamsAPI, workspaceMembersAPI } from '@/lib/api'
 import { isUserResolved, userDisplayName, userDisplaySecondary } from '@/lib/userDisplay'
@@ -36,6 +37,9 @@ import { PersonPicker } from '@/components/PersonPicker'
 import { useCanIWorkspace } from '@/hooks/useCanI'
 import { useCanI } from '@/hooks/useCanI'
 import { useConfirm } from '@/hooks/useConfirm'
+
+/** The members table's heads keep their spacing and bold text. */
+const HEAD = 'h-auto px-4 py-2 font-bold'
 
 type WorkspaceRole = 'admin' | 'tester' | 'reviewer'
 
@@ -186,22 +190,22 @@ export function WorkspaceMembers({ workspace }: { workspace: WorkspaceSummary })
 
       <Card>
         <CardContent className="p-0">
-          <table className="w-full text-sm">
-            <thead className="border-b text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 text-left">Subject</th>
-                <th className="px-4 py-2 text-left">Role</th>
-                <th className="px-4 py-2 text-left">Granted by</th>
-                {canManage && <th className="px-4 py-2 text-right">Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label="Members">
+            <TableHeader className="text-xs uppercase">
+              <TableRow>
+                <TableHead className={HEAD}>Subject</TableHead>
+                <TableHead className={HEAD}>Role</TableHead>
+                <TableHead className={HEAD}>Granted by</TableHead>
+                {canManage && <TableHead className={cn(HEAD, 'text-right')}>Actions</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {userRows.length === 0 && teamRows.length === 0 && (
-                <tr>
-                  <td className="px-4 py-6 text-center text-sm text-muted-foreground" colSpan={canManage ? 4 : 3}>
+                <TableRow id="none" className="hover:bg-transparent">
+                  <TableCell className="px-4 py-6 text-center text-sm text-muted-foreground" colSpan={canManage ? 4 : 3}>
                     No members yet.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
               {userRows.map((row) => (
                 <MembershipRow
@@ -227,8 +231,8 @@ export function WorkspaceMembers({ workspace }: { workspace: WorkspaceSummary })
                   onRevoke={() => void handleRevoke(row)}
                 />
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 
@@ -268,8 +272,8 @@ function MembershipRow({
   const grantorResolved = isUserResolved(users, row.grantedBy)
 
   return (
-    <tr className="border-b last:border-b-0">
-      <td className="px-4 py-2">
+    <TableRow id={row._id} className="hover:bg-transparent">
+      <TableCell className="px-4 py-2">
         <span className="rounded bg-muted px-1.5 py-0.5 mr-2 text-xs uppercase font-mono">
           {row.subjectType}
         </span>
@@ -282,8 +286,8 @@ function MembershipRow({
         {subjectEmail && (
           <div className="ml-[3.25rem] text-xs text-muted-foreground">{subjectEmail}</div>
         )}
-      </td>
-      <td className="px-4 py-2">
+      </TableCell>
+      <TableCell className="px-4 py-2">
         {canManage ? (
           <Select
             className="h-8 w-auto px-2 shadow-none"
@@ -296,8 +300,8 @@ function MembershipRow({
         ) : (
           <span className="text-sm">{row.role}</span>
         )}
-      </td>
-      <td className="px-4 py-2 text-muted-foreground">
+      </TableCell>
+      <TableCell className="px-4 py-2 text-muted-foreground">
         <span
           className={grantorResolved ? 'text-sm' : 'font-mono text-xs'}
           title={grantorResolved ? row.grantedBy : undefined}
@@ -307,15 +311,15 @@ function MembershipRow({
         {row.grantedOrigin === 'workspace-creator-auto' && (
           <span className="ml-2 text-xs italic">(creator)</span>
         )}
-      </td>
+      </TableCell>
       {canManage && (
-        <td className="px-4 py-2 text-right">
+        <TableCell className="px-4 py-2 text-right">
           <Button variant="destructive" size="sm" disabled={busy} onPress={onRevoke}>
             Revoke
           </Button>
-        </td>
+        </TableCell>
       )}
-    </tr>
+    </TableRow>
   )
 }
 
