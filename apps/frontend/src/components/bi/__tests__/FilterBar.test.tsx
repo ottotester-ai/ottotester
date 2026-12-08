@@ -171,6 +171,8 @@ describe('FilterBar — test case picker', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
     expect(onChange).toHaveBeenLastCalledWith({ ...VARIANT_FILTER, testCaseId: 'tc-2' })
     expect(box).toHaveFocus()
+    // Right after Enter, the box shows the picked case's name.
+    expect(box).toHaveValue('Login')
     await user.click(screen.getByRole('option', { name: 'All test cases' }))
     expect(onChange).toHaveBeenLastCalledWith({ ...VARIANT_FILTER, testCaseId: undefined })
   })
@@ -405,6 +407,28 @@ describe('FilterBar — run picker (with drill-down drawer)', () => {
     await user.keyboard('{Enter}')
     await waitFor(() => expect(onOpenRun).toHaveBeenCalledWith('pasted-run-id-9000'))
     expect(onOpenRun).toHaveBeenCalledTimes(1)
+  })
+
+  it('Tab leaves the run picker without opening the highlighted run', async () => {
+    const user = userEvent.setup()
+    const onOpenRun = vi.fn()
+    mockListRuns.mockResolvedValue([
+      { runId: 'run-first001', completedAt: '2026-06-19T14:00:00Z', runType: 'replay', testsPassed: 1, testsFailed: 0, testsSkipped: 0 },
+    ])
+    render(
+      wrap(
+        <AnalyticsScopeProvider scope={{ orgId: null }}>
+          <FilterBar filter={{ sinceDays: 30 }} onChange={() => {}} onOpenRun={onOpenRun} />
+        </AnalyticsScopeProvider>,
+      ),
+    )
+    const input = screen.getByPlaceholderText('Search recent runs…')
+    await user.click(input)
+    await screen.findByText('✓ 1/1')
+    await user.keyboard('{ArrowDown}{Tab}')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onOpenRun).not.toHaveBeenCalled()
+    expect(input).not.toHaveFocus()
   })
 
   it('picks a run with the arrow keys and Enter, opening it once', async () => {

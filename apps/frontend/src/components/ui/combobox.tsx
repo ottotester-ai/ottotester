@@ -76,6 +76,10 @@ export interface ComboboxProps
   inputClassName?: string
   /** Classes for the list, such as a width wider than the box. */
   listClassName?: string
+  /** Whether Tab picks the highlighted suggestion before leaving, as
+   * React Aria does by default. Pass false where a pick does something
+   * (opens a run), so Tab only moves on. */
+  pickOnTab?: boolean
   /** A name shown above the box, tied to it. */
   label?: string
   /** Classes for that name. */
@@ -89,10 +93,9 @@ export interface ComboboxProps
  * helpers) can drive the combobox like the other ui primitives
  * (`Input`, `Textarea`, `Select`). */
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
-  { value, onChange, options, onPick, filter = true, loading = false, maxOptions = 50, className, inputClassName, listClassName, label, labelClassName, id, disabled, 'aria-label': ariaLabel, ...inputProps },
+  { value, onChange, options, onPick, filter = true, loading = false, maxOptions = 50, className, inputClassName, listClassName, label, labelClassName, pickOnTab = true, id, disabled, 'aria-label': ariaLabel, ...inputProps },
   ref,
 ) {
-  const justPicked = useRef(false)
   const all: ComboboxOption[] = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))
   // The list narrows to the suggestions containing what is in the box.
   const needle = value.trim().toLowerCase()
@@ -105,24 +108,16 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     <AriaComboBox
       className={cn('relative', className)}
       inputValue={value}
-      onInputChange={(text) => {
-        // After a pick with `onPick`, React Aria writes the picked label
-        // back into the box; the screen clears the box instead.
-        if (onPick && justPicked.current) {
-          justPicked.current = false
-          return
-        }
-        onChange(text)
-      }}
+      // With `onPick`, a pick writes nothing into the box (the box isn't
+      // tied to a selection), so every change here is typing.
+      onInputChange={onChange}
       // The suggestion the box holds, if any, so React Aria doesn't take a
       // picked value showing in the box as new typing and reopen the list.
       selectedKey={selectedKey}
       onSelectionChange={(key) => {
         if (key == null) return
-        if (onPick) {
-          justPicked.current = true
-          onPick(String(key))
-        } else onChange(String(key))
+        if (onPick) onPick(String(key))
+        else onChange(String(key))
       }}
       allowsCustomValue
       allowsEmptyCollection={loading}
@@ -136,6 +131,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
       <OpenWhenReady ready={visible.length > 0 || loading} />
       <SuggestionsInput
         {...inputProps}
+        pickOnTab={pickOnTab}
         id={id}
         ref={ref}
         autoComplete="off"
@@ -208,14 +204,22 @@ function OpenWhenReady({ ready }: { ready: boolean }) {
 }
 
 /** The text box. A click on it opens the list even while it already has
- * focus, such as after Escape closed the list. */
-const SuggestionsInput = forwardRef<HTMLInputElement, React.ComponentProps<typeof AriaInput>>(
-  function SuggestionsInput(props, ref) {
+ * focus, such as after Escape closed the list. Without `pickOnTab`, Tab
+ * leaves without picking. */
+const SuggestionsInput = forwardRef<HTMLInputElement, React.ComponentProps<typeof AriaInput> & { pickOnTab: boolean }>(
+  function SuggestionsInput({ pickOnTab, ...props }, ref) {
     const state = useContext(ComboBoxStateContext)
     return (
       <AriaInput
         {...props}
         ref={ref}
+        // Without `pickOnTab`, Tab leaves before React Aria's own key
+        // handler (which picks the highlighted suggestion) hears it. The
+        // browser still moves focus, and the list closes on blur.
+        onKeyDownCapture={(e) => {
+          props.onKeyDownCapture?.(e)
+          if (!pickOnTab && e.key === 'Tab') e.stopPropagation()
+        }}
         onClick={(e) => {
           props.onClick?.(e)
           if (state && !state.isOpen) state.open(null, 'manual')

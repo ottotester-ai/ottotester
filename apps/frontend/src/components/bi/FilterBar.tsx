@@ -353,6 +353,8 @@ function VariantPicker({ filter, onChange }: Props) {
  * closes; focusing the box empties it to search again. */
 function TestCasePickerTypeahead({ filter, onChange }: Props) {
   const [focused, setFocused] = useState(false)
+  // Whether focus is in the box, read in the same event.
+  const focusedRef = useRef(false)
   const [q, setQ] = useState('')
   // Debounce the regex query so a fast typist doesn't fan out N
   // Mongo regex queries per word — and so out-of-order responses
@@ -396,6 +398,8 @@ function TestCasePickerTypeahead({ filter, onChange }: Props) {
         value={focused ? q : chosenName}
         onChange={setQ}
         options={options}
+        // Tab moves on without choosing.
+        pickOnTab={false}
         // The server already narrowed the list to what's typed, to at most
         // 50 cases; show them all, with "All test cases" on top.
         filter={false}
@@ -407,10 +411,17 @@ function TestCasePickerTypeahead({ filter, onChange }: Props) {
           setQ(id === ALL_TEST_CASES ? '' : cases.find(c => c.id === id)?.name ?? '')
         }}
         onFocus={() => {
+          // Empty the box to search only when focus arrives from outside:
+          // React Aria hands focus back to the box when its list closes
+          // after a pick, which would empty the picked name.
+          if (!focusedRef.current) setQ('')
+          focusedRef.current = true
           setFocused(true)
-          setQ('')
         }}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          focusedRef.current = false
+          setFocused(false)
+        }}
         placeholder={filter.testCaseId ? '' : 'All test cases'}
         inputClassName="text-xs h-8"
         className="w-56"
@@ -511,6 +522,8 @@ function RunPicker({ filter, onOpenRun }: { filter: BiFilter; onOpenRun?: (runId
         value={q}
         onChange={setQ}
         options={options}
+        // Tab moves on without choosing.
+        pickOnTab={false}
         // Narrowed above, by run id, from the server's bounded list.
         filter={false}
         maxOptions={options.length}

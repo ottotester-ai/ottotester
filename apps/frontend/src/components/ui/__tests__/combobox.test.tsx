@@ -72,7 +72,7 @@ describe('Combobox as a picker (onPick)', () => {
   ]
 
   /** A screen that adds picks as chips and clears the box itself. */
-  function Picker({ onPickSpy, onTypeSpy, loading = false }: { onPickSpy: (v: string) => void; onTypeSpy?: (v: string) => void; loading?: boolean }) {
+  function Picker({ onPickSpy, onTypeSpy, loading = false, pickOnTab }: { onPickSpy: (v: string) => void; onTypeSpy?: (v: string) => void; loading?: boolean; pickOnTab?: boolean }) {
     const [query, setQuery] = useState('')
     const [picked, setPicked] = useState<string[]>([])
     return (
@@ -85,8 +85,10 @@ describe('Combobox as a picker (onPick)', () => {
           options={query ? PEOPLE : []}
           filter={false}
           loading={loading}
+          pickOnTab={pickOnTab}
           onPick={(v) => { setPicked((p) => [...p, v]); setQuery(''); onPickSpy(v) }}
         />
+        <button type="button">next</button>
       </>
     )
   }
@@ -113,6 +115,45 @@ describe('Combobox as a picker (onPick)', () => {
     await user.type(screen.getByRole('combobox', { name: 'Add a person' }), 'a')
     await screen.findByRole('option', { name: 'Ada Lovelace' })
     await user.keyboard('{ArrowDown}{Enter}')
+    expect(onPick).toHaveBeenCalledWith('u-1')
+  })
+
+  it('hears the very next key after a pick, by keyboard or by mouse', async () => {
+    const user = userEvent.setup()
+    const onType = vi.fn()
+    render(<Picker onPickSpy={vi.fn()} onTypeSpy={onType} />)
+    const box = screen.getByRole('combobox', { name: 'Add a person' })
+    await user.type(box, 'a')
+    await screen.findByRole('option', { name: 'Ada Lovelace' })
+    await user.keyboard('{ArrowDown}{Enter}')
+    onType.mockClear()
+    await user.keyboard('g')
+    expect(onType).toHaveBeenCalledWith('g')
+    expect(box).toHaveValue('g')
+    await user.click(await screen.findByRole('option', { name: 'Grace Hopper' }))
+    onType.mockClear()
+    await user.keyboard('h')
+    expect(onType).toHaveBeenCalledWith('h')
+  })
+
+  it('with pickOnTab off, Tab leaves the box without picking the highlighted one', async () => {
+    const user = userEvent.setup()
+    const onPick = vi.fn()
+    render(<Picker onPickSpy={onPick} pickOnTab={false} />)
+    await user.type(screen.getByRole('combobox', { name: 'Add a person' }), 'a')
+    await screen.findByRole('option', { name: 'Ada Lovelace' })
+    await user.keyboard('{ArrowDown}{Tab}')
+    expect(onPick).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'next' })).toHaveFocus()
+  })
+
+  it('by default, Tab picks the highlighted one, as React Aria does', async () => {
+    const user = userEvent.setup()
+    const onPick = vi.fn()
+    render(<Picker onPickSpy={onPick} />)
+    await user.type(screen.getByRole('combobox', { name: 'Add a person' }), 'a')
+    await screen.findByRole('option', { name: 'Ada Lovelace' })
+    await user.keyboard('{ArrowDown}{Tab}')
     expect(onPick).toHaveBeenCalledWith('u-1')
   })
 
