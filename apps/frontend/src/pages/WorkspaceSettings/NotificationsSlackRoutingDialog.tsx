@@ -54,6 +54,7 @@
  * specific and not reusable elsewhere.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cn } from '@/lib/utils'
 import {
   Button,
   Dialog,
@@ -65,6 +66,12 @@ import {
   DialogTitle,
   Switch,
   Checkbox,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@/components/ui'
 import {
   slackAPI,
@@ -555,36 +562,38 @@ function RoutingMatrix({
   return (
     <div>
       <div className="overflow-x-auto rounded border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium">
+        <Table aria-label="Channel routing" containerClassName="overflow-visible">
+          <TableHeader className="border-0 bg-muted/40">
+            <TableRow>
+              <TableHead className="h-auto px-3 py-2 text-foreground">
                 App and variant
-              </th>
-              <th className="px-3 py-2 text-left font-medium">Run types</th>
+              </TableHead>
+              <TableHead className="h-auto px-3 py-2 text-foreground">Run types</TableHead>
               {events.map((e) => (
-                <th
+                <TableHead
                   key={e.type}
-                  className="px-2 py-2 text-center font-medium"
+                  id={e.type}
+                  className="h-auto px-2 py-2 text-center text-foreground"
                   title={e.description}
                 >
                   <div className="text-xs leading-tight">{e.label}</div>
                   <div className="mt-0.5 text-[10px] font-normal text-muted-foreground">
                     {e.defaultOn ? 'default on' : 'opt-in'}
                   </div>
-                </th>
+                </TableHead>
               ))}
-              <th className="px-2 py-2"></th>
-            </tr>
-          </thead>
-          <tbody>
+              <TableHead className="h-auto px-2 py-2" aria-label="Remove" />
+            </TableRow>
+          </TableHeader>
+          {/* Rows draw the line above them, the last one too. */}
+          <TableBody className="[&>tr:last-child]:border-t">
             {rows.map(({ rule, appName, variantName }) => {
               const ruleRunTypes = new Set<RunType>(
                 Array.isArray(rule.runTypes) ? rule.runTypes : [],
               )
               return (
-                <tr key={rule._id} className="border-t">
-                  <td className="px-3 py-2 align-top">
+                <TableRow key={rule._id} id={rule._id} className="border-b-0 border-t hover:bg-transparent">
+                  <TableCell className="px-3 py-2 align-top">
                     <div className="flex items-baseline gap-1 text-sm">
                       <span className="font-semibold">{appName}</span>
                       <span className="text-muted-foreground">/</span>
@@ -596,8 +605,8 @@ function RoutingMatrix({
                         .map(([k]) => k)
                         .join(' · ') || '(no events on)'}
                     </div>
-                  </td>
-                  <td className="px-3 py-2 align-middle">
+                  </TableCell>
+                  <TableCell className="px-3 py-2 align-middle">
                     <div className="flex flex-col gap-1">
                       {RUN_TYPES.map((rt) => {
                         const on = ruleRunTypes.has(rt)
@@ -616,21 +625,21 @@ function RoutingMatrix({
                         )
                       })}
                     </div>
-                  </td>
+                  </TableCell>
                   {events.map((e) => {
                     const on = !!rule.events?.[e.type]
                     return (
-                      <td key={e.type} className="px-2 py-2 text-center align-middle">
+                      <TableCell key={e.type} className="px-2 py-2 text-center align-middle">
                         <Switch
                           aria-label={`Toggle ${e.label} for ${appName} / ${variantName}`}
                           checked={on}
                           onCheckedChange={() => onToggle(rule, e.type)}
                           disabled={busy || anySaving}
                         />
-                      </td>
+                      </TableCell>
                     )
                   })}
-                  <td className="px-2 py-2 text-center align-middle">
+                  <TableCell className="px-2 py-2 text-center align-middle">
                     <Button variant="bare"
                       type="button"
                       onPress={() => onRemove(rule)}
@@ -641,12 +650,12 @@ function RoutingMatrix({
                     >
                       ✕
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <div className="mt-3">
         <Button
@@ -741,63 +750,66 @@ function BulkPickerInline({
         you want to add.
       </p>
       <div className="mt-3 max-h-72 overflow-y-auto rounded border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-xs">
-            <tr>
-              <th className="px-2 py-2 text-left font-medium">App</th>
-              <th className="px-2 py-2 text-left font-medium">Variant</th>
+        <Table aria-label="App and variant pairs" containerClassName="overflow-visible">
+          <TableHeader className="border-0 bg-muted/40 text-xs">
+            <TableRow>
+              <TableHead className="h-auto px-2 py-2 text-foreground">App</TableHead>
+              <TableHead className="h-auto px-2 py-2 text-foreground">Variant</TableHead>
               {RUN_TYPES.map((rt) => (
-                <th key={rt} className="px-2 py-2 text-center font-medium">
+                <TableHead key={rt} id={rt} className="h-auto px-2 py-2 text-center text-foreground">
                   {runTypeDisplayLabel(rt)}
-                </th>
+                </TableHead>
               ))}
-              <th className="px-2 py-2"></th>
-            </tr>
-          </thead>
-          <tbody>
+              <TableHead className="h-auto px-2 py-2" aria-label="Already added" />
+            </TableRow>
+          </TableHeader>
+          {/* Rows draw the line above them, the last one too; the empty
+              message draws none. */}
+          <TableBody className={pairs.length > 0 ? '[&>tr:last-child]:border-t' : undefined}>
             {pairs.map((p) => {
               const k = keyOf(p)
               const taken = takenKeys.has(k)
               const ticked = picks.get(k) ?? new Set<RunType>()
               return (
-                <tr
+                <TableRow
                   key={k}
-                  className={`border-t ${taken ? 'bg-muted/30 text-muted-foreground' : ''}`}
+                  id={k}
+                  className={cn('border-b-0 border-t hover:bg-transparent', taken && 'bg-muted/30 text-muted-foreground')}
                 >
-                  <td className="px-2 py-1.5">{p.applicationName}</td>
-                  <td className="px-2 py-1.5">{p.variantName}</td>
+                  <TableCell className="px-2 py-1.5">{p.applicationName}</TableCell>
+                  <TableCell className="px-2 py-1.5">{p.variantName}</TableCell>
                   {RUN_TYPES.map((rt) => {
                     const isOn = ticked.has(rt)
                     return (
-                      <td key={rt} className="px-2 py-1.5 text-center">
+                      <TableCell key={rt} className="px-2 py-1.5 text-center">
                         <Checkbox
                           checked={taken || isOn}
                           disabled={taken || busy}
                           onCheckedChange={() => togglePairRunType(k, rt)}
                           aria-label={`Add row for ${p.applicationName} / ${p.variantName} / ${runTypeDisplayLabel(rt)}`}
                         />
-                      </td>
+                      </TableCell>
                     )
                   })}
-                  <td className="px-2 py-1.5 text-right text-[10px] uppercase tracking-wider">
+                  <TableCell className="px-2 py-1.5 text-right text-[10px] uppercase tracking-wider">
                     {taken && (
                       <span className="rounded bg-muted px-1.5 py-0.5 font-semibold text-muted-foreground">
                         already added
                       </span>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
             {pairs.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-sm text-muted-foreground">
+              <TableRow id="none" className="border-0 hover:bg-transparent">
+                <TableCell colSpan={3 + RUN_TYPES.length} className="px-4 py-6 text-center text-sm text-muted-foreground">
                   No (app, variant) pairs in this workspace yet.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <div className="mt-3 flex items-center justify-between text-xs">
         <div className="text-muted-foreground">

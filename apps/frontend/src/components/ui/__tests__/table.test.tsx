@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableSort } from '@/components/ui'
+import { Button, Checkbox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableSort } from '@/components/ui'
 
 const ROWS = [
   { id: 'b', name: 'Beta', size: 2 },
@@ -35,7 +35,7 @@ function Sorted({ onSortSpy }: { onSortSpy?: (column: string, shiftKey: boolean)
         <TableRow>
           <TableHead id="name" sortable>Name</TableHead>
           <TableHead id="size" sortable>{({ sortDirection }) => <>Size{sortDirection === 'descending' ? ' ▼' : sortDirection === 'ascending' ? ' ▲' : ''}</>}</TableHead>
-          <TableHead>Note</TableHead>
+          <TableHead title="Free text about the row">Note</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -94,9 +94,10 @@ describe('Table', () => {
     expect(spy.mock.calls).toEqual([['size', false], ['name', true]])
   })
 
-  it("keeps a cell's hover text", () => {
+  it("keeps a cell's and a head's hover text", () => {
     render(<Sorted />)
     expect(screen.getByText('A long note about Alpha')).toHaveAttribute('title', 'A long note about Alpha')
+    expect(screen.getByRole('columnheader', { name: 'Note' })).toHaveAttribute('title', 'Free text about the row')
   })
 
   it("runs a row's action once on a click or Enter, and a button in it runs only its own", async () => {
@@ -128,5 +129,28 @@ describe('Table', () => {
     await user.keyboard('{Enter}')
     expect(onRow).toHaveBeenCalledTimes(2)
     expect(onButton).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a checkbox in a head as the screen\'s own', async () => {
+    const user = userEvent.setup()
+    const onAll = vi.fn()
+    render(
+      <Table aria-label="Picks">
+        <TableHeader>
+          <TableRow>
+            <TableHead aria-label="Select"><Checkbox aria-label="Select all" checked={false} onCheckedChange={onAll} /></TableHead>
+            <TableHead>Name</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>-</TableCell>
+            <TableCell>Ada</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    )
+    await user.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    expect(onAll).toHaveBeenCalledTimes(1)
   })
 })

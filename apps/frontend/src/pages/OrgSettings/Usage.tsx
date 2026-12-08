@@ -51,6 +51,8 @@ import { useEffect, useState } from 'react'
 import { orgsAPI, type OrgUsageView, type OrgWithRole } from '@/lib/api'
 import { useCanI } from '@/hooks/useCanI'
 import { CostEstimateNote } from '@/components/bi/CostEstimateNote'
+import { cn } from '@/lib/utils'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
 
 /** Format a cents value as a dollar string. Cost limits + usage are
  * stored in integer cents (the codebase-wide convention); the
@@ -150,20 +152,25 @@ function PerUserSpendBreakdown({
           No AI usage is tied to a person yet this period.
         </p>
       ) : (
-        <table className="w-full text-sm tabular-nums">
-          <tbody>
+        <Table aria-label="AI spend by person this period" className="tabular-nums">
+          {/* No heads show; a screen reader still hears what each column is. */}
+          <TableHeader className="sr-only">
+            <TableRow>
+              <TableHead>Person</TableHead>
+              <TableHead>AI spend</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row, i) => (
-              <tr key={`${row.label}-${i}`}>
-                <td
-                  className={`py-0.5 pr-3 ${row.kind === 'user' ? '' : 'text-muted-foreground'}`}
-                >
+              <TableRow key={`${row.label}-${i}`} id={`${row.label}-${i}`} className="border-0 hover:bg-transparent">
+                <TableCell className={cn('p-0 py-0.5 pr-3', row.kind !== 'user' && 'text-muted-foreground')}>
                   {row.label}
-                </td>
-                <td className="py-0.5 text-right font-medium">{format(row.costCents)}</td>
-              </tr>
+                </TableCell>
+                <TableCell className="p-0 py-0.5 text-right font-medium">{format(row.costCents)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </div>
   )

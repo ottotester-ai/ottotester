@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Loader2, Check, Plus, RefreshCw, Ticket } from 'lucide-react'
-import { Button, Label, SearchField, TextField, Badge, badgeVariants, SearchableSelect, Select, Switch, Checkbox, ToggleButton, ToggleButtonGroup } from '@/components/ui'
+import { Button, Label, SearchField, TextField, Badge, badgeVariants, SearchableSelect, Select, Switch, Checkbox, ToggleButton, ToggleButtonGroup, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui'
 import {
   applicationsAPI,
   type AppIssueTrackerConnection,
@@ -1238,6 +1238,9 @@ function QuickFilterSelect<V extends string>({
   )
 }
 
+/** A head in the issue list, with the list's own tight spacing. */
+const ISSUE_HEAD = 'h-auto px-0 py-1.5 pr-3'
+
 /**
  * Browse the bound projects' issues and import them as candidates.
  *
@@ -1622,35 +1625,35 @@ export function IssueSourceBrowser({
         <p className="text-xs text-muted-foreground py-2">{empty}</p>
       ) : issues.length > 0 ? (
         <div className="overflow-x-auto mt-2">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-muted-foreground border-b border-border">
-                <th className="py-1.5 pr-2 w-6">
+          <Table aria-label="Issues" className="text-xs" containerClassName="overflow-visible">
+            <TableHeader className="border-border">
+              <TableRow>
+                <TableHead className="h-auto px-0 py-1.5 pr-2 w-6" aria-label="Select">
                   <Checkbox
                     aria-label="Select all issues"
                     checked={allVisibleSelected}
                     indeterminate={!allVisibleSelected && issues.some((i) => selected.has(i.externalId))}
                     onCheckedChange={() => toggleAll()}
                   />
-                </th>
-                <th className="py-1.5 pr-3 font-medium">Key</th>
-                <th className="py-1.5 pr-3 font-medium">Summary</th>
-                <th className="py-1.5 pr-3 font-medium">{byLabel ? 'Sorted as' : 'Type'}</th>
-                <th className="py-1.5 pr-3 font-medium">Status</th>
-                <th className="py-1.5 font-medium">Import</th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHead>
+                <TableHead className={ISSUE_HEAD} isRowHeader>Key</TableHead>
+                <TableHead className={ISSUE_HEAD}>Summary</TableHead>
+                <TableHead className={ISSUE_HEAD}>{byLabel ? 'Sorted as' : 'Type'}</TableHead>
+                <TableHead className={ISSUE_HEAD}>Status</TableHead>
+                <TableHead className="h-auto px-0 py-1.5">Import</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="[&>tr:last-child]:border-b">
               {issues.map((i) => (
-                <tr key={i.externalId} className="border-b border-border/60">
-                  <td className="py-1.5 pr-2">
+                <TableRow key={i.externalId} id={i.externalId} className="border-border/60 hover:bg-transparent">
+                  <TableCell className="p-0 py-1.5 pr-2">
                     <Checkbox
                       aria-label={`Select ${i.displayKey}`}
                       checked={selected.has(i.externalId)}
                       onCheckedChange={() => toggle(i)}
                     />
-                  </td>
-                  <td className={cn('py-1.5 pr-3 font-mono whitespace-nowrap', i.url && isWebAddress(i.url) ? 'text-primary' : 'text-foreground')}>
+                  </TableCell>
+                  <TableCell className={cn('p-0 py-1.5 pr-3 font-mono whitespace-nowrap', i.url && isWebAddress(i.url) ? 'text-primary' : 'text-foreground')}>
                     {i.url && isWebAddress(i.url) ? (
                       <a
                         href={i.url}
@@ -1666,21 +1669,21 @@ export function IssueSourceBrowser({
                     ) : (
                       <Highlight text={i.displayKey} terms={keyTerms} />
                     )}
-                  </td>
-                  <td className="py-1.5 pr-3"><Highlight text={i.summary} terms={titleTerms} /></td>
-                  <td className="py-1.5 pr-3 whitespace-nowrap">
+                  </TableCell>
+                  <TableCell className="p-0 py-1.5 pr-3"><Highlight text={i.summary} terms={titleTerms} /></TableCell>
+                  <TableCell className="p-0 py-1.5 pr-3 whitespace-nowrap">
                     {byLabel ? <SortedAs issue={i} binding={binding} /> : i.type.name}
-                  </td>
-                  <td className="py-1.5 pr-3 whitespace-nowrap text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="p-0 py-1.5 pr-3 whitespace-nowrap text-muted-foreground">
                     {i.status}
                     {/* Closed as not to be built: listed, but not counted. */}
                     {i.notPlanned && <span className="mt-0.5 block text-[10px]">Left out of coverage</span>}
-                  </td>
-                  <td className="py-1.5 whitespace-nowrap"><ImportStatusBadge s={statuses[i.externalId]} fieldPrefix={fieldPrefix} /></td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="p-0 py-1.5 whitespace-nowrap"><ImportStatusBadge s={statuses[i.externalId]} fieldPrefix={fieldPrefix} /></TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
 

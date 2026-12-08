@@ -7,7 +7,7 @@
  * BODY, keyed on the `runId` prop the host hands it — there's no back
  * arrow or route param to test (the Drawer host owns close + URL state).
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -81,6 +81,21 @@ describe('RunDrillDownContent — quality radars + model column', () => {
     // by-agent Model column + value
     expect(screen.getByText('Model')).toBeInTheDocument()
     expect(screen.getByText('anthropic:claude-opus-4-8')).toBeInTheDocument()
+  })
+
+  it('draws the by-agent and per-test tables as named tables, each row named by its first column', async () => {
+    mockRunDrillDown.mockResolvedValue(basePayload({
+      scores: [
+        { testName: 'checkout works', dimension: 'tqi', value: 88 },
+        { testName: 'checkout works', dimension: 'cantFail', value: 1 },
+      ],
+    }))
+    renderPage()
+    const agents = await screen.findByRole('grid', { name: 'By agent' })
+    expect(within(agents).getByRole('rowheader')).toHaveTextContent('planner')
+    const scores = screen.getByRole('grid', { name: 'Per-test scores' })
+    expect(within(scores).getByRole('rowheader')).toHaveTextContent('checkout works')
+    expect(within(scores).getByText("check that can't fail")).toBeInTheDocument()
   })
 
   it('shows plain-language empty states when a stage was not audited', async () => {

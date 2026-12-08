@@ -19,7 +19,7 @@
  *   - A member without `billing.read` sees a permission notice and the
  *     usage API is not called.
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { OrgUsageView, OrgWithRole } from '@/lib/api'
 
@@ -205,6 +205,16 @@ describe('OrgUsage', () => {
     expect(screen.getByText('System / automated')).toBeInTheDocument()
     expect(screen.getByText('$17.00')).toBeInTheDocument()
     expect(screen.getByText('$42.00')).toBeInTheDocument()
+  })
+
+  it('names the per-person list and its two columns for a screen reader, though no heads show', async () => {
+    apiState.getUsage.mockResolvedValue(
+      view({ perUser: { rows: [{ kind: 'user', label: 'jordan@acme.co', costCents: 2_500 }], totalCents: 2_500 } }),
+    )
+    render(<OrgUsage org={ACME} />)
+    const list = await screen.findByRole('grid', { name: 'AI spend by person this period' })
+    expect(within(list).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Person', 'AI spend'])
+    expect(within(list).getByRole('rowheader')).toHaveTextContent('jordan@acme.co')
   })
 
   it('always shows dollars — the AI-credits unit is gone', async () => {
