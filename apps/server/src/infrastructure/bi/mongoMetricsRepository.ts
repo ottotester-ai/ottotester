@@ -2217,7 +2217,11 @@ class MongoMetricsRepository implements MetricsRepository {
     ]).exec()
     const rowsOf = async <R extends { testCaseId?: string; runId: string }>(model: typeof RunScoreModel | typeof RunHealScoreModel, runs: Array<{ _id: string; runId: string; createdAt: Date }>) => {
       if (runs.length === 0) return new Map<string, { runId: string; createdAt: Date; rows: R[] }>()
-      const rows = await (model as typeof RunScoreModel).find({ workspaceId: scope.workspaceId, variantId: scope.variantId, $or: runs.map(r => ({ testCaseId: r._id, runId: r.runId })) }).lean<R[]>().exec()
+      // A fixed order for a script's tests, so the badge's first test and
+      // the drawer's order never change between reads: the order they were
+      // saved in, then by name. A row records no place in its script, and
+      // rows saved in one batch share a time.
+      const rows = await (model as typeof RunScoreModel).find({ workspaceId: scope.workspaceId, variantId: scope.variantId, $or: runs.map(r => ({ testCaseId: r._id, runId: r.runId })) }).sort({ createdAt: 1, testName: 1 }).lean<R[]>().exec()
       return new Map(runs.map(r => [r._id, { runId: r.runId, createdAt: r.createdAt, rows: rows.filter(row => row.testCaseId === r._id && row.runId === r.runId) }]))
     }
     const RunScoreModel = getRunScoreModel()

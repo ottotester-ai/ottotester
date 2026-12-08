@@ -266,6 +266,12 @@ describe('ReviewDrawer', () => {
     expect(screen.getByTestId('diff').textContent).toBe('Before the repair: old | Now: new')
   })
 
+  it("shows no red note for a failed repair whose script changed since, since its badge is gray", async () => {
+    await open({ ...base, current: false, kind: 'repair', failedRepair: 'The latest repair removed or skipped a test.', blocks: [written()] })
+    expect(screen.queryByText(/shows red whatever its scores/)).toBeNull()
+    expect(screen.getByText(/script has changed since this review/)).toBeTruthy()
+  })
+
   it("shows the plan's scores with their words, a missing one as not scored, and when the steps changed", async () => {
     await open({
       ...base, current: false, kind: 'plan',

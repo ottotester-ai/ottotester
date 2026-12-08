@@ -130,7 +130,9 @@ export function ReviewDrawer({ open, onClose }: ReviewDrawerProps) {
               subtitle={`Reviewed ${formatLocalDateTime(detail.reviewedAt, tz)}, ${WHEN[detail.kind]}`}
             />
             <DrawerBody className="space-y-5">
-              {detail.failedRepair && (
+              {/* An out-of-date review's badge is gray, so the note would
+                  contradict it. */}
+              {detail.failedRepair && detail.current && (
                 <p className="text-sm rounded-md border px-3 py-2 bg-red-50 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300 dark:border-red-900">
                   {detail.failedRepair} This review shows red whatever its scores.
                 </p>
