@@ -41,3 +41,12 @@ describe('maskForRunLog', () => {
     expect(maskForRunLog('typed xhunter22x', run)).toBe('typed x***x')
   })
 })
+
+describe('maskWordsForRunLog', () => {
+  it("masks a line's test and step words by the same rule, and leaves its stage and result", async () => {
+    const { maskWordsForRunLog } = await import('@server/application/pipeline/orchestrator.js')
+    const words = { stage: 'run' as const, result: 'failed' as const, test: `Sign in as ${USERNAME}`, stepNumber: 2, stepWords: `Type ${PASSWORD}` }
+    expect(maskWordsForRunLog(words, runOf())).toEqual({ stage: 'run', result: 'failed', test: 'Sign in as ***', stepNumber: 2, stepWords: 'Type ***' })
+    expect(maskWordsForRunLog(undefined, runOf())).toBeUndefined()
+  })
+})

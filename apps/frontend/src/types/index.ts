@@ -1,3 +1,4 @@
+import type { RunLogWords } from '@ottotester/shared-types'
 // ============================================
 // Core Data Models for OttoTester
 // ============================================
@@ -1769,6 +1770,9 @@ export interface TestLog {
   details?: string
   /** Agent that emitted this entry, stamped from the run phase. */
   agent?: LogAgent
+  /** The line's stage and result words, and the test and step it names,
+   * when the server saved them with it. The run log's filters read these. */
+  words?: RunLogWords
 }
 
 // ============================================

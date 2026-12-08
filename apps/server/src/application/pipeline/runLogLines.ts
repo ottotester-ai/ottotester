@@ -16,19 +16,12 @@
 import type { ErrorType } from '@server/infrastructure/playwright/failureCategorizer.js'
 import { planStepOfTitle, type PlanStepWords } from '@server/application/scriptProcessing/outputChecks.js'
 import type { TestResult } from '@server/types/index.js'
+import { RUN_LOG_RESULTS, RUN_LOG_STAGES, type RunLogResult, type RunLogStage, type RunLogWords } from '@ottotester/shared-types'
 import { healthDestinationOf, type ResultScriptMaps } from './healthUpdater.js'
 
-/** Where in a run a line comes from. */
-export const RUN_LOG_STAGES = ['setup', 'plan', 'write', 'run', 'repair', 'review', 'finish'] as const
-export type RunLogStage = typeof RUN_LOG_STAGES[number]
-
-/** What happened. `failed` is a test's check that didn't hold; `error` is
- * something around the test that broke, such as a time limit. */
-export const RUN_LOG_RESULTS = [
-  'started', 'done', 'passed', 'failed', 'error', 'not-written', 'repaired', 'not-repaired',
-  'retried', 'skipped', 'not-seen', 'refused', 'stopped', 'app-down', 'limit',
-] as const
-export type RunLogResult = typeof RUN_LOG_RESULTS[number]
+// The fixed lists, shared with the run log screen.
+export { RUN_LOG_STAGES, RUN_LOG_RESULTS }
+export type { RunLogStage, RunLogResult, RunLogWords }
 
 /** A plan step as a line names it; one the plan doesn't have; or a step of
  * a test whose plan wasn't found. Never the script's own step title: a
@@ -48,15 +41,18 @@ function stepSaid(step: LineStep): string {
   return cut ? `step ${step.number}: ${cut}` : `step ${step.number}`
 }
 
-/** One run log line: the stage and result words, then the test, the step,
- * and what is said, joined by " · ". */
-export function runLogLine(parts: {
+/** What a run log line is built from. */
+export type RunLogParts = {
   stage: RunLogStage
   result: RunLogResult
   test?: string
   step?: LineStep
   said?: readonly string[]
-}): string {
+}
+
+/** One run log line: the stage and result words, then the test, the step,
+ * and what is said, joined by " · ". */
+export function runLogLine(parts: RunLogParts): string {
   return [
     parts.stage,
     parts.result,
@@ -64,6 +60,39 @@ export function runLogLine(parts: {
     ...(parts.step ? [stepSaid(parts.step)] : []),
     ...(parts.said ?? []).map(oneLine).filter(Boolean),
   ].join(' · ')
+}
+
+/* ── A line's words as data ─────────────────────────────────────────── */
+
+/** The words of the line `runLogLine(parts)` builds. Pure. */
+export function runLogWordsFor(parts: RunLogParts): RunLogWords {
+  const step = parts.step && typeof parts.step === 'object' ? parts.step : undefined
+  const stepWords = step ? oneLine(step.words) : ''
+  return {
+    stage: parts.stage,
+    result: parts.result,
+    ...(parts.test ? { test: oneLine(parts.test) } : {}),
+    ...(step && typeof step.number === 'number' ? { stepNumber: step.number } : {}),
+    ...(stepWords ? { stepWords: stepWords.length > STEP_WORDS_LIMIT ? `${stepWords.slice(0, STEP_WORDS_LIMIT - 1)}…` : stepWords } : {}),
+  }
+}
+
+/** A log function that takes a line's words after its other arguments. */
+type LogWithWords = (
+  level: 'info' | 'warn' | 'error',
+  message: string,
+  details?: undefined,
+  agent?: undefined,
+  modelSpec?: undefined,
+  words?: RunLogWords,
+) => void
+
+/**
+ * Log the line built from `parts`, with its words as data. A log function
+ * that doesn't pass the words on still logs the line, with no words.
+ */
+export function logRunLine(log: LogWithWords, level: 'info' | 'warn' | 'error', parts: RunLogParts): void {
+  log(level, runLogLine(parts), undefined, undefined, undefined, runLogWordsFor(parts))
 }
 
 /** The plan step a failing `test.step` title names: `not-in-plan` when no
@@ -121,10 +150,20 @@ export function failedTestLine(
   result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType },
   planSteps: readonly PlanStepWords[] | undefined,
 ): string | undefined {
+  const parts = failedTestParts(stage, result, planSteps)
+  return parts && runLogLine(parts)
+}
+
+/** What `failedTestLine` is built from, for `logRunLine`. */
+export function failedTestParts(
+  stage: 'run' | 'repair',
+  result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType },
+  planSteps: readonly PlanStepWords[] | undefined,
+): RunLogParts | undefined {
   if (result.status !== 'failed') return undefined
   const words = FAILURE_WORDS[result.failureKind ?? 'unknown']
   const step = lineStepOf(result.failedStep, planSteps)
-  return runLogLine({ stage, result: words.result, test: result.name, step, said: [words.did, words.next(step)] })
+  return { stage, result: words.result, test: result.name, step, said: [words.did, words.next(step)] }
 }
 
 /** A test of the run, as the lines read it to find a result's plan. */
@@ -155,12 +194,27 @@ export function failedRunLine(
   tests: readonly RunTestForLine[],
   maps: ResultScriptMaps,
 ): string | undefined {
-  return failedTestLine('run', result, planStepsForResult(result, tests, maps))
+  const parts = failedRunParts(result, tests, maps)
+  return parts && runLogLine(parts)
+}
+
+/** What `failedRunLine` is built from, for `logRunLine`. */
+export function failedRunParts(
+  result: Pick<TestResult, 'name' | 'status' | 'file' | 'failedStep' | 'failureKind'>,
+  tests: readonly RunTestForLine[],
+  maps: ResultScriptMaps,
+): RunLogParts | undefined {
+  return failedTestParts('run', result, planStepsForResult(result, tests, maps))
 }
 
 /** The line for a test whose repair the re-run confirmed. */
 export function repairedLine(test: string): string {
-  return runLogLine({ stage: 'repair', result: 'repaired', test, said: ['the re-run passed, so the repaired script is saved'] })
+  return runLogLine(repairedParts(test))
+}
+
+/** What `repairedLine` is built from, for `logRunLine`. */
+export function repairedParts(test: string): RunLogParts {
+  return { stage: 'repair', result: 'repaired', test, said: ['the re-run passed, so the repaired script is saved'] }
 }
 
 /**
@@ -175,11 +229,16 @@ export function notRepairedLine(parts: {
   /** What each try changed, oldest first (`scriptChangeSaid`). */
   tries: readonly string[]
 }): string {
+  return runLogLine(notRepairedParts(parts))
+}
+
+/** What `notRepairedLine` is built from, for `logRunLine`. */
+export function notRepairedParts(parts: Parameters<typeof notRepairedLine>[0]): RunLogParts {
   const words = FAILURE_WORDS[parts.failureKind ?? 'unknown']
   const step = lineStepOf(parts.failedStep, parts.planSteps)
   const tried = parts.tries.length === 0 ? []
     : [`tried ${parts.tries.length === 1 ? 'once' : `${parts.tries.length} times`}: ${parts.tries.join(', then ')}`]
-  return runLogLine({ stage: 'repair', result: 'not-repaired', test: parts.test, step, said: [words.did, ...tried, words.next(step)] })
+  return { stage: 'repair', result: 'not-repaired', test: parts.test, step, said: [words.did, ...tried, words.next(step)] }
 }
 
 /** The kinds of change a repair can make to a script, in the order a line

@@ -45,7 +45,7 @@ describe('ActivityLog — agent attribution', () => {
     // entry's own row so the assertion pins the chip label rather than
     // banning the substring globally (run messages legitimately mention
     // "extractor", e.g. "Hint extractor: ...").
-    const extractorRow = screen.getByText('Extracted 2 hints').closest('div') as HTMLElement
+    const extractorRow = screen.getByText('Extracted 2 hints').closest('tr') as HTMLElement
     expect(within(extractorRow).getByText('Analyzer')).toBeInTheDocument()
     expect(within(extractorRow).queryByText(/extractor/i)).not.toBeInTheDocument()
   })
@@ -170,7 +170,7 @@ describe('ActivityLog — Auditor + Memory tags', () => {
   it('renders an "Auditor" chip + pill for an auditor-tagged entry', () => {
     render(<ActivityLog logs={TAGGED_LOGS} />)
     // Chip on the entry's own row.
-    const auditorRow = screen.getByText('Plan quality graded 4.2 out of 5').closest('div') as HTMLElement
+    const auditorRow = screen.getByText('Plan quality graded 4.2 out of 5').closest('tr') as HTMLElement
     expect(within(auditorRow).getByText('Auditor')).toBeInTheDocument()
     // Pill in the Agents row.
     const pillRow = screen.getByText('Agents').parentElement as HTMLElement
@@ -181,7 +181,7 @@ describe('ActivityLog — Auditor + Memory tags', () => {
     render(<ActivityLog logs={TAGGED_LOGS} />)
     const ragRow = screen
       .getByText('Retrieved 3 hints from memory, injected into the generator prompt')
-      .closest('div') as HTMLElement
+      .closest('tr') as HTMLElement
     expect(within(ragRow).getByText('Agent Memory')).toBeInTheDocument()
     const pillRow = screen.getByText('Agents').parentElement as HTMLElement
     expect(within(pillRow).getByText('Agent Memory')).toBeInTheDocument()
@@ -387,5 +387,76 @@ describe('ActivityLog — default-expand-all while running', () => {
     // Existing rows stay expanded — no forced re-collapse.
     expect(screen.getByText('Planner reasoning line.')).toBeInTheDocument()
     expect(screen.getByText('Generator reasoning line.')).toBeInTheDocument()
+  })
+})
+
+describe('ActivityLog — plain filters on the words saved with each line', () => {
+  const at = (s: number) => new Date(`2026-12-08T10:0${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}Z`)
+  const WORDED: TestLog[] = [
+    { timestamp: at(1), level: 'info', message: 'plan · done · Planned 3 tests', agent: 'planner', words: { stage: 'plan', result: 'done' } },
+    {
+      timestamp: at(2), level: 'warn', agent: 'generator',
+      message: "write · not-seen · test: Sort loans (signed in) · step 3: page 2 keeps the sort · OttoTester couldn't see this step working in the app",
+      words: { stage: 'write', result: 'not-seen', test: 'Sort loans (signed in)', stepNumber: 3, stepWords: 'page 2 keeps the sort' },
+    },
+    {
+      timestamp: at(3), level: 'warn', agent: 'generator',
+      message: 'write · not-written · test: Sort loans (signed in) · edit step 3 of the proposed test, then create it again',
+      words: { stage: 'write', result: 'not-written', test: 'Sort loans (signed in)' },
+    },
+    {
+      timestamp: at(4), level: 'warn', agent: 'executor',
+      message: "run · failed · test: Filter loans by date · step 2: open the loans page · the page didn't load",
+      words: { stage: 'run', result: 'failed', test: 'Filter loans by date', stepNumber: 2, stepWords: 'open the loans page' },
+    },
+    { timestamp: at(5), level: 'info', message: '✓ Search books by title (4.1s)', agent: 'executor' },
+  ]
+  const filters = () => screen.getByRole('radiogroup', { name: 'Show' })
+  const rows = () => screen.getAllByRole('row').slice(1)
+
+  it('shows a badge, the stage and result words, the test and step, and what the line says after them', () => {
+    render(<ActivityLog logs={WORDED} />)
+    const row = screen.getByText("OttoTester couldn't see this step working in the app").closest('tr') as HTMLElement
+    expect(within(row).getByText("Couldn't check")).toBeInTheDocument()
+    expect(within(row).getByText('write · not-seen')).toBeInTheDocument()
+    expect(within(row).getByText('Sort loans (signed in)')).toBeInTheDocument()
+    expect(within(row).getByText('Step 3: page 2 keeps the sort')).toBeInTheDocument()
+    // A line without words keeps its agent chip and its whole text.
+    const plain = screen.getByText('✓ Search books by title (4.1s)').closest('tr') as HTMLElement
+    expect(within(plain).getByText('Executor')).toBeInTheDocument()
+  })
+
+  it('counts each filter and keeps only its lines when picked', async () => {
+    const user = userEvent.setup()
+    render(<ActivityLog logs={WORDED} />)
+    expect(within(filters()).getByRole('radio', { name: /All lines\s*5/ })).toBeChecked()
+    expect(within(filters()).getByRole('radio', { name: /Problems only\s*3/ })).toBeInTheDocument()
+    expect(within(filters()).getByRole('radio', { name: /Errors\s*0/ })).toBeInTheDocument()
+
+    await user.click(within(filters()).getByRole('radio', { name: /Tests not created/ }))
+    expect(rows()).toHaveLength(2)
+    expect(screen.getByText('Showing 2 of 5 lines.')).toBeInTheDocument()
+
+    await user.click(within(filters()).getByRole('radio', { name: /Failed tests/ }))
+    expect(rows()).toHaveLength(1)
+    expect(within(rows()[0]!).getByText('Failed')).toBeInTheDocument()
+  })
+
+  it('says what an empty filter means', async () => {
+    const user = userEvent.setup()
+    render(<ActivityLog logs={WORDED} />)
+    await user.click(within(filters()).getByRole('radio', { name: /Errors/ }))
+    expect(screen.queryAllByRole('row')).toHaveLength(0)
+    expect(screen.getByText('No errors in this run.')).toBeInTheDocument()
+  })
+
+  it('combines a filter with the agent pills, counting only the lines the pills leave', async () => {
+    const user = userEvent.setup()
+    render(<ActivityLog logs={WORDED} />)
+    const pillRow = screen.getByText('Agents').parentElement as HTMLElement
+    await user.click(within(pillRow).getByRole('button', { name: /Executor/ }))
+    expect(within(filters()).getByRole('radio', { name: /Problems only\s*1/ })).toBeInTheDocument()
+    await user.click(within(filters()).getByRole('radio', { name: /Tests not created/ }))
+    expect(screen.getByText('No log entries match the current filter.')).toBeInTheDocument()
   })
 })

@@ -9,6 +9,7 @@
 import mongoose, { Schema, Document } from 'mongoose'
 import { randomUUID } from 'crypto'
 import { WORKSPACE_ID_FIELD } from '@server/db/scoped.js'
+import { RUN_LOG_RESULTS, RUN_LOG_STAGES, type RunLogWords } from '@ottotester/shared-types'
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug'
 
@@ -50,6 +51,10 @@ export interface TestRunLogRow {
    * Optional: most log rows aren't about an LLM call and won't
    * carry it. */
   modelSpec?: string
+  /** The line's stage and result words, and the test and step it names,
+   * saved beside its text (`logRunLine`). Absent on other lines, and on
+   * rows saved before lines carried them. */
+  words?: RunLogWords
 }
 
 export interface ITestRunLog extends Document<string>, TestRunLogRow {}
@@ -72,6 +77,17 @@ const TestRunLogSchema = new Schema<ITestRunLog>({
   // Optional — only set on rows that pertain to a specific LLM call
   // (e.g. the per-phase "Using <model>" announcement).
   modelSpec: { type: String },
+  // Optional — only lines built by `logRunLine` carry them.
+  words: {
+    type: new Schema({
+      stage: { type: String, enum: [...RUN_LOG_STAGES], required: true },
+      result: { type: String, enum: [...RUN_LOG_RESULTS], required: true },
+      test: String,
+      stepNumber: Number,
+      stepWords: String,
+    }, { _id: false }),
+    required: false,
+  },
 })
 
 // Compound index for ordered reads per run.

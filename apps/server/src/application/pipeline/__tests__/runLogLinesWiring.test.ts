@@ -81,9 +81,27 @@ describe("the run's ✗ line", () => {
     const at = orchestrator.indexOf("`${result.status === 'passed' ? '✓' : '✗'} ${result.name}")
     expect(at).toBeGreaterThan(-1)
     const after = orchestrator.slice(at, at + 600)
-    expect(after).toMatch(/const failedLine = failedRunLine\(result, testsForLines, lineMaps\)/)
-    expect(after).toMatch(/if \(failedLine\) log\(progress, 'warn', failedLine\)/)
+    expect(after).toMatch(/const failedLine = failedRunParts\(result, testsForLines, lineMaps\)/)
+    // Logged with its words, through the run's own log().
+    expect(after).toMatch(/if \(failedLine\) logRunLine\(\(level, message, \.\.\.rest\) => log\(progress, level, message, \.\.\.rest\), 'warn', failedLine\)/)
     expect(orchestrator).toMatch(/const testsForLines = \[\.\.\.new Map\(\[\.\.\.mcpTestCases, \.\.\.executeTestCases\]/)
     expect(orchestrator).toMatch(/const lineMaps = \{ replayScriptIdByName, testNameToId, runDir, scriptIdByKey: replayScriptIdByKey \}/)
+  })
+})
+
+describe("the run's forwarders to log()", () => {
+  // Each runner's log reaches the run's own log() through one of these. A
+  // forwarder that dropped the sixth argument would save its lines with no
+  // words, so each must pass it on.
+  it('pass the words on for the writer, the repair loop and the data-row runner', () => {
+    const forwarders = orchestrator.match(/log: \(level, (?:message|msg), details, agent, modelSpec(?:, words)?\) => \{ log\(progress, level, (?:message|msg), details, agent, modelSpec(?:, words)?\); onProgress\(progress\) \}/g) ?? []
+    expect(forwarders.length).toBe(3)
+    for (const f of forwarders) expect(f).toMatch(/modelSpec, words\) => \{ log\(progress, level, (?:message|msg), details, agent, modelSpec, words\)/)
+  })
+
+  it('hands the words from log() to the saved row and the live view', () => {
+    expect(orchestrator).toMatch(/const sanitizedWords = maskWordsForRunLog\(words, runningTest\)/)
+    expect(orchestrator).toMatch(/\.\.\.\(sanitizedWords \? \{ words: sanitizedWords \} : \{\}\),\n  \}\n  progress\.logs\.push\(entry\)/)
+    expect(orchestrator).toMatch(/\.append\(progress\.runId, workspaceId, level, sanitizedMessage, sanitizedDetails, agent, modelSpec, sanitizedWords\)/)
   })
 })

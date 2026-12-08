@@ -6,7 +6,7 @@ import {
   SUPERADMIN_HEADER_ON,
 } from '@/auth/superadminMode'
 import { requireActiveWorkspaceId } from './workspace'
-import { trackerBusyMessage } from '@ottotester/shared-types'
+import { trackerBusyMessage, type RunLogWords } from '@ottotester/shared-types'
 
 /** A failed request's error with the server's `code` and `upgradeHint`
  * beside the message, so a page can tell a plan refusal from any other
@@ -2916,7 +2916,7 @@ export const testRunsAPI = {
   },
 
   async getLogs(id: string, opts?: { offset?: number; limit?: number; level?: 'info' | 'warn' | 'error' | 'debug' }): Promise<{
-    logs: Array<{ timestamp: string; level: 'info' | 'warn' | 'error' | 'debug'; message: string; details?: string; agent?: 'planner' | 'generator' | 'executor' | 'healer' | 'extractor' | 'auditor' | 'rag' | 'system' }>
+    logs: Array<{ timestamp: string; level: 'info' | 'warn' | 'error' | 'debug'; message: string; details?: string; agent?: 'planner' | 'generator' | 'executor' | 'healer' | 'extractor' | 'auditor' | 'rag' | 'system'; words?: RunLogWords }>
     total: number
     offset: number
     limit: number

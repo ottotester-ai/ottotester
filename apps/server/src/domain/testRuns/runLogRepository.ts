@@ -18,6 +18,7 @@
  */
 import { TestRunLog, type TestRunLogRow } from '@server/db/models/TestRunLog.js'
 import type { LogLevel, LogAgent } from '@server/db/models/TestRunLog.js'
+import { runLogWordsOfOldLine, type RunLogWords } from '@ottotester/shared-types'
 
 export type { LogLevel, LogAgent, TestRunLogRow }
 
@@ -41,6 +42,17 @@ export function withoutReasoning(row: TestRunLogRow): TestRunLogRow {
   const { details: _reasoning, ...rest } = row
   void _reasoning
   return actions === -1 ? rest : { ...rest, details: row.details.slice(actions + 2) }
+}
+
+/**
+ * A row with its line's words. A row saved before lines carried them has
+ * them read back from its text (`runLogWordsOfOldLine`), so older runs
+ * filter too. A row that has words keeps them as saved.
+ */
+export function withWords(row: TestRunLogRow): TestRunLogRow {
+  if (row.words) return row
+  const words = runLogWordsOfOldLine(row.message)
+  return words ? { ...row, words } : row
 }
 
 /** The filter for a run's lines, at one level or all. Both values come
@@ -67,6 +79,8 @@ export class TestRunLogRepository {
      * only the per-phase "Using <model>" lines (and any future LLM-
      * call-detail logs) stamp it. */
     modelSpec?: string,
+    /** The line's stage and result words, when it carries them. */
+    words?: RunLogWords,
   ): Promise<void> {
     // Fail fast on missing workspaceId rather than letting Mongoose's
     // `required: true` validator emit a generic "Path workspaceId is
@@ -90,13 +104,14 @@ export class TestRunLogRepository {
       details,
       agent,
       modelSpec,
+      ...(words ? { words } : {}),
     })
   }
 
   async getByRun(runId: string, opts: GetByRunOptions = {}): Promise<TestRunLogRow[]> {
     const { offset = 0, limit = 500, level } = opts
     const rows = await TestRunLog.find(byRun(runId, level)).sort({ sequence: 1 }).skip(offset).limit(limit).lean<TestRunLogRow[]>()
-    return rows.map(withoutReasoning)
+    return rows.map(row => withWords(withoutReasoning(row)))
   }
 
   async countByRun(runId: string, level?: LogLevel): Promise<number> {

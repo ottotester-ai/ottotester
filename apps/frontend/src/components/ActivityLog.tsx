@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Terminal, Loader2, ChevronsUpDown, ChevronsDownUp } from 'lucide-react'
 import {
+  Badge,
   Button,
   Card,
   CardHeader,
@@ -8,11 +9,20 @@ import {
   CardTitle,
   Chip,
   SearchField,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   ToggleButton,
+  ToggleButtonGroup,
   Disclosure,
   DisclosureTrigger,
   DisclosurePanel,
 } from '@/components/ui'
+import type { RunLogWords } from '@ottotester/shared-types'
+import { RESULT_BADGE, RUN_LOG_FILTERS, testsNotCreated, type RunLogFilterId } from './runLogFilters'
 import { testRunsAPI } from '@/lib/api'
 import type { TestRunPhase } from '@/lib/api'
 import { formatTime } from '@/lib/utils'
@@ -205,7 +215,21 @@ function parseThinking(details: string): Thinking {
  *   - persist explicit operator collapses across live updates
  *   - apply bulk expand-all / collapse-all without an indirection signal
  */
-function LogEntry({
+/**
+ * What a line says after the words its text starts with: the stage and
+ * result, the test and the step are shown on their own, so they aren't
+ * repeated. Built from the line's saved words; a text that doesn't start
+ * with them is shown whole.
+ */
+function saidAfterWords(message: string, words: RunLogWords): string {
+  const step = words.stepNumber === undefined ? []
+    : [words.stepWords ? `step ${words.stepNumber}: ${words.stepWords}` : `step ${words.stepNumber}`]
+  const prefix = [words.stage, words.result, ...(words.test ? [`test: ${words.test}`] : []), ...step].join(' · ')
+  if (message === prefix) return ''
+  return message.startsWith(`${prefix} · `) ? message.slice(prefix.length + 3) : message
+}
+
+function LogRow({
   log,
   expanded,
   onToggle,
@@ -219,12 +243,10 @@ function LogEntry({
   const style = AGENT_STYLE[agent]
   const hasThinking = Boolean(log.details && log.details.trim())
   const thinking = hasThinking ? parseThinking(log.details as string) : null
+  const words = log.words
+  const badge = words ? RESULT_BADGE[words.result] : undefined
+  const said = words ? saidAfterWords(log.message, words) : log.message
 
-  // Log-message color → theme tokens so the text reads in both light
-  // and dark themes. The old hardcoded `#d3d8de` for info was
-  // the light-theme bug — a light gray invisible on a white surface.
-  // info → the theme foreground; error → the destructive token;
-  // warn → an amber that holds up in both themes.
   const levelClass =
     log.level === 'error'
       ? 'text-destructive'
@@ -233,32 +255,50 @@ function LogEntry({
         : 'text-foreground'
 
   return (
-    <Disclosure expanded={expanded} onExpandedChange={onToggle}>
-      <div
-        className="flex items-baseline gap-2 py-1 pl-2 pr-2 rounded-sm hover:bg-muted"
-        style={{ borderLeft: `3px solid ${style.c}` }}
-      >
-        <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-          {formatTime(log.timestamp, tz)}
-        </span>
-        <span
-          className="shrink-0 rounded px-1.5 font-mono text-[10px] font-bold uppercase tracking-wide"
-          style={{ color: style.c, backgroundColor: style.bg, border: `1px solid ${style.bd}` }}
-        >
-          {style.label}
-        </span>
-        <span className={`flex-1 break-words ${levelClass}`}>
-          {log.message}
-        </span>
-        {hasThinking && (
-          <DisclosureTrigger
-            className="shrink-0 rounded px-1.5 py-px text-[10px] font-medium"
+    <TableRow>
+      <TableCell className="whitespace-nowrap align-top font-mono text-[11px] text-muted-foreground tabular-nums">
+        {formatTime(log.timestamp, tz)}
+      </TableCell>
+      <TableCell className="whitespace-nowrap align-top">
+        {words && badge ? (
+          <>
+            <Badge variant={badge.tone}>{badge.label}</Badge>
+            <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">
+              {words.stage} · {words.result}
+            </span>
+          </>
+        ) : (
+          <span
+            className="rounded px-1.5 font-mono text-[10px] font-bold uppercase tracking-wide"
             style={{ color: style.c, backgroundColor: style.bg, border: `1px solid ${style.bd}` }}
           >
-            {expanded ? '▾ thinking' : '▸ thinking'}
-          </DisclosureTrigger>
+            {style.label}
+          </span>
         )}
-      </div>
+      </TableCell>
+      <TableCell className="align-top">
+        <Disclosure expanded={expanded} onExpandedChange={onToggle}>
+          {words?.test && (
+            <span className="block text-xs font-medium text-foreground">
+              {words.test}
+              {words.stepNumber !== undefined && (
+                <span className="ml-2.5 font-normal text-muted-foreground">
+                  Step {words.stepNumber}{words.stepWords ? `: ${words.stepWords}` : ''}
+                </span>
+              )}
+            </span>
+          )}
+          <span className="flex items-baseline gap-2">
+            {said && <span className={`flex-1 break-words ${levelClass}`}>{said}</span>}
+            {hasThinking && (
+              <DisclosureTrigger
+                className="shrink-0 rounded px-1.5 py-px text-[10px] font-medium"
+                style={{ color: style.c, backgroundColor: style.bg, border: `1px solid ${style.bd}` }}
+              >
+                {expanded ? '▾ thinking' : '▸ thinking'}
+              </DisclosureTrigger>
+            )}
+          </span>
       {thinking && (
         <DisclosurePanel>
         {/* Thinking panel — structural colors are theme tokens
@@ -267,7 +307,7 @@ function LogEntry({
         // colored border + section headers + arrows — that flips via
             the `--agent-*` CSS vars. */}
         <div
-          className="ml-8 mr-2 mb-2 mt-1 overflow-hidden rounded-md bg-muted"
+          className="mb-1 mt-1 overflow-hidden rounded-md bg-muted"
           style={{ border: `1px solid ${style.bd}` }}
         >
           {thinking.reasoning && (
@@ -304,35 +344,19 @@ function LogEntry({
         </div>
         </DisclosurePanel>
       )}
-    </Disclosure>
+        </Disclosure>
+      </TableCell>
+    </TableRow>
   )
 }
 
-/**
- * Activity Log panel shared between the live Test Runner view and the
- * historical Results view.
- *
- * - Live case: caller passes `logs` (usually `currentRun.logs`), which the
- *   WebSocket progress stream keeps up to date.
- * - Past-run case: caller passes only `runId`, and the component fetches
- *   the persisted logs from `/api/test-runs/:id/logs`.
- *
- * Persisted logs land durably per entry in the `TestRunLog` Mongo
- * collection (written during the run by TestRunLogRepository.append),
- * carrying the `agent` tag + `details` thinking payload — so a page
- * refresh or a later visit renders the agent-attributed log identically
- * for live and historical runs.
- *
- * Redesigned around agent-attributed, color-coded entries; agent
- * pills that appear as each agent first acts and toggle a per-agent
- * filter; a live "Now doing" banner; and expand-on-demand "thinking".
- */
 export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = true }: ActivityLogProps) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [filter, setFilter] = useState('')
   /** Agents currently selected in the pill filter. Empty set = no
    * agent filter (show all) — the natural "nothing toggled" state. */
   const [agentFilter, setAgentFilter] = useState<Set<DisplayAgent>>(new Set())
+  const [shown, setShown] = useState<RunLogFilterId>('all')
   const [fetched, setFetched] = useState<TestLog[] | null>(null)
   const [fetchError, setFetchError] = useState<string | null>(null)
   /**
@@ -377,6 +401,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
           message: l.message,
           details: l.details,
           agent: l.agent,
+          ...(l.words ? { words: l.words } : {}),
         })))
       })
       .catch((err) => {
@@ -403,13 +428,18 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
   // keys stay stable when the text/agent filters change. Keying by the
   // filtered index would reindex on every filter change and a row's
   // expanded "thinking" state would jump to a different entry.
-  const filteredLogs = displayLogs
+  // The text search and the agent pills, which every plain filter's count
+  // and lines are taken from.
+  const searchedLogs = displayLogs
     .map((log, sourceIndex) => ({ log, sourceIndex }))
     .filter(({ log }) => {
       if (filter && !log.message.toLowerCase().includes(filter.toLowerCase())) return false
       if (agentFilter.size > 0 && !agentFilter.has(toDisplayAgent(log.agent))) return false
       return true
     })
+  const notCreated = useMemo(() => testsNotCreated(displayLogs), [displayLogs])
+  const shownFilter = RUN_LOG_FILTERS.find((f) => f.id === shown) ?? RUN_LOG_FILTERS[0]
+  const filteredLogs = searchedLogs.filter(({ log }) => shownFilter.keeps(log, notCreated))
 
   // Whether any *currently visible* entry carries a thinking payload —
   // gates the header's expand-all control. Derived from the filtered
@@ -601,6 +631,32 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
             </div>
           )}
 
+          {/* Plain filters, one at a time, each with how many lines it
+              keeps. They read the words the server saved with each line,
+              and combine with the agent pills and the text search. */}
+          {displayLogs.length > 0 && (
+            <ToggleButtonGroup
+              selectionMode="single"
+              aria-label="Show"
+              value={shown}
+              onChange={(v) => setShown(v as RunLogFilterId)}
+              className="mb-2 flex flex-wrap items-center gap-1"
+            >
+              {RUN_LOG_FILTERS.map((f) => (
+                <ToggleButton
+                  key={f.id}
+                  value={f.id}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted data-[selected]:bg-primary data-[selected]:text-primary-foreground"
+                >
+                  {f.label}
+                  <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">
+                    {searchedLogs.filter(({ log }) => f.keeps(log, notCreated)).length}
+                  </span>
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          )}
+
           {/* Text filter (kept) — combines with the agent pill filter. */}
           <div className="mb-2">
             <SearchField
@@ -612,18 +668,31 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
             />
           </div>
 
-          <div className="space-y-1 text-xs max-h-80 overflow-y-auto bg-muted/50 rounded p-3">
+          <div className="text-xs">
             {fetchError && (
               <div className="text-destructive">Failed to load logs: {fetchError}</div>
             )}
-            {filteredLogs.map(({ log, sourceIndex }) => (
-              <LogEntry
-                key={sourceIndex}
-                log={log}
-                expanded={expandedRows.get(sourceIndex) === true}
-                onToggle={() => toggleRow(sourceIndex)}
-              />
-            ))}
+            {filteredLogs.length > 0 && (
+              <Table aria-label="Run log" containerClassName="max-h-80 rounded border" className="text-xs">
+                <TableHeader className="sticky top-0 bg-background">
+                  <TableRow>
+                    <TableHead isRowHeader className="h-8 px-2">Time</TableHead>
+                    <TableHead className="h-8 px-2">Result</TableHead>
+                    <TableHead className="h-8 px-2">What happened</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredLogs.map(({ log, sourceIndex }) => (
+                    <LogRow
+                      key={sourceIndex}
+                      log={log}
+                      expanded={expandedRows.get(sourceIndex) === true}
+                      onToggle={() => toggleRow(sourceIndex)}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            )}
             {isRunning && (
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -634,7 +703,12 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
               <div className="text-muted-foreground">No log entries.</div>
             )}
             {!isRunning && displayLogs.length > 0 && filteredLogs.length === 0 && !fetchError && (
-              <div className="text-muted-foreground">No log entries match the current filter.</div>
+              <div className="py-6 text-center text-muted-foreground">
+                {filter || agentFilter.size > 0 ? 'No log entries match the current filter.' : shownFilter.empty}
+              </div>
+            )}
+            {filteredLogs.length > 0 && filteredLogs.length < displayLogs.length && (
+              <p className="mt-2 text-muted-foreground">Showing {filteredLogs.length} of {displayLogs.length} lines.</p>
             )}
           </div>
         </CardContent>
