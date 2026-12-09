@@ -377,6 +377,13 @@ function LogRow({
 const LOG_PAGE = 5000
 
 /**
+ * Most lines drawn at first, and how many more "Show earlier lines" adds.
+ * Drawing thousands of rows at once froze the page for seconds; the
+ * latest lines are the ones a person reads first.
+ */
+export const RUN_LOG_ROWS = 300
+
+/**
  * Every line of a saved run, read a page at a time, so a line past the
  * first page is counted and shown too. Stops at the total the server
  * gives, or at a page that comes back empty.
@@ -489,10 +496,22 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
   const shownFilter = RUN_LOG_FILTERS.find((f) => f.id === shown) ?? RUN_LOG_FILTERS[0]
   const filteredLogs = searchedLogs.filter(({ log }) => shownFilter.keeps(log, notCreated))
 
+  // Only the latest lines the filters keep are drawn; "Show earlier lines"
+  // adds more. Picking another filter, search or run starts again from the
+  // latest. The counts above still cover every line.
+  const drawKey = `${runId ?? ''}|${shown}|${filter}|${[...agentFilter].sort().join(',')}`
+  const [drawn, setDrawn] = useState({ key: drawKey, rows: RUN_LOG_ROWS })
+  // React's way to reset state when what it depends on changes: set it
+  // during render, so the stale row count is never drawn.
+  if (drawn.key !== drawKey) setDrawn({ key: drawKey, rows: RUN_LOG_ROWS })
+  const drawnRows = drawn.key === drawKey ? drawn.rows : RUN_LOG_ROWS
+  const earlierCount = Math.max(0, filteredLogs.length - drawnRows)
+  const drawnLogs = earlierCount > 0 ? filteredLogs.slice(earlierCount) : filteredLogs
+
   // Whether any *currently visible* entry carries a thinking payload —
-  // gates the header's expand-all control. Derived from the filtered
-  // set so the control disappears when filters leave nothing to expand.
-  const hasAnyThinking = filteredLogs.some(
+  // gates the header's expand-all control. Derived from the drawn rows
+  // so the control disappears when filters leave nothing to expand.
+  const hasAnyThinking = drawnLogs.some(
     ({ log }) => Boolean(log.details && log.details.trim()),
   )
 
@@ -550,13 +569,13 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
    * keep their current state so toggling filters back doesn't surface
    * an unexpected mass change the operator never asked for.
    */
-  const isAllExpanded = filteredLogs
+  const isAllExpanded = drawnLogs
     .filter(({ log }) => Boolean(log.details && log.details.trim()))
     .every(({ sourceIndex }) => expandedRows.get(sourceIndex) === true)
   function setAllVisible(expandedValue: boolean) {
     setExpandedRows((prev) => {
       const next = new Map(prev)
-      for (const { log, sourceIndex } of filteredLogs) {
+      for (const { log, sourceIndex } of drawnLogs) {
         if (!log.details || !log.details.trim()) continue
         next.set(sourceIndex, expandedValue)
       }
@@ -720,6 +739,21 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
             {fetchError && (
               <div className="text-destructive">Failed to load logs: {fetchError}</div>
             )}
+            {earlierCount > 0 && (
+              <div className="mb-2 flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onPress={() => setDrawn({ key: drawKey, rows: drawnRows + RUN_LOG_ROWS })}
+                >
+                  Show earlier lines
+                </Button>
+                <span className="text-muted-foreground">
+                  {earlierCount} earlier {earlierCount === 1 ? 'line' : 'lines'} not shown
+                </span>
+              </div>
+            )}
             {filteredLogs.length > 0 && (
               <Table aria-label="Run log" containerClassName="max-h-80 rounded border" className="text-xs">
                 <TableHeader className="sticky top-0 bg-background">
@@ -730,7 +764,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredLogs.map(({ log, sourceIndex }) => (
+                  {drawnLogs.map(({ log, sourceIndex }) => (
                     <LogRow
                       key={sourceIndex}
                       log={log}
