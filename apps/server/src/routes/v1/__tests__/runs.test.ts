@@ -94,11 +94,6 @@ vi.mock('@server/domain/testRuns/runRepository.js', () => ({
   findById: (...args: unknown[]) => hoisted.runFindById(...args),
   updateRunStatus: (...args: unknown[]) => hoisted.runUpdateStatus(...args),
 }))
-// The older-row links read tests and proposed tests from the database;
-// the logs route's integration test covers them. Here they pass the lines on.
-vi.mock('@server/application/runs/runLogLinks.js', () => ({
-  withTestRefsByName: async (rows: unknown[]) => rows,
-}))
 vi.mock('@server/domain/testRuns/runLogRepository.js', () => ({
   testRunLogRepo: {
     getByRun: (...args: unknown[]) => hoisted.logsGet(...args),

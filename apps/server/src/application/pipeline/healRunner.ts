@@ -70,7 +70,7 @@ import { finishPassCleanups, needsCleanupRepair, type RunCleanups } from './clea
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
 import type { ITestCleanupUnconfirmed, TestCleanupOutcome } from '@server/db/models/testCleanup.js'
 import { scriptCheckContextOf, type ScriptCheckContext } from '@server/application/scriptProcessing/index.js'
-import { failedTestParts, logRunLine, notRepairedParts, repairDoneParts, repairStartedParts, repairDeclinedParts, repairedParts, scriptChangeSaid, withTestRef, writtenTestRef, type RepairDeclinedFor } from './runLogLines.js'
+import { failedTestParts, logRunLine, notRepairedParts, repairDoneParts, repairStartedParts, repairDeclinedParts, repairedParts, scriptChangeSaid, type RepairDeclinedFor } from './runLogLines.js'
 import { countSaid, setupEndedParts, testRanParts, testSkippedParts } from './runLogLines.js'
 
 /** Which fixed reason a declined repair gets in the run log. The healer
@@ -556,7 +556,6 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         failedStep: latest?.failedStep,
         failureKind: latest?.failureKind,
         planSteps: caseByTest.get(keyOf(f))?.mcpSteps ?? undefined,
-        testRef: writtenTestRef(caseByTest.get(keyOf(f))?._id),
         tries: [],
       })
     }
@@ -742,7 +741,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         // the AI's own description of it.
         const change = scriptChangeSaid(a.preHealCode, a.postHealCode, caseOf(a)?.mcpSteps ?? undefined)
         triesByTest.set(keyOf(a), [...(triesByTest.get(keyOf(a)) ?? []), change])
-        logRunLine(log, 'info', withTestRef({ stage: 'repair', result: 'retried', test: a.testName, said: [change, 'running it again to check'] }, writtenTestRef(caseOf(a)?._id)))
+        logRunLine(log, 'info', { stage: 'repair', result: 'retried', test: a.testName, said: [change, 'running it again to check'] })
       } else if (a.declineReason === PRECONDITION_CONSUMED_DECLINE) {
         // Not a script the healer failed to fix: the test is fine, and an
         // earlier run used up its setup. The healer marked it, so its next
@@ -751,7 +750,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       } else if (a.declineReason) {
         // A fixed reason in the run log. The AI's own reason, when it gave
         // one, is in the healer's debug file on the server's disk.
-        logRunLine(log, 'warn', withTestRef(repairDeclinedParts(a.testName, repairDeclinedFor(a.declineReason)), writtenTestRef(caseOf(a)?._id)))
+        logRunLine(log, 'warn', repairDeclinedParts(a.testName, repairDeclinedFor(a.declineReason)))
         // A declined cleanup repair is no failed test step, so there is
         // nothing for hint extraction to draw on.
         if (repairKeyFor(a) !== undefined) continue
@@ -854,7 +853,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             // Which plan step failed and why, in fixed words. A pass, a
             // sign-in step and a failure with no step the code can name
             // each get their own line.
-            const failedLine = withTestRef(failedTestParts('repair', result, caseOfResult(result)?.mcpSteps ?? undefined), writtenTestRef(caseOfResult(result)?._id))
+            const failedLine = failedTestParts('repair', result, caseOfResult(result)?.mcpSteps ?? undefined)
             if (result.setupStep) logRunLine(log, result.status === 'passed' ? 'info' : 'warn', setupEndedParts(result.name, result.status === 'passed', result.duration / 1000))
             else if (failedLine) logRunLine(log, 'warn', failedLine)
             else if (result.status === 'skipped') logRunLine(log, 'info', testSkippedParts('repair', result.name, "it didn't run"))
@@ -1096,7 +1095,6 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
               failedStep: still?.failedStep,
               failureKind: still?.failureKind,
               planSteps: caseOf(a)?.mcpSteps ?? undefined,
-              testRef: writtenTestRef(caseOf(a)?._id),
               tries: triesByTest.get(keyOf(a)) ?? [],
             })
           }
@@ -1137,7 +1135,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             } else {
               savedFixes.add(keyOf(a))
               stillFailing.delete(keyOf(a))
-              logRunLine(log, 'info', withTestRef(repairedParts(a.testName), writtenTestRef(caseOf(a)?._id)))
+              logRunLine(log, 'info', repairedParts(a.testName))
             }
             // The fields the heal made for values it typed as fixed text join
             // the plan with the saved script; their columns were added before
