@@ -741,7 +741,7 @@ export async function runMcpHealer(
         : mailboxToolForRun({
             workspaceId: ctx.workspaceId,
             since: mailboxSince(failedTestStart),
-            log: (level, msg) => log(level, msg),
+            log: (level, msg, ...rest) => log(level, msg, ...rest),
             isCancelled: ctx.isCancelled,
           })
       const healer = new AgentRunner({

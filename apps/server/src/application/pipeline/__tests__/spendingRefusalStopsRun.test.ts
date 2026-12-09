@@ -26,7 +26,7 @@ const generator = read('../../agents/generator.ts')
  * logging its stopped line, up to its `finally`. */
 function runLevelCatch(): string {
   const start = orchestrator.search(
-    /\} catch \(err\) \{\s*progress\.status = 'failed'\s*logRunStopped\(progress, err\)/,
+    /\} catch \(err\) \{\s*progress\.status = 'failed'[\s\S]{0,400}?stoppedOn = \{ err \}/,
   )
   expect(start).toBeGreaterThan(-1)
   const end = orchestrator.indexOf('} finally {', start)

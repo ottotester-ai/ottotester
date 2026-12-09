@@ -131,6 +131,9 @@ export async function launchRun(
       opts.onProgress?.(runId, progress)
 
       if (progress.status !== 'running') {
+        // Only a failed save is passed back: the run then ends on its stopped
+        // line and is saved as failed. A reporter's failure isn't the save's.
+        let saved = false
         try {
           // Defense-in-depth dedupe — collapse any
           // duplicate result entries before persisting.
@@ -149,6 +152,7 @@ export async function launchRun(
             completedAt: new Date(),
             duration: persistedDuration,
           })
+          saved = true
           console.log(`Run ${runId} saved to DB: ${progress.status}`)
 
           // Terminal-hook reporters. On an operator run (Internal
@@ -175,6 +179,7 @@ export async function launchRun(
           })
         } catch (err) {
           console.error('Failed to save run results to DB:', err)
+          if (!saved) throw err
         }
       }
     },

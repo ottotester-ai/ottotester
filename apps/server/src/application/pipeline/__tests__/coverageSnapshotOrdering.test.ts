@@ -38,7 +38,7 @@ describe('Test Coverage snapshot finalize ordering', () => {
       orchestrator.indexOf('await writeCandidateCoverageSnapshot({'),
       orchestrator.indexOf('await writeCandidateCoverageSnapshot({') + 400,
     )
-    expect(block).toMatch(/log:\s*\(level, msg\) =>/)
+    expect(block).toMatch(/log:\s*\(level, msg(, \.\.\.rest)?\) =>/)
   })
 })
 
@@ -74,7 +74,7 @@ describe('Requirements coverage snapshot finalize ordering', () => {
       orchestrator.indexOf('await writeIssueCoverageSnapshot({'),
       orchestrator.indexOf('await writeIssueCoverageSnapshot({') + 400,
     )
-    expect(block).toMatch(/log:\s*\(level, msg\) =>/)
+    expect(block).toMatch(/log:\s*\(level, msg(, \.\.\.rest)?\) =>/)
   })
 })
 

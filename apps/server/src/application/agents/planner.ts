@@ -2,6 +2,7 @@
  * Planner agent — discovers pages and creates test cases via MCP browser.
  * Input: MCP client + app context. Output: persisted test cases.
  */
+import { logRunLine, planDoneParts, planEndedEarlyParts, planStartedParts } from '@server/application/pipeline/runLogLines.js'
 import { AgentRunner, BrowserStepTooSlowError, type AgentResult, type LogLevel } from './agentRunner.js'
 import { trimMcpCatalog } from './mcp/catalogTrimmer.js'
 import { stampPromptOnSpan } from './prompts/promptComposer.js'
@@ -634,7 +635,7 @@ export async function runPlannerPhase(
   progress.progress = 5
   ctx.onProgress(progress)
 
-  log('info', `Planning tests for ${request.variant.baseUrl}...`)
+  logRunLine(log, 'info', planStartedParts())
 
   // Trim MCP catalog to what a planner actually needs.
   // Our `done` + auth tools come from `additionalTools` below
@@ -1127,7 +1128,7 @@ export async function runPlannerPhase(
   const mailbox = mailboxToolForRun({
     workspaceId: ctx.workspaceId,
     since: mailboxSince(Date.now()),
-    log: (level, msg) => log(level, msg),
+    log: (level, msg, ...rest) => log(level, msg, ...rest),
     isCancelled: ctx.isCancelled,
   })
   const planner = new AgentRunner({
@@ -1233,7 +1234,7 @@ export async function runPlannerPhase(
         applicationId: request.applicationId,
         runId: ctx.runId,
         runDir,
-        log: (level, msg) => log(level, msg),
+        log: (level, msg, ...rest) => log(level, msg, ...rest),
         // Capture each walked login wall into the per-role walk.
         onWalkCaptured: recordSignInWall,
         onLoginRefused: recordLoginRefused,
@@ -1494,7 +1495,7 @@ export async function runPlannerPhase(
   }
 
   const shredResult = shredPlan(playwrightPlan, availableRoles, appAddressesOf(request), requestedWeakChecks)
-  log('info', `Planner produced ${shredResult.testCases.length} test cases in ${shredResult.suiteSummary.length} suite(s)`)
+  log('debug', `Planner produced ${shredResult.testCases.length} test cases in ${shredResult.suiteSummary.length} suite(s)`)
   // With "Automatically plan prerequisite tests" cleared, no chain is
   // saved, whatever reached this point. `done` refuses labels then, but on
   // its last step the loop takes a plan sent as plain text, which skips
@@ -2137,11 +2138,16 @@ export async function runPlannerPhase(
     }
   }
 
+  // The stage's last line: the tests the plan saved.
+  logRunLine(log, 'info', planDoneParts(persistedCases.length))
   agentSuccess = true
   agentTestCaseCount = persistedCases.length
   return { testCases: persistedCases, variantId, auditInputs, executionRecord, semanticDedup: semanticDedupSummary }
   })
  } finally {
+  // A planning that stopped early, failed or was canceled still ends its
+  // stage. The lines before it say why.
+  if (!agentSuccess) logRunLine(log, 'warn', planEndedEarlyParts())
   endAndRecordAgentSpan(agentStarted, 'planner', {
     success: agentSuccess,
     iterations: agentIterations,

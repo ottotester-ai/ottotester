@@ -64,13 +64,13 @@ import type { CheckpointService } from '@server/application/checkpoint/index.js'
 import type { HintRuntimeTracker } from '@server/domain/hints/runtimeTracker.js'
 import { parseFailuresFromResultsJson, resolveTestCaseId, specPathOf, testKeyOf } from './resultParser.js'
 import { matchLockoutSignal } from './lockoutDetect.js'
-import { recordResult, summarizeResults } from './resultDedup.js'
+import { recordResult, savedCounts, summarizeResults } from './resultDedup.js'
 import { recordNotStartedCopies } from './postProcessor.js'
 import { finishPassCleanups, needsCleanupRepair, type RunCleanups } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
 import type { ITestCleanupUnconfirmed, TestCleanupOutcome } from '@server/db/models/testCleanup.js'
 import { scriptCheckContextOf, type ScriptCheckContext } from '@server/application/scriptProcessing/index.js'
-import { failedTestParts, logRunLine, notRepairedParts, repairDeclinedParts, repairedParts, scriptChangeSaid, withTestRef, writtenTestRef, type RepairDeclinedFor } from './runLogLines.js'
+import { failedTestParts, logRunLine, notRepairedParts, repairDoneParts, repairStartedParts, repairDeclinedParts, repairedParts, scriptChangeSaid, withTestRef, writtenTestRef, type RepairDeclinedFor } from './runLogLines.js'
 
 /** Which fixed reason a declined repair gets in the run log. The healer
  * sets a code for the declines it decides itself; any other reason is the
@@ -473,11 +473,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
     }
   }
 
-  const work = [
-    ...(initialFailedCount > 0 ? [`heal ${initialFailedCount} failed test(s)`] : []),
-    ...(cleanupRepairs.size > 0 ? [`fix the cleanup of ${cleanupRepairs.size} test(s) that passed but couldn't confirm they removed what they created`] : []),
-  ]
-  log('info', `Attempting to ${work.join(' and ')}...`)
+  logRunLine(log, 'info', repairStartedParts(initialFailedCount, cleanupRepairs.size))
   onProgress(progress)
 
   /** TestCase ids that get no more heal attempts this run: sign-in steps
@@ -1200,6 +1196,9 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
   // The tests the tries are over for, still failing: what each try changed,
   // the step that still fails, and what to do next.
   for (const [key, line] of stillFailing) logRunLine(log, 'warn', notRepairedParts({ ...line, tries: triesByTest.get(key) ?? [] }))
+  // The stage's last line: what it repaired, and the tests still failing,
+  // counted as the run's saved results are.
+  logRunLine(log, 'info', repairDoneParts(savedFixes.size + savedCleanupRepairs.size, savedCounts(progress.results).failed))
 
   return {
     verifiedHeals,
