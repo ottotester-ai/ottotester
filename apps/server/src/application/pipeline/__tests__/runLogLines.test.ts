@@ -11,6 +11,7 @@ import {
   refusedNotWrittenLine,
   sentBackLine,
   writeStoppedLine,
+  stillNotCompilingLine,
   failedTestLine,
   lineStepOf,
   notRepairedLine,
@@ -209,6 +210,28 @@ describe('the write lines', () => {
     expect(sentBackLine('Sort loans', { check: 'values', count: 2 }, 'rewrite')).toBe('write · refused · test: Sort loans · the script uses 2 values not in its plan or Test Data · writing it again')
     expect(sentBackLine('Sort loans', { check: 'no-script' }, 'rewrite')).toBe('write · refused · test: Sort loans · the try ended without writing a script · writing it again')
     expect(sentBackLine('Sort loans', { check: 'contract', summary: undefined }, 'rewrite')).toBe('write · refused · test: Sort loans · the script failed its checks · writing it again')
+  })
+
+  it("names the steps whose checks of the team's own the script dropped or changed", () => {
+    const summary = "The script failed its checks: it doesn't keep the team's checks (8)"
+    expect(sentBackLine('Sort loans', { check: 'contract', summary, teamChecks: { dropped: [2, 3, 5], changed: [4] } }, 'repair'))
+      .toBe("write · refused · test: Sort loans · the script failed its checks: it doesn't keep the team's checks (8) · dropped the checks in steps 2, 3 and 5 · changed the checks in step 4 · trying a repair of this script")
+    expect(sentBackLine('Sort loans', { check: 'contract', summary, teamChecks: { dropped: [2], changed: [] } }, 'repair'))
+      .toBe("write · refused · test: Sort loans · the script failed its checks: it doesn't keep the team's checks (8) · dropped the checks in step 2 · trying a repair of this script")
+    // A check no step can be named for leaves just the count.
+    expect(sentBackLine('Sort loans', { check: 'contract', summary, teamChecks: { dropped: [], changed: [] } }, 'repair'))
+      .toBe("write · refused · test: Sort loans · the script failed its checks: it doesn't keep the team's checks (8) · trying a repair of this script")
+  })
+
+  it('names the steps compile errors fall in, where they fall in one', () => {
+    expect(sentBackLine('Sort loans', { check: 'types', errors: 8, steps: { numbers: [2, 4], all: true } }, 'rewrite'))
+      .toBe("write · refused · test: Sort loans · the script doesn't compile (8 errors, in steps 2 and 4) · writing it again")
+    expect(sentBackLine('Sort loans', { check: 'types', errors: 8, steps: { numbers: [2], all: false } }, 'rewrite'))
+      .toBe("write · refused · test: Sort loans · the script doesn't compile (8 errors, some in step 2) · writing it again")
+    expect(sentBackLine('Sort loans', { check: 'types', errors: 8, steps: { numbers: [], all: false } }, 'rewrite'))
+      .toBe("write · refused · test: Sort loans · the script doesn't compile (8 errors) · writing it again")
+    expect(stillNotCompilingLine('Sort loans', 3, 1, { numbers: [3], all: true }))
+      .toBe("write · error · test: Sort loans · the script still doesn't compile after 3 tries (1 error, in step 3) · it runs anyway, so expect it to fail; run it again, and if it fails the same way, edit the test's plan")
   })
 
   it('says why the tries stopped early', () => {

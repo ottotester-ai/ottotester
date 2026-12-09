@@ -1285,6 +1285,9 @@ const ONLY_SOMETIMES = "only runs sometimes, and the team's always runs"
 export interface ScriptCheckFault {
   says: string
   about: string
+  /** Set when the fault is one of the test's own checks: its words, and
+   * whether the script dropped it or checks it another way. */
+  check?: { words: string; how: 'dropped' | 'changed' }
 }
 
 /** What is said of a step that asserts something and isn't a check's. One
@@ -1356,10 +1359,11 @@ export function scriptCheckFaults(kept: Pick<KeptTest, 'checks'>, script: string
         says: own.length === 0 ? `no step is titled ${quoted(m.words)}`
           : `the step ${quoted(m.words)} has no assertion${own.some(s => s.assertions.some(a => a.caught)) ? ' that fails the test' : ''}${countOf(titleOf(m.words)) > 1 ? ', or the script has fewer of it than the plan' : ''}`,
         about: `missing ${m.key}`,
+        check: { words: m.words, how: 'dropped' },
       }
     }),
     ...onceEach(added.map(a => ({ says: a.says, about: a.about }))),
-    ...onceEach(changed.map(c => ({ says: `the step ${quoted(c.kept.words)} isn't the team's check: ${c.how}`, about: `changed ${c.kept.key}` }))),
+    ...onceEach(changed.map((c): ScriptCheckFault => ({ says: `the step ${quoted(c.kept.words)} isn't the team's check: ${c.how}`, about: `changed ${c.kept.key}`, check: { words: c.kept.words, how: 'changed' } }))),
     ...onceEach(skips.map(s => ({ says: `${s} keeps the test from failing`, about: 'a skip' }))),
   ]
 }

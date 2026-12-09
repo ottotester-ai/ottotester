@@ -347,6 +347,8 @@ vi.mock('@server/application/scriptProcessing/index.js', async () => {
   keptTestOfSaved: realKeptChecks.keptTestOfSaved,
   checkStepsOf: realKeptChecks.checkStepsOf,
   checksMadeSometimes: realKeptChecks.checksMadeSometimes,
+  // The step a run log line names: pure, so the real one.
+  proposedStepOf: realKeptChecks.proposedStepOf,
   // The check for values outside the plan and Test Data, and the saved
   // fields a script reads: pure, so the real ones.
   findValuesOutsideTestData: realValidation.findValuesOutsideTestData,
@@ -1898,6 +1900,25 @@ describe('runGeneratorPhase — typecheck gate', () => {
     expect(hoisted.promptLog[1]).toContain("Property 'setExtra' does not exist")
   })
 
+  it('names the step a type error falls in, on the sent-back line and the last one', async () => {
+    const tc = makeTestCase()
+    // The error's line 3 is in the step titled with plan step 2's action.
+    const code = "import { test, expect } from '@playwright/test'\ntest('x', async ({ page }) => {\n  await test.step('click sort', async () => { await page.nope() })\n})\n"
+    for (let i = 0; i < 3; i++) {
+      queueRun({ writeFileForTestCase: tc, code })
+      hoisted.typeCheckQueue.push({ ok: false, diagnostics: [{ ...tsError("Property 'nope' does not exist on type 'Page'."), line: 3 }] })
+    }
+    const logs: Array<[string, string]> = []
+    await runGeneratorPhase({ ...makeCtx(), log: (level: string, msg: string) => { logs.push([level, msg]) } } as never, [tc], 'variant-1', makeCheckpoint())
+
+    expect(logs.filter(([, msg]) => msg.startsWith('write · refused'))).toEqual([
+      ['warn', `write · refused · test: ${tc.name} · the script doesn't compile (1 error, in step 2) · writing it again`],
+      ['warn', `write · refused · test: ${tc.name} · the script doesn't compile (1 error, in step 2) · writing it again`],
+    ])
+    expect(logs).toContainEqual(['warn', `write · error · test: ${tc.name} · the script still doesn't compile after 3 tries (1 error, in step 2) · it runs anyway, so expect it to fail; run it again, and if it fails the same way, edit the test's plan`])
+    expect(logs.filter(([, msg]) => msg.includes('nope'))).toEqual([])
+  })
+
   it('logs one line for a try sent back for a type error and the write check together', async () => {
     const tc = makeTestCase()
     queueRun({ writeFileForTestCase: tc })
@@ -2198,6 +2219,25 @@ describe("runGeneratorPhase — repairing a script that doesn't keep the team's 
     // browser tool, which runs as the run's user and can't make it.
     expect(hoisted.specPreparedAfterRuns).toContain(1)
     expect(foundEmpty).toBe(true)
+  })
+
+  it('names the step whose check the script dropped on the sent-back line, never the check', async () => {
+    hoisted.realContract.value = true
+    const tc: TestCaseRow = {
+      ...kept(),
+      mcpSteps: [{ perform: 'a', expect: [{ kind: 'freeform', text: 'The box is checked' }] }, { perform: 'b', expect: [{ kind: 'freeform', text: 'Two show' }] }],
+    }
+    queueRun({ writeFileForTestCase: tc, code: MISSING })
+    queueRun({ writeFileForTestCase: tc, code: FIXED })
+    const logs: string[] = []
+    const ctx = makeCtx()
+    ctx.log = (level, msg) => { logs.push(`${level}: ${msg}`) }
+    await runGeneratorPhase(ctx, [tc], 'variant-1', makeCheckpoint())
+
+    const sent = logs.filter(l => l.includes('write · refused'))
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatch(/^warn: write · refused · test: .* · the script failed its checks: it doesn't keep the team's checks · dropped the checks in step 2 · trying a repair of this script$/)
+    expect(sent[0]).not.toContain('Two show')
   })
 
   it('ends the tries when try 2 writes nothing, leaves no script, and records why', async () => {

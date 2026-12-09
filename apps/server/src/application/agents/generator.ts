@@ -26,6 +26,7 @@ import * as candidateTestRepo from '@server/domain/candidateTests/index.js'
 import { TestPlanRepository } from '@server/domain/testPlans/index.js'
 import { openSavedSuites } from '@server/application/candidateProposer/savedSuites.js'
 import { analyzeStepStructure, resolveAssertionRatioMax, checkStepsOf, checksMadeSometimes, proposedStepOf, deriveAssertionInputContext, evaluateSpecContract, keptTestOfSaved, applySourceRewrites, extractUrlsFromSteps, planStartUrl, findValuesOutsideTestData, addedFieldsReadBy, fixProblemsMessage, scriptCheckContextOf } from '@server/application/scriptProcessing/index.js'
+import { planStepNumberOf, planStepsOfLines } from '@server/application/scriptProcessing/outputChecks.js'
 import { findMissingFixtureSpecsOnDisk, findSignInBlocksForTests, withLinkedSignInSteps } from '@server/application/fixtures/service.js'
 import { hasRoleTaggedTests } from '@server/application/fixtures/signInPreflight.js'
 import { createBlockTestCase } from '@server/application/checkpoint/blockTestCase.js'
@@ -38,7 +39,7 @@ import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain/testScripts/scriptWriter.js'
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
-import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
+import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor, type ErrorSteps, type TeamCheckSteps } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
@@ -1130,7 +1131,7 @@ type NotSeenStep = ReturnType<typeof proposedStepOf>
  * where there is one. A test not made from a proposed test is known by its
  * plan, so its step keeps the plan's number (`byPlan`). */
 function notSeenStepsOf(
-  notSeen: ReturnType<typeof itemsNotSeenWorking>,
+  notSeen: ReadonlyArray<Pick<ReturnType<typeof itemsNotSeenWorking>[number], 'step'>>,
   planSteps: NonNullable<TestCaseRow['mcpSteps']>,
   proposed: Parameters<typeof proposedStepOf>[2],
   byPlan: boolean,
@@ -1140,6 +1141,51 @@ function notSeenStepsOf(
     const step = proposedStepOf(item.step, planSteps, proposed)
     return step && byPlan && step.number === undefined ? { ...step, number: item.step } : step
   })
+}
+
+/**
+ * Plan step numbers as the run log numbers a test's steps: the proposed
+ * test's own, by the not-seen lines' lookup (`notSeenStepsOf`), or the
+ * plan's for a test not made from one. A step with no number there is left
+ * out. Each once, in order.
+ */
+export function shownStepNumbers(
+  planNumbers: readonly number[],
+  planSteps: NonNullable<TestCaseRow['mcpSteps']>,
+  proposed: Parameters<typeof proposedStepOf>[2],
+  byPlan: boolean,
+): number[] {
+  const shown = notSeenStepsOf(planNumbers.map(step => ({ step })), planSteps, proposed, byPlan)
+  return [...new Set(shown.flatMap(s => (s?.number !== undefined ? [s.number] : [])))].sort((a, b) => a - b)
+}
+
+/** The steps a script's compile errors fall in, and the steps whose checks
+ * of the team's own it dropped or changed, as the run log numbers them
+ * (`shownStepNumbers`). Plan steps from the script's `test.step` titles and
+ * the check's words; never the compiler's or the script's text. */
+export function sentBackStepsOf(
+  testCase: Pick<TestCaseRow, 'mcpSteps' | 'candidateTestId'>,
+  proposed: Parameters<typeof proposedStepOf>[2],
+): {
+    errors: (code: string, lines: readonly number[]) => ErrorSteps | undefined
+    teamChecks: (checks: { dropped: readonly string[]; changed: readonly string[] } | undefined) => TeamCheckSteps | undefined
+  } {
+  const planSteps = testCase.mcpSteps ?? []
+  const byPlan = !testCase.candidateTestId
+  const shown = (numbers: readonly number[]) => {
+    try { return shownStepNumbers(numbers, planSteps, proposed, byPlan) } catch { return [] }
+  }
+  const ofWords = (words: readonly string[]) => shown(words.flatMap(w => planStepNumberOf(planSteps, w) ?? []))
+  return {
+    errors: (code, lines) => {
+      if (lines.length === 0) return undefined
+      const found = planStepsOfLines(code, lines, planSteps)
+      const numbers = shown(found.steps)
+      // A step the line can't number makes the list partial.
+      return numbers.length === 0 ? undefined : { numbers, all: found.all && numbers.length === found.steps.length }
+    },
+    teamChecks: checks => (checks ? { dropped: ofWords(checks.dropped), changed: ofWords(checks.changed) } : undefined),
+  }
 }
 
 /**
@@ -2118,6 +2164,12 @@ export async function runGeneratorPhase(
       // A test made from a team's own checks exactly what that test checks:
       // the plan's checks as they are saved now, a person's edits included.
       const keptTest = testCase.keepsAllChecks && testCase.type !== 'fixture' ? keptTestOfSaved(testCase, appAddressesOf(request)) : undefined
+      // The proposed test a run log line numbers this test's steps by, read
+      // once, when a line first needs it. One that can't be read numbers none.
+      let proposedRead: Promise<Parameters<typeof proposedStepOf>[2]> | undefined
+      const proposedForLines = () => (proposedRead ??= testCase.candidateTestId
+        ? candidateTestRepo.findById(testCase.candidateTestId).catch(() => null)
+        : Promise.resolve(null))
       // ADR 0041 — the prerequisite test each `from` field's value comes
       // from, by name, so the prompt can say which test provides it.
       const fromTestNames = new Map<string, string>()
@@ -2677,15 +2729,23 @@ export async function runGeneratorPhase(
           : undefined
         // What sent this try back, said in one line once all are known.
         const sentBack: SentBackFor[] = []
+        // The steps the line names. The proposed test is read once a line
+        // needs it.
+        const linesSteps = !typeCheck.ok || (!contract.ok && contract.teamChecks)
+          ? sentBackStepsOf(testCase, await proposedForLines())
+          : undefined
+        const errorSteps = !typeCheck.ok ? linesSteps?.errors(readSpecAt(runDir, scriptPath) ?? '', typeCheck.diagnostics.map(d => d.line)) : undefined
         if (attempt < retryBudget) {
           if (!typeCheck.ok) {
-            // The count only: the compiler's own words quote the script, so
-            // they go to the retry prompt and never into the run log.
-            sentBack.push({ check: 'types', errors: typeCheck.diagnostics.length })
+            // The count, and the steps the errors fall in: the compiler's
+            // own words quote the script, so they go to the retry prompt and
+            // never into the run log.
+            sentBack.push({ check: 'types', errors: typeCheck.diagnostics.length, ...(errorSteps ? { steps: errorSteps } : {}) })
             addenda.push(TYPECHECK_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, diagnosticsBlock, draft !== undefined))
           }
           if (!contract.ok) {
-            sentBack.push({ check: 'contract', summary: contract.summary })
+            const teamChecks = linesSteps?.teamChecks(contract.teamChecks)
+            sentBack.push({ check: 'contract', summary: contract.summary, ...(teamChecks ? { teamChecks } : {}) })
             addenda.push(CONTRACT_CORRECTIVE_ADDENDUM(attempt + 1, retryBudget, contract.error, draft))
             if (draft !== undefined && latestPlan) addenda.push(REPAIR_REPORT_ADDENDUM(latestPlan))
           }
@@ -2726,7 +2786,7 @@ export async function runGeneratorPhase(
         // let the spec fall through to the executor — the gate never
         // blocks an artifact, it only tries to improve it.
         // The count only: the compiler's own words quote the script.
-        logRunLine(log, 'warn', withTestRef(stillNotCompilingParts(testCase.name, retryBudget, typeCheck.diagnostics.length), writeLineRef(testCase)))
+        logRunLine(log, 'warn', withTestRef(stillNotCompilingParts(testCase.name, retryBudget, typeCheck.diagnostics.length, errorSteps), writeLineRef(testCase)))
         break
       }
       // Record the per-script token delta unconditionally — the
