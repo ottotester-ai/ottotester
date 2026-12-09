@@ -410,7 +410,8 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
    * agent filter (show all) — the natural "nothing toggled" state. */
   const [agentFilter, setAgentFilter] = useState<Set<DisplayAgent>>(new Set())
   const [shown, setShown] = useState<RunLogFilterId>('all')
-  const [fetched, setFetched] = useState<TestLog[] | null>(null)
+  /** A saved run's lines, with the run they belong to. */
+  const [fetched, setFetched] = useState<{ runId: string; rows: TestLog[] } | null>(null)
   const [fetchError, setFetchError] = useState<string | null>(null)
   /**
    * Per-row thinking-panel expansion, keyed by the row's sourceIndex
@@ -448,14 +449,14 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
     allLogsOf(runId)
       .then((rows) => {
         if (cancelled) return
-        setFetched(rows.map((l) => ({
+        setFetched({ runId, rows: rows.map((l) => ({
           timestamp: new Date(l.timestamp),
           level: l.level,
           message: l.message,
           details: l.details,
           agent: l.agent,
           ...(l.words ? { words: l.words } : {}),
-        })))
+        })) })
       })
       .catch((err) => {
         if (!cancelled) setFetchError(err instanceof Error ? err.message : String(err))
@@ -465,9 +466,12 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
 
   // Debug lines never show, for a live run or a saved one: they're for
   // whoever runs the server, and the filters count only what's shown.
+  // A saved run's lines show only once they're its own: while another
+  // run's lines are still held, nothing is drawn, so "Show earlier
+  // lines" can't be pressed for the wrong run.
   const displayLogs: TestLog[] = useMemo(
-    () => (logs ?? fetched ?? []).filter((l) => l.level !== 'debug'),
-    [logs, fetched],
+    () => (logs ?? (fetched && fetched.runId === runId ? fetched.rows : [])).filter((l) => l.level !== 'debug'),
+    [logs, fetched, runId],
   )
 
   // Distinct agents that have acted, in fixed order — drives the pill
