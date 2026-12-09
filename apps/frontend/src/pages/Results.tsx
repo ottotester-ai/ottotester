@@ -265,6 +265,61 @@ function WorkspaceResults() {
   const tabClass = (t: string) =>
     `px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-muted-foreground'}`
 
+  const liveCard = liveRun.run && (
+    <div data-testid="live-run" className="flex-none rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 space-y-2">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-sm font-medium">
+          {liveRun.run.status === 'running'
+            ? `Running${liveRun.currentTest
+              ? ` — ${describeCurrentTest(liveRun.currentTest)}`
+              : liveRun.phase ? ` — ${liveRun.phase}` : ''}…`
+            : `Run ${runStatusWord(liveRun.run.status)}`}
+        </p>
+        <div className="flex items-center gap-2">
+          {liveRun.run.status === 'running' && (
+            <Button variant="destructive" size="sm" onPress={() => { void liveRun.stop() }}>
+              Stop
+            </Button>
+          )}
+          {/* The card is the single detail surface for the current
+              run, so its own report button lives here again, shown once
+              there are tests to report. It had moved
+              to the pane to avoid two buttons; the pane now collapses
+              beside the card, so there is one button, and it is here. */}
+          {liveRun.run.status !== 'running' && liveRun.run.summary && liveRun.run.summary.total > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              href={wp(`/runs/${liveRun.run!.id}/report`)}
+            >
+              <FileText className="h-3.5 w-3.5 mr-1" />
+              Detailed test results
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" onPress={() => { setHistoryExpanded(false); liveRun.reset(); void loadData() }}>
+            Dismiss
+          </Button>
+        </div>
+      </div>
+      {/* What it produced, filling in as tests land. The bar
+          below cannot tell you this: it tracks phase advancement, not
+          pass and fail. The figures stay after the run ends — hiding
+          them then would take the number away at the moment it
+          becomes final. */}
+      {liveRun.run.summary && <RunSummaryStats summary={liveRun.run.summary} results={liveRun.run.results} withoutResult={liveRun.run.cleanupWithoutResult} />}
+      {/* The backend's own percentage — it tracks per-phase advancement,
+          which a client-side count of finished tests cannot. */}
+      <div className="h-1.5 rounded-full bg-primary/15 overflow-hidden">
+        <div className="h-full bg-primary transition-all" style={{ width: `${liveRun.progressPct}%` }} />
+      </div>
+      {/* Per-test outcomes on the card as they land, so the
+          current run's detail lives here rather than only in the pane.
+          Same rows the past-run detail renders (RunResultRows). */}
+      <RunResultRows results={liveRun.run.results} />
+      <ActivityLog logs={liveRun.run.logs} runId={liveRun.run.id} isRunning={liveRun.run.status === 'running'} phase={liveRun.phase ?? undefined} appId={liveRun.run.applicationId} variantId={liveRun.run.variantId} />
+    </div>
+  )
+
   return (
     <Tabs defaultValue="completed" value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="flex flex-col h-[calc(100dvh-3.5rem)]">
       <div className="px-6 pt-6 pb-3 flex items-center justify-between">
@@ -298,64 +353,16 @@ function WorkspaceResults() {
           deliberately NOT capped with its own scrollbar — it already has
           one inside the log, and two nested scrollbars in one card is a
           worse answer than scrolling the row. */}
-      <div className="flex-1 min-h-0 px-6 pb-6 flex flex-col gap-3 overflow-y-auto">
-        {liveRun.run && (
-          <div data-testid="live-run" className="flex-none rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 space-y-2">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <p className="text-sm font-medium">
-                {liveRun.run.status === 'running'
-                  ? `Running${liveRun.currentTest
-                    ? ` — ${describeCurrentTest(liveRun.currentTest)}`
-                    : liveRun.phase ? ` — ${liveRun.phase}` : ''}…`
-                  : `Run ${runStatusWord(liveRun.run.status)}`}
-              </p>
-              <div className="flex items-center gap-2">
-                {liveRun.run.status === 'running' && (
-                  <Button variant="destructive" size="sm" onPress={() => { void liveRun.stop() }}>
-                    Stop
-                  </Button>
-                )}
-                {/* The card is the single detail surface for the current
-                    run, so its own report button lives here again, shown once
-                    there are tests to report. It had moved
-                    to the pane to avoid two buttons; the pane now collapses
-                    beside the card, so there is one button, and it is here. */}
-                {liveRun.run.status !== 'running' && liveRun.run.summary && liveRun.run.summary.total > 0 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    href={wp(`/runs/${liveRun.run!.id}/report`)}
-                  >
-                    <FileText className="h-3.5 w-3.5 mr-1" />
-                    Detailed test results
-                  </Button>
-                )}
-                <Button variant="ghost" size="sm" onPress={() => { setHistoryExpanded(false); liveRun.reset(); void loadData() }}>
-                  Dismiss
-                </Button>
-              </div>
-            </div>
-            {/* What it produced, filling in as tests land. The bar
-                below cannot tell you this: it tracks phase advancement, not
-                pass and fail. The figures stay after the run ends — hiding
-                them then would take the number away at the moment it
-                becomes final. */}
-            {liveRun.run.summary && <RunSummaryStats summary={liveRun.run.summary} results={liveRun.run.results} withoutResult={liveRun.run.cleanupWithoutResult} />}
-            {/* The backend's own percentage — it tracks per-phase advancement,
-                which a client-side count of finished tests cannot. */}
-            <div className="h-1.5 rounded-full bg-primary/15 overflow-hidden">
-              <div className="h-full bg-primary transition-all" style={{ width: `${liveRun.progressPct}%` }} />
-            </div>
-            {/* Per-test outcomes on the card as they land, so the
-                current run's detail lives here rather than only in the pane.
-                Same rows the past-run detail renders (RunResultRows). */}
-            <RunResultRows results={liveRun.run.results} />
-            <ActivityLog logs={liveRun.run.logs} runId={liveRun.run.id} isRunning={liveRun.run.status === 'running'} phase={liveRun.phase ?? undefined} appId={liveRun.run.applicationId} variantId={liveRun.run.variantId} />
-          </div>
-        )}
-
+      {/* Each tab's panel holds the live run card and that tab's list. The
+          card sits inside the panel, not beside it: React Aria builds the
+          tab list from everything inside Tabs that isn't in a panel, so a
+          table there (the run log) was taken for part of the tab list and
+          crashed the page. Only the open panel is drawn, so there is one
+          card at a time, as before. */}
+      <TabsContent value="scheduled" className="mt-0 flex-1 min-h-0 px-6 pb-6 flex flex-col gap-3 overflow-y-auto">
+        {liveCard}
         <div data-testid="run-list" className={collapseCompleted ? 'flex-none' : 'flex-1 min-h-[14rem]'}>
-        <TabsContent value="scheduled" className="mt-0 h-full">
+        <div className="h-full">
           <div className="h-full border rounded-lg overflow-auto p-4 space-y-6">
             <div className="space-y-2">
             {filteredSchedules.length === 0 ? (
@@ -398,8 +405,13 @@ function WorkspaceResults() {
             )}
             </div>
           </div>
-        </TabsContent>
-        <TabsContent value="completed" className="mt-0 h-full">
+        </div>
+        </div>
+      </TabsContent>
+      <TabsContent value="completed" className="mt-0 flex-1 min-h-0 px-6 pb-6 flex flex-col gap-3 overflow-y-auto">
+        {liveCard}
+        <div data-testid="run-list" className={collapseCompleted ? 'flex-none' : 'flex-1 min-h-[14rem]'}>
+        <div className="h-full">
         {collapseCompleted ? (
           /* A run is on the card, so the past-runs list is a strip
              that keeps the focus on the current run. Clicking it opens the
@@ -541,9 +553,9 @@ function WorkspaceResults() {
           />
         </div>
         )}
-        </TabsContent>
         </div>
-      </div>
+        </div>
+      </TabsContent>
 
       {editingSchedule && editingScheduleTemplate && (
         <ReplayTemplateDialog

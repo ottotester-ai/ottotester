@@ -14,6 +14,7 @@
 import { render, screen, waitFor, act, within, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 
 const wsProgress = vi.hoisted(() => [] as Array<(p: unknown) => void>)
 /** The app context the page reads; a test changes it for a new account. */
@@ -116,6 +117,40 @@ describe('Runs — a live run must not squeeze the list off the page', () => {
     expect(within(list).getByRole('button', { name: /Past runs/i })).toBeInTheDocument()
     // The card still does not get its own scrollbar (it has one in the log).
     expect(card.className).not.toContain('overflow-y-auto')
+  })
+
+  it("draws a live run's log lines without crashing the page", async () => {
+    // The run log is a table. On the card outside a tab panel, React Aria
+    // took its header for part of the tab list and the page crashed as
+    // soon as a live run had a line to show.
+    api.getActiveRuns.mockResolvedValue(['run-9'])
+    api.getTestRunStatus.mockResolvedValue({
+      status: 'running', results: [], summary: undefined, ranPhases: [],
+      logs: [{ timestamp: new Date().toISOString(), level: 'info', message: 'Planning tests for the app', agent: 'planner' }],
+    })
+
+    const user = userEvent.setup()
+    renderPage()
+
+    /** The open tab's panel holds the one live card, and the card its log. */
+    async function expectCardInOpenPanel() {
+      const panel = await screen.findByRole('tabpanel')
+      const card = await within(panel).findByTestId('live-run')
+      const log = await within(card).findByRole('grid', { name: 'Run log' })
+      expect(within(log).getByText('Planning tests for the app')).toBeInTheDocument()
+      expect(screen.getAllByTestId('live-run')).toHaveLength(1)
+    }
+
+    await expectCardInOpenPanel()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Completed', 'Scheduled'])
+
+    await user.click(screen.getByRole('tab', { name: 'Scheduled' }))
+    expect(screen.getByRole('tab', { name: 'Scheduled' })).toHaveAttribute('aria-selected', 'true')
+    await expectCardInOpenPanel()
+
+    await user.click(screen.getByRole('tab', { name: 'Completed' }))
+    expect(screen.getByRole('tab', { name: 'Completed' })).toHaveAttribute('aria-selected', 'true')
+    await expectCardInOpenPanel()
   })
 
   it('floors and shows the two-pane browser when no run is on screen', async () => {
