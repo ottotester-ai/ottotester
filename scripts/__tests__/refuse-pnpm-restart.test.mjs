@@ -12,7 +12,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -80,15 +80,18 @@ test('real pnpm restart stops before docker runs', posixOnly, (t) => {
   const hasPnpm = spawnSync('pnpm', ['--version'], { encoding: 'utf8' }).status === 0
   if (!hasPnpm) return t.skip('pnpm is not on PATH')
   const docker = standInDocker(t)
-  // A package with the same stop and restart scripts as the repo root.
+  // A package that runs the root's own stop and restart commands. Its
+  // `scripts` links to the repo's, so the commands' relative paths work
+  // wherever the checkout is, spaces included.
   const pkg = path.join(docker.dir, 'pkg')
   mkdirSync(pkg)
+  symlinkSync(path.join(REPO_ROOT, 'scripts'), path.join(pkg, 'scripts'))
   writeFileSync(
     path.join(pkg, 'package.json'),
     JSON.stringify({
       name: 'stand-in',
       version: '1.0.0',
-      scripts: { stop: `node ${COMPOSE_DEV} down`, restart: `node ${REFUSE}` },
+      scripts: { stop: scripts.stop, restart: scripts.restart },
     }),
   )
   const run = spawnSync('pnpm', ['restart'], { cwd: pkg, encoding: 'utf8', env: docker.env })
