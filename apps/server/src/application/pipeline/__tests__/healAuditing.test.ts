@@ -206,3 +206,22 @@ describe('runHealAuditors — payload mapping', () => {
     expect(hintOpts.orgAgentModels).toEqual(orgAgentModels)
   })
 })
+
+describe('runHealAuditors — a review that stops on an error', () => {
+  it('says the review was skipped, keeps the error at debug, and still runs the next one', async () => {
+    hoisted.auditHealerBatchMock.mockReset().mockRejectedValue(new Error('E11000 duplicate key at runScores'))
+    const lines: Array<{ level: string; message: string }> = []
+    await runHealAuditors(ctx, {
+      healAudits: [healRecord()],
+      request: sampleRequest,
+      runType: 'discovery',
+      log: (level, message) => { lines.push({ level, message }) },
+    })
+    expect(lines.filter(l => l.level !== 'debug')).toEqual([{
+      level: 'warn',
+      message: "review · skipped · the repair review didn't run: it stopped on an error OttoTester didn't expect · this run's repairs weren't reviewed",
+    }])
+    expect(lines.filter(l => l.level !== 'debug').map(l => l.message).join('\n')).not.toContain('E11000')
+    expect(hoisted.callOrder).toEqual(['hintAdoption'])
+  })
+})

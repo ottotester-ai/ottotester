@@ -7,6 +7,7 @@ import {
   cleanupNotRemovedParts,
   pathOnly,
   rateLimitedParts,
+  reviewScoresNotSavedParts,
   runLogLine,
   runLogWordsFor,
   testRanParts,
@@ -58,5 +59,13 @@ describe('pathOnly', () => {
   it('says so for an address it cannot read', () => {
     expect(pathOnly(undefined)).toBe('an unknown page')
     expect(pathOnly('not an address?token=abc')).toBe('an unknown page')
+  })
+})
+
+describe('the review lines for a review that broke', () => {
+  it("says a review's scores couldn't be saved", () => {
+    expect(runLogLine(reviewScoresNotSavedParts('heal-quality', 'Search books'))).toBe(
+      "review · error · test: Search books · the repair review's scores couldn't be saved, so they're missing from this run's results",
+    )
   })
 })

@@ -31,6 +31,7 @@ import type { HealAuditRecord } from './healRunner.js'
 import type { TestRunRequest } from '@server/types/index.js'
 import type { IAgentModelDefaults } from '@server/db/models/AppSettings.js'
 import type { LlmUsageSink } from '@server/infrastructure/llm/usageSink.js'
+import { logRunLine, reviewSkippedParts } from './runLogLines.js'
 
 /** Identity / scope fields both auditor stages stamp on their rows. */
 export interface HealAuditingCtx {
@@ -125,6 +126,7 @@ export async function runHealAuditors(
     )
   } catch (err) {
     log('debug', `[healAuditing] auditHealerBatch threw unexpectedly: ${err instanceof Error ? err.message : String(err)}`)
+    logRunLine(log, 'warn', reviewSkippedParts('heal-quality', { kind: 'unexpected' }))
   }
 
   // Runs AFTER `auditHealerBatch` — see the module header for why the
@@ -144,5 +146,6 @@ export async function runHealAuditors(
     )
   } catch (err) {
     log('debug', `[healAuditing] auditHintAdoptionBatch threw unexpectedly: ${err instanceof Error ? err.message : String(err)}`)
+    logRunLine(log, 'warn', reviewSkippedParts('hint-adoption', { kind: 'unexpected' }))
   }
 }

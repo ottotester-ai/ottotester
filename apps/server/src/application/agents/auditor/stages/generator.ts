@@ -51,7 +51,7 @@ import { fetchAuditorPrompt } from '../promptFallback.js'
 import { AUDIT_SCORE_SCHEMA, hasReadableScores } from '../schemas.js'
 import { recordAgentExecution } from '@server/application/bi/agentExecutionHelpers.js'
 import { trace as otelTrace } from '@opentelemetry/api'
-import { countSaid, logRunLine } from '@server/application/pipeline/runLogLines.js'
+import { countSaid, logRunLine, reviewScoresNotSavedParts } from '@server/application/pipeline/runLogLines.js'
 
 /** Per-test audit record. Five
  * customer-style quality dimensions on a uniform 0–4 scale, with an
@@ -686,6 +686,7 @@ export async function auditGeneratorBatch(
           'debug',
           `[auditor:generator] runScore Mongo write failed for script ${script._id} (${scoreInputs.length} score(s) dropped from canonical sink, tracing tool copy still sent): ${writeErrorName(err)}`,
         )
+        if (log) logRunLine(log, 'error', reviewScoresNotSavedParts('gen-quality'))
         // Also emit a distinct observability signal so a dropped
         // canonical write is visible in dashboards, not only in the run log.
         recordCanonicalWriteFailure('generator', ctx.runId, err)

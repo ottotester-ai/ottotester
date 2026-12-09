@@ -59,7 +59,7 @@ import type { ArtifactTokenUsage } from '@server/db/biModels/tokenUsage.js'
 import { recordAgentExecution } from '@server/application/bi/agentExecutionHelpers.js'
 import { trace as otelTrace } from '@opentelemetry/api'
 import type { ApplicationContextInputs } from '@server/application/agents/prompts/applicationContext.js'
-import { countSaid, logRunLine } from '@server/application/pipeline/runLogLines.js'
+import { countSaid, logRunLine, reviewScoresNotSavedParts } from '@server/application/pipeline/runLogLines.js'
 
 // ── PQI weights + composite ───────────────────────────────────────
 
@@ -810,6 +810,7 @@ export async function auditPlannerBatch(
         'debug',
         `[auditor:planner] RunPlanScore Mongo write failed for run ${ctx.runId} (canonical sink dropped, tracing tool copy still sent): ${writeErrorName(err)}`,
       )
+      if (log) logRunLine(log, 'error', reviewScoresNotSavedParts('plan-quality'))
       // Also emit a distinct observability signal so a dropped
       // canonical write is visible in dashboards, not only in the run log.
       recordCanonicalWriteFailure('planner', ctx.runId, err)

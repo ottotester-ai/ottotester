@@ -63,7 +63,7 @@ import {
   type TraceAction,
 } from '@server/infrastructure/playwright/traceNeighborhood.js'
 import { trace as otelTrace } from '@opentelemetry/api'
-import { logRunLine } from '@server/application/pipeline/runLogLines.js'
+import { logRunLine, reviewScoresNotSavedParts } from '@server/application/pipeline/runLogLines.js'
 
 // ── HQI weights + composite ───────────────────────────────────────
 
@@ -828,6 +828,7 @@ export async function auditHealerBatch(
           'debug',
           `[auditor:healer] RunHealScore Mongo write failed for run ${ctx.runId} test "${heal.testName}" (canonical sink dropped, tracing tool copy still sent): ${writeErrorName(err)}`,
         )
+        if (log) logRunLine(log, 'error', reviewScoresNotSavedParts('heal-quality', heal.testName))
         // Also emit a distinct observability signal so a dropped
         // canonical write is visible in dashboards, not only in the run log.
         recordCanonicalWriteFailure('healer', ctx.runId, err)
