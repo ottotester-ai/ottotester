@@ -489,7 +489,7 @@ export async function writeBackConfirmedSignIns(args: {
       written++
       args.log('debug', `Sign-in URL write-back: '${pathOnly(fp.signInSourceUrl)}' for role '${fp.role}' (authenticated green)`)
     } catch (err) {
-      args.log('debug', `Sign-in URL write-back failed for role '${fp.role}': ${err instanceof Error ? err.message : String(err)}`)
+      args.log('debug', `Sign-in URL write-back failed for role '${fp.role}'`, String(err instanceof Error ? err.message : String(err)))
     }
   }
   return written

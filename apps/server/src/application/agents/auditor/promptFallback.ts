@@ -61,7 +61,7 @@ export async function fetchAuditorPrompt(
   fallbackName: string,
   fallbackBody: string,
   tag: string,
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void,
 ): Promise<AuditorPromptFetchResult> {
   let result: AuditorPromptFetchResult = {
     // The stage's code-bundled rubric still carries the shared rule about

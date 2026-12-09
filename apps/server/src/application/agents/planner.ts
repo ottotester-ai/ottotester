@@ -1449,7 +1449,7 @@ export async function runPlannerPhase(
     try {
       await candidateTestRepo.recordWriteProblem(pickId, { reason, steps: shown, runId: ctx.runId })
     } catch (err) {
-      log('debug', `Failed to record why "${name}" was not saved: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Failed to record why "${name}" was not saved`, String(err instanceof Error ? err.message : String(err)))
     }
   }
   // Capture the raw plan + the fixture-roles context so the
@@ -1552,7 +1552,7 @@ export async function runPlannerPhase(
         runId: ctx.runId,
       })
     } catch (err) {
-      log('debug', `Failed to record why "${dup.name}" was not saved: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Failed to record why "${dup.name}" was not saved`, String(err instanceof Error ? err.message : String(err)))
     }
   }
   for (const dup of droppedDuplicates) {
@@ -2027,7 +2027,7 @@ export async function runPlannerPhase(
       logRunLine(log, 'info', { stage: 'plan', result: 'done', said: [`linked ${countSaid(restored.relinked.length, 'test')} whose prerequisite test was deleted to the test that now takes its place`, `${restored.unblocked.length} can run again`] })
     }
   } catch (err) {
-    log('debug', `Could not link the tests whose prerequisite test was deleted: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not link the tests whose prerequisite test was deleted`, String(err instanceof Error ? err.message : String(err)))
   }
 
   // Clear `wasConsumed` markers on tests the
@@ -2054,7 +2054,7 @@ export async function runPlannerPhase(
           await testCaseRepo.clearWasConsumed(replanned._id)
           clearedCount++
         } catch (e) {
-          log('debug', `Planner: failed to clear wasConsumed on "${flagged.name}" (${(e as Error).message}) — marker will surface again on next plan`)
+          log('debug', `Planner: failed to clear wasConsumed on "${flagged.name}" — marker will surface again on next plan`, String((e as Error).message))
         }
       }
     }

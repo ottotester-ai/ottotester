@@ -1104,7 +1104,7 @@ export const USED_UP_SETUP_DIAGNOSIS =
 async function markUsedUpSetup(
   scriptCode: string,
   testName: string,
-  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void,
 ): Promise<boolean> {
   const testCaseId = extractTestCaseIdFromHeader(scriptCode)
   if (!testCaseId) {
@@ -1116,7 +1116,7 @@ async function markUsedUpSetup(
     logRunLine(log, 'warn', { stage: 'repair', result: 'error', test: testName, said: ["it used up its setup, but its saved test no longer exists, so it isn't marked"] })
     return false
   } catch (e) {
-    log('debug', `Healer couldn't mark "${testName}" as having used up its setup: ${(e as Error).message}`)
+    log('debug', `Healer couldn't mark "${testName}" as having used up its setup`, String((e as Error).message))
     return false
   }
 }
@@ -1141,7 +1141,7 @@ export function restoreScript(
     writeSpecAt(runDir, scriptPath, original)
     log('debug', `Put back ${file} as it was before the heal, since ${reason}.`)
   } catch (err) {
-    log('debug', `Could not put back ${file} after the heal: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not put back ${file} after the heal`, String(err instanceof Error ? err.message : String(err)))
   }
 }
 
@@ -1183,7 +1183,7 @@ async function addHealedFieldColumns(params: {
       stage: 'repair',
     })
   } catch (err: unknown) {
-    params.log('debug', `Could not add Test Data columns for "${params.testCaseName}": ${err instanceof Error ? err.message : String(err)}`)
+    params.log('debug', `Could not add Test Data columns for "${params.testCaseName}"`, String(err instanceof Error ? err.message : String(err)))
   }
 }
 
@@ -1203,7 +1203,7 @@ async function loadPrerequisites(
     if (chain.length === 0) return undefined
     return orderByLinks(chain, linksFromRows(rows)).map(row => ({ name: row.name, label: row.stateId! }))
   } catch (err) {
-    log('debug', `Could not load the prerequisite tests for test case ${testCaseId}: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not load the prerequisite tests for test case ${testCaseId}`, String(err instanceof Error ? err.message : String(err)))
     return undefined
   }
 }

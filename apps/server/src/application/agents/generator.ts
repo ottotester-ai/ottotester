@@ -206,7 +206,7 @@ export async function captureGenerationContext(opts: {
         })),
       )
     } catch (err: any) {
-      opts.log('debug', `inputRows plan write skipped: ${err?.message ?? err}`)
+      opts.log('debug', `inputRows plan write skipped`, String(err?.message ?? err))
     }
   }
 
@@ -237,7 +237,7 @@ export async function captureGenerationContext(opts: {
         `(input=${inputPatches.length}, expected-values=${expectedValuesPatches.length})`,
       )
     } catch (err: any) {
-      opts.log('debug', `assertion generationContext write skipped: ${err?.message ?? err}`)
+      opts.log('debug', `assertion generationContext write skipped`, String(err?.message ?? err))
     }
   }
 }
@@ -791,7 +791,7 @@ async function prematerializeLibraryFixtures(
           break
         }
       } catch (err) {
-        log('debug', `Generator pre-check failed for role '${role}': ${err instanceof Error ? err.message : String(err)}`)
+        log('debug', `Generator pre-check failed for role '${role}'`, String(err instanceof Error ? err.message : String(err)))
         break
       }
     }
@@ -1479,7 +1479,7 @@ export async function runGeneratorPhase(
   try {
     chainLinks = await loadChainLinks(testCasesToGenerate.map(tc => tc._id))
   } catch (err) {
-    log('debug', `Could not read the chains of the tests to write: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not read the chains of the tests to write`, String(err instanceof Error ? err.message : String(err)))
   }
   const linksOf = (id: string) => chainLinks.get(id)
   if (maxTestsThisPass !== undefined && maxTestsThisPass >= 0) {
@@ -1632,7 +1632,7 @@ export async function runGeneratorPhase(
       log('debug', `Added ${prerequisites.written.size} saved prerequisite test(s) the tests being written need: ${[...prerequisites.written.keys()].map(n => `"${n}"`).join(', ')}`)
     }
   } catch (err) {
-    log('debug', `Could not add the saved prerequisite tests to this run: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not add the saved prerequisite tests to this run`, String(err instanceof Error ? err.message : String(err)))
   }
 
   // A test with a Requires is set up before it is explored: its
@@ -1657,7 +1657,7 @@ export async function runGeneratorPhase(
       runChains = await exploreSetup.runChains()
       requiredTests = runChains.required
     } catch (err) {
-      log('debug', `Could not read the run's prerequisite chains: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Could not read the run's prerequisite chains`, String(err instanceof Error ? err.message : String(err)))
       logRunLine(log, 'warn', { stage: 'write', result: 'error', said: ["couldn't read the run's prerequisite tests, so a test that needs one isn't explored"] })
       chainsUnread = true
     }
@@ -1843,7 +1843,7 @@ export async function runGeneratorPhase(
       try {
         runChains = await exploreSetup.runChains()
       } catch (err) {
-        log('debug', `Could not read the run's prerequisite chains again, so "${testCase.name}" is set up as they were: ${err instanceof Error ? err.message : String(err)}`)
+        log('debug', `Could not read the run's prerequisite chains again, so "${testCase.name}" is set up as they were`, String(err instanceof Error ? err.message : String(err)))
       }
     }
     const setupGroup = exploreSetup && testCase.type !== 'fixture' ? setupGroupFor(runChains?.groups ?? [], testFile) : undefined
@@ -1885,7 +1885,7 @@ export async function runGeneratorPhase(
         trimMcpCatalog(generatorMcpClient, GENERATOR_MCP_ALLOWLIST, 'Generator', log)
       }
     } catch (err: any) {
-      log('debug', `Failed to start MCP client for ${testCase.name}: ${err.message}`)
+      log('debug', `Failed to start MCP client for ${testCase.name}`, String(err.message))
       logRunLine(log, 'error', { stage: 'write', result: 'error', test: testCase.name, said: ["the browser for writing it couldn't start, so it wasn't written", 'run it again'] })
       await checkpoint.checkpoint({
         runId: ctx.runId, workspaceId: ctx.workspaceId, applicationId: request.applicationId, variantId,
@@ -2050,7 +2050,7 @@ export async function runGeneratorPhase(
       // is taken, so the run after exploration still has row 1.
       const chosenSet = dataTestCaseId !== undefined
         ? await loadChosenSetForTest(ctx.workspaceId, variantId, testCase, log).catch((err: unknown) => {
-            log('debug', `Could not read the Test Data Set chosen for "${testCase.name}": ${err instanceof Error ? err.message : String(err)}`)
+            log('debug', `Could not read the Test Data Set chosen for "${testCase.name}"`, String(err instanceof Error ? err.message : String(err)))
             logRunLine(log, 'warn', { stage: 'write', result: 'error', test: testCase.name, said: ["couldn't read the Test Data Set chosen for it, so it's written without it"] })
             return null
           })
@@ -2075,7 +2075,7 @@ export async function runGeneratorPhase(
         try {
           columns = await findBoundColumns(ctx.workspaceId, testCase._id)
         } catch (err: any) {
-          log('debug', `Could not read the Test Data for "${testCase.name}"; using its planned fields: ${err?.message ?? err}`)
+          log('debug', `Could not read the Test Data for "${testCase.name}"; using its planned fields`, String(err?.message ?? err))
         }
       }
       // Before its first link, a test reading a picked Set takes the column
@@ -2136,7 +2136,7 @@ export async function runGeneratorPhase(
       let boundValues: Awaited<ReturnType<typeof findBoundValues>> = null
       if (dataTestCaseId !== undefined) {
         boundValues = await findBoundValues(ctx.workspaceId, testCase._id).catch((err: any) => {
-          log('debug', `Could not read the Test Data for "${testCase.name}": ${err?.message ?? err}`)
+          log('debug', `Could not read the Test Data for "${testCase.name}"`, String(err?.message ?? err))
           return null
         })
       }
@@ -2874,7 +2874,7 @@ export async function runGeneratorPhase(
             `result.success=${result.success} result.stopReason=${JSON.stringify(result.stopReason)}`
           )
         } catch (diagErr: any) {
-          log('debug', `[salvage-diag] failed: ${diagErr?.message ?? diagErr}`)
+          log('debug', `[salvage-diag] failed`, String(diagErr?.message ?? diagErr))
         }
 
 
@@ -2907,7 +2907,7 @@ export async function runGeneratorPhase(
           // cross-run attempt counter — record that fact on the doc so
           // the run summary can see it.
           try { await testCaseRepo.markBlocked(testCase._id, reason, 'generation') } catch (err: any) {
-            log('debug', `Failed to mark test case blocked: ${err?.message ?? err}`)
+            log('debug', `Failed to mark test case blocked`, String(err?.message ?? err))
           }
         } else if (refusedToSpend) {
           // Not this test's failure: no failed checkpoint, which would count
@@ -2934,7 +2934,7 @@ export async function runGeneratorPhase(
             data: { error: errorMsg },
           })
           ctx.hintTracker.recordFailure({ phase: 'generation', error: errorMsg, testName: testCase.name })
-          log('debug', `Failed to generate ${testCase.name}: ${errorMsg}`)
+          log('debug', `Failed to generate ${testCase.name}`, String(errorMsg))
           logRunLine(log, 'warn', { stage: 'write', result: 'not-written', test: testCase.name, said: [result.stopReason === 'max_iterations' ? errorMsg.trim().replace(/\.$/, '') : 'the writer stopped before it wrote a script', 'run it again'] })
           generationFailed.push({ name: testCase.name, reason: errorMsg })
           if (testCase.type === 'fixture' || providesState(testCase)) fixtureFailureReasons.set(testCase._id, { name: testCase.name, reason: errorMsg })
@@ -3016,7 +3016,7 @@ export async function runGeneratorPhase(
           // for not writing one no longer applies.
           if (testCase.candidateTestId) {
             await candidateTestRepo.clearWriteProblem(testCase.candidateTestId).catch((err: any) => {
-              log('debug', `Failed to clear the earlier write problem for ${testCase.name}: ${err?.message ?? err}`)
+              log('debug', `Failed to clear the earlier write problem for ${testCase.name}`, String(err?.message ?? err))
             })
           }
           // Recorded at the same point as the counter above, so
@@ -3068,7 +3068,7 @@ export async function runGeneratorPhase(
               const gone = await testCaseRepo.removePlannedDataFields(testCase._id, checkedOnly)
               if (gone.length > 0) log('debug', `Took ${gone.length} Test Data field(s) only its checks name off "${testCase.name}": ${gone.join(', ')}`)
             } catch (err: any) {
-              log('debug', `Could not take the Test Data fields only its checks name off "${testCase.name}": ${err?.message ?? err}`)
+              log('debug', `Could not take the Test Data fields only its checks name off "${testCase.name}"`, String(err?.message ?? err))
             }
           }
           const savedAddedFields = addedFieldsReadBy(scriptCode, addedDataFields, testCase.plannedDataFields)
@@ -3077,7 +3077,7 @@ export async function runGeneratorPhase(
               const recorded = await testCaseRepo.addPlannedDataFields(testCase._id, savedAddedFields)
               if (recorded.length > 0) logRunLine(log, 'info', { stage: 'write', result: 'done', test: testCase.name, said: [`saved ${countSaid(recorded.length, 'Test Data field')} found while writing it`] })
             } catch (err: any) {
-              log('debug', `Could not save the Test Data fields found while writing "${testCase.name}": ${err?.message ?? err}`)
+              log('debug', `Could not save the Test Data fields found while writing "${testCase.name}"`, String(err?.message ?? err))
             }
           }
           try {
@@ -3114,7 +3114,7 @@ export async function runGeneratorPhase(
             }
           } catch (err: unknown) {
             const message = err instanceof Error ? err.message : String(err)
-            log('debug', `Test Data auto-create skipped: ${message}`)
+            log('debug', `Test Data auto-create skipped`, String(message))
           }
 
           // Collect what the generator noticed. It does NOT store any
@@ -3149,7 +3149,7 @@ export async function runGeneratorPhase(
       }
     } finally {
       await generatorMcpClient?.close().catch((err: any) => {
-        log('debug', `MCP client close failed for ${testCase.name}: ${err?.message ?? err}`)
+        log('debug', `MCP client close failed for ${testCase.name}`, String(err?.message ?? err))
       })
     }
 
@@ -3525,7 +3525,7 @@ export async function runPostVerifyGeneratorHintExtraction(
       attemptsVerified++
     } catch (err) {
       if (err instanceof PlanVerifierError) {
-        ctx.log('debug', `Plan verifier failed for generator attempt "${attempt.testName}": ${err.message}`)
+        ctx.log('debug', `Plan verifier failed for generator attempt "${attempt.testName}"`, String(err.message))
         continue
       }
       throw err
@@ -3660,7 +3660,7 @@ export async function runPostVerifyGeneratorHintExtraction(
     })
   } catch (err) {
     extractorError = err instanceof Error ? err.message : String(err)
-    ctx.log('debug', `Post-verify generator extraction failed: ${extractorError}`)
+    ctx.log('debug', `Post-verify generator extraction failed`, String(extractorError))
     logRunLineOnce(ctx.log, 'warn', learningSkippedParts(skippedWhyOf(err)))
   } finally {
     endAndRecordAgentSpan(extractorStarted, 'extractor', {

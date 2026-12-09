@@ -208,7 +208,7 @@ export interface AuditableHintAdoption {
 
 export interface AuditHintAdoptionBatchOptions {
   /** Optional logger threaded through for per-heal diagnostics. */
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** The run's `TokenTracker` as a usage sink — threaded
    * into the judge call so the hint-adoption audit's LLM spend lands in
    * `RunMetrics`. Omitted by test callers → judge spend unaccounted. */
@@ -261,7 +261,7 @@ export async function auditHintAdoptionBatch(
     retrievalRows = await getHintRetrievalRepository().findForRun(ctx.runId)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('debug', `[auditor:hintAdoption] could not load retrieval rows for run ${ctx.runId}: ${msg}`)
+    log?.('debug', `[auditor:hintAdoption] could not load retrieval rows for run ${ctx.runId}`, String(msg))
     return
   }
 
@@ -352,7 +352,7 @@ export async function auditHintAdoptionBatch(
       )
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('debug', `[auditor:hintAdoption] unexpected failure for heal "${heal.testName}": ${msg}`)
+      log?.('debug', `[auditor:hintAdoption] unexpected failure for heal "${heal.testName}"`, String(msg))
     }
   }
 }
@@ -371,7 +371,7 @@ export async function applyHintCounterDeltas(
   deltas: HintCounterDeltas,
   injectedIds: readonly string[],
   phase: HintPhase,
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void,
 ): Promise<void> {
   const writes: Array<Promise<void>> = []
   // Denominator: each adjudicated injected hint counts once for this
@@ -384,7 +384,7 @@ export async function applyHintCounterDeltas(
   for (const r of results) {
     if (r.status === 'rejected') {
       const msg = r.reason instanceof Error ? r.reason.message : String(r.reason)
-      log?.('debug', `[auditor:hintAdoption] hint counter write failed: ${msg}`)
+      log?.('debug', `[auditor:hintAdoption] hint counter write failed`, String(msg))
     }
   }
 }

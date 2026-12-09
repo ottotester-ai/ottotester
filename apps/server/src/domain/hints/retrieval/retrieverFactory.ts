@@ -29,7 +29,7 @@ export type HintRetrieverKind = 'dense' | 'lexical' | 'hybrid' | 'pgvector'
  * `RetrievalProvenance.retrieverKind` without re-implementing the
  * env parsing — keeps the source of truth singular. */
 export function resolveRetrieverKind(
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string, details?: string) => void,
 ): HintRetrieverKind {
   const raw = process.env.HINT_RETRIEVER?.trim().toLowerCase()
   if (!raw) return 'hybrid'
@@ -58,7 +58,7 @@ export function resolveRetrieverKind(
  * omitted, the factory resolves from env itself (back-compat path
  * for any callers that don't need the kind themselves). */
 export function getHintRetriever(opts: {
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string, details?: string) => void
   kind?: HintRetrieverKind
 } = {}): HintRetriever {
   const kind = opts.kind ?? resolveRetrieverKind(opts.log)

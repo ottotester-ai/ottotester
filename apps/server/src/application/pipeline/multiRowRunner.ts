@@ -249,7 +249,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
       setupLines.signingInFirst(signsInFor)
     } catch (err) {
       sayRowStarted()
-      log('debug', `Couldn't work out who data row ${rowIdx + 1} signs in as: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Couldn't work out who data row ${rowIdx + 1} signs in as`, String(err instanceof Error ? err.message : String(err)))
       logRunLine(log, 'error', { stage: 'run', result: 'error', said: [`couldn't work out who data row ${rowIdx + 1} signs in as, so it didn't run`] })
       for (const s of scriptsForRow) {
         const name = `${s.name} [${rowTag(s.testCaseId, rowIdx)}]`

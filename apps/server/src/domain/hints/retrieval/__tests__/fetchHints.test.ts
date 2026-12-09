@@ -384,8 +384,8 @@ describe('fetchHintsForAgent — dual mode', () => {
     // the wrapper forwards `(level, msg, undefined, 'rag')`.
     expect(log).toHaveBeenCalledWith(
       'debug',
+      expect.any(String),
       expect.stringContaining('rate limited'),
-      undefined,
       'rag',
     )
   })
@@ -468,7 +468,7 @@ describe('fetchHintsForAgent — injectedCount bump', () => {
     expect(log).toHaveBeenCalledWith(
       'debug',
       expect.stringContaining('injectedCount'),
-      undefined,
+      expect.any(String),
       'rag',
     )
   })

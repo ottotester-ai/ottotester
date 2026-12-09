@@ -18,6 +18,7 @@ const src = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const RUN_LOG_FOLDERS = [
   'application/pipeline',
   'application/agents',
+  'application/bi',
   'application/mcp',
   'application/checkpoint',
   'application/fixtures',
@@ -32,6 +33,8 @@ const CONSOLE_ONLY = new Set([
   'application/agents/auditor/stages/proposer.ts',
   // Seeds the built-in sign-in steps at server start.
   'application/fixtures/seed.ts',
+  // The run's analytics rollup: the run passes it no log.
+  'application/bi/materialization.ts',
 ])
 
 /** Lines in code another change owns, given their words there. Each is

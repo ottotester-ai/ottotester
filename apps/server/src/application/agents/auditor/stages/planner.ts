@@ -454,7 +454,7 @@ export interface AuditPlannerBatchInput {
 }
 
 export interface AuditPlannerBatchOptions {
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** The run's `TokenTracker` as a usage sink — threaded
    * into the judge call so the plan-quality audit's LLM spend lands in
    * `RunMetrics`. Omitted by test callers → judge spend unaccounted. */
@@ -729,7 +729,7 @@ export async function auditPlannerBatch(
         await getMetricsRepository().listModelPricing(),
       )
     } catch (err) {
-      log?.('debug', `[auditor:planner] could not read model pricing; plan will be audited without a cost: ${err instanceof Error ? err.message : String(err)}`)
+      log?.('debug', `[auditor:planner] could not read model pricing; plan will be audited without a cost`, String(err instanceof Error ? err.message : String(err)))
     }
 
     // BI dual-write (mirrors the generator-stage pattern in
@@ -822,7 +822,7 @@ export async function auditPlannerBatch(
     // Defense-in-depth: runJudge + postScores already swallow their
     // own errors. Anything that escapes them shouldn't propagate.
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('debug', `[auditor:planner] unexpected failure: ${msg}`)
+    log?.('debug', `[auditor:planner] unexpected failure`, String(msg))
   }
 }
 

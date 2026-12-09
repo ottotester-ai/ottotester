@@ -82,7 +82,7 @@ export interface MailboxToolContext {
   /** Emails already given in this agent run, by address in lower case, so
    * each is given once. The caller keeps one map per run. */
   given: Map<string, string[]>
-  log?: (level: 'info' | 'debug', msg: string) => void
+  log?: (level: 'info' | 'debug', msg: string, details?: string) => void
   isCancelled?: () => boolean
   /** Shorter waits, for tests. */
   waitMs?: number
@@ -178,7 +178,7 @@ export async function handleReadTestMailbox(args: Record<string, unknown>, ctx: 
           ctx.log?.('debug', `read_test_mailbox: refused (${outcome.status})`)
           return outcome.message
         case 'unreadable':
-          ctx.log?.('debug', `read_test_mailbox: the mailbox couldn't be read (${outcome.reason})`)
+          ctx.log?.('debug', `read_test_mailbox: the mailbox couldn't be read`, String(outcome.reason))
           if (!outcome.retry) return `The test mailbox couldn't be read: ${outcome.message}`
           trouble = outcome.message
           break

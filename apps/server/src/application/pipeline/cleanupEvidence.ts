@@ -119,7 +119,7 @@ export async function loadTestsExpectingCleanup(
     const caseIds = [...new Set(scripts.map(s => s.testCaseId).filter((id): id is string => typeof id === 'string' && id.length > 0))]
     if (caseIds.length > 0) for (const name of testsExpectingCleanup(await testCaseRepo.findByIds(caseIds), isRequired)) titles.add(name)
   } catch (err) {
-    log('debug', `Couldn't read which tests in this run clean up after themselves, so each test keeps the cleanup status it had: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Couldn't read which tests in this run clean up after themselves, so each test keeps the cleanup status it had`, String(err instanceof Error ? err.message : String(err)))
     return { titles, complete: false }
   }
   return { titles, complete: true }
@@ -173,7 +173,7 @@ export class RunCleanups {
     try {
       writeCleanupList(runDir, runId, { afterTest: this.afterTest, afterPass: this.afterPass.map(t => t.name) })
     } catch (err) {
-      log('debug', `Couldn't write the cleanup list: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Couldn't write the cleanup list`, String(err instanceof Error ? err.message : String(err)))
       logRunLine(log, 'warn', { stage: 'run', result: 'error', said: ["couldn't tell this run's tests which of them clean up after themselves, so none will", 'data they make stays in the app'] })
     }
   }
@@ -409,7 +409,7 @@ export async function runAfterPassCleanups(
       logRunLine(log, 'warn', { stage, result: 'error', said: ["the step that removes what this run's prerequisite tests made didn't finish, so OttoTester can't confirm it removed it", "if it's still in the app, delete it by hand"] })
     }
   } catch (err) {
-    log('debug', `Couldn't remove what this run's prerequisite tests made: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Couldn't remove what this run's prerequisite tests made`, String(err instanceof Error ? err.message : String(err)))
     logRunLine(log, 'warn', { stage, result: 'error', said: ["couldn't remove what this run's prerequisite tests made", "if it's still in the app, delete it by hand"] })
   } finally {
     try {

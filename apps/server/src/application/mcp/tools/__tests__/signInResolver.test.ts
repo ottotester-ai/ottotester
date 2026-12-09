@@ -725,7 +725,7 @@ describe('handleSignInResolver — auto-discovery of sign-in entry URL', () => {
     const log = vi.fn()
     const r = JSON.parse(await handleSignInResolver({ args: { role: 'applicant' }, variantId: 'v1', mcpClient: makeMcpClient(), log }))
     expect(r.ok).toBe(true)
-    expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/discovery pass failed.*mongo blew up/))
+    expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/discovery pass failed/), expect.stringContaining('mongo blew up'))
   })
 })
 

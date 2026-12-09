@@ -90,7 +90,7 @@ export interface LoginWallObserverArgs {
   variantId: string
   runId: string
   runDir: string
-  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** Pre-fetched catalog to match against. When omitted it's lazily
    * fetched once on the first navigation and memoized for the run. Tests
    * pass it directly so the SystemFixture query never fires. */
@@ -474,7 +474,7 @@ export function createLoginWallObserver(args: LoginWallObserverArgs): LoginWallO
         try {
           await testCaseRepo.setSignInNavigationByRole(variantId, role, navigation)
         } catch (err) {
-          log('debug', `Could not save the recorded sign-in path for role '${role}': ${err instanceof Error ? err.message : String(err)}`)
+          log('debug', `Could not save the recorded sign-in path for role '${role}'`, String(err instanceof Error ? err.message : String(err)))
         }
       }
       log(

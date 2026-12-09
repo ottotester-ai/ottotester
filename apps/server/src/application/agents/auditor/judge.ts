@@ -136,7 +136,7 @@ export interface AuditorScore {
  */
 export async function runJudge<T>(
   req: RunJudgeRequest<T>,
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void,
 ): Promise<T | null> {
   // Tool name + label default to the auditor's; a non-auditor judge
   // (dedup) overrides both. The tool object is keyed by this name
@@ -348,7 +348,7 @@ function checkJudgeAnswer<T>(
   schema: ZodType<T>,
   args: unknown,
   label: { agentLabel: string; model: string },
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void,
 ): T | null {
   // A private copy: values read from text are written back into it, and the
   // tool call it came from belongs to the AI SDK.
@@ -467,7 +467,7 @@ export function writeErrorName(err: unknown): string {
 export async function postScores(
   ctx: { runId: string },
   scores: AuditorScore[],
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void,
 ): Promise<void> {
   if (scores.length === 0) return
   const provider = getProvider()
@@ -482,7 +482,7 @@ export async function postScores(
       })
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('debug', `[auditor] failed to post score ${s.name}=${s.value}: ${msg}`)
+      log?.('debug', `[auditor] failed to post score ${s.name}=${s.value}`, String(msg))
     }
   }
 }

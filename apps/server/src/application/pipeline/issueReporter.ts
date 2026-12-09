@@ -77,7 +77,7 @@ export async function reportFailuresToIssueTracker(params: IssueReporterParams):
   } catch (err) {
     // Opening issues is optional: a sign-in that fails here must not fail
     // the run, so it is logged like every other reason no issue opened.
-    if (!(err instanceof SignInUnavailableError)) log?.('debug', `Couldn't sign in to GitHub: ${messageOf(err)}`)
+    if (!(err instanceof SignInUnavailableError)) log?.('debug', `Couldn't sign in to GitHub`, String(messageOf(err)))
     say('warn', 'failed', [err instanceof SignInUnavailableError
       ? "the GitHub App isn't installed for this workspace any more, so no issue was opened"
       : "couldn't sign in to GitHub, so no issue was opened"])
@@ -90,7 +90,7 @@ export async function reportFailuresToIssueTracker(params: IssueReporterParams):
     repo = await repositoryNameById(app.failedTestRepositoryId, token)
   } catch (err) {
     const refused = refusalMessage(err, signIn, 'the picked repository')
-    if (!refused) log?.('debug', `Couldn't look up the picked repository: ${messageOf(err)}`)
+    if (!refused) log?.('debug', `Couldn't look up the picked repository`, String(messageOf(err)))
     say('warn', refused ? 'refused' : 'failed', [(refused ?? "couldn't look up the picked repository, so no issue was opened").trim().replace(/\.$/, '')])
     return 0
   }
@@ -129,7 +129,7 @@ export async function reportFailuresToIssueTracker(params: IssueReporterParams):
         say('warn', err instanceof IssueRateLimitedError ? 'limit' : 'refused', [refusal.trim().replace(/\.$/, '')])
         break
       }
-      log?.('debug', `Failed to create issue for "${failure.name}": ${messageOf(err)}`)
+      log?.('debug', `Failed to create issue for "${failure.name}"`, String(messageOf(err)))
       say('warn', 'failed', ["couldn't open an issue for it"], failure.name)
     }
   }

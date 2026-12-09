@@ -352,7 +352,7 @@ async function loadHealPlan(
   } catch (err) {
     // A plan-lookup failure is non-fatal: the heal proceeds without the
     // ground-truth plan section rather than aborting the whole loop.
-    log('debug', `Could not load plan for test case ${testCaseId}: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not load plan for test case ${testCaseId}`, String(err instanceof Error ? err.message : String(err)))
     return undefined
   }
 }
@@ -811,7 +811,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         try {
           await ctx.beforeCheck?.()
         } catch (err) {
-          log('debug', `Couldn't work out who the check signs in as: ${err instanceof Error ? err.message : String(err)}`)
+          log('debug', `Couldn't work out who the check signs in as`, String(err instanceof Error ? err.message : String(err)))
           logRunLine(log, 'error', { stage: 'repair', result: 'error', said: ["couldn't work out who the check signs in as, so the repairs weren't checked and none was saved"] })
           checkNotSetUp = true
           break
@@ -867,7 +867,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
           onStderr: (line) => log('debug', `Playwright stderr: ${line}`),
         })
         if (run.spawnError) {
-          log('debug', `The check couldn't start: ${run.spawnError.message}`)
+          log('debug', `The check couldn't start`, String(run.spawnError.message))
           logRunLine(log, 'warn', { stage: 'repair', result: 'error', said: ["the check couldn't start, so no repair was checked"] })
         }
         progress.currentTest = undefined
@@ -1062,7 +1062,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             )
           } catch (err) {
             if (err instanceof PlanVerifierError) {
-              log('debug', `Plan verifier failed for "${a.testName}": ${err.message}`)
+              log('debug', `Plan verifier failed for "${a.testName}"`, String(err.message))
               continue
             }
             throw err
@@ -1148,7 +1148,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
                   logRunLine(log, 'info', { stage: 'repair', result: 'done', test: a.testName, said: [`saved ${countSaid(recorded.length, 'Test Data field')} found while repairing it`] })
                 }
               } catch (err) {
-                log('debug', `Could not save the Test Data fields found while healing "${a.testName}": ${err instanceof Error ? err.message : String(err)}`)
+                log('debug', `Could not save the Test Data fields found while healing "${a.testName}"`, String(err instanceof Error ? err.message : String(err)))
               }
             }
           } else {
@@ -1166,7 +1166,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
                 a.changesDescription || 'Attempted heal — verify failed',
               )
             } catch (err) {
-              log('debug', `Failed to record heal audit for "${a.testName}": ${err instanceof Error ? err.message : String(err)}`)
+              log('debug', `Failed to record heal audit for "${a.testName}"`, String(err instanceof Error ? err.message : String(err)))
             }
           }
         }

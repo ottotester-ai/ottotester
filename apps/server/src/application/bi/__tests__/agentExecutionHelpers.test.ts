@@ -128,17 +128,25 @@ describe('recordAgentExecution — invariant enforcement', () => {
     expect(call.requestInputsHash).toMatch(/^[0-9a-f]{16}$/)
   })
 
-  it('returns null on repo failure (best-effort contract)', async () => {
-    hoisted.writeAgentExecutionMock.mockRejectedValueOnce(new Error('mongo offline'))
-    const logEntries: Array<{ level: string; msg: string }> = []
+  it('returns null on repo failure (best-effort contract), with a fixed line for the tester and the raw error only in details', async () => {
+    hoisted.writeAgentExecutionMock.mockRejectedValueOnce(new Error('E11000 mongo offline at db-host-7'))
+    const logEntries: Array<{ level: string; msg: string; details?: string }> = []
     const result = await recordAgentExecution({
       ctx: baseCtx,
       agent: 'planner',
       payload: basePayload,
-      log: (level, msg) => logEntries.push({ level, msg }),
+      log: (level, msg, details) => { logEntries.push({ level, msg, ...(details ? { details } : {}) }) },
     })
     expect(result).toBeNull()
-    expect(logEntries.some(e => e.level === 'warn' && e.msg.includes('write failed'))).toBe(true)
+    // The tester's line: fixed words, in the planner's stage.
+    expect(logEntries.filter(e => e.level !== 'debug').map(e => e.msg)).toEqual([
+      "plan · error · the record of this run's planner work couldn't be saved, so Reports won't count its cost or steps · the run's results are unchanged",
+    ])
+    // The database's own words go only in a debug row's details, which the
+    // run log keeps in the server's debug file; no message carries them,
+    // nor the run's id.
+    expect(logEntries.map(e => e.msg).join('\n')).not.toMatch(/E11000|db-host-7|r1/)
+    expect(logEntries.find(e => e.level === 'debug')?.details).toBe('E11000 mongo offline at db-host-7')
   })
 
   it('forwards stage when agent === auditor', async () => {

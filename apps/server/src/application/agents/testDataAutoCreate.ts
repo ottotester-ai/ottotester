@@ -422,13 +422,13 @@ async function seedFileCells(params: {
         if (written.reason === 'not-found') {
           await discardFilesIfSetDeleted(params.workspaceId, workspace.orgId, params.setId)
         }
-        params.log('debug', `File-cell seed write failed for column "${columnName}" in set ${params.setId}: ${written.reason}`)
+        params.log('debug', `File-cell seed write failed for column "${columnName}" in set ${params.setId}`, String(written.reason))
         continue
       }
       params.log('debug', `Seeded a sample file into column "${columnName}" of set ${params.setId}`)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
-      params.log('debug', `File-cell seed failed for column "${columnName}" in set ${params.setId}: ${message}`)
+      params.log('debug', `File-cell seed failed for column "${columnName}" in set ${params.setId}`, String(message))
     }
   }
 }
@@ -507,7 +507,7 @@ export async function addMissingColumns(opts: {
       names.add(f.column)
       if (result.ok) added.push(f.column)
     } else {
-      opts.log('debug', `Couldn't add the column ${JSON.stringify(f.column)} to the Test Data Set: ${result.reason}`)
+      opts.log('debug', `Couldn't add the column ${JSON.stringify(f.column)} to the Test Data Set`, String(result.reason))
     }
   }
   return { mappings, added }
@@ -717,7 +717,7 @@ export async function autoCreateOrDiffTestData(
             previousFieldNames = Object.keys(merged)
             fieldMappings = merged
           } else {
-            log('debug', `Could not map the new Test Data fields for test "${input.testCaseName}": ${updated.reason}`)
+            log('debug', `Could not map the new Test Data fields for test "${input.testCaseName}"`, String(updated.reason))
           }
           if (added.length > 0) {
             set = (await findTestDataSetById(input.workspaceId, set._id)) ?? set
@@ -771,7 +771,7 @@ export async function autoCreateOrDiffTestData(
               })
             }
           } else {
-            log('debug', `Input variations: append failed on regeneration for set ${set._id}: ${appendRes.reason}`)
+            log('debug', `Input variations: append failed on regeneration for set ${set._id}`, String(appendRes.reason))
           }
         }
         const droppedA = fresh.length - toAppend.length
@@ -844,7 +844,7 @@ export async function autoCreateOrDiffTestData(
         consumption: 'reusable',
       })
       if (!linked.ok) {
-        log('debug', `Couldn't link "${input.testCaseName}" to the Test Data Set: ${linked.reason}`)
+        log('debug', `Couldn't link "${input.testCaseName}" to the Test Data Set`, String(linked.reason))
         say('warn', 'error', [`couldn't link it to the Test Data Set "${set.name}"`, 'link it by hand on the test'])
         return { kind: 'skipped', reason: 'no-fields' }
       }
@@ -906,7 +906,7 @@ export async function autoCreateOrDiffTestData(
     }
     const rowResult = await appendRowsBulk(input.workspaceId, set._id, seededRows, input.createdBy)
     if (!rowResult.ok) {
-      log('debug', `Auto-create seed row failed for set ${set._id}: ${rowResult.reason}`)
+      log('debug', `Auto-create seed row failed for set ${set._id}`, String(rowResult.reason))
       return { kind: 'skipped', reason: 'no-fields' }
     }
 
@@ -945,7 +945,8 @@ export async function autoCreateOrDiffTestData(
       // re-use it if they re-bind later.
       log(
         'debug',
-        `Auto-create binding failed for script ${input.scriptId}: ${bindingResult.reason}`,
+        `Auto-create binding failed for script ${input.scriptId}`,
+      String(bindingResult.reason),
       )
       return { kind: 'skipped', reason: 'no-fields' }
     }
@@ -960,7 +961,7 @@ export async function autoCreateOrDiffTestData(
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
-    log('debug', `Test Data auto-create/diff failed for script ${input.scriptId}: ${message}`)
+    log('debug', `Test Data auto-create/diff failed for script ${input.scriptId}`, String(message))
     return { kind: 'skipped', reason: 'no-fields' }
   }
 }

@@ -46,7 +46,7 @@ import type { HintRetriever, HintQueryOpts, ScoredHint } from './types.js'
 export interface MongoHintRetrieverOptions {
   /** Optional logger — receives the skipped-mismatch count and any
    * non-fatal warnings. Falls back to silence when omitted. */
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string, details?: string) => void
 }
 
 export class MongoHintRetriever implements HintRetriever {

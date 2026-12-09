@@ -1079,7 +1079,7 @@ export class AgentRunner {
         // calls this exists to end. The refusal carries the same words the
         // check before a run gives for the same reason.
         if (err instanceof ModelSpendingRefusedError) {
-          this.log('debug', `Model call refused: the account may not spend (${err.reason ?? 'no reason given'})`)
+          this.log('debug', `Model call refused: the account may not spend`, String(err.reason ?? 'no reason given'))
           this.sayLine('error', 'limit', ['the account may not spend, so the run stops'])
           throw spendingRefusal(err.reason)
         }
@@ -1297,7 +1297,7 @@ export class AgentRunner {
           },
         })
       } catch (notifyErr) {
-        this.log('debug', `[notifications] agent.budget_tripped notify failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+        this.log('debug', `[notifications] agent.budget_tripped notify failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
       }
     }
 

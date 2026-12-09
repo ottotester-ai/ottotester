@@ -63,7 +63,7 @@ export interface AuditGeneratorHintAdoptionOptions {
    * absent here wasn't executed (no result) and is skipped — without a
    * pass/fail there's no effectiveness to derive. */
   firstRunPassedByTestCaseId: ReadonlyMap<string, boolean>
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** Run's `TokenTracker` as a usage sink — the judge's spend
    * lands in `RunMetrics`. Omitted by test callers. */
   usageSink?: LlmUsageSink
@@ -104,7 +104,7 @@ export async function auditGeneratorHintAdoptionBatch(
     retrievalRows = await getHintRetrievalRepository().findForRun(ctx.runId)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('debug', `[auditor:generatorHintAdoption] could not load retrieval rows for run ${ctx.runId}: ${msg}`)
+    log?.('debug', `[auditor:generatorHintAdoption] could not load retrieval rows for run ${ctx.runId}`, String(msg))
     return
   }
 
@@ -126,7 +126,7 @@ export async function auditGeneratorHintAdoptionBatch(
     scripts = await findGeneratedScriptsByRunForCases(ctx.runId, genTestCaseIds)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('debug', `[auditor:generatorHintAdoption] could not re-query generated scripts for run ${ctx.runId}: ${msg}`)
+    log?.('debug', `[auditor:generatorHintAdoption] could not re-query generated scripts for run ${ctx.runId}`, String(msg))
     return
   }
   const scriptByCase = new Map(scripts.map(s => [s.testCaseId, s]))
@@ -201,7 +201,7 @@ export async function auditGeneratorHintAdoptionBatch(
       )
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('debug', `[auditor:generatorHintAdoption] unexpected failure for testCase ${testCaseId}: ${msg}`)
+      log?.('debug', `[auditor:generatorHintAdoption] unexpected failure for testCase ${testCaseId}`, String(msg))
     }
   }
 }

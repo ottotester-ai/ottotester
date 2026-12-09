@@ -161,7 +161,7 @@ export interface AuditCandidatesInput {
    * `TokenTracker`, accounted under the `'auditor'` source. Omitted → the
    * call is still traced, just not accounted. */
   usageSink?: LlmUsageSink
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
 }
 
 /** One graded pass: the scores, and the version of the judge prompt that

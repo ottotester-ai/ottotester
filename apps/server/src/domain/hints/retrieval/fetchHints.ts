@@ -64,8 +64,8 @@ import type { ScoredHint, RetrievalProvenance, RetrievalResult } from './types.j
  * `fetchHintsForAgent` wraps the caller-supplied `log` so every line it
  * emits is tagged `'rag'` (hint retrieval runs inside an agent phase,
  * so the phase-derived default would mis-tag it as the calling agent).
- * The `details` slot is unused on this seam — declared for structural
- * assignability with the pipeline's `LogFn`. */
+ * A debug line's raw detail goes in `details`, which the run log keeps in
+ * the server's debug file. */
 type LogFn = (
   level: 'info' | 'warn' | 'error' | 'debug',
   message: string,
@@ -155,7 +155,7 @@ export async function fetchHintsForAgent(opts: FetchHintsForAgentOpts): Promise<
   // `runRagPath` — is stamped `'rag'`. Doing it in this one place
   // means callers never have to wrap.
   const log: LogFn | undefined = opts.log
-    ? (level, message) => opts.log!(level, message, undefined, 'rag')
+    ? (level, message, details) => opts.log!(level, message, details, 'rag')
     : undefined
 
   if (mode === 'topk') {
@@ -353,7 +353,7 @@ async function runRagPathSafe(
     return { scored: applyEfficacyRerank(scored), failed: false }
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e)
-    log?.('debug', `Dual-mode RAG retrieval failed; logging empty ragIds: ${reason}`)
+    log?.('debug', `Dual-mode RAG retrieval failed; logging empty ragIds`, String(reason))
     return { failed: true, failureReason: reason }
   }
 }
@@ -433,7 +433,7 @@ async function bumpInjectedCounts(hintIds: string[], log?: LogFn): Promise<void>
     await hintRepo.incrementInjectedCounts(hintIds)
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e)
-    log?.('debug', `Failed to bump hint injectedCount for ${hintIds.length} hint(s): ${reason}`)
+    log?.('debug', `Failed to bump hint injectedCount for ${hintIds.length} hint(s)`, String(reason))
   }
 }
 

@@ -497,7 +497,7 @@ export interface AuditHealerBatchOptions {
    * Mirrors the `ctx.log` shape used elsewhere. The auditor emits at
    * `warn` (failure paths), `error` (canonical-sink failures), and
    * `info` (start/finish summary). */
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** The run's `TokenTracker` as a usage sink — threaded
    * into the judge call so the heal-quality audit's LLM spend lands in
    * `RunMetrics`. Omitted by test callers → judge spend unaccounted. */
@@ -616,7 +616,7 @@ export async function auditHealerBatch(
   try {
     pricingRows = await getMetricsRepository().listModelPricing()
   } catch (err) {
-    log?.('debug', `[auditor:healer] could not read model pricing; heals will be audited without a cost: ${err instanceof Error ? err.message : String(err)}`)
+    log?.('debug', `[auditor:healer] could not read model pricing; heals will be audited without a cost`, String(err instanceof Error ? err.message : String(err)))
   }
 
   // `healIdx` feeds `slugifyTestName`'s fallback (`test-{idx}`) so two
@@ -850,7 +850,7 @@ export async function auditHealerBatch(
       // own errors. Anything that escapes them shouldn't propagate to
       // the orchestrator either — the auditor is best-effort.
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('debug', `[auditor:healer] unexpected failure for heal "${heal.testName}": ${msg}`)
+      log?.('debug', `[auditor:healer] unexpected failure for heal "${heal.testName}"`, String(msg))
     }
   }
 }

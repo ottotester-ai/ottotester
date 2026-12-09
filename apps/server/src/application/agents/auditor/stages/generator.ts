@@ -259,7 +259,7 @@ export interface AuditGeneratorBatchOptions {
    * Mirrors the `ctx.log` shape used elsewhere — same level set, same
    * call convention. The auditor only emits at `warn` (failure paths)
    * and `info` (start/finish summary). */
-  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** The run's `TokenTracker` as a usage sink — threaded
    * into the judge call so the gen-quality audit's LLM spend lands in
    * `RunMetrics`. Omitted by test callers → judge spend unaccounted. */
@@ -425,7 +425,7 @@ export async function auditGeneratorBatch(
   try {
     pricingRows = await getMetricsRepository().listModelPricing()
   } catch (err) {
-    log?.('debug', `[auditor:generator] could not read model pricing; scripts will be audited without a cost: ${err instanceof Error ? err.message : String(err)}`)
+    log?.('debug', `[auditor:generator] could not read model pricing; scripts will be audited without a cost`, String(err instanceof Error ? err.message : String(err)))
   }
 
   for (const script of scripts) {
@@ -495,7 +495,7 @@ export async function auditGeneratorBatch(
           }
         }
       } catch (err: any) {
-        log?.('debug', `[auditor:generator] planned-data-fields fetch skipped for ${script.name}: ${err?.message ?? err}`)
+        log?.('debug', `[auditor:generator] planned-data-fields fetch skipped for ${script.name}`, String(err?.message ?? err))
       }
 
       const result = await runJudge<AuditResult>(
@@ -699,7 +699,7 @@ export async function auditGeneratorBatch(
       // own errors. Anything that escapes them shouldn't propagate to
       // the orchestrator either — the auditor is best-effort.
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('debug', `[auditor:generator] unexpected failure for script ${script._id}: ${msg}`)
+      log?.('debug', `[auditor:generator] unexpected failure for script ${script._id}`, String(msg))
     }
   }
 }

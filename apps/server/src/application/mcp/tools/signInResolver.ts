@@ -235,7 +235,7 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
         try {
           await testCaseRepo.setSignInNavigationLandingUrlByRole(p.variantId, role, safeUrl(result.url))
         } catch (err) {
-          p.log?.('debug', `sign_in_resolver: could not save the sign-in landing page for role '${role}': ${(err as Error)?.message ?? String(err)}`)
+          p.log?.('debug', `sign_in_resolver: could not save the sign-in landing page for role '${role}'`, String((err as Error)?.message ?? String(err)))
         }
       }
       try {
@@ -246,7 +246,7 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
           p.log,
         )
       } catch (err) {
-        p.log?.('debug', `sign_in_resolver: discovery pass failed for role '${role}': ${(err as Error)?.message ?? String(err)}`)
+        p.log?.('debug', `sign_in_resolver: discovery pass failed for role '${role}'`, String((err as Error)?.message ?? String(err)))
       }
     }
     return jsonResult(result)

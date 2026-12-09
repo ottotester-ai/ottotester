@@ -164,6 +164,9 @@ interface RunningTest {
    * before population are safe. See infrastructure/crypto/sanitizeBearers.ts
    * for the redaction contract. */
   bearers: ReadonlyArray<string>
+  /** The run's folder, once it has one: where its server-only debug file
+   * goes (`keepForServerDebug`). */
+  runDir?: string
   /** Workspace this run belongs to, resolved once via the variant.
    * Read by the route-layer auth resolver so endpoints
    * like `GET /api/runs/:runId/...` can gate by membership in the
@@ -270,6 +273,11 @@ function keepErrorOffTheLog(event: string, err: unknown): void {
 /** A line's words, from the arguments a review's logger was handed after
  * its message (`logRunLine` puts them sixth), so a review's "skipped" line
  * keeps its stage and result on the way through the stage's logger. */
+/** A forwarded log call's details: its first extra argument, when text. */
+export function detailsOf(rest: readonly unknown[]): string | undefined {
+  return typeof rest[0] === 'string' ? rest[0] : undefined
+}
+
 export function wordsOf(rest: readonly unknown[]): RunLogWords | undefined {
   const words = rest[3]
   return words && typeof words === 'object' && 'stage' in words && 'result' in words ? words as RunLogWords : undefined
@@ -471,6 +479,23 @@ export function maskWordsForRunLog(
   }
 }
 
+/** The run's server-only debug file, beside the agents' own, in the run
+ * folder: never uploaded, and git-ignored as every `*.log` is. Before the
+ * run has a folder, the text goes on the trace instead. */
+const RUN_DEBUG_FILE = 'run-debug.log'
+
+export function keepForServerDebug(runningTest: Pick<RunningTest, 'runDir'> | undefined, label: string, text: string): void {
+  try {
+    if (runningTest?.runDir) {
+      writeFileInFolder(runningTest.runDir, RUN_DEBUG_FILE, `[${new Date().toISOString()}] ${label}\n${text}\n\n`, { append: true })
+      return
+    }
+  } catch {
+    // Falls through to the trace.
+  }
+  otelTrace.getActiveSpan()?.addEvent('run.debug', { label: label.slice(0, 500), text: text.slice(0, 2000) })
+}
+
 function log(
   progress: TestRunProgress,
   level: 'info' | 'warn' | 'error' | 'debug',
@@ -499,7 +524,12 @@ function log(
   const runningTest = runningTests.get(progress.runId)
   const workspaceId = runningTest?.workspaceId
   const sanitizedMessage = maskForRunLog(message, runningTest)
-  const sanitizedDetails = details ? maskForRunLog(details, runningTest) : details
+  const maskedDetails = details ? maskForRunLog(details, runningTest) : details
+  // A debug row's details are raw diagnostics, such as an error's own
+  // words: they go to the run's server-only debug file, never the saved
+  // run log or the live view (ADR 0048).
+  if (level === 'debug' && maskedDetails) keepForServerDebug(runningTest, sanitizedMessage, maskedDetails)
+  const sanitizedDetails = level === 'debug' ? undefined : maskedDetails
   const sanitizedWords = maskWordsForRunLog(words, runningTest)
   // Agent attribution: an explicit override wins, otherwise the
   // tag is derived from the run's current phase at this single choke
@@ -954,7 +984,7 @@ async function executeTestRun(
   // were recorded. Best-effort, like the phase stamp below: a metadata
   // write must not fail the run.
   void runRepo.updateRunStatus(runningTest.id, { runType }).catch((err) => {
-    log(progress, 'debug', `Failed to stamp runType: ${err instanceof Error ? err.message : String(err)}`)
+    log(progress, 'debug', `Failed to stamp runType`, String(err instanceof Error ? err.message : String(err)))
   })
   /** This run's log, for `logRunLine`: a line's words reach the row. */
   const sayLine: RunLog = (level, message, ...rest) =>
@@ -1175,19 +1205,19 @@ async function executeTestRun(
     } catch (err) {
       // A run that already failed keeps its own reason.
       if (alreadyFailed) {
-        log(progress, 'debug', `Couldn't read the connection count (${err instanceof Error ? err.message : String(err)})`)
+        log(progress, 'debug', `Couldn't read the connection count`, String(err instanceof Error ? err.message : String(err)))
         logRunLine(sayLine, 'warn', { stage: 'finish', result: 'error', said: [CONNECTION_LIMIT_UNCHECKED_REASON.trim().replace(/\.$/, '')] })
         return
       }
       reason = CONNECTION_LIMIT_UNCHECKED_REASON
-      log(progress, 'debug', `Couldn't read the connection count (${err instanceof Error ? err.message : String(err)})`)
+      log(progress, 'debug', `Couldn't read the connection count`, String(err instanceof Error ? err.message : String(err)))
     }
     connectionLimitFailed = true
     progress.status = 'failed'
     progress.errorReason = reason
     if (sayStopped) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(reason))
     void runRepo.updateRunStatus(runningTest.id, { errorReason: reason }).catch((err) => {
-      log(progress, 'debug', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
+      log(progress, 'debug', `Failed to persist errorReason`, String((err as Error)?.message ?? String(err)))
     })
     // Sent once the run's end is saved (`endRun`).
     afterSave.push(async () => {
@@ -1207,7 +1237,7 @@ async function executeTestRun(
           },
         })
       } catch (notifyErr) {
-        log(progress, 'debug', `[notifications] notifyEvent(run.failed, connection limit) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+        log(progress, 'debug', `[notifications] notifyEvent(run.failed, connection limit) failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
       }
     })
   }
@@ -1217,6 +1247,7 @@ async function executeTestRun(
     runId: runningTest.id,
   })
   const runDir = repoHandle.worktreePath
+  runningTest.runDir = runDir
   // Defense-in-depth: assert the workspaceId the route layer
   // passed in (set on runningTest at startTestRun time) matches the
   // variant's actual workspace. Mismatch would be a programming
@@ -1358,7 +1389,7 @@ async function executeTestRun(
         },
       })
     } catch (notifyErr) {
-      log(progress, 'debug', `[notifications] notifyEvent(run.completed) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+      log(progress, 'debug', `[notifications] notifyEvent(run.completed) failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
     }
   }
 
@@ -1386,7 +1417,7 @@ async function executeTestRun(
     // best-effort: a metadata write must not fail the run.
     progress.ranPhases = requestedPhases
     void runRepo.updateRunStatus(runningTest.id, { ranPhases: requestedPhases }).catch((err) => {
-      log(progress, 'debug', `Failed to stamp ranPhases: ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Failed to stamp ranPhases`, String(err instanceof Error ? err.message : String(err)))
     })
     const effectiveViewportW = browserConfig.viewportWidth ?? DEFAULT_VIEWPORT_WIDTH
     const effectiveViewportH = browserConfig.viewportHeight ?? DEFAULT_VIEWPORT_HEIGHT
@@ -1815,7 +1846,7 @@ async function executeTestRun(
               const planningCounts = planningCountsPatch(mcpTestCases)
               testsPlannedIds = planningCounts.testsPlannedIds
               void runRepo.updateRunStatus(runningTest.id, planningCounts).catch((err) => {
-                log(progress, 'debug', `Failed to stamp plannedCount: ${err instanceof Error ? err.message : String(err)}`)
+                log(progress, 'debug', `Failed to stamp plannedCount`, String(err instanceof Error ? err.message : String(err)))
               })
               // Stamp the dedup judge outcome + suppression audit
               // record on the run (feeds the run-detail "Skipped as
@@ -1823,7 +1854,7 @@ async function executeTestRun(
               // dedup pass had activity; best-effort, never fails the run.
               if (planResult.semanticDedup) {
                 void runRepo.updateRunStatus(runningTest.id, { semanticDedup: planResult.semanticDedup }).catch((err) => {
-                  log(progress, 'debug', `Failed to stamp semanticDedup: ${err instanceof Error ? err.message : String(err)}`)
+                  log(progress, 'debug', `Failed to stamp semanticDedup`, String(err instanceof Error ? err.message : String(err)))
                 })
               }
               auditInputs = planResult.auditInputs
@@ -1968,7 +1999,7 @@ async function executeTestRun(
                     // plan-quality judge reuses the auditor config and
                     // honors per-org/plan model selection below the
                     // per-run override.
-                    { log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
+                    { log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, detailsOf(rest), 'auditor', undefined, wordsOf(rest)), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
                   )
                 })
                 sayReviewEdge((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'plan-quality', 'done')
@@ -2101,7 +2132,7 @@ async function executeTestRun(
             resumeCandidates,
             tests => findDeletedPrerequisiteBlocks(variantId, tests),
             ids => testCaseRepo.syncDeletedPrerequisiteBlocks(variantId, ids).catch((err: unknown) => {
-              agentCtx.log('debug', `Could not mark the tests a deleted prerequisite test cut off as blocked: ${err instanceof Error ? err.message : String(err)}`)
+              agentCtx.log('debug', `Could not mark the tests a deleted prerequisite test cut off as blocked`, String(err instanceof Error ? err.message : String(err)))
             }),
           )
           resumeCandidates = cut.kept
@@ -2211,7 +2242,7 @@ async function executeTestRun(
               runningTest.id,
               generationCountsPatch(scriptCount, testsPlannedIds, generatorResult.writtenTestCaseIds ?? []),
             ).catch((err) => {
-              log(progress, 'debug', `Failed to stamp generatedCount: ${err instanceof Error ? err.message : String(err)}`)
+              log(progress, 'debug', `Failed to stamp generatedCount`, String(err instanceof Error ? err.message : String(err)))
             })
             // Keeps the tests a Resume passed over before the batch was picked.
             generationFailures = [...passedOverForSignIn, ...generatorResult.generationFailed]
@@ -2329,7 +2360,7 @@ async function executeTestRun(
                       // `generator`. Stamp `'auditor'` explicitly so every
                       // line the gen-quality judge emits carries the right
                       // tag.
-                      log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
+                      log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, detailsOf(rest), 'auditor', undefined, wordsOf(rest)),
                       // Thread the per-run `agentConfig.auditor`
                       // override (if any) through so the auditor's
                       // model + temperature respect request-level
@@ -2883,7 +2914,7 @@ async function executeTestRun(
       try {
         chainsNow = await readRunChains(variantId)
       } catch (err) {
-        log(progress, 'debug', `Couldn't read which tests other tests require, so no test with a Provides label cleans up in this run, and each test keeps the cleanup status it had: ${err instanceof Error ? err.message : String(err)}`)
+        log(progress, 'debug', `Couldn't read which tests other tests require, so no test with a Provides label cleans up in this run, and each test keeps the cleanup status it had`, String(err instanceof Error ? err.message : String(err)))
       }
     }
     const requiredNow = chainsNow?.required
@@ -3164,7 +3195,7 @@ async function executeTestRun(
         )
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err)
-        log(progress, 'debug', `Post-verify generator extraction errored at the call site (run continues): ${reason}`)
+        log(progress, 'debug', `Post-verify generator extraction errored at the call site (run continues)`, String(reason))
       }
     }
 
@@ -3278,7 +3309,7 @@ async function executeTestRun(
               request,
               orgAgentModels,
               usageSink: tokenTracker.asUsageSink(),
-              log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
+              log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, detailsOf(rest), 'auditor', undefined, wordsOf(rest)),
             },
           )
         })
@@ -3486,7 +3517,7 @@ async function executeTestRun(
                   // its lines `healer`. Stamp `'auditor'` explicitly so
                   // every line `runHealAuditors` emits carries the right
                   // tag.
-                  log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
+                  log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, detailsOf(rest), 'auditor', undefined, wordsOf(rest)),
                 },
               )
             })
@@ -3538,7 +3569,7 @@ async function executeTestRun(
           progress.rowReports = rowReports
           onProgress(progress)
           await runRepo.updateRunStatus(runningTest.id, { rowReports }).catch((err) => {
-            log(progress, 'debug', `Couldn't save the list of data row reports: ${err instanceof Error ? err.message : String(err)}`)
+            log(progress, 'debug', `Couldn't save the list of data row reports`, String(err instanceof Error ? err.message : String(err)))
           })
         }
       }
@@ -3548,7 +3579,7 @@ async function executeTestRun(
       keepCleanupWithoutResult(progress, runCleanups)
       if (progress.cleanupWithoutResult) {
         await runRepo.updateRunStatus(runningTest.id, { cleanupWithoutResult: progress.cleanupWithoutResult }).catch((err) => {
-          log(progress, 'debug', `Couldn't save which tests may have left data with no result: ${err instanceof Error ? err.message : String(err)}`)
+          log(progress, 'debug', `Couldn't save which tests may have left data with no result`, String(err instanceof Error ? err.message : String(err)))
         })
       }
 
@@ -3706,7 +3737,7 @@ async function executeTestRun(
               applicationUsageContext: variantApplicationUsageContext || undefined,
             },
             agentPromptText: variantAgentPromptText,
-            log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => log(progress, level, msg),
+            log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => log(progress, level, msg, details),
             // Attach end-of-pipeline extractor generations under
             // the run trace.
             traceId: runningTest.id,
@@ -3925,7 +3956,7 @@ async function executeTestRun(
       if (!connectionLimitFailed) {
         progress.errorReason = loadFailure.operatorMessage
         void runRepo.updateRunStatus(runningTest.id, { errorReason: loadFailure.operatorMessage }).catch((err) => {
-          log(progress, 'debug', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
+          log(progress, 'debug', `Failed to persist errorReason`, String((err as Error)?.message ?? String(err)))
         })
       }
       try {
@@ -3944,7 +3975,7 @@ async function executeTestRun(
           },
         )
       } catch (err) {
-        log(progress, 'debug', `Failed to report load failure: ${(err as Error)?.message ?? String(err)}`)
+        log(progress, 'debug', `Failed to report load failure`, String((err as Error)?.message ?? String(err)))
       }
     }
     // The run's final cost is not worked out here. It is computed and
@@ -3992,7 +4023,7 @@ async function executeTestRun(
             },
           })
         } catch (notifyErr) {
-          log(progress, 'debug', `[notifications] notifyEvent(run.failed) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+          log(progress, 'debug', `[notifications] notifyEvent(run.failed) failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
         }
 
         // Fire run.regressed in addition when previously-passing tests
@@ -4023,7 +4054,7 @@ async function executeTestRun(
           if (notifyErr instanceof RegressionDeltaNotApplicableError) {
             // Discovery runs — expected, swallow.
           } else {
-            log(progress, 'debug', `[notifications] run.regressed delta/notify failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+            log(progress, 'debug', `[notifications] run.regressed delta/notify failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
           }
         }
       }
@@ -4056,7 +4087,7 @@ async function executeTestRun(
           }
         }
       } catch (issuesErr) {
-        log(progress, 'debug', `[notifications] run issues count failed: ${issuesErr instanceof Error ? issuesErr.message : String(issuesErr)}`)
+        log(progress, 'debug', `[notifications] run issues count failed`, String(issuesErr instanceof Error ? issuesErr.message : String(issuesErr)))
       }
 
       // A run the connection limit failed already sent run.failed.
@@ -4080,7 +4111,7 @@ async function executeTestRun(
     if (reason) {
       progress.errorReason = reason
       void runRepo.updateRunStatus(runningTest.id, { errorReason: reason }).catch((persistErr) => {
-        log(progress, 'debug', `Failed to persist errorReason: ${(persistErr as Error)?.message ?? String(persistErr)}`)
+        log(progress, 'debug', `Failed to persist errorReason`, String((persistErr as Error)?.message ?? String(persistErr)))
       })
     }
     onProgress(progress)
@@ -4105,7 +4136,7 @@ async function executeTestRun(
           },
         })
       } catch (notifyErr) {
-        log(progress, 'debug', `[notifications] notifyWorkspaceMembers(run.failed, crash) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+        log(progress, 'debug', `[notifications] notifyWorkspaceMembers(run.failed, crash) failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
       }
     })
   } finally {
@@ -4142,7 +4173,8 @@ async function executeTestRun(
         })
       } catch (err) {
         log(progress, 'debug',
-          `[billing.attribution] failed to persist triggeredByUserId on run ${runningTest.id}: ${err instanceof Error ? err.message : String(err)}`,
+          '[billing.attribution] failed to persist triggeredByUserId on the run',
+          err instanceof Error ? err.message : String(err),
         )
       }
     }
@@ -4444,7 +4476,7 @@ async function finalizeRunRepo(
       runRepo.existsByIdInWorkspace(runningTest.id, runningTest.workspaceId),
     )
   } catch (err) {
-    log(progress, 'debug', `Failed to upload run artifacts: ${err instanceof Error ? err.message : String(err)}`)
+    log(progress, 'debug', `Failed to upload run artifacts`, String(err instanceof Error ? err.message : String(err)))
   }
 
   if (progress.status === 'completed') {
@@ -4456,7 +4488,7 @@ async function finalizeRunRepo(
         // Don't fail the run for a metadata-write blip, but operators
         // need a signal — without commitSha the UI can't link this run
         // back to its merge commit.
-        log(progress, 'debug', `Failed to persist commitSha ${mergeSha.slice(0, 8)} on TestRun: ${err instanceof Error ? err.message : String(err)}`)
+        log(progress, 'debug', `Failed to persist commitSha ${mergeSha.slice(0, 8)} on TestRun`, String(err instanceof Error ? err.message : String(err)))
       }
       log(progress, 'debug', `Run merged to main (sha ${mergeSha.slice(0, 8)})`)
     } catch (err) {
@@ -4466,9 +4498,9 @@ async function finalizeRunRepo(
       // (`endRun`) says it stopped. The error's own text is debug.
       progress.status = 'failed'
       progress.errorReason = FINALIZE_FAILED_REASON
-      log(progress, 'debug', `Run finalize failed: ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Run finalize failed`, String(err instanceof Error ? err.message : String(err)))
       void runRepo.updateRunStatus(runningTest.id, { errorReason: FINALIZE_FAILED_REASON }).catch((saveErr) => {
-        log(progress, 'debug', `Failed to persist errorReason: ${(saveErr as Error)?.message ?? String(saveErr)}`)
+        log(progress, 'debug', `Failed to persist errorReason`, String((saveErr as Error)?.message ?? String(saveErr)))
       })
       try {
         await appRepo.abandonRun(handle, 'finalize-failed')
@@ -4478,7 +4510,7 @@ async function finalizeRunRepo(
     try {
       await appRepo.abandonRun(handle, progress.status || 'unknown')
     } catch (err) {
-      log(progress, 'debug', `Failed to abandon run worktree: ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Failed to abandon run worktree`, String(err instanceof Error ? err.message : String(err)))
     }
     // A failed/canceled run's tests live only in the database — the run
     // branch was just abandoned, not merged. Reconcile them onto main so
@@ -4491,7 +4523,7 @@ async function finalizeRunRepo(
         log(progress, 'debug', `Synced tests to main after ${progress.status} run (sha ${sha?.slice(0, 8)})`)
       }
     } catch (err) {
-      log(progress, 'debug', `Failed to sync tests to main: ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Failed to sync tests to main`, String(err instanceof Error ? err.message : String(err)))
     }
   }
   onProgress(progress)
@@ -4576,7 +4608,7 @@ async function recordPrerequisiteSkips(
       logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', testSkippedParts('run', s.name, s.reason))
     }
   } catch (err) {
-    log(progress, 'debug', `Could not record the tests a failed prerequisite skipped: ${err instanceof Error ? err.message : String(err)}`)
+    log(progress, 'debug', `Could not record the tests a failed prerequisite skipped`, String(err instanceof Error ? err.message : String(err)))
   }
 }
 

@@ -83,7 +83,7 @@ export function createBlockTestCase(deps: BlockTestCaseDeps) {
       else await testCaseRepo.markBlocked(id, reason, kind)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)
-      deps.log('debug', `Failed to mark "${name}" blocked: ${msg}`)
+      deps.log('debug', `Failed to mark "${name}" blocked`, String(msg))
     }
     deps.onBlocked?.({ name, reason })
   }
