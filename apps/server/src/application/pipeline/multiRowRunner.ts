@@ -173,18 +173,27 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
       s.testCaseId && (rowCounts.get(s.testCaseId) ?? 0) > rowIdx
     )
     const scriptsForRow = withRow.filter(s => !chained.has(s.testCaseId))
+    // Each row's pass starts and ends with its own lines, whichever way it
+    // goes: its end counts every test the row had, skipped ones included.
+    const rowSaid = { row: rowIdx + 1, of: maxRows }
+    const rowNotRun: TestResult[] = []
+    const sayRowDone = (ran: readonly TestResult[] = []): void =>
+      logRunLine(log, 'info', runDoneParts(summarizeResults([...rowNotRun, ...ran]), rowSaid))
+    logRunLine(log, 'info', runStartedParts(withRow.length, rowSaid))
     for (const s of withRow.filter(s => chained.has(s.testCaseId))) {
       const name = `${s.name} [${rowTag(s.testCaseId, rowIdx)}]`
-      progress.results.push({
+      const skipped: TestResult = {
         id: randomUUID(), runId: ctx.runId, category: 'crud', name, status: 'skipped',
         steps: [], duration: 0, error: CHAINED_ROW_SKIP_REASON,
-      })
+      }
+      progress.results.push(skipped)
+      rowNotRun.push(skipped)
       log('info', `↷ ${name}: ${CHAINED_ROW_SKIP_REASON}`)
     }
-    if (scriptsForRow.length === 0) continue
-
-    const rowSaid = { row: rowIdx + 1, of: maxRows }
-    logRunLine(log, 'info', runStartedParts(scriptsForRow.length, rowSaid))
+    if (scriptsForRow.length === 0) {
+      sayRowDone()
+      continue
+    }
 
     // Clear existing spec files, write only participating scripts. Every
     // spec under tests/ goes, sub-folders included, so a test this pass
@@ -209,13 +218,16 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
       log('error', `Couldn't work out who data row ${rowIdx + 1} signs in as, so it didn't run: ${err instanceof Error ? err.message : String(err)}`)
       for (const s of scriptsForRow) {
         const name = `${s.name} [${rowTag(s.testCaseId, rowIdx)}]`
-        recordResult(progress.results, {
+        const notSetUp: TestResult = {
           id: randomUUID(), runId: ctx.runId, category: 'crud', name, status: 'failed',
           steps: [], duration: 0, error: ROW_NOT_SET_UP_REASON,
-        })
+        }
+        recordResult(progress.results, notSetUp)
+        rowNotRun.push(notSetUp)
         log('warn', `✗ ${name}: ${ROW_NOT_SET_UP_REASON}`)
       }
       progress.summary = summarizeResults(progress.results)
+      sayRowDone()
       onProgress(progress)
       continue
     }
@@ -298,7 +310,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
       { runUser: ctx.runUser, request: ctx.request, browserConfig: ctx.browserConfig, configFile: ctx.configFile, env: rowEnv }, m => log('warn', m),
       title => `${title} [${rowTag(testCaseIdByName.get(title), rowIdx)}]`)
     // The row's own counts: this pass's last try of each test.
-    logRunLine(log, 'info', runDoneParts(summarizeResults([...rowOutcomes.values()]), rowSaid))
+    sayRowDone([...rowOutcomes.values()])
     laterRows.push({ row: rowIdx + 1, failed: failedTests([...rowOutcomes.values()]) })
     await ctx.onRowPassFinished?.(rowIdx)
     onProgress(progress)

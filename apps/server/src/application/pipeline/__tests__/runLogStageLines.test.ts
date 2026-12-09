@@ -10,6 +10,7 @@ import {
   finishDoneParts,
   finishStartedParts,
   planDoneParts,
+  planEndedEarlyParts,
   planStartedParts,
   repairDoneParts,
   repairStartedParts,
@@ -38,6 +39,10 @@ describe('the stage start and end lines', () => {
   it('puts a fixed reason the code knows in place of the time', () => {
     const line = runLogLine(setupEndedParts('Sign in as librarian', false, 30, 'Sign in ran out of time after 30s.'))
     expect(line).toBe('setup · failed · test: Sign in as librarian · Sign in ran out of time after 30s. · the tests that need it are skipped')
+  })
+
+  it('ends a planning that stopped early', () => {
+    expect(runLogLine(planEndedEarlyParts())).toBe('plan · stopped · planning ended before a plan was saved')
   })
 
   it('counts the plan, the writing and the run', () => {
@@ -111,5 +116,34 @@ describe('where the run step says it started', () => {
     expect(orchestrator).toMatch(/onTestBegin: \(test\) => \{\n\s*sayRunStarted\(\)/)
     expect(orchestrator).toMatch(/progress\.currentTest = undefined\n\s*sayRunStarted\(\)/)
     expect([...orchestrator.matchAll(/runStartedParts\(/g)]).toHaveLength(1)
+  })
+})
+
+describe('where each stage ends', () => {
+  const here = dirname(fileURLToPath(import.meta.url))
+  const read = (file: string) => readFileSync(resolve(here, file), 'utf-8')
+  const orchestrator = read('../orchestrator.ts')
+
+  it('says the finish stage started, once, before the counts on every path', () => {
+    expect(orchestrator).toMatch(/const sayFinalCounts = \(\): void => \{\n\s*if \(finalCountsSaid\) return\n\s*finalCountsSaid = true\n\s*sayFinishStarted\(\)/)
+  })
+
+  it('says the counts before the stopped line of a run that stops on an error', () => {
+    expect(orchestrator).toMatch(/\} catch \(err\) \{\n\s*progress\.status = 'failed'\n[\s\S]{0,300}?sayFinalCounts\(\)\n\s*logRunStopped\(progress, err\)/)
+  })
+
+  it('saves and publishes the failed status of a run whose save failed at the end', () => {
+    const finalize = orchestrator.slice(orchestrator.indexOf('async function finalizeRunRepo('))
+    const body = finalize.slice(0, finalize.indexOf('\n}\n'))
+    expect(body).toContain("progress.status = 'failed'\n      progress.errorReason = FINALIZE_FAILED_REASON")
+    // The last thing it does: every caller saves the run's status from it.
+    expect(body.trimEnd().endsWith('onProgress(progress)')).toBe(true)
+  })
+
+  it('ends a planning that stopped early, and starts writing before its checks leave tests out', () => {
+    expect(read('../../agents/planner.ts')).toContain("if (!agentSuccess) logRunLine(log, 'warn', planEndedEarlyParts())")
+    const generator = read('../../agents/generator.ts')
+    expect(generator.indexOf('logRunLine(log, \'info\', writeStartedParts(writingTotal))')).toBeLessThan(generator.indexOf('generationFailedPreflight.push('))
+    expect([...generator.matchAll(/writeDoneParts\([^,]+, writingTotal,/g)]).toHaveLength(2)
   })
 })

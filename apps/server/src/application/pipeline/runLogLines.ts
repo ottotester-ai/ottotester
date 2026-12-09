@@ -672,6 +672,12 @@ export function planDoneParts(tests: number): RunLogParts {
   return { stage: 'plan', result: 'done', said: [`planned ${count(tests, 'test')}`] }
 }
 
+/** Planning ends before a plan was saved: it stopped early, failed or was
+ * canceled. The lines before it say why. */
+export function planEndedEarlyParts(): RunLogParts {
+  return { stage: 'plan', result: 'stopped', said: ['planning ended before a plan was saved'] }
+}
+
 /** Writing starts: how many tests this pass writes. Its end is
  * `writeDoneParts`. */
 export function writeStartedParts(tests: number): RunLogParts {

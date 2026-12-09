@@ -18,7 +18,7 @@ const startup = src('index.ts')
 
 describe('a run that stops', () => {
   it('ends with its stopped line, in both of the run\'s failure catches', () => {
-    expect(orchestrator.match(/progress\.status = 'failed'\s*logRunStopped\(progress, (err|error)\)/g)).toHaveLength(2)
+    expect(orchestrator.match(/progress\.status = 'failed'\n(?:\s*(?:\/\/[^\n]*|progress\.summary = [^\n]*|sayFinalCounts\(\))\n)*\s*logRunStopped\(progress, (err|error)\)/g)).toHaveLength(2)
     // The error's own text is only at debug.
     expect(orchestrator).not.toMatch(/log\(progress, 'error', 'Test run failed'/)
   })

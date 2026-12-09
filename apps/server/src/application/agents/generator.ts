@@ -1451,6 +1451,11 @@ export async function runGeneratorPhase(
   }
   if (testCasesToGenerate.length === 0) { log('info', 'All test cases already have scripts, nothing to generate'); return { scriptsGenerated: 0, generationFailed: [], generatorAttempts: [] } }
 
+  // The stage's first line, before the checks below leave any test out, so
+  // its count and the last line's (`writeDoneParts`) are over the same list.
+  const writingTotal = testCasesToGenerate.length
+  logRunLine(log, 'info', writeStartedParts(writingTotal))
+
   // Fail-loud preflight. For every regular test case
   // with fixture dependencies, verify the dependency's spec file
   // exists on disk in this runDir. Without this check an upstream
@@ -1565,7 +1570,7 @@ export async function runGeneratorPhase(
   }
 
   if (testCasesToGenerate.length === 0 && generationFailedPreflight.length > 0) {
-    logRunLine(log, 'info', writeDoneParts(0, generationFailedPreflight.length, generationFailedPreflight.length))
+    logRunLine(log, 'info', writeDoneParts(0, writingTotal, generationFailedPreflight.length))
     return { scriptsGenerated: 0, generationFailed: generationFailedPreflight, generatorAttempts: [] }
   }
 
@@ -1654,8 +1659,6 @@ export async function runGeneratorPhase(
     for (const t of made) for (const what of t.sometimes) log('warn', `  • "${t.name}": ${what}`)
   }
 
-  // The stage's first line; its last is `writeDoneParts`, over the same list.
-  logRunLine(log, 'info', writeStartedParts(testCasesToGenerate.length))
   for (const picked of testCasesToGenerate) {
     // A test made from a team's own may have been planned when a value only
     // a check names was still its data. It is written without those fields,
@@ -3302,7 +3305,7 @@ export async function runGeneratorPhase(
   log('info', `Generator produced ${scriptsGenerated}/${testCasesToGenerate.length} test scripts (${skippedExisting} with existing scripts, ${awaitingNotAlreadyListed.length} added from plan)`)
   // The stage's last line, in fixed words: each test in this pass was
   // written, or not, by the write loop or a preflight that stopped it.
-  logRunLine(log, 'info', writeDoneParts(scriptsGenerated, testCasesToGenerate.length, new Set([...generationFailed, ...generationFailedPreflight].map(g => g.name)).size))
+  logRunLine(log, 'info', writeDoneParts(scriptsGenerated, writingTotal, new Set([...generationFailed, ...generationFailedPreflight].map(g => g.name)).size))
   sayTeamTests()
   if (generationFailed.length > 0) {
     log('warn', `${generationFailed.length} test case(s) failed generation: ${generationFailed.map(g => g.name).join(', ')}`)

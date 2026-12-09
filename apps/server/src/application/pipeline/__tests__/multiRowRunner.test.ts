@@ -132,6 +132,10 @@ describe('runMultiRowExecution — all-rows env pinning', () => {
     expect(progress.results).toEqual([expect.objectContaining({ name: 'My Test [row 2]', status: 'failed', error: ROW_NOT_SET_UP_REASON })])
     expect(progress.summary).toMatchObject({ total: 1, failed: 1 })
     expect(ctx.log).toHaveBeenCalledWith('error', expect.stringContaining('data row 2'))
+    // The row that never ran still starts and ends, its failure counted.
+    const said = (ctx.log as ReturnType<typeof vi.fn>).mock.calls.map(c => c[1])
+    expect(said).toContain('run · started · running 1 test on data row 2 of 3')
+    expect(said).toContain('run · done · data row 2 of 3 · 1 test: 0 passed, 1 failed, 0 skipped')
     // No report to open for a row that never ran.
     expect(reports.map(r => r.row)).toEqual([1, 3])
   })
@@ -247,6 +251,10 @@ describe('runMultiRowExecution — tests linked to a prerequisite test (ADR 0041
       name: 'Terminate an employee [row 2]', status: 'skipped', error: CHAINED_ROW_SKIP_REASON,
     })])
     expect(CHAINED_ROW_SKIP_REASON).toBe('Prerequisite tests, and tests that need one, run only their first row for now.')
+    // The row starts with every test it has, and its end counts the skipped one.
+    const said = (ctx.log as ReturnType<typeof vi.fn>).mock.calls.map(c => c[1])
+    expect(said).toContain('run · started · running 2 tests on data row 2 of 2')
+    expect(said).toContain('run · done · data row 2 of 2 · 1 test: 0 passed, 0 failed, 1 skipped')
   })
 })
 

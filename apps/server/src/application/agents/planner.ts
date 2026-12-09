@@ -2,7 +2,7 @@
  * Planner agent — discovers pages and creates test cases via MCP browser.
  * Input: MCP client + app context. Output: persisted test cases.
  */
-import { logRunLine, planDoneParts, planStartedParts } from '@server/application/pipeline/runLogLines.js'
+import { logRunLine, planDoneParts, planEndedEarlyParts, planStartedParts } from '@server/application/pipeline/runLogLines.js'
 import { AgentRunner, BrowserStepTooSlowError, type AgentResult, type LogLevel } from './agentRunner.js'
 import { trimMcpCatalog } from './mcp/catalogTrimmer.js'
 import { stampPromptOnSpan } from './prompts/promptComposer.js'
@@ -2145,6 +2145,9 @@ export async function runPlannerPhase(
   return { testCases: persistedCases, variantId, auditInputs, executionRecord, semanticDedup: semanticDedupSummary }
   })
  } finally {
+  // A planning that stopped early, failed or was canceled still ends its
+  // stage. The lines before it say why.
+  if (!agentSuccess) logRunLine(log, 'warn', planEndedEarlyParts())
   endAndRecordAgentSpan(agentStarted, 'planner', {
     success: agentSuccess,
     iterations: agentIterations,

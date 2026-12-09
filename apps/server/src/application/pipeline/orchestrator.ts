@@ -900,8 +900,24 @@ async function executeTestRun(
    * A canceled run says so where it's canceled. */
   const sayRunEnd = (): void => {
     if (progress.status !== 'completed' && progress.status !== 'failed') return
-    logRunLine(sayLine, 'info', finishDoneParts(progress.summary ?? savedCounts(progress.results)))
+    sayFinalCounts()
     if (progress.status === 'failed') logRunLine(sayLine, 'error', runStoppedParts(progress.errorReason))
+  }
+  /** The finish stage's first line, once, wherever the run ends. */
+  let finishStartSaid = false
+  const sayFinishStarted = (): void => {
+    if (finishStartSaid) return
+    finishStartSaid = true
+    logRunLine(sayLine, 'info', finishStartedParts())
+  }
+  /** The run's counts, as saved, once: on a run that ends well, and before
+   * the stopped line of one that stops on an error. */
+  let finalCountsSaid = false
+  const sayFinalCounts = (): void => {
+    if (finalCountsSaid) return
+    finalCountsSaid = true
+    sayFinishStarted()
+    logRunLine(sayLine, 'info', finishDoneParts(progress.summary ?? savedCounts(progress.results)))
   }
   const isAiMode = !request.testCaseIds?.length
   /** The run's kind, by the one rule: a request that names no tests plans
@@ -3501,7 +3517,7 @@ async function executeTestRun(
       // ── Process results + analyze ── (closing-beat, no span emitted)
 
       progress.phase = 'processing'
-      logRunLine(sayLine, 'info', finishStartedParts())
+      sayFinishStarted()
       progress.progress = 75
       onProgress(progress)
 
@@ -3968,6 +3984,10 @@ async function executeTestRun(
 
   } catch (err) {
     progress.status = 'failed'
+    // The counts the run saves, then the stopped line, as on every other
+    // way a run ends. Counted from the results, as the save counts them.
+    progress.summary = savedCounts(progress.results, { generationFailed: progress.summary?.generationFailed })
+    sayFinalCounts()
     logRunStopped(progress, err)
     // A failure the run can explain in plain words: the account may not
     // spend, the AI supplier refused or never answered the planning call,
