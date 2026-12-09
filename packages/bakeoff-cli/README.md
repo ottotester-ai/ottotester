@@ -141,7 +141,7 @@ node dist/cli.js report --config bakeoff.config.json
 
 The reset command defaults to `docker exec ottotester-demo ohrm-reset` — the
 demo application this repository builds (`tools/demo-app`, started with
-`COMPOSE_PROFILES=demo pnpm restart`), restoring its baseline in ~2-3s. It
+`COMPOSE_PROFILES=demo pnpm stack:restart`), restoring its baseline in ~2-3s. It
 once pointed at `orangehrm`, a container that existed only on the
 maintainer's machine, built from a directory in no repository. Override it with
 `--reset-cmd "<cmd>"`, or set `reset.command` in the config. Re-running is

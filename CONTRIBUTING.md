@@ -79,10 +79,12 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 # 4. Install dependencies, check the config, start the stack
 pnpm install
 pnpm run check:env
-pnpm restart
+pnpm stack:restart
 ```
 
 </details>
+
+> Restart the stack with `pnpm stack:restart`. Plain `pnpm restart` is a pnpm built-in that would run `stop` first and take the stack down, so it stops at once and says to use `pnpm stack:restart`.
 
 > When `.env.example` gains new knobs after a pull, run `pnpm env:sync` to append the missing keys to your local `.env` (preserves your existing values; adds a `# TODO: fill in` marker on placeholder values). `pnpm env:sync:dry-run` previews the changes without writing.
 
@@ -97,7 +99,7 @@ with the normal stack.
 ```bash
 # 1. Start the stack WITH the demo application. First boot installs it and
 #    takes a few minutes; after that it is quick.
-COMPOSE_PROFILES=demo pnpm restart
+COMPOSE_PROFILES=demo pnpm stack:restart
 
 # 2. Sign up at http://localhost:8090. That creates your organization and your
 #    first workspace. Then mint a token under Account Settings → API tokens.
@@ -194,7 +196,7 @@ You'll see the summary in the server pane:
 Every test run sends one trace to one tracing tool: the run's top span, its planning, generation and healing phases, each agent inside them, every model call with tokens and latency, and every browser tool call. `TRACING_TOOL` picks the tool: `phoenix` (the dev stack's default), `langfuse`, or `off`. Only the named tool's settings are read. Global Admin → Observability shows which tool is on and links each recent run to its trace. Each tool is an adapter in `infrastructure/observability/`; the one list of them is `tracingTools.ts`.
 
 - **Phoenix (default):** `pnpm run dev` starts a single-container Arize Phoenix beside the backend. UI at `http://localhost:6006`, no login in dev. Settings: `PHOENIX_ENDPOINT` (default `http://phoenix:6006` inside compose), `PHOENIX_API_KEY` (empty in dev), `PHOENIX_PROJECT` (default `ottotester`), `PHOENIX_PUBLIC_URL` (the browser address for links). History lives in the `phoenix-data` volume.
-- **Langfuse:** set `TRACING_TOOL=langfuse` in `.env` and run `COMPOSE_PROFILES=langfuse pnpm restart`. That starts Langfuse's web page, worker, Postgres, ClickHouse and Redis, plus SeaweedFS for its files. It opens at `http://localhost:3300`; sign in as `dev@ottotester.local` with `ottotester-local-only`. The project and keys are made on first start and the compose file already points the backend at them, so the `LANGFUSE_*` lines in `.env` can stay empty.
+- **Langfuse:** set `TRACING_TOOL=langfuse` in `.env` and run `COMPOSE_PROFILES=langfuse pnpm stack:restart`. That starts Langfuse's web page, worker, Postgres, ClickHouse and Redis, plus SeaweedFS for its files. It opens at `http://localhost:3300`; sign in as `dev@ottotester.local` with `ottotester-local-only`. The project and keys are made on first start and the compose file already points the backend at them, so the `LANGFUSE_*` lines in `.env` can stay empty.
 - **Turning tracing off:** set `TRACING_TOOL=off`. Blanking `PHOENIX_ENDPOINT` alone no longer does it: the dev stack names Phoenix, so a blank address only makes the server log that the setting is missing. `pnpm --filter @ottotester/server dev:local` starts no tracing container either.
 - **Redaction:** credentials registered at run start are scrubbed by an OTel `SpanProcessor` before any tool sees a span (`piiRedactionProcessor.ts`). Only the agent trace is exported; web and database spans are filtered out.
 - **Cost:** Phoenix uses about 200 MB of RAM; the Langfuse profile much more. Stop with `pnpm run stop` when not testing. Token counts go to the tool; dollar cost is computed in-app from Mongo, not by the tool.
@@ -225,7 +227,7 @@ Smoke test once wired: `curl http://localhost:3002/api/dev/error-smoke` (dev-onl
 | `pnpm exec turbo run lint` | Lint all packages. |
 | `pnpm install` + `pnpm run rebuild` | Refresh deps after a pull that touches `package.json` or `pnpm-lock.yaml`. Install gives Vite (host) the new deps; rebuild bakes them into the backend docker image. Run both — see the callout under [One-time setup](#one-time-setup). |
 | `pnpm run stop` | Stop docker containers. |
-| `pnpm run stop && pnpm run dev` | Apply a changed `.env` value. Restarts both Vite (host) and the backend container so both re-read `.env`. **Note:** `pnpm restart` is NOT sufficient — it only recreates the docker containers, leaving the host-side Vite process on the old env values. |
+| `pnpm run stop && pnpm run dev` | Apply a changed `.env` value. Restarts both Vite (host) and the backend container so both re-read `.env`. **Note:** `pnpm stack:restart` is NOT sufficient — it only recreates the docker containers, leaving the host-side Vite process on the old env values. |
 | `pnpm run check:env` | Validate the `MASTER_KEY` and `BETTER_AUTH_SECRET` shapes. Run this if `dev` fails to boot. |
 
 ## Project structure

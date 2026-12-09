@@ -72,7 +72,7 @@ Each run remembers which tool got its trace. If you switch tools, older runs kee
 The development stack in `docker-compose.dev.yml` runs Phoenix by default, at `http://localhost:6006`. Langfuse is there too, behind a profile, with its user, project and keys made on first start:
 
 1. Set `TRACING_TOOL=langfuse` in `.env`.
-2. Run `COMPOSE_PROFILES=langfuse pnpm restart`.
+2. Run `COMPOSE_PROFILES=langfuse pnpm stack:restart`.
 3. Open `http://localhost:3300` and sign in as `dev@ottotester.local` with the password `ottotester-local-only`.
 
 Those are throwaway local values. Never use them for a Langfuse anyone else can reach.
