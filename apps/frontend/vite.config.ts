@@ -4,6 +4,7 @@ import path from 'path'
 import { readFileSync } from 'node:fs'
 import { readdir, rm } from 'node:fs/promises'
 import { execSync } from 'node:child_process'
+import { Agent } from 'node:http'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 // The change-list generator. Shared with the
 // dev-stack wrapper and the server route's bundled equivalent — one
@@ -183,6 +184,37 @@ const sentryPlugins = uploadSourceMaps
     ]
   : []
 
+/**
+ * The dev server's proxy to the backend at `host` (such as
+ * `localhost:3002`), so the SPA can use same-origin relative URLs.
+ *
+ * Each HTTP route gets one keep-alive agent. Without an agent, Vite's
+ * proxy asks the backend to close the connection after each answer
+ * (`connection: close`). On Node 26, an answer over about 128 KB sent
+ * that way stops partway and never finishes: the proxy's socket stops
+ * reading at 128,000 bytes once the browser's side has pushed back
+ * once. A plain Node proxy does the same, so the cause is Node, not
+ * Vite. A kept-alive connection doesn't stall.
+ */
+export function devProxy(host: string) {
+  const agent = new Agent({ keepAlive: true })
+  const http = { target: `http://${host}`, changeOrigin: true, agent }
+  return {
+    '/api': http,
+    '/ws': {
+      target: `ws://${host}`,
+      ws: true,
+      changeOrigin: true,
+    },
+    // The coding-agent endpoint, so an agent set up with the app's own
+    // address reaches it here as it does on a self-hosted install.
+    '/mcp': http,
+    // Where a coding agent learns how to sign in: the protected-resource
+    // and sign-in provider documents, served by the backend.
+    '/.well-known': http,
+  }
+}
+
 export default defineConfig({
   plugins: [react(), ...sentryPlugins, removeSourceMaps()],
   // Read `.env` files from the repo root, not from this app's
@@ -263,28 +295,6 @@ export default defineConfig({
     // Proxy targets stay on `localhost` — Vite runs on the dev
     // machine, so the proxy reaches the backend on the same loopback
     // regardless of which IP the LAN client connects to.
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3002',
-        changeOrigin: true,
-      },
-      '/ws': {
-        target: 'ws://localhost:3002',
-        ws: true,
-        changeOrigin: true,
-      },
-      // The coding-agent endpoint, so an agent set up with the app's own
-      // address reaches it here as it does on a self-hosted install.
-      '/mcp': {
-        target: 'http://localhost:3002',
-        changeOrigin: true,
-      },
-      // Where a coding agent learns how to sign in: the protected-resource
-      // and sign-in provider documents, served by the backend.
-      '/.well-known': {
-        target: 'http://localhost:3002',
-        changeOrigin: true,
-      },
-    },
+    proxy: devProxy('localhost:3002'),
   },
 })
