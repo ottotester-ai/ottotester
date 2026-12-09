@@ -293,6 +293,9 @@ export async function dispatchPipelineRun(
     built.browserConfig,
     async (progress) => {
       if (progress.status === 'running') return
+      // Only a failed save is passed back: the run then ends on its stopped
+      // line and is saved as failed. A reporter's failure isn't the save's.
+      let saved = false
       try {
         const dedupedResults = dedupeAndWarn(progress.results, (dupNames) => {
           console.warn(
@@ -308,6 +311,7 @@ export async function dispatchPipelineRun(
           completedAt: new Date(),
           duration: persistedDuration,
         })
+        saved = true
 
         const failingTests: FailingTestSummary[] = dedupedResults
           .filter((r) => r.status === 'failed')
@@ -360,6 +364,7 @@ export async function dispatchPipelineRun(
         console.error(`[pipelineRun ${runId}] persist failed:`, persistErr)
         terminalSettled = true
         rejectTerminal?.(persistErr)
+        if (!saved) throw persistErr
       }
     },
     built.workspaceId,

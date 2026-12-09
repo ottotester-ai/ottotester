@@ -55,7 +55,7 @@ describe('every run summary goes through summarizeResults', () => {
 
 /** The run-failed alert sent from the run's summary, after its tests ran.
  * The connection limit sends its own, with its reason, earlier in the file. */
-const summaryAlertAt = orchestrator.indexOf("eventType: 'run.failed',", orchestrator.indexOf('if (runSummaryHasFailure(progress.summary)'))
+const summaryAlertAt = orchestrator.indexOf("eventType: 'run.failed',", orchestrator.indexOf('if (runSummaryHasFailure(summary)'))
 
 describe('the run-failed alert', () => {
   const alertAt = summaryAlertAt
@@ -64,11 +64,11 @@ describe('the run-failed alert', () => {
   it('fires on a failed setup step, not only on a failed test', () => {
     expect(alertAt).toBeGreaterThan(-1)
     // A run the connection limit failed has sent its own run.failed.
-    expect(orchestrator.slice(gate, gate + 80)).toMatch(/^if \(runSummaryHasFailure\(progress\.summary\) && !connectionLimitFailed\)/)
+    expect(orchestrator.slice(gate, gate + 80)).toMatch(/^if \(runSummaryHasFailure\(summary\) && !connectionLimitFailed\)/)
   })
 
   it('tells the renderers how many setup steps failed', () => {
-    expect(orchestrator.slice(alertAt, alertAt + 400)).toMatch(/setupFailedCount: progress\.summary\.setupFailed/)
+    expect(orchestrator.slice(alertAt, alertAt + 400)).toMatch(/setupFailedCount: summary\.setupFailed/)
   })
 })
 
@@ -91,7 +91,7 @@ describe('tests that were not written', () => {
   it('reach both run alerts as a count', () => {
     const failedAt = summaryAlertAt
     const completedAt = orchestrator.indexOf("eventType: 'run.completed',")
-    expect(orchestrator.slice(failedAt, failedAt + 600)).toMatch(/generationFailedCount: progress\.summary\.generationFailed/)
+    expect(orchestrator.slice(failedAt, failedAt + 600)).toMatch(/generationFailedCount: summary\.generationFailed/)
     expect(orchestrator.slice(completedAt, completedAt + 1000)).toMatch(/generationFailedCount: summary\.generationFailed/)
   })
 
@@ -115,10 +115,11 @@ describe('tests that were not written', () => {
   it('send the run-completed alert from both early exits, where nothing ran', () => {
     // A run that wrote none of its tests, and a run that only writes tests,
     // stop before the main alert. Each still says how many weren't written.
-    const exits = orchestrator.split('generationFailed: generationFailures.length,\n      }\n      sayRunEnd()\n      onProgress(progress)')
+    // Sent once the run's end is saved.
+    const exits = orchestrator.split('generationFailed: generationFailures.length,\n      }\n      onProgress(progress)')
     expect(exits.length).toBe(3)
     for (const after of exits.slice(1)) {
-      expect(after.slice(0, 300)).toMatch(/if \(generationFailures\.length > 0[^)]*\) await notifyRunCompleted\(\)\s*\n\s*return/)
+      expect(after.slice(0, 300)).toMatch(/if \(generationFailures\.length > 0[^)]*\) afterSave\.push\(\(\) => notifyRunCompleted\(\)\)\s*\n\s*return/)
     }
   })
 

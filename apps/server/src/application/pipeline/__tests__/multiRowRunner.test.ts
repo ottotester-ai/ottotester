@@ -50,6 +50,7 @@ let runDir: string
 beforeEach(() => {
   for (const m of Object.values(hoisted)) m.mockReset()
   hoisted.runPlaywright.mockResolvedValue(undefined)
+  hoisted.writeRunStepConfig.mockResolvedValue({ signsInFor: [] })
   hoisted.findProvidersForVariant.mockResolvedValue([])
   runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mrr-'))
   fs.mkdirSync(path.join(runDir, 'tests'), { recursive: true })
@@ -109,7 +110,7 @@ describe('runMultiRowExecution — all-rows env pinning', () => {
     // My Test has three rows; Other Test has two.
     hoisted.resolveRowLabels.mockImplementation(async (_run: unknown, id: unknown) => (id === 'tc-1' ? [undefined, undefined, undefined] : [undefined, undefined]))
     const order: string[] = []
-    hoisted.writeRunStepConfig.mockImplementation(async (dir: unknown) => { order.push(`config: ${fs.readdirSync(path.join(dir as string, 'tests')).sort().join(' ')}`) })
+    hoisted.writeRunStepConfig.mockImplementation(async (dir: unknown) => { order.push(`config: ${fs.readdirSync(path.join(dir as string, 'tests')).sort().join(' ')}`); return { signsInFor: [] } })
     hoisted.runPlaywright.mockImplementation(async () => { order.push('run') })
 
     const ctx = makeCtx({ request: { id: 'run-1' } as never, browserConfig: { type: 'chromium' } as never })
@@ -123,7 +124,7 @@ describe('runMultiRowExecution — all-rows env pinning', () => {
     hoisted.findByTestCaseIds.mockResolvedValue([{ testCaseId: 'tc-1', name: 'My Test', scriptCode: '//spec' }])
     hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', file: 'tests/my.spec.ts' }])
     hoisted.resolveRowLabels.mockResolvedValue([undefined, undefined, undefined])
-    hoisted.writeRunStepConfig.mockRejectedValueOnce(new Error('database unreachable')).mockResolvedValue(undefined)
+    hoisted.writeRunStepConfig.mockRejectedValueOnce(new Error('database unreachable')).mockResolvedValue({ signsInFor: [] })
     const progress = { results: [] as Array<{ name: string; status: string; error?: string }>, summary: undefined as unknown }
     const ctx = makeCtx({ progress: progress as never })
     const reports = await runMultiRowExecution(ctx)
@@ -217,6 +218,30 @@ describe('runMultiRowExecution — the test in progress, for the live run card',
 })
 
 describe('runMultiRowExecution — tests linked to a prerequisite test (ADR 0041)', () => {
+  it('says a later row\'s sign-in before its run line, and counts a failed one in its end, as the first pass does', async () => {
+    hoisted.findByTestCaseIds.mockResolvedValue([{ testCaseId: 'tc-1', name: 'My Test', scriptCode: '//spec' }])
+    hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', file: 'tests/my.spec.ts' }])
+    hoisted.resolveRowLabels.mockResolvedValue([undefined, undefined])
+    hoisted.writeRunStepConfig.mockResolvedValue({ signsInFor: [{ role: 'librarian', tests: 1 }] })
+    // Row 2's sign-in fails, so its test is skipped and never begins.
+    hoisted.runPlaywright.mockImplementation(async (opts: unknown) => {
+      const { onTestComplete } = opts as { onTestComplete: (r: unknown) => void }
+      onTestComplete({ id: 's', name: 'Sign in as librarian', status: 'failed', setupStep: true, duration: 3000, steps: [], category: 'crud', file: 'tests/_fixtures/librarian.setup.ts' })
+      onTestComplete({ id: 't', name: 'My Test', status: 'skipped', duration: 0, steps: [], category: 'crud', file: 'tests/my.spec.ts' })
+    })
+    const ctx = makeCtx({ progress: { results: [] } as never })
+    await runMultiRowExecution(ctx)
+
+    const said = (ctx.log as ReturnType<typeof vi.fn>).mock.calls.map(c => c[1] as string)
+    const at = (line: string) => said.findIndex(l => l.startsWith(line))
+    expect(at('setup · started · signing in first as librarian, for 1 test')).toBeGreaterThan(-1)
+    expect(at('setup · started')).toBeLessThan(at('setup · failed · test: Sign in as librarian'))
+    expect(at('setup · failed · test: Sign in as librarian')).toBeLessThan(at('run · started'))
+    expect(said).toContain('run · done · data row 2 of 2 · 1 test: 0 passed, 0 failed, 1 skipped · 1 setup step failed')
+    // No plain ✗ line for the sign-in step.
+    expect(said.some(l => l.startsWith('✗ Sign in'))).toBe(false)
+  })
+
   it('runs only the unlinked tests on a later row, and records the linked ones as skipped with the reason', async () => {
     // "Make the employee active" has one row; "Terminate an employee",
     // which requires it, and "Search the directory" have two.

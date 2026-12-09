@@ -129,7 +129,9 @@ describe('where each stage ends', () => {
   })
 
   it('says the counts before the stopped line of a run that stops on an error', () => {
-    expect(orchestrator).toMatch(/\} catch \(err\) \{\n\s*progress\.status = 'failed'\n[\s\S]{0,300}?sayFinalCounts\(\)\n\s*logRunStopped\(progress, err\)/)
+    // The catch keeps what it stopped on; the run's end says both, in order.
+    expect(orchestrator).toMatch(/\} catch \(err\) \{\n\s*progress\.status = 'failed'\n[\s\S]{0,400}?stoppedOn = \{ err \}/)
+    expect(orchestrator).toMatch(/sayFinalCounts\(\)\n\s*if \(stoppedOn\) logRunStopped\(progress, stoppedOn\.err\)/)
   })
 
   it('saves and publishes the failed status of a run whose save failed at the end', () => {

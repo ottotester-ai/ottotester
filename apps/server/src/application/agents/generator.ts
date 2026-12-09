@@ -38,7 +38,7 @@ import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain/testScripts/scriptWriter.js'
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
-import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStartedParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
+import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeEndedEarlyParts, writeStartedParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
@@ -1274,6 +1274,8 @@ export async function runGeneratorPhase(
   const { span: agentSpan, ctx: agentSpanCtx } = agentStarted
 
   let scriptsGenerated = 0
+  /** Set while the write stage is open: from its first line to its last. */
+  let writeOpen: { total: number } | undefined
   let totalHintsAdded = 0
   const generationFailed: Array<{ name: string; reason: string }> = []
   /** Why a fixture failed, by its test-case id.
@@ -1455,6 +1457,7 @@ export async function runGeneratorPhase(
   // its count and the last line's (`writeDoneParts`) are over the same list.
   const writingTotal = testCasesToGenerate.length
   logRunLine(log, 'info', writeStartedParts(writingTotal))
+  writeOpen = { total: writingTotal }
 
   // Fail-loud preflight. For every regular test case
   // with fixture dependencies, verify the dependency's spec file
@@ -1571,6 +1574,7 @@ export async function runGeneratorPhase(
 
   if (testCasesToGenerate.length === 0 && generationFailedPreflight.length > 0) {
     logRunLine(log, 'info', writeDoneParts(0, writingTotal, generationFailedPreflight.length))
+    writeOpen = undefined
     return { scriptsGenerated: 0, generationFailed: generationFailedPreflight, generatorAttempts: [] }
   }
 
@@ -3306,6 +3310,7 @@ export async function runGeneratorPhase(
   // The stage's last line, in fixed words: each test in this pass was
   // written, or not, by the write loop or a preflight that stopped it.
   logRunLine(log, 'info', writeDoneParts(scriptsGenerated, writingTotal, new Set([...generationFailed, ...generationFailedPreflight].map(g => g.name)).size))
+  writeOpen = undefined
   sayTeamTests()
   if (generationFailed.length > 0) {
     log('warn', `${generationFailed.length} test case(s) failed generation: ${generationFailed.map(g => g.name).join(', ')}`)
@@ -3344,6 +3349,9 @@ export async function runGeneratorPhase(
   }
   })
  } finally {
+  // Writing that stopped on an error, such as a spending refusal or the app
+  // going down, still ends its stage. The lines before it say why.
+  if (writeOpen) logRunLine(ctx.log, 'warn', writeEndedEarlyParts(scriptsGenerated, writeOpen.total))
   // Per-case failures are recorded inside the loop via ctx.hintTracker
   // and surfaced in the run summary; no outer catch propagates here, so
   // the agent as a whole is "ran cleanly" even when scriptsGenerated=0

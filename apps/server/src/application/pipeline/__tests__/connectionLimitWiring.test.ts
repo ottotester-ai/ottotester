@@ -79,19 +79,20 @@ describe('a run over the connection limit', () => {
     const body = helper()
     expect(body).toContain("eventType: 'run.failed'")
     expect(body).toContain('errorMessage: reason')
-    expect(orchestrator).toContain('if (generationFailures.length > 0 && !connectionLimitFailed) await notifyRunCompleted()')
+    expect(orchestrator).toContain('if (generationFailures.length > 0 && !connectionLimitFailed) afterSave.push(() => notifyRunCompleted())')
     expect(orchestrator).toContain('if (!connectionLimitFailed) await notifyRunCompleted(issues)')
-    expect(orchestrator).toContain('if (runSummaryHasFailure(progress.summary) && !connectionLimitFailed) {')
+    expect(orchestrator).toContain('if (runSummaryHasFailure(summary) && !connectionLimitFailed) {')
     // The other early exit sends run.completed only for a completed run.
-    expect(orchestrator).toContain("if (generationFailures.length > 0 && progress.status === 'completed') await notifyRunCompleted()")
-    expect([...orchestrator.matchAll(/await notifyRunCompleted\(/g)]).toHaveLength(3)
+    expect(orchestrator).toContain("if (generationFailures.length > 0 && progress.status === 'completed') afterSave.push(() => notifyRunCompleted())")
+    // Each is sent once the run's end is saved.
+    expect([...orchestrator.matchAll(/notifyRunCompleted\((issues)?\)/g)]).toHaveLength(3)
   })
 
   it('ends the run with its stopped line, after its counts on every path', () => {
     expect(orchestrator).toMatch(/progress\.errorReason = reason\s*if \(sayStopped\) logRunLine\([^\n]*runStoppedParts\(reason\)\)/)
     // By the run's status, so a load failure ends the same way.
-    expect(orchestrator).toMatch(/sayFinalCounts\(\)\n\s*if \(progress\.status === 'failed'\) logRunLine\(sayLine, 'error', runStoppedParts\(progress\.errorReason\)\)/)
-    // Each place a run ends says its counts there.
-    expect([...orchestrator.matchAll(/\n\s*sayRunEnd\(\)\n/g)]).toHaveLength(3)
+    expect(orchestrator).toMatch(/sayFinalCounts\(\)\n\s*if \(stoppedOn\) logRunStopped\(progress, stoppedOn\.err\)\n\s*else if \(progress\.status === 'failed'\) logRunLine\(sayLine, 'error', runStoppedParts\(progress\.errorReason\)\)/)
+    // Every path ends there, once, after the Git save.
+    expect([...orchestrator.matchAll(/await endRun\(\)/g)]).toHaveLength(1)
   })
 })

@@ -684,6 +684,12 @@ export function writeStartedParts(tests: number): RunLogParts {
   return { stage: 'write', result: 'started', said: [`writing ${count(tests, 'test')}`] }
 }
 
+/** Writing ends on an error before its last test: how many it wrote, of
+ * how many. The lines before it say why. */
+export function writeEndedEarlyParts(written: number, total: number): RunLogParts {
+  return { stage: 'write', result: 'stopped', said: [`wrote ${written} of ${count(total, 'test')} before writing stopped`] }
+}
+
 /** Running starts: how many tests this pass runs, and which data row when
  * the run goes through each row. */
 export function runStartedParts(tests: number, row?: { row: number; of: number }): RunLogParts {
@@ -754,3 +760,7 @@ export function finishDoneParts(c: RunCounts): RunLogParts {
 /** The saved reason of a run whose tests couldn't be kept at its end. */
 export const FINALIZE_FAILED_REASON =
   "The run's tests couldn't be saved at its end, so this run failed. Run it again, and if it fails the same way, report it with the run's details."
+
+/** The saved reason of a run whose end couldn't be saved. */
+export const RESULTS_NOT_SAVED_REASON =
+  "The run's results couldn't be saved at its end, so this run failed. Run it again, and if it fails the same way, report it with the run's details."
