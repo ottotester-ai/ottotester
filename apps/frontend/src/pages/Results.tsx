@@ -321,6 +321,10 @@ function WorkspaceResults() {
   )
 
   return (
+    // The dialogs sit after the tabs, not inside them: React Aria builds the
+    // tab row from everything inside the tabs that is not in a panel, so a
+    // dialog there gave its own tabs to this page's tab row.
+    <>
     <Tabs defaultValue="completed" value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="flex flex-col h-[calc(100dvh-3.5rem)]">
       <div className="px-6 pt-6 pb-3 flex items-center justify-between">
         <div>
@@ -556,6 +560,7 @@ function WorkspaceResults() {
         </div>
         </div>
       </TabsContent>
+    </Tabs>
 
       {editingSchedule && editingScheduleTemplate && (
         <ReplayTemplateDialog
@@ -587,6 +592,6 @@ function WorkspaceResults() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Tabs>
+    </>
   )
 }

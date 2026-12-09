@@ -480,11 +480,10 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
           <DialogTitle>{oneTest ? oneTest.title : editingSchedule ? 'Edit Schedule' : schedulable ? 'Run Suite' : template ? 'Edit Replay Template' : 'New Replay Template'}</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4">
-          <Tabs
-            defaultValue="settings"
+          <TabsWhenSchedulable
+            schedulable={!!schedulable}
             value={activeTab}
             onValueChange={(v) => setActiveTab(v as 'settings' | 'when')}
-            className="space-y-4"
           >
           {/* Settings and Schedule: real tabs, so a screen reader hears a tab
               row and the arrow keys move. The row keeps its underline look. */}
@@ -766,7 +765,7 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
               </div>
             </div>
           ))}
-          </Tabs>
+          </TabsWhenSchedulable>
         </DialogBody>
         {schedulable ? (
           // Run now shows the launch footer, with no Save settings box (see
@@ -816,6 +815,26 @@ export function ReplayTemplateDialog({ template, variantId, applicationId, suite
 /** The picked repository's current name, for the badge beside "Create
  * issue on failure". Best effort: the badge shows "GitHub" alone until
  * this loads, or if it can't. */
+/**
+ * The Settings and Schedule tabs, only when the dialog has a Schedule tab.
+ * Without one, the fields sit in a plain block: tabs with no panel would
+ * build a tab row from the fields themselves, as React Aria builds it from
+ * everything inside the tabs that is not in a panel.
+ */
+function TabsWhenSchedulable({ schedulable, value, onValueChange, children }: {
+  schedulable: boolean
+  value: string
+  onValueChange: (value: string) => void
+  children: ReactNode
+}) {
+  if (!schedulable) return <div className="space-y-4">{children}</div>
+  return (
+    <Tabs defaultValue="settings" value={value} onValueChange={onValueChange} className="space-y-4">
+      {children}
+    </Tabs>
+  )
+}
+
 function useRepositoryName(applicationId: string, repositoryId: string | null): string | null {
   const [name, setName] = useState<string | null>(null)
   useEffect(() => {

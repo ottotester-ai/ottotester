@@ -138,3 +138,85 @@ describe('Tabs, each inside a hover tip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })
+
+describe('a tab row that draws tabs it was not given', () => {
+  // Tabs inside another Tabs, outside its panels, hand their tabs to the
+  // outer row. The row says so, and in tests that is an error.
+  it('throws when inner tabs sit inside the outer tabs but outside a panel', () => {
+    let thrown: unknown
+    try {
+      render(
+        <Tabs defaultValue="a">
+          <TabsList aria-label="Outer">
+            <TabsTrigger value="a">A</TabsTrigger>
+          </TabsList>
+          <TabsContent value="a">Panel A</TabsContent>
+          <Tabs defaultValue="x">
+            <TabsList aria-label="Inner">
+              <TabsTrigger value="x">X</TabsTrigger>
+              <TabsTrigger value="y">Y</TabsTrigger>
+            </TabsList>
+            <TabsContent value="x">Panel X</TabsContent>
+          </Tabs>
+        </Tabs>,
+      )
+    } catch (e) {
+      thrown = e
+    }
+    // React gathers the errors from each tab's check into one.
+    const errors = thrown instanceof AggregateError ? thrown.errors : [thrown]
+    expect(errors.map((e) => String((e as Error)?.message))).toContainEqual(expect.stringMatching(/A tab row was given 1 tabs but draws 3/))
+  })
+
+  it('throws too when the inner tabs arrive after the first render, as an opened dialog does', () => {
+    function Page({ open }: { open: boolean }) {
+      return (
+        <Tabs defaultValue="a">
+          <TabsList aria-label="Outer">
+            <TabsTrigger value="a">A</TabsTrigger>
+          </TabsList>
+          <TabsContent value="a">Panel A</TabsContent>
+          {open && (
+            <Tabs defaultValue="x">
+              <TabsList aria-label="Inner">
+                <TabsTrigger value="x">X</TabsTrigger>
+                <TabsTrigger value="y">Y</TabsTrigger>
+              </TabsList>
+              <TabsContent value="x">Panel X</TabsContent>
+            </Tabs>
+          )}
+        </Tabs>
+      )
+    }
+    const { rerender } = render(<Page open={false} />)
+    let thrown: unknown
+    try {
+      rerender(<Page open />)
+    } catch (e) {
+      thrown = e
+    }
+    const errors = thrown instanceof AggregateError ? thrown.errors : [thrown]
+    expect(errors.map((e) => String((e as Error)?.message))).toContainEqual(expect.stringMatching(/A tab row was given 1 tabs but draws 3/))
+  })
+
+  it('stays quiet when the inner tabs sit inside a panel', () => {
+    render(
+      <Tabs defaultValue="a">
+        <TabsList aria-label="Outer">
+          <TabsTrigger value="a">A</TabsTrigger>
+        </TabsList>
+        <TabsContent value="a">
+          <Tabs defaultValue="x">
+            <TabsList aria-label="Inner">
+              <TabsTrigger value="x">X</TabsTrigger>
+              <TabsTrigger value="y">Y</TabsTrigger>
+            </TabsList>
+            <TabsContent value="x">Panel X</TabsContent>
+          </Tabs>
+        </TabsContent>
+      </Tabs>,
+    )
+    expect(within(screen.getByRole('tablist', { name: 'Outer' })).getAllByRole('tab')).toHaveLength(1)
+    expect(within(screen.getByRole('tablist', { name: 'Inner' })).getAllByRole('tab')).toHaveLength(2)
+  })
+})
