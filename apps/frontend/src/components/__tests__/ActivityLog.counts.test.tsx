@@ -56,6 +56,16 @@ describe('the Run Log counts', () => {
     expect(screen.queryByText('Planning tests')).not.toBeInTheDocument()
   })
 
+  it('keeps the note, under the reason, when a filter matches none of the kept lines', async () => {
+    const user = userEvent.setup()
+    render(<ActivityLog logs={logs} />)
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Show' })).getByRole('radio', { name: /Errors/ }))
+    expect(screen.queryByRole('grid', { name: 'Run log' })).not.toBeInTheDocument()
+    expect(screen.getByText('No errors in this run.')).toBeInTheDocument()
+    expect(screen.getByText('Showing 0 of 4 lines.')).toBeInTheDocument()
+    expect(headerCount()).toBe('4')
+  })
+
   it('says how many lines of the kept ones a narrower filter shows', async () => {
     const user = userEvent.setup()
     render(<ActivityLog logs={[...logs, { timestamp: at(7), level: 'error', message: 'Browser closed', agent: 'executor' }]} />)

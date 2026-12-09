@@ -799,8 +799,9 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
               </div>
             )}
             {/* Counted, like the header and "All lines", over the lines the
-                search and the agent buttons keep. */}
-            {drawnLogs.length > 0 && (
+                search and the agent buttons keep. It stays when a filter
+                draws none of them, under the message saying why. */}
+            {searchedLogs.length > 0 && (
               <p className="mt-2 text-muted-foreground">
                 {drawnLogs.length < searchedLogs.length
                   ? `Showing ${drawnLogs.length} of ${searchedLogs.length} ${searchedLogs.length === 1 ? 'line' : 'lines'}.`
