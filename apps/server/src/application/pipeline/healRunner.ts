@@ -71,6 +71,7 @@ import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanup
 import type { ITestCleanupUnconfirmed, TestCleanupOutcome } from '@server/db/models/testCleanup.js'
 import { scriptCheckContextOf, type ScriptCheckContext } from '@server/application/scriptProcessing/index.js'
 import { failedTestParts, logRunLine, notRepairedParts, repairDoneParts, repairStartedParts, repairDeclinedParts, repairedParts, scriptChangeSaid, withTestRef, writtenTestRef, type RepairDeclinedFor } from './runLogLines.js'
+import { countSaid, setupEndedParts, testRanParts, testSkippedParts } from './runLogLines.js'
 
 /** Which fixed reason a declined repair gets in the run log. The healer
  * sets a code for the declines it decides itself; any other reason is the
@@ -351,7 +352,7 @@ async function loadHealPlan(
   } catch (err) {
     // A plan-lookup failure is non-fatal: the heal proceeds without the
     // ground-truth plan section rather than aborting the whole loop.
-    log('warn', `Could not load plan for test case ${testCaseId}: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not load plan for test case ${testCaseId}: ${err instanceof Error ? err.message : String(err)}`)
     return undefined
   }
 }
@@ -445,14 +446,13 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
   if ((initialFailedCount === 0 && repairResults.length === 0) || !healEnabled) {
     return { verifiedHeals, healAudits: [], savedCleanupRepairs: [], savedFixes: [] }
   }
-  const named = (rs: TestResult[]) => rs.map(r => `"${r.name}"`).join(', ')
   const withoutFile = repairResults.filter(r => !r.file)
   if (withoutFile.length > 0) {
-    log('warn', `Couldn't find the script of ${named(withoutFile)} to fix its cleanup, so ${withoutFile.length === 1 ? 'it keeps its' : 'they keep their'} warning.`)
+    for (const r of withoutFile) logRunLine(log, 'warn', { stage: 'repair', result: 'not-repaired', test: r.name, said: ["couldn't find its script to fix its cleanup", 'it keeps its cleanup warning'] })
   }
   const unnamable = repairResults.filter(r => r.file && checkFileOf(r) === undefined)
   if (unnamable.length > 0) {
-    log('warn', `The script of ${named(unnamable)} has a file name a check can't run on its own, so its cleanup isn't repaired and ${unnamable.length === 1 ? 'it keeps its' : 'they keep their'} warning.`)
+    for (const r of unnamable) logRunLine(log, 'warn', { stage: 'repair', result: 'not-repaired', test: r.name, said: ["its script's file name can't be run on its own, so its cleanup isn't repaired", 'it keeps its cleanup warning'] })
   }
   if (initialFailedCount === 0 && cleanupRepairs.size === 0) {
     return { verifiedHeals, healAudits: [], savedCleanupRepairs: [], savedFixes: [] }
@@ -520,8 +520,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
     if (failures.length === 0) break
 
     if (attempt > 1) {
-      log('info', `Heal attempt ${attempt}/${MAX_HEAL_ATTEMPTS}: ${currentFailed} still failing${
-        pendingRepairs.length > 0 ? `, ${pendingRepairs.length} cleanup repair(s) not yet confirmed` : ''}`)
+      logRunLine(log, 'info', { stage: 'repair', result: 'retried', said: [`try ${attempt} of ${MAX_HEAL_ATTEMPTS}`, `${countSaid(currentFailed, 'test')} still failing`, ...(pendingRepairs.length > 0 ? [`${countSaid(pendingRepairs.length, 'cleanup')} not confirmed yet`] : [])] })
     }
 
     // Filter out sign-in steps already attempted or whose credential role
@@ -562,7 +561,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       })
     }
     const eligibleFailures: HealerFailureInput[] = []
-    const skipped: string[] = []
+    const skipped: Array<{ test: string; why: string }> = []
 
     // An unresolved failure is not a neutral outcome here. The
     // fixture protection below reads `sourceLibraryId` off the resolved row,
@@ -575,15 +574,13 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
     // be silent again.
     const unresolved = failuresWithCases.filter(fwc => !fwc.testCase)
     if (unresolved.length > 0) {
-      log(
-        'warn',
-        `OttoTester could not work out which saved test ${unresolved.length === 1 ? 'this failure belongs' : 'these failures belong'} to: `
-          + unresolved.map(u => `'${u.failure.testName}'`).join(', ')
-          + `. It will still try to fix ${unresolved.length === 1 ? 'it' : 'them'}, but it cannot check first whether `
-          + `${unresolved.length === 1 ? 'this is' : 'any of these are'} a built-in sign-in helper — `
-          + `those are meant to be left alone, and one could be changed by mistake. `
-          + `This usually means the test file was written by hand rather than created by OttoTester.`,
-      )
+      for (const u of unresolved) logRunLine(log, 'warn', {
+        stage: 'repair', result: 'error', test: u.failure.testName,
+        said: [
+          "OttoTester couldn't tell which saved test this failure belongs to, so it can't check it isn't a built-in sign-in step before repairing it",
+          'this usually means its file was written by hand',
+        ],
+      })
     }
 
     for (const fwc of failuresWithCases) {
@@ -592,7 +589,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       // the healer: a passing "fix" would be saved as that test's script
       // without ever being seen working (ADR 0041).
       if (fwc.failure.file && isPrerequisiteStandIn(path.join(ctx.runDir, fwc.failure.file))) {
-        skipped.push(`'${fwc.failure.testName}' (a prerequisite test with no saved script yet; Resume Tests writes it)`)
+        skipped.push({ test: fwc.failure.testName, why: 'it is a prerequisite test with no saved script yet; Resume Tests writes it' })
         continue
       }
       // Everything in this block is for sign-in steps only. A data setup
@@ -604,7 +601,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         // (including a helper copy already DECLINED below) is skipped on
         // later heal-loop iterations rather than re-processed.
         if (signInHealAttempts.has(fwc.testCase._id)) {
-          skipped.push(`'${fwc.testCase.name}' (already heal-attempted; sign-in steps cap at 1 attempt to avoid IdP lockouts)`)
+          skipped.push({ test: fwc.testCase.name, why: 'a sign-in step gets one repair a run, so the sign-in service never locks the account' })
           continue
         }
         // A fixture COPIED from a System Fixture (a curated sign-in recipe)
@@ -626,7 +623,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             `sign-in details (username, password, or sign-in URL) in Test Data, or the helper itself needing ` +
             `an update. Fix the sign-in details and re-apply the sign-in helper for this role, or update the ` +
             `helper — don't change this copy.`
-          log('warn', `Healer declined "${fwc.testCase.name}": ${reason}`)
+          logRunLine(log, 'warn', { stage: 'repair', result: 'refused', test: fwc.testCase.name, said: [reason.trim().replace(/\.$/, '')] })
           ctx.hintTracker.recordFailure({
             phase: 'healing',
             error: reason,
@@ -637,7 +634,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
           continue
         }
         if (lockedOutCredentialRoles.has(fwc.testCase.role!)) {
-          skipped.push(`'${fwc.testCase.name}' (credential role '${fwc.testCase.role}' previously hit lockout signal this run)`)
+          skipped.push({ test: fwc.testCase.name, why: `the ${fwc.testCase.role} sign-in showed a lockout earlier this run` })
           continue
         }
       }
@@ -667,10 +664,10 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       }
     }
     if (skipped.length > 0) {
-      log('warn', `Skipping heal for fixture(s): ${skipped.join('; ')}`)
+      for (const k of skipped) logRunLine(log, 'warn', { stage: 'repair', result: 'skipped', test: k.test, said: [k.why] })
     }
     if (eligibleFailures.length === 0) {
-      log('info', 'No heal-eligible failures remain — exiting heal loop')
+      log('debug', 'No heal-eligible failures remain — exiting heal loop')
       break
     }
 
@@ -750,10 +747,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         // Not a script the healer failed to fix: the test is fine, and an
         // earlier run used up its setup. The healer marked it, so its next
         // plan makes what it creates fresh. No hint is drawn from it.
-        log('warn',
-          `Setup no longer repeatable for "${a.testName}": what it creates still exists from an earlier run, ` +
-          `so it can't run again as written. The next plan gives it a new value each run.`,
-        )
+        logRunLine(log, 'warn', { stage: 'repair', result: 'skipped', test: a.testName, said: ["what it creates still exists from an earlier run, so it can't run again as written", 'the next plan gives it a new value each run'] })
       } else if (a.declineReason) {
         // A fixed reason in the run log. The AI's own reason, when it gave
         // one, is in the healer's debug file on the server's disk.
@@ -783,10 +777,10 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
       const given = pendingRepairs.length > 0 ? eligibleFailures.length : currentFailed
       const unfixed = Math.max(0, given - usedUp)
       if (unfixed === 0) {
-        log('info', `No failing test needs a script fix: ${usedUp === 1 ? 'the one failing test used up its setup.' : `all ${usedUp} failing tests used up their setup.`}`)
+        logRunLine(log, 'info', { stage: 'repair', result: 'skipped', said: [usedUp === 1 ? 'the one failing test used up its setup, so no script needs a fix' : `all ${usedUp} failing tests used up their setup, so no script needs a fix`] })
       } else {
         const also = usedUp > 0 ? `, and ${usedUp} more used up ${usedUp === 1 ? 'its' : 'their'} setup` : ''
-        log('warn', pendingRepairs.length > 0
+        log('debug', pendingRepairs.length > 0
           ? `Healer could not fix any of the ${unfixed} test(s) it was given${also}`
           : `Healer could not fix any of the ${unfixed} failing tests${also}`)
       }
@@ -818,7 +812,8 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         try {
           await ctx.beforeCheck?.()
         } catch (err) {
-          log('error', `Couldn't work out who the check signs in as, so the fixes weren't checked and none was saved: ${err instanceof Error ? err.message : String(err)}`)
+          log('debug', `Couldn't work out who the check signs in as: ${err instanceof Error ? err.message : String(err)}`)
+          logRunLine(log, 'error', { stage: 'repair', result: 'error', said: ["couldn't work out who the check signs in as, so the repairs weren't checked and none was saved"] })
           checkNotSetUp = true
           break
         }
@@ -832,9 +827,9 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
          * the repairs' run step results are put back; a narrowed check's
          * never are. */
         const checkResults: TestResult[] = check.repairs ? [] : (progress.results = [])
-        log('info', check.repairs
-          ? `Checking the repaired cleanup of ${claimedInCheck.length} test(s), with the tests they need first...`
-          : 'Re-running tests to verify fixes...')
+        logRunLine(log, 'info', { stage: 'repair', result: 'retried', said: [check.repairs
+          ? `checking the repaired cleanup of ${countSaid(claimedInCheck.length, 'test')}, with the tests they need first`
+          : 'running the repaired tests again to check them'] })
         onProgress(progress)
 
         const run = await runPlaywright({
@@ -856,11 +851,14 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             recordResult(checkResults, ctx.cleanups ? ctx.cleanups.arrived(checkPassKey, result) : result)
             progress.progress = 50 + Math.round((testsCompleted / ctx.scriptCount) * 25)
             if (!check.repairs) progress.summary = summarizeResults(progress.results, progress.summary)
-            log(result.status === 'passed' ? 'info' : 'warn',
-              `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
-            // Which plan step failed and why, in fixed words.
+            // Which plan step failed and why, in fixed words. A pass, a
+            // sign-in step and a failure with no step the code can name
+            // each get their own line.
             const failedLine = withTestRef(failedTestParts('repair', result, caseOfResult(result)?.mcpSteps ?? undefined), writtenTestRef(caseOfResult(result)?._id))
-            if (failedLine) logRunLine(log, 'warn', failedLine)
+            if (result.setupStep) logRunLine(log, result.status === 'passed' ? 'info' : 'warn', setupEndedParts(result.name, result.status === 'passed', result.duration / 1000))
+            else if (failedLine) logRunLine(log, 'warn', failedLine)
+            else if (result.status === 'skipped') logRunLine(log, 'info', testSkippedParts('repair', result.name, "it didn't run"))
+            else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('repair', result.name, result.status === 'passed', result.duration / 1000))
             onProgress(progress)
           },
           onTestBegin: (test) => {
@@ -869,7 +867,10 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
           },
           onStderr: (line) => log('debug', `Playwright stderr: ${line}`),
         })
-        if (run.spawnError) log('warn', `The check couldn't start: ${run.spawnError.message}`)
+        if (run.spawnError) {
+          log('debug', `The check couldn't start: ${run.spawnError.message}`)
+          logRunLine(log, 'warn', { stage: 'repair', result: 'error', said: ["the check couldn't start, so no repair was checked"] })
+        }
         progress.currentTest = undefined
         await ctx.onCheckFinished?.(passName)
         // A copy the check never started counts before a heal is judged
@@ -1034,7 +1035,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
           if (lockedOutCredentialRoles.has(role)) continue
           if (matchLockoutSignal(fwc.failure.error)) {
             lockedOutCredentialRoles.add(role)
-            log('warn', `Lockout signal detected on sign-in step '${fwc.testCase.name}' (credential role '${role}'). Aborting further heals for this credential this run. Match excerpt: ${truncateForLog(fwc.failure.error)}`)
+            logRunLine(log, 'warn', { stage: 'repair', result: 'stopped', test: fwc.testCase.name, said: [`the app showed a lockout on this sign-in step, so no more repairs use the ${role} sign-in this run`, 'wait for the lockout to end, then run it again'] })
           }
         }
 
@@ -1062,7 +1063,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             )
           } catch (err) {
             if (err instanceof PlanVerifierError) {
-              log('warn', `Plan verifier failed for "${a.testName}": ${err.message}`)
+              log('debug', `Plan verifier failed for "${a.testName}": ${err.message}`)
               continue
             }
             throw err
@@ -1104,7 +1105,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
           // tests that share a title is saved to its own script.
           const testCaseId = await resolveTestCaseId(a.testName, ctx.replayScriptIdByName, ctx.testNameToId, { runDir: ctx.runDir, file: a.file })
           if (!testCaseId) {
-            log('warn', `Heal attempted for "${a.testName}" but no TestCaseId resolvable — skipping audit`)
+            log('debug', `Heal attempted for "${a.testName}" but no TestCaseId resolvable — skipping audit`)
           } else if (held) {
             saved = await ctx.checkpoint.checkpoint({
               runId: ctx.runId,
@@ -1124,7 +1125,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             // `checkpoint()` never throws; it says whether the script was
             // written. Only a written repair sets the script's cleanupStatus.
             if (!saved) {
-              log('warn', `The fix for "${a.testName}" passed its check but couldn't be saved, so the saved script is unchanged.`)
+              logRunLine(log, 'warn', { stage: 'repair', result: 'error', test: a.testName, said: ["its repair passed the check but couldn't be saved, so its script is unchanged"] })
             } else if (repair) {
               savedCleanupRepairs.add(repairKey)
               savedRepairs.add(a)
@@ -1132,7 +1133,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
               // the saved script's.
               ctx.cleanups?.showOutcomeFrom(a.testName, checkPassKey)
               stillFailing.delete(keyOf(a))
-              log('info', `Saved the repaired cleanup for "${a.testName}": its check confirmed it removed what it created.`)
+              logRunLine(log, 'info', { stage: 'repair', result: 'repaired', test: a.testName, said: ['its repaired cleanup is saved: the check confirmed it removed what it created'] })
             } else {
               savedFixes.add(keyOf(a))
               stillFailing.delete(keyOf(a))
@@ -1144,9 +1145,12 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             if (saved && a.addedDataFields?.length) {
               try {
                 const recorded = await testCaseRepo.addPlannedDataFields(testCaseId, a.addedDataFields)
-                if (recorded.length > 0) log('info', `Saved ${recorded.length} Test Data field(s) found while healing "${a.testName}": ${recorded.join(', ')}`)
+                if (recorded.length > 0) {
+                  log('debug', `Saved Test Data fields found while healing "${a.testName}": ${recorded.join(', ')}`)
+                  logRunLine(log, 'info', { stage: 'repair', result: 'done', test: a.testName, said: [`saved ${countSaid(recorded.length, 'Test Data field')} found while repairing it`] })
+                }
               } catch (err) {
-                log('warn', `Could not save the Test Data fields found while healing "${a.testName}": ${err instanceof Error ? err.message : String(err)}`)
+                log('debug', `Could not save the Test Data fields found while healing "${a.testName}": ${err instanceof Error ? err.message : String(err)}`)
               }
             }
           } else {
@@ -1164,7 +1168,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
                 a.changesDescription || 'Attempted heal — verify failed',
               )
             } catch (err) {
-              log('warn', `Failed to record heal audit for "${a.testName}": ${err instanceof Error ? err.message : String(err)}`)
+              log('debug', `Failed to record heal audit for "${a.testName}": ${err instanceof Error ? err.message : String(err)}`)
             }
           }
         }
@@ -1279,16 +1283,6 @@ function checkResultOf(
   return ofTest(results, runDir, attempt, r => r.name)
 }
 
-/** Whether a cleanup outcome confirms the removal: "cleaned up" or "already
- * gone". "Not confirmed", and no outcome at all, don't. */
-function confirms(outcome: TestCleanupOutcome | undefined): boolean {
-  return outcome === 'cleaned-up' || outcome === 'already-gone'
-}
-
-function truncateForLog(s: string, max = 120): string {
-  const oneLine = s.replace(/\s+/g, ' ').trim()
-  return oneLine.length <= max ? oneLine : oneLine.slice(0, max - 1) + '…'
-}
 
 /** Assemble a `PostHealFailure` for a heal whose verify re-run
  * failed. Combines the parsed Playwright failure (error + failing line /
@@ -1375,3 +1369,8 @@ export function mergeHealingDurationMs(
   return (a ?? 0) + (b ?? 0)
 }
 
+/** Whether a cleanup outcome confirms the removal: "cleaned up" or "already
+ * gone". "Not confirmed", and no outcome at all, don't. */
+function confirms(outcome: TestCleanupOutcome | undefined): boolean {
+  return outcome === 'cleaned-up' || outcome === 'already-gone'
+}

@@ -490,7 +490,7 @@ function rowSpecFile(row: { type?: string; name: string; role?: string; file?: s
  */
 export async function readRunChains(
   variantId: string,
-  log?: (level: 'warn', msg: string) => void,
+  log?: RunLog,
   runTestCaseIds: readonly string[] = [],
   runDir?: string,
 ): Promise<RunChains> {
@@ -511,7 +511,7 @@ export async function readRunChains(
     ...signInsOf(r, sessionsOf(sources, r._id), signInSteps),
   }))
   const { groups, signIns, problem } = buildRunGroups(rows, signInSteps)
-  if (problem) log?.('warn', problem)
+  if (problem && log) logRunLine(log, 'warn', { stage: 'setup', result: 'failed', said: [problem.trim().replace(/\.$/, '')] })
   const required = requiredTestIds(rows)
   // The shared Provides groups come in chain order, one test each.
   const byId = new Map(providers.map(p => [p._id, p]))
@@ -790,7 +790,7 @@ export function sessionsInRunFolder(runDir: string): string {
  * steps it runs for their own sake, and where a warning goes. */
 export interface RunStepOptions {
   runTestCaseIds?: readonly string[]
-  log?: (level: 'warn', msg: string) => void
+  log?: RunLog
 }
 
 /** How many of a run's tests each sign-in step signs in for, in the run's
@@ -905,7 +905,7 @@ export async function readRunStepProjects(
     })
   }
   const { groups, signIns, problem } = buildRunGroups(rows, signInSteps, signInsToRun)
-  if (problem) opts.log?.('warn', problem)
+  if (problem && opts.log) logRunLine(opts.log, 'warn', { stage: 'setup', result: 'failed', said: [problem.trim().replace(/\.$/, '')] })
 
   const testsFor = new Map<string, Set<string>>()
   for (const g of groups) {

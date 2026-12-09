@@ -44,7 +44,7 @@ export interface RunGeneratorAuditorsOptions {
   orgAgentModels?: IAgentModelDefaults
   /** Run's `TokenTracker` as a usage sink — judge spend → RunMetrics. */
   usageSink?: LlmUsageSink
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
 }
 
 /**
@@ -67,6 +67,6 @@ export async function runGeneratorAuditors(
       log,
     })
   } catch (err) {
-    log('warn', `[generatorAuditing] auditGeneratorHintAdoptionBatch threw unexpectedly: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `[generatorAuditing] auditGeneratorHintAdoptionBatch threw unexpectedly: ${err instanceof Error ? err.message : String(err)}`)
   }
 }

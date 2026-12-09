@@ -113,7 +113,7 @@ import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
-import { countSaid as count, failedRunParts, FINALIZE_FAILED_REASON, RESULTS_NOT_SAVED_REASON, testRanParts, testSkippedParts, unreadPrerequisiteParts, finishDoneParts, finishStartedParts, learningSkippedParts, logRunLine, repairDoneParts, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
+import { countSaid as count, type RunLog, failedRunParts, FINALIZE_FAILED_REASON, RESULTS_NOT_SAVED_REASON, testRanParts, testSkippedParts, unreadPrerequisiteParts, finishDoneParts, finishStartedParts, learningSkippedParts, logRunLine, repairDoneParts, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
 import { runMultiRowExecution, type SetupLines } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -957,7 +957,7 @@ async function executeTestRun(
     log(progress, 'debug', `Failed to stamp runType: ${err instanceof Error ? err.message : String(err)}`)
   })
   /** This run's log, for `logRunLine`: a line's words reach the row. */
-  const sayLine = (level: 'info' | 'warn' | 'error', message: string, ...rest: [undefined?, undefined?, undefined?, RunLogWords?]) =>
+  const sayLine: RunLog = (level, message, ...rest) =>
     log(progress, level, message, ...rest)
   /** The run's last lines: its counts, as saved, then the stopped line of
    * a run that failed, so the counts never read as a run that ended well.
@@ -2959,7 +2959,7 @@ async function executeTestRun(
     // The config of the run step: the projects the specs now in the folder
     // need, whichever path put them there, so nothing signs in for a test
     // this run doesn't run.
-    const runStepOptions = { runTestCaseIds, log: (level: 'warn', msg: string) => log(progress, level, msg) }
+    const runStepOptions = { runTestCaseIds, log: sayLine }
     const { signsInFor } = await writeRunStepConfig(runDir, request, browserConfig, runStepOptions)
     setupLines.signingInFirst(signsInFor)
     let runStepSessions = sessionsInRunFolder(runDir)
@@ -3873,7 +3873,7 @@ async function executeTestRun(
           applicationId: request.applicationId,
           runId: runningTest.id,
           failures: issueFailures,
-          log: (level, msg) => { log(progress, level, msg); onProgress(progress) },
+          log: (level, msg, ...rest) => { log(progress, level, msg, ...rest); onProgress(progress) },
         })
         if (issuesCreated > 0) {
           logRunLine(sayLine, 'info', { stage: 'finish', result: 'done', said: [`opened ${count(issuesCreated, 'issue')} in the issue tracker`] })
@@ -4509,7 +4509,7 @@ async function runSuiteMode(
   const { request, progress } = runningTest
 
   progress.phase = 'preparing'
-  const sayLine = (level: 'info' | 'warn' | 'error', message: string, ...rest: [undefined?, undefined?, undefined?, RunLogWords?]) =>
+  const sayLine: RunLog = (level, message, ...rest) =>
     log(progress, level, message, ...rest)
   logRunLine(sayLine, 'info', { stage: 'setup', result: 'started', said: [`loading ${count(request.testCaseIds!.length, 'test')} to run`] })
   progress.progress = 10
