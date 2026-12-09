@@ -89,11 +89,20 @@ beforeEach(() => {
   api.testDataGet.mockReset().mockResolvedValue({ credentials: [] })
 })
 
-const REASON = "OttoTester couldn't see one step working in the app, so it didn't save a test with guessed checks. Step 3 (\"Pick Returned in Status\"): the Status list never opened."
+/** A reason as the server saves it (`sendBackNotSeenWorking`): its summary,
+ * then each step it couldn't see working, named as on the proposed test,
+ * one per line. */
+const REASON = [
+  "OttoTester couldn't see one step working in the app, so it didn't save a test with guessed checks.",
+  'Step 3 ("Pick Returned in Status"): The Status list never opened.',
+].join('\n')
+
+/** A deleted prerequisite's saved reason (`prerequisiteDeletedReason`). */
+const DELETED = 'This test needs "Create a loan" to run first, and that test was deleted. It won\'t run until another test sets up a loan. Create Tests can plan one.'
 
 /** A blocked test with no script, of the given kind. */
-function blocked(blockedKind: string | undefined, blockedReason = REASON) {
-  return detailFor({ status: 'blocked', blockedKind, blockedReason, scriptCode: '', scriptId: undefined })
+function blocked(blockedKind: string | undefined, blockedReason = REASON, more: Record<string, unknown> = {}) {
+  return detailFor({ status: 'blocked', blockedKind, blockedReason, scriptCode: '', scriptId: undefined, ...more })
 }
 
 async function showScript() {
@@ -108,7 +117,8 @@ describe("TestDetail — a test OttoTester couldn't write", () => {
     render(blocked('generation'))
     await showScript()
     expect(screen.getByText("OttoTester couldn't write this test's script.")).toBeTruthy()
-    expect(screen.getByText(REASON)).toBeTruthy()
+    // Shown whole, its step on its own line.
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === REASON)).toBeTruthy()
     expect(screen.getByText('Fix what the reason above says, then write it again.')).toBeTruthy()
     // Nothing sends the tester to another pane.
     expect(screen.queryByText(/English pane|Blocked reason/)).toBeNull()
@@ -136,4 +146,14 @@ describe("TestDetail — a test OttoTester couldn't write", () => {
     expect(screen.getByText('Check its role on the Credentials tab of Test Data, then try again.')).toBeTruthy()
     expect(screen.queryByText('Fix what the reason above says, then write it again.')).toBeNull()
   })
+
+  it('shows only the saved guidance for a test whose prerequisite was deleted', async () => {
+    render(blocked('prerequisite', DELETED, { cutOffByDeletedTest: true }))
+    await showScript()
+    expect(screen.getByText(DELETED)).toBeTruthy()
+    expect(screen.queryByText('Get the test it needs written first, then write this one again.')).toBeNull()
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'View' })).getByRole('radio', { name: 'Test Case' }))
+    expect(screen.queryByRole('heading', { name: "Couldn't write this test" })).toBeNull()
+  })
 })
+

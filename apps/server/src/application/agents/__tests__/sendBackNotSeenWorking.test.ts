@@ -132,10 +132,16 @@ describe("the step a sent-back reason names", () => {
     ])
   })
 
-  it("keeps the writer's note on the saved test, and the log names the step in fixed words", async () => {
+  it('saves the reason with the step named as on the proposed test, and the log names it in fixed words', async () => {
     const log = vi.fn()
     await sendBackNotSeenWorking({ testCase, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE }), hadScript: true, scriptPath: specFile(), runId: 'run-1', log })
-    expect(repo.markBlocked).toHaveBeenCalledWith('tc-1', expect.stringContaining(REPAIR_NOTE), 'generation')
+    // The same reason and step as the proposed test's panel; the writer's
+    // own note stays out.
+    expect(repo.markBlocked).toHaveBeenCalledWith('tc-1', [
+      "OttoTester couldn't see one step working in the app, so it didn't save a test with guessed checks.",
+      `${OPEN}: OttoTester couldn't see this step working in the app.`,
+    ].join('\n'), 'generation')
+    expect(shownSteps()).toEqual([`${OPEN}: OttoTester couldn't see this step working in the app.`])
     expect(log.mock.calls.map(c => c[1])).toEqual([
       "write · not-seen · test: Finds a stopword · step 2: Open the first result and read the highlighted… · OttoTester couldn't see this step working in the app",
       'write · not-written · test: Finds a stopword · step 2: Open the first result and read the highlighted… · kept its saved script and marked the test blocked · check step 2 in the app, then run again',
@@ -186,6 +192,15 @@ describe("the step a sent-back reason names", () => {
     expect(log.mock.calls.at(-1)![1]).toBe('write · not-written · test: Finds a stopword · a step not in the plan · sent back to Proposed tests with the reason · edit that step of the proposed test, then create it again')
   })
 
+  it("saves a test's own plan step, by its number, in the reason of a test not made from a proposed test", async () => {
+    const own = { ...(testCase as object), candidateTestId: undefined } as never
+    await sendBackNotSeenWorking({ testCase: own, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE, seenInApp: 'The page never scrolled.' }), hadScript: true, scriptPath: specFile(), runId: 'run-1', log: vi.fn() })
+    expect(repo.markBlocked).toHaveBeenCalledWith('tc-1', [
+      "OttoTester couldn't see one step working in the app, so it didn't save a test with guessed checks.",
+      'Step 4 ("Scroll to the match"): The page never scrolled.',
+    ].join('\n'), 'generation')
+  })
+
   it("names a test's own plan step by its number when it wasn't made from a proposed test", async () => {
     const log = vi.fn()
     const own = { ...(testCase as object), candidateTestId: undefined } as never
@@ -230,7 +245,8 @@ describe('sendBackNotSeenWorking', () => {
       notSeen: unseen, hadScript: true, scriptPath: specFile(), runId: 'run-1', log: vi.fn(),
     })
     expect(repo.deleteById).not.toHaveBeenCalled()
-    expect(repo.markBlocked).toHaveBeenCalledWith('tc-1', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
+    expect(repo.markBlocked).toHaveBeenCalledWith('tc-1', expect.stringContaining('The step where OttoTester tried "click Preview"'), 'generation')
+    expect(repo.markBlocked).not.toHaveBeenCalledWith('tc-1', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
   })
 
   it('keeps a sign-in step with no saved script, marking it blocked, since other tests link to it', async () => {
@@ -240,7 +256,7 @@ describe('sendBackNotSeenWorking', () => {
       notSeen: unseen, hadScript: false, scriptPath: specFile(), runId: 'run-1', log,
     })
     expect(repo.deleteById).not.toHaveBeenCalled()
-    expect(repo.markBlocked).toHaveBeenCalledWith('fx-1', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
+    expect(repo.markBlocked).toHaveBeenCalledWith('fx-1', expect.stringContaining('The step where OttoTester tried "click Preview"'), 'generation')
     expect(log.mock.lastCall?.slice(0, 2)).toEqual(['warn', 'write · not-written · test: Login as Workspace Admin · a step not in the plan · kept this setup step, marked blocked, so the tests that use it can be written once it works · check that step in the app, then run again'])
   })
 
@@ -251,7 +267,7 @@ describe('sendBackNotSeenWorking', () => {
       notSeen: unseen, hadScript: false, scriptPath: specFile(), runId: 'run-1', log,
     })
     expect(repo.deleteById).not.toHaveBeenCalled()
-    expect(repo.markBlocked).toHaveBeenCalledWith('tc-active', expect.stringContaining('Preview only shows a thumbnail'), 'generation')
+    expect(repo.markBlocked).toHaveBeenCalledWith('tc-active', expect.stringContaining('The step where OttoTester tried "click Preview"'), 'generation')
   })
 
   it('records nothing on a proposed test when the test did not come from one', async () => {
