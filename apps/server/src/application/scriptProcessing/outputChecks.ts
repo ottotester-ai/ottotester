@@ -753,19 +753,23 @@ export function planStepOfTitle(
 }
 
 /**
- * The number (from 1) of the plan step some words name: the step a
- * `test.step` of that title is (`planStepOfTitle`), or else the one step
- * that holds a check in those words, as a test made from a team's own
- * titles each check's step. Undefined when no step, or more than one, has
+ * The number (from 1) of the plan step some words name. As a `test.step`
+ * title (`of: 'title'`): the step that title is (`planStepOfTitle`), or else
+ * the one step that holds a check in those words, as a test made from a
+ * team's own titles each check's step. As a check's words (`of: 'check'`):
+ * the one step holding that check first, so a step whose action has the
+ * same words never takes it. Undefined when no step, or more than one, has
  * them. Pure.
  */
-export function planStepNumberOf(planSteps: readonly PlanStepWords[], words: string): number | undefined {
-  const titled = planStepOfTitle(planSteps, words)
-  if (titled) return titled.number
-  const wanted = titleOf(words.trim())
-  if (!wanted) return undefined
-  const holding = planSteps.flatMap((step, i) => (checkWordsOf(step).some(w => titleOf(w.trim()) === wanted) ? [i + 1] : []))
-  return holding.length === 1 ? holding[0] : undefined
+export function planStepNumberOf(planSteps: readonly PlanStepWords[], words: string, of: 'title' | 'check' = 'title'): number | undefined {
+  const holder = (): number | undefined => {
+    const wanted = titleOf(words.trim())
+    if (!wanted) return undefined
+    const holding = planSteps.flatMap((step, i) => (checkWordsOf(step).some(w => titleOf(w.trim()) === wanted) ? [i + 1] : []))
+    return holding.length === 1 ? holding[0] : undefined
+  }
+  if (of === 'check') return holder() ?? planStepOfTitle(planSteps, words)?.number
+  return planStepOfTitle(planSteps, words)?.number ?? holder()
 }
 
 /**
@@ -780,24 +784,31 @@ export function planStepsOfLines(
   planSteps: readonly PlanStepWords[],
 ): { steps: number[]; all: boolean } {
   const sf = ts.createSourceFile('script.ts', code, ts.ScriptTarget.Latest, true)
-  const spans: Array<{ from: number; to: number; step: number | undefined }> = []
+  const spans: Array<{ from: number; to: number; depth: number; step: number | undefined }> = []
+  let depth = 0
   const visit = (node: ts.Node): void => {
+    let inStep = false
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'step') {
       const title = node.arguments[0]
       if (title && (ts.isStringLiteral(title) || ts.isNoSubstitutionTemplateLiteral(title))) {
         spans.push({
           from: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
           to: sf.getLineAndCharacterOfPosition(node.getEnd()).line + 1,
+          depth,
           step: planStepNumberOf(planSteps, title.text),
         })
+        inStep = true
+        depth++
       }
     }
     ts.forEachChild(node, visit)
+    if (inStep) depth--
   }
   visit(sf)
   const found = lines.map(line => spans
     .filter(s => s.from <= line && line <= s.to)
-    .sort((a, b) => (a.to - a.from) - (b.to - b.from))[0]?.step)
+    // The innermost: the shortest, and of two on the same lines, the deeper.
+    .sort((a, b) => (a.to - a.from) - (b.to - b.from) || b.depth - a.depth)[0]?.step)
   const steps = [...new Set(found.filter((n): n is number => n !== undefined))].sort((a, b) => a - b)
   return { steps, all: lines.length > 0 && found.every(n => n !== undefined) }
 }

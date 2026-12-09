@@ -59,6 +59,9 @@ describe('sentBackStepsOf', () => {
   it('names the steps compile errors fall in, and says when some fall in none', () => {
     expect(sentBackStepsOf(fromProposed, proposed).errors(script, [3, 6])).toEqual({ numbers: [1, 2], all: true })
     expect(sentBackStepsOf(ownPlan, null).errors(script, [6, 8])).toEqual({ numbers: [5], all: false })
+    // Two plan steps of one proposed step: every error is still in a step.
+    const twoInOne = script.replace("'Press Enter'", "'Click the first result'")
+    expect(sentBackStepsOf(fromProposed, proposed).errors(twoInOne, [3, 6])).toEqual({ numbers: [2], all: true })
     expect(sentBackStepsOf(ownPlan, null).errors(script, [8])).toBeUndefined()
     expect(sentBackStepsOf(ownPlan, null).errors(script, [])).toBeUndefined()
   })

@@ -1175,14 +1175,15 @@ export function sentBackStepsOf(
   const shown = (numbers: readonly number[]) => {
     try { return shownStepNumbers(numbers, planSteps, proposed, byPlan) } catch { return [] }
   }
-  const ofWords = (words: readonly string[]) => shown(words.flatMap(w => planStepNumberOf(planSteps, w) ?? []))
+  const ofWords = (words: readonly string[]) => shown(words.flatMap(w => planStepNumberOf(planSteps, w, 'check') ?? []))
   return {
     errors: (code, lines) => {
       if (lines.length === 0) return undefined
       const found = planStepsOfLines(code, lines, planSteps)
       const numbers = shown(found.steps)
-      // A step the line can't number makes the list partial.
-      return numbers.length === 0 ? undefined : { numbers, all: found.all && numbers.length === found.steps.length }
+      // A plan step with no number on the line makes the list partial. Two
+      // plan steps may be one shown step: that's still all of them.
+      return numbers.length === 0 ? undefined : { numbers, all: found.all && found.steps.every(n => shown([n]).length > 0) }
     },
     teamChecks: checks => (checks ? { dropped: ofWords(checks.dropped), changed: ofWords(checks.changed) } : undefined),
   }
