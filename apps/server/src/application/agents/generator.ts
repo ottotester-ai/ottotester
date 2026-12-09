@@ -1166,37 +1166,36 @@ export async function sendBackNotSeenWorking(opts: {
   log: (level: 'info' | 'warn' | 'error', msg: string) => void
 }): Promise<void> {
   const { testCase, notSeen, hadScript, scriptPath, runId, log } = opts
-  // The writer's own words, for the saved test and the log.
-  const notes = notSeen.map(i => textOf(i.outcomeNotes) || textOf(i.hypothesis))
   const count = notSeen.length === 1 ? 'one step' : `${notSeen.length} steps`
   const reason = `OttoTester couldn't see ${count} working in the app, so it didn't save a test with guessed checks.`
   try { fs.unlinkSync(scriptPath) } catch { /* not on disk is fine */ }
-  // A test with a Provides label is kept like a setup step: tests that
-  // require it link to it by id.
-  const keep = hadScript || testCase.type === 'fixture' || providesState(testCase)
-  try {
-    if (keep) await testCaseRepo.markBlocked(testCase._id, `${reason} ${notes.join(' ')}`, 'generation')
-    else await testCaseRepo.deleteById(testCase._id)
-  } catch (err: any) {
-    log('warn', `Failed to set aside "${testCase.name}": ${err?.message ?? err}`)
-  }
   // The writer numbered this test's steps, and the person reads the
   // proposed test's, which a plan often splits. A proposed test that can't
   // be read leaves the writer's own steps.
   const proposed = testCase.candidateTestId
     ? await candidateTestRepo.findById(testCase.candidateTestId).catch(() => null)
     : null
-  // One lookup for both the saved reason and the run log's lines.
+  // One lookup for the saved reason, the proposed test's panel and the run
+  // log's lines, so all three name the same steps.
   let stepsOf: NotSeenStep[]
   const byPlan = !testCase.candidateTestId
   try { stepsOf = notSeenStepsOf(notSeen, testCase.mcpSteps ?? [], proposed, byPlan) } catch { stepsOf = notSeenStepsOf(notSeen, testCase.mcpSteps ?? [], null, byPlan) }
   const names = notSeen.map((i, n) => notSeenStepName(i, stepsOf[n]))
+  // Each bullet is the step, then what the app did instead. The writer's
+  // notes are about its own work as often as the app's, so they stay out.
+  const steps = notSeen.map((i, n) => `${names[n]}: ${textOf(i.seenInApp) || NOT_SEEN_IN_APP}`)
+  // A test with a Provides label is kept like a setup step: tests that
+  // require it link to it by id. Its saved reason names the steps the same
+  // way, so a test with no proposed test shows them too.
+  const keep = hadScript || testCase.type === 'fixture' || providesState(testCase)
+  try {
+    if (keep) await testCaseRepo.markBlocked(testCase._id, [reason, ...steps].join('\n'), 'generation')
+    else await testCaseRepo.deleteById(testCase._id)
+  } catch (err: any) {
+    log('warn', `Failed to set aside "${testCase.name}": ${err?.message ?? err}`)
+  }
   if (testCase.candidateTestId) {
     try {
-      // Each bullet is the step, then what the app did instead. The
-      // writer's notes are about its own work as often as the app's, so
-      // they stay out of it.
-      const steps = notSeen.map((i, n) => `${names[n]}: ${textOf(i.seenInApp) || NOT_SEEN_IN_APP}`)
       await candidateTestRepo.recordWriteProblem(testCase.candidateTestId, { reason, steps, runId })
     } catch (err: any) {
       log('warn', `Failed to record why "${testCase.name}" was not written: ${err?.message ?? err}`)
