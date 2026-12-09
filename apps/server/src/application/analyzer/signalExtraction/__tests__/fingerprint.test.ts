@@ -267,17 +267,12 @@ describe('dropRateLimitedFailures', () => {
       { error: 'Timeout', testName: 'C', networkLog: { entries: [{ status: 429 }] } },
       { error: 'Too Many Requests' },
       { error: 'Assertion failed', testName: 'D' },
-    ], (_level, m) => { lines.push(m) }, 'finish')
+    ], (test) => { lines.push(test ?? '(no name)') })
     expect(kept.map((f) => f.testName)).toEqual(['A', 'D'])
-    const said = 'the site answered "too many requests" during it, so no Agent Memory note was saved from it · if this keeps happening, raise "Pause between test steps" in the run settings'
-    expect(lines).toEqual([
-      `finish · skipped · test: B · ${said}`,
-      `finish · skipped · test: C · ${said}`,
-      `finish · skipped · ${said}`,
-    ])
+    expect(lines).toEqual(['B', 'C', '(no name)'])
   })
 
   it('returns an empty batch when every failure was rate-limited', () => {
-    expect(dropRateLimitedFailures([{ error: '429' }], () => {}, 'write')).toEqual([])
+    expect(dropRateLimitedFailures([{ error: '429' }], () => {})).toEqual([])
   })
 })

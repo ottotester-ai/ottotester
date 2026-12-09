@@ -781,6 +781,15 @@ export type RunLog = (
   words?: RunLogWords,
 ) => void
 
+/** A test the site answered "too many requests" during: no Agent Memory
+ * note is saved from it (`dropRateLimitedFailures`). */
+export function rateLimitedParts(stage: 'write' | 'finish', test: string | undefined): RunLogParts {
+  return {
+    stage, result: 'skipped', ...(test ? { test } : {}),
+    said: ['the site answered "too many requests" during it, so no Agent Memory note was saved from it', 'if this keeps happening, raise "Pause between test steps" in the run settings'],
+  }
+}
+
 /** A prerequisite test's data that the cleanup step couldn't remove, with
  * the fixed reason. */
 export function cleanupNotRemovedParts(stage: 'run' | 'repair', test: string, why: string): RunLogParts {

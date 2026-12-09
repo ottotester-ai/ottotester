@@ -39,7 +39,7 @@ import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
 import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeEndedEarlyParts, writeStartedParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
-import { countSaid, unreadPrerequisiteParts, type RunLog } from '@server/application/pipeline/runLogLines.js'
+import { countSaid, rateLimitedParts, unreadPrerequisiteParts, type RunLog } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
@@ -3124,8 +3124,7 @@ export async function runGeneratorPhase(
           ...f,
           ...loadFailureGrounding({ runDir, file: f.file, testName: f.testName, ...(f.artifacts ? { artifacts: f.artifacts } : {}) }),
         })),
-        log,
-        'write',
+        test => logRunLine(log, 'warn', rateLimitedParts('write', test)),
       )
       if (pending.length > 0 && extractorConfig) {
         // Two-level phase→agent hierarchy: this mid-run extractor
