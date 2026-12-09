@@ -39,6 +39,7 @@ import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
 import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeEndedEarlyParts, writeStartedParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
+import { countSaid, unreadPrerequisiteParts, type RunLog } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
@@ -55,7 +56,6 @@ import { captureUpdatePlanCall, itemsNotSeenWorking, itemsNotSeenWorkingInRawCal
 import { materializeCanonicalPlan, PlanVerifierError } from '@server/application/pipeline/planVerifier.js'
 import type { TestResult, TestRunRequest } from '@server/types/index.js'
 import type { LogFn } from './types.js'
-import { formatHintForLog } from '@server/domain/hints/formatter.js'
 import { fetchHintsForAgent, buildHintQueryText } from '@server/domain/hints/retrieval/index.js'
 import type { TestCaseRow, BlockedKind } from '@server/db/models/TestCase.js'
 import type { IHint } from '@server/db/models/Hint.js'
@@ -364,7 +364,7 @@ function removeStraySpecsAfterSuccess(
   for (const file of after) {
     if (before.has(file)) continue
     if (file === scriptPath) continue
-    log('warn', `Removing stray spec written to unexpected path: ${path.relative(runDir, file)}`)
+    log('debug', `Removing stray spec written to unexpected path: ${path.relative(runDir, file)}`)
     try { fs.unlinkSync(file) } catch { /* best effort */ }
   }
 }
@@ -785,12 +785,12 @@ async function prematerializeLibraryFixtures(
           log,
         })
         if (hit) {
-          log('info', `Generator pre-check: role '${role}' matches curated sign-in helper '${hit.libraryId}' (pattern '${hit.matchedPattern}') — materialized; skipping hand-generation.`)
+          log('debug', `Generator pre-check: role '${role}' matches curated sign-in helper '${hit.libraryId}' (pattern '${hit.matchedPattern}') — materialized; skipping hand-generation.`)
           materialized.add(tc._id)
           break
         }
       } catch (err) {
-        log('warn', `Generator pre-check failed for role '${role}': ${err instanceof Error ? err.message : String(err)}`)
+        log('debug', `Generator pre-check failed for role '${role}': ${err instanceof Error ? err.message : String(err)}`)
         break
       }
     }
@@ -826,7 +826,7 @@ async function prematerializeLibraryFixtures(
 export function capTestsKeepingDependencies(
   cases: TestCaseRow[],
   maxTests: number,
-  log: (level: 'info' | 'warn', msg: string) => void,
+  log: RunLog,
   /** Links of tests the pass keeps outside this list, such as a Resume's
    * retried tests: their prerequisites here ride along without a slot. */
   alsoNeeded: readonly string[] = [],
@@ -838,9 +838,7 @@ export function capTestsKeepingDependencies(
   const { kept, counted, countable } = pickTestsWithChains(cases, maxTests, alsoNeeded, linksOf)
   if (kept.length === cases.length) return cases
   const deferred = countable - counted.length
-  log('info',
-    `Writing ${counted.length} test(s) this pass (limit ${maxTests}); `
-    + `${deferred} still need a script and will be picked up by the next run`)
+  logRunLine(log, 'info', { stage: 'write', result: 'skipped', said: [`this pass writes ${countSaid(counted.length, 'test')}, its limit`, `${countSaid(deferred, 'test')} left for the next run`] })
   return kept
 }
 
@@ -1018,13 +1016,13 @@ export async function setUpForExploration(opts: {
   signInSteps: ReadonlyArray<{ role: string; name: string; file: string }>
   plan: string
   startUrl?: string
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: RunLog
 }): Promise<ExplorationSetup> {
   const { ctx, services, testCase, file, group, namesByFile, signInSteps, log } = opts
   let client: PlaywrightMcpClient | undefined
   const fail = async (reason: string, kind: BlockedKind = 'generation'): Promise<ExplorationSetup> => {
     await client?.close().catch(() => undefined)
-    log('warn', `Couldn't set "${testCase.name}" up: ${reason}`)
+    logRunLine(log, 'warn', { stage: 'setup', result: 'failed', test: testCase.name, said: [reason.trim().replace(/\.$/, ''), "so it wasn't explored"] })
     return { ok: false, reason, kind }
   }
   const locked = signInSteps.find(s => services.lockedOutRoles.has(s.role))
@@ -1037,7 +1035,7 @@ export async function setUpForExploration(opts: {
   }
   const pass = services.nextPass()
   const role = testCase.role && !isNoLoginRole(testCase.role) ? testCase.role : undefined
-  log('info', `Setting "${testCase.name}" up before exploring it: running its prerequisite tests in ${pass}.`)
+  logRunLine(log, 'info', { stage: 'setup', result: 'started', test: testCase.name, said: ['running its prerequisite tests before exploring it'] })
   let seed: SetupSeed | undefined
   let result: Awaited<ReturnType<PlaywrightMcpClient['callTool']>>
   try {
@@ -1064,7 +1062,7 @@ export async function setUpForExploration(opts: {
     const failedSignIns = signInSteps.filter(s => failed.includes(s.file))
     if (failedSignIns.length > 0 && matchLockoutSignal(result.content)) {
       for (const s of failedSignIns) services.lockedOutRoles.add(s.role)
-      log('warn', `A sign-in lockout was detected while setting "${testCase.name}" up, for ${failedSignIns.map(s => `"${s.role}"`).join(', ')}. No later setup in this run signs in as ${failedSignIns.length === 1 ? 'it' : 'them'}.`)
+      logRunLine(log, 'warn', { stage: 'setup', result: 'stopped', test: testCase.name, said: [`a sign-in lockout showed for ${failedSignIns.map(s => s.role).join(', ')} while setting it up`, `no later setup in this run signs in as ${failedSignIns.length === 1 ? 'it' : 'them'}`] })
       return fail(`Setting this test up signs in as "${failedSignIns[0]!.role}", which was locked out, so it wasn't explored.`, 'sign-in')
     }
     if (failedSignIns.length > 0) {
@@ -1085,7 +1083,7 @@ export async function setUpForExploration(opts: {
   if (!values) return fail(SETUP_FAILED_REASON)
   if (values.kind === 'error') return fail(values.message)
   const keys = Object.keys(values.values)
-  log('info', `Set "${testCase.name}" up in ${pass}${keys.length > 0 ? `; it explores with the values its prerequisite tests made for ${keys.join(', ')}` : ''}.`)
+  logRunLine(log, 'info', { stage: 'setup', result: 'done', test: testCase.name, said: [keys.length > 0 ? `set up; it explores with ${countSaid(keys.length, 'value')} its prerequisite tests made` : 'set up'] })
   return { ok: true, client: client!, pass, values: values.values }
 }
 
@@ -1331,7 +1329,7 @@ export async function runGeneratorPhase(
   // its mechanism is proven), so checking it would be a no-op.
   const generatorGate = await checkAgentModelCapabilities('generator', generatorConfig.model)
   if (generatorGate.outcome === 'blocked') {
-    log('error', capabilityBlockedMessage('generator', generatorGate.modelSpec))
+    logRunLine(log, 'error', { stage: 'write', result: 'skipped', said: [capabilityBlockedMessage('generator', generatorGate.modelSpec).trim().replace(/\.$/, '')] })
     // Every planned test case is lost, so report each one through the existing
     // `generationFailed` channel rather than returning a bare zero. The
     // orchestrator surfaces these in the run summary specifically so a user
@@ -1347,7 +1345,7 @@ export async function runGeneratorPhase(
     }
   }
   if (generatorGate.outcome === 'allowed-by-override') {
-    log('info', capabilityOverrideInUseMessage('generator', generatorGate.modelSpec))
+    log('debug', capabilityOverrideInUseMessage('generator', generatorGate.modelSpec))
   }
   // Surface which model this phase will use so the activity-log
   // viewer can see it on the generator-attributed row. Cost rollup
@@ -1355,7 +1353,7 @@ export async function runGeneratorPhase(
   // Pass the model as the structured 5th arg so the persisted row
   // carries `modelSpec` (not just text), enabling future model-chip
   // rendering and direct queries.
-  log('info', `Generator — using ${generatorConfig.model}`, undefined, undefined, generatorConfig.model)
+  log('debug', `Generator — using ${generatorConfig.model}`, undefined, undefined, generatorConfig.model)
 
   const existingScripts = await testScriptRepo.findExistingForVariantLean(variantId)
   const blockingScriptCaseIds = casesBlockedByExistingScript(testCases, existingScripts)
@@ -1423,13 +1421,13 @@ export async function runGeneratorPhase(
   testCasesToGenerate = await withLinkedSignInSteps(variantId, testCasesToGenerate, allExistingTestCaseIds, log)
 
   const skippedExisting = testCases.length - newTestCases.length
-  if (skippedExisting > 0) log('info', `Skipping ${skippedExisting} test cases with non-failing scripts`)
+  if (skippedExisting > 0) logRunLine(log, 'info', { stage: 'write', result: 'skipped', said: [`${countSaid(skippedExisting, 'test')} already ${skippedExisting === 1 ? 'has a script that doesn\'t' : 'have scripts that don\'t'} fail, so ${skippedExisting === 1 ? 'it isn\'t' : 'they aren\'t'} written again`] })
   // The old wording said "orphaned test cases from previous runs".
   // Neither half was true: these are simply plan cases with no script yet,
   // and on a freshly seeded variant that is all of them. The claim about
   // previous runs sent one investigation down the wrong path entirely.
   if (awaitingNotAlreadyListed.length > 0) {
-    log('info', `Also generating ${awaitingNotAlreadyListed.length} planned test case(s) from this plan that have no script yet`)
+    log('debug', `Also generating ${awaitingNotAlreadyListed.length} planned test case(s) from this plan that have no script yet`)
   }
 
   // Cap what actually gets WRITTEN, not just what was picked.
@@ -1445,13 +1443,13 @@ export async function runGeneratorPhase(
   try {
     chainLinks = await loadChainLinks(testCasesToGenerate.map(tc => tc._id))
   } catch (err) {
-    log('warn', `Could not read the chains of the tests to write: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not read the chains of the tests to write: ${err instanceof Error ? err.message : String(err)}`)
   }
   const linksOf = (id: string) => chainLinks.get(id)
   if (maxTestsThisPass !== undefined && maxTestsThisPass >= 0) {
     testCasesToGenerate = capTestsKeepingDependencies(testCasesToGenerate, maxTestsThisPass, log, alsoNeeded, linksOf)
   }
-  if (testCasesToGenerate.length === 0) { log('info', 'All test cases already have scripts, nothing to generate'); return { scriptsGenerated: 0, generationFailed: [], generatorAttempts: [] } }
+  if (testCasesToGenerate.length === 0) { logRunLine(log, 'info', { stage: 'write', result: 'skipped', said: ['every test already has a script, so nothing was written'] }); return { scriptsGenerated: 0, generationFailed: [], generatorAttempts: [] } }
 
   // The stage's first line, before the checks below leave any test out, so
   // its count and the last line's (`writeDoneParts`) are over the same list.
@@ -1569,7 +1567,7 @@ export async function runGeneratorPhase(
   if (unread.length > 0) {
     const unreadIds = new Set(unread.map(b => b.testCaseId))
     testCasesToGenerate = testCasesToGenerate.filter(tc => !unreadIds.has(tc._id))
-    log('warn', unreadPrerequisiteMessage(unread.length))
+    logRunLine(log, 'warn', unreadPrerequisiteParts(unread.length, 'write'))
   }
 
   if (testCasesToGenerate.length === 0 && generationFailedPreflight.length > 0) {
@@ -1595,10 +1593,10 @@ export async function runGeneratorPhase(
     const prerequisites = await writePrerequisiteScripts(testCasesToGenerate.map(tc => tc._id), runDir, { standIns: false })
     missingUpstream = prerequisites.missingUpstream
     if (prerequisites.written.size > 0) {
-      log('info', `Added ${prerequisites.written.size} saved prerequisite test(s) the tests being written need: ${[...prerequisites.written.keys()].map(n => `"${n}"`).join(', ')}`)
+      log('debug', `Added ${prerequisites.written.size} saved prerequisite test(s) the tests being written need: ${[...prerequisites.written.keys()].map(n => `"${n}"`).join(', ')}`)
     }
   } catch (err) {
-    log('warn', `Could not add the saved prerequisite tests to this run: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not add the saved prerequisite tests to this run: ${err instanceof Error ? err.message : String(err)}`)
   }
 
   // A test with a Requires is set up before it is explored: its
@@ -1623,7 +1621,8 @@ export async function runGeneratorPhase(
       runChains = await exploreSetup.runChains()
       requiredTests = runChains.required
     } catch (err) {
-      log('warn', `Could not read the run's prerequisite chains, so a test that needs a prerequisite test is not explored: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Could not read the run's prerequisite chains: ${err instanceof Error ? err.message : String(err)}`)
+      logRunLine(log, 'warn', { stage: 'write', result: 'error', said: ["couldn't read the run's prerequisite tests, so a test that needs one isn't explored"] })
       chainsUnread = true
     }
   }
@@ -1659,8 +1658,8 @@ export async function runGeneratorPhase(
     if (teamTests.length === 0) return
     const made = teamTests.filter(t => t.sometimes.length > 0)
     const count = (of: (t: { checks: number; sometimes: string[] }) => number) => teamTests.reduce((n, t) => n + of(t), 0)
-    log(made.length > 0 ? 'warn' : 'info', `Your own tests' checks put under a condition their code doesn't have: ${count(t => t.sometimes.length)} of ${count(t => t.checks)}, in ${made.length} of ${teamTests.length} tests.`)
-    for (const t of made) for (const what of t.sometimes) log('warn', `  • "${t.name}": ${what}`)
+    logRunLine(log, made.length > 0 ? 'warn' : 'info', { stage: 'write', result: 'done', said: [`your own tests' checks put under a condition their code doesn't have: ${count(t => t.sometimes.length)} of ${count(t => t.checks)}, in ${made.length} of ${teamTests.length} tests`] })
+    for (const t of made) for (const what of t.sometimes) logRunLine(log, 'warn', { stage: 'write', result: 'done', test: t.name, said: [what.trim().replace(/\.$/, '')] })
   }
 
   for (const picked of testCasesToGenerate) {
@@ -1769,7 +1768,7 @@ export async function runGeneratorPhase(
       phase: 'generating', testCaseId: testCase._id, status: 'started',
     })
 
-    log('info', `Generating: ${testCase.name}`)
+    logRunLine(log, 'info', { stage: 'write', result: 'started', test: testCase.name, said: ['writing it'] })
     // What the live run card names. Set here, where the work on this test
     // actually starts, not from the checkpoint above.
     progress.currentTest = {
@@ -1808,7 +1807,7 @@ export async function runGeneratorPhase(
       try {
         runChains = await exploreSetup.runChains()
       } catch (err) {
-        log('warn', `Could not read the run's prerequisite chains again, so "${testCase.name}" is set up as they were: ${err instanceof Error ? err.message : String(err)}`)
+        log('debug', `Could not read the run's prerequisite chains again, so "${testCase.name}" is set up as they were: ${err instanceof Error ? err.message : String(err)}`)
       }
     }
     const setupGroup = exploreSetup && testCase.type !== 'fixture' ? setupGroupFor(runChains?.groups ?? [], testFile) : undefined
@@ -1850,7 +1849,8 @@ export async function runGeneratorPhase(
         trimMcpCatalog(generatorMcpClient, GENERATOR_MCP_ALLOWLIST, 'Generator', log)
       }
     } catch (err: any) {
-      log('error', `Failed to start MCP client for ${testCase.name}: ${err.message}`)
+      log('debug', `Failed to start MCP client for ${testCase.name}: ${err.message}`)
+      logRunLine(log, 'error', { stage: 'write', result: 'error', test: testCase.name, said: ["the browser for writing it couldn't start, so it wasn't written", 'run it again'] })
       await checkpoint.checkpoint({
         runId: ctx.runId, workspaceId: ctx.workspaceId, applicationId: request.applicationId, variantId,
         phase: 'generating', testCaseId: testCase._id, status: 'failed',
@@ -1898,7 +1898,7 @@ export async function runGeneratorPhase(
         }),
         log,
       })
-      log('info', `Hint retrieval provenance: mode=${provenance.mode}${
+      log('debug', `Hint retrieval provenance: mode=${provenance.mode}${
         provenance.retrieverKind ? ` retriever=${provenance.retrieverKind}` : ''
       } kRequested=${provenance.kRequested} kReturned=${provenance.kReturned}${
         provenance.efficacyRerankEnabled !== undefined
@@ -1909,18 +1909,16 @@ export async function runGeneratorPhase(
       }`)
       const verifiedExamples = await loadVerifiedScripts({ variantId, excludeTestCaseId: testCase._id })
       if (verifiedExamples.length > 0) {
-        log('info', `Injected ${verifiedExamples.length} verified reference test(s) into generator context:`)
-        for (const ex of verifiedExamples) log('info', `  • ${ex.name}`)
+        log('debug', `Injected ${verifiedExamples.length} verified reference test(s) into generator context:`)
+        for (const ex of verifiedExamples) log('debug', `  • ${ex.name}`)
       }
       if (initialGuidanceHintCount === null) {
         initialGuidanceHintCount = hints.length
         if (hints.length > 0) {
-          log('info', `Injected ${hints.length} guidance hint(s) into generator context:`)
-          for (const hint of hints) log('info', `  • ${formatHintForLog(hint)}`)
+          log('debug', `Injected ${hints.length} guidance hint(s) into generator context:`)
         }
       } else if (hints.length > initialGuidanceHintCount) {
-        log('info', `Guidance rules grew from ${initialGuidanceHintCount} to ${hints.length} — new entries:`)
-        for (const hint of hints.slice(initialGuidanceHintCount)) log('info', `  • ${formatHintForLog(hint)}`)
+        log('debug', `Guidance rules grew from ${initialGuidanceHintCount} to ${hints.length} — new entries:`)
         initialGuidanceHintCount = hints.length
       }
 
@@ -2016,7 +2014,8 @@ export async function runGeneratorPhase(
       // is taken, so the run after exploration still has row 1.
       const chosenSet = dataTestCaseId !== undefined
         ? await loadChosenSetForTest(ctx.workspaceId, variantId, testCase, log).catch((err: unknown) => {
-            log('warn', `Could not read the Test Data Set chosen for "${testCase.name}": ${err instanceof Error ? err.message : String(err)}`)
+            log('debug', `Could not read the Test Data Set chosen for "${testCase.name}": ${err instanceof Error ? err.message : String(err)}`)
+            logRunLine(log, 'warn', { stage: 'write', result: 'error', test: testCase.name, said: ["couldn't read the Test Data Set chosen for it, so it's written without it"] })
             return null
           })
         : null
@@ -2040,7 +2039,7 @@ export async function runGeneratorPhase(
         try {
           columns = await findBoundColumns(ctx.workspaceId, testCase._id)
         } catch (err: any) {
-          log('warn', `Could not read the Test Data for "${testCase.name}"; using its planned fields: ${err?.message ?? err}`)
+          log('debug', `Could not read the Test Data for "${testCase.name}"; using its planned fields: ${err?.message ?? err}`)
         }
       }
       // Before its first link, a test reading a picked Set takes the column
@@ -2075,7 +2074,7 @@ export async function runGeneratorPhase(
             pickedFileProblem = `The Test Data Set "${exploreSet.name}" has no file for "${missing.column!.name}" in its first row, or the file couldn't be found, so this test wasn't written. Add the file on Test Data and run again.`
           }
         }
-        if (pickedFileProblem) log('warn', `"${testCase.name}": ${pickedFileProblem}`)
+        if (pickedFileProblem) logRunLine(log, 'warn', { stage: 'write', result: 'not-written', test: testCase.name, said: [pickedFileProblem.trim().replace(/\.$/, '')] })
       }
       const exploreFor = (attempt: number): Map<string, string> =>
         plannedDataFields?.length
@@ -2101,7 +2100,7 @@ export async function runGeneratorPhase(
       let boundValues: Awaited<ReturnType<typeof findBoundValues>> = null
       if (dataTestCaseId !== undefined) {
         boundValues = await findBoundValues(ctx.workspaceId, testCase._id).catch((err: any) => {
-          log('warn', `Could not read the Test Data for "${testCase.name}": ${err?.message ?? err}`)
+          log('debug', `Could not read the Test Data for "${testCase.name}": ${err?.message ?? err}`)
           return null
         })
       }
@@ -2276,13 +2275,13 @@ export async function runGeneratorPhase(
           prepareSpecForTestCode(runDir, testCase.file!, ctx.runUser)
           // Bounded: transform names and counts only, never a selector,
           // a value or a URL. Same line shape as the healer's.
-          log('info', `Rewrote ${testCase.file}: ${JSON.stringify(rewritten.stats)}`)
+          log('debug', `Rewrote ${testCase.file}: ${JSON.stringify(rewritten.stats)}`)
         }
         // A value the script typed that no field held now has one. Its key
         // is the field's name; its value is page data, kept out of the log.
         if (rewritten.addedDataFields.length > 0) {
           addedDataFields.push(...rewritten.addedDataFields)
-          log('info', `Made ${rewritten.addedDataFields.length} Test Data field(s) for values ${testCase.file} typed as fixed text: ${rewritten.addedDataFields.map(f => f.key).join(', ')}`)
+          log('debug', `Made ${rewritten.addedDataFields.length} Test Data field(s) for values ${testCase.file} typed as fixed text`)
         }
       }
       // Snapshot of every `*.spec.ts` already in the run's tests/
@@ -2451,7 +2450,7 @@ export async function runGeneratorPhase(
                 keepsAllChecks: testCase.keepsAllChecks === true,
                 onAdd: field => {
                   addedDataFields.push(field)
-                  log('info', `The writer added the Test Data field "${field.key}" for "${testCase.name}"`)
+                  log('debug', `The writer added a Test Data field for "${testCase.name}"`)
                 },
               })
             }
@@ -2643,8 +2642,8 @@ export async function runGeneratorPhase(
         const contract = contractOf()
         // Count only: a script step whose title names no plan step isn't
         // judged against one.
-        if (contract.ok && contract.unjudgedSteps) log('info', `${contract.unjudgedSteps} step(s) of ${testCase.file} match no plan step, so their checks weren't compared with one`)
-        if (contract.ok && contract.keptOutcomes) log('info', `Kept ${contract.keptOutcomes} check(s) of the team's own in ${testCase.file} as written, though they expect the opposite of their plan step`)
+        if (contract.ok && contract.unjudgedSteps) log('debug', `${contract.unjudgedSteps} step(s) of ${testCase.file} match no plan step, so their checks weren't compared with one`)
+        if (contract.ok && contract.keptOutcomes) log('debug', `Kept ${contract.keptOutcomes} check(s) of the team's own in ${testCase.file} as written, though they expect the opposite of their plan step`)
         // A value the typed-value rewrite couldn't swap, or a record
         // picked by a name in neither the plan nor Test Data, gets ONE
         // retry that names it, then the script is kept and the count
@@ -2817,7 +2816,7 @@ export async function runGeneratorPhase(
           const parent = scriptPath ? path.dirname(scriptPath) : runDir
           const parentExists = fs.existsSync(parent)
           const siblings = parentExists ? fs.readdirSync(parent) : []
-          log('warn',
+          log('debug',
             `[salvage-diag] testCase.file=${JSON.stringify(testCase.file)} ` +
             `scriptPath=${JSON.stringify(scriptPath)} existsSync=false ` +
             `runDirExists=${fs.existsSync(runDir)} parent=${JSON.stringify(parent)} ` +
@@ -2825,7 +2824,7 @@ export async function runGeneratorPhase(
             `result.success=${result.success} result.stopReason=${JSON.stringify(result.stopReason)}`
           )
         } catch (diagErr: any) {
-          log('warn', `[salvage-diag] failed: ${diagErr?.message ?? diagErr}`)
+          log('debug', `[salvage-diag] failed: ${diagErr?.message ?? diagErr}`)
         }
 
 
@@ -2841,7 +2840,8 @@ export async function runGeneratorPhase(
           const reason = writeRejectionRecorder.lastReason
             ? `${writeRejectionRecorder.lastReason} (after ${attempt - 1} attempt(s))`
             : `Generator called done without producing a spec file after ${attempt - 1} attempt(s)`
-          log('error', `${reason}: ${testCase.file ?? '<no file path>'}`)
+          log('debug', `${reason}: ${testCase.file ?? '<no file path>'}`)
+          logRunLine(log, 'error', { stage: 'write', result: 'not-written', test: testCase.name, said: [writeRejectionRecorder.lastReason ? `${writeRejectionRecorder.lastReason.trim().replace(/\.$/, '')}, after ${countSaid(attempt - 1, 'try', 'tries')}` : `the writer finished without writing a script, after ${countSaid(attempt - 1, 'try', 'tries')}`] })
           generationFailed.push({ name: testCase.name, reason })
           if (testCase.type === 'fixture' || providesState(testCase)) fixtureFailureReasons.set(testCase._id, { name: testCase.name, reason })
           await checkpoint.checkpoint({
@@ -2857,21 +2857,21 @@ export async function runGeneratorPhase(
           // cross-run attempt counter — record that fact on the doc so
           // the run summary can see it.
           try { await testCaseRepo.markBlocked(testCase._id, reason, 'generation') } catch (err: any) {
-            log('warn', `Failed to mark test case blocked: ${err?.message ?? err}`)
+            log('debug', `Failed to mark test case blocked: ${err?.message ?? err}`)
           }
         } else if (refusedToSpend) {
           // Not this test's failure: no failed checkpoint, which would count
           // toward blocking the test, and no hint learned from a billing
           // message. The run stops right after this test.
-          log('warn', `Stopped before ${testCase.name} was written: the account may not spend.`)
+          logRunLine(log, 'warn', { stage: 'write', result: 'limit', test: testCase.name, said: ['stopped before it was written: the account may not spend'] })
         } else if (tooSlow) {
           // Not this test's failure either: the site was slow. Nothing that
           // would block the test or teach a hint. The run stops right after.
-          log('warn', `Stopped before ${testCase.name} was written: ${tooSlow.message}`)
+          logRunLine(log, 'warn', { stage: 'write', result: 'stopped', test: testCase.name, said: ['stopped before it was written', tooSlow.message.trim().replace(/\.$/, '')] })
         } else if (appUnavailable) {
           // Not this test's failure: the app wasn't there. Nothing that
           // would block the test or teach a hint. The run stops right after.
-          log('warn', `Stopped before ${testCase.name} was written: ${appUnavailable.message}`)
+          logRunLine(log, 'warn', { stage: 'write', result: 'app-down', test: testCase.name, said: ['stopped before it was written', appUnavailable.message.trim().replace(/\.$/, '')] })
         } else {
           // Hard failure with no artifact (max_iterations before any
           // write, or runner error).
@@ -2884,7 +2884,8 @@ export async function runGeneratorPhase(
             data: { error: errorMsg },
           })
           ctx.hintTracker.recordFailure({ phase: 'generation', error: errorMsg, testName: testCase.name })
-          log('warn', `Failed to generate ${testCase.name}: ${errorMsg}`)
+          log('debug', `Failed to generate ${testCase.name}: ${errorMsg}`)
+          logRunLine(log, 'warn', { stage: 'write', result: 'not-written', test: testCase.name, said: [result.stopReason === 'max_iterations' ? errorMsg.trim().replace(/\.$/, '') : 'the writer stopped before it wrote a script', 'run it again'] })
           generationFailed.push({ name: testCase.name, reason: errorMsg })
           if (testCase.type === 'fixture' || providesState(testCase)) fixtureFailureReasons.set(testCase._id, { name: testCase.name, reason: errorMsg })
         }
@@ -2892,7 +2893,7 @@ export async function runGeneratorPhase(
         // Spec on disk — validate and persist regardless of result.success.
         if (!result.success) {
           const stopHint = result.stopReason ?? result.error ?? 'unknown'
-          log('warn', `Generator stopped (${stopHint}) but ${testCase.file} was written; salvaging.`)
+          log('debug', `Generator stopped (${stopHint}) but ${testCase.file} was written; salvaging.`)
           // The attempt loop stopped before its rewrite, so run it here,
           // before the contract check and before the script is read to save.
           rewriteSpecOnDisk()
@@ -2925,7 +2926,7 @@ export async function runGeneratorPhase(
           testResult = { passed: false, error: contract.summary }
         } else {
           const rawScriptCode = readSpecAt(runDir, scriptPath) ?? ''
-          log('info', `Generated: ${testCase.file}`)
+          log('debug', `Generated: ${testCase.file}`)
           testResult = { passed: true }
           scriptCode = ensureProvenanceHeader(rawScriptCode, testCase._id)
           if (scriptCode !== rawScriptCode) {
@@ -2965,7 +2966,7 @@ export async function runGeneratorPhase(
           // for not writing one no longer applies.
           if (testCase.candidateTestId) {
             await candidateTestRepo.clearWriteProblem(testCase.candidateTestId).catch((err: any) => {
-              log('warn', `Failed to clear the earlier write problem for ${testCase.name}: ${err?.message ?? err}`)
+              log('debug', `Failed to clear the earlier write problem for ${testCase.name}: ${err?.message ?? err}`)
             })
           }
           // Recorded at the same point as the counter above, so
@@ -2974,7 +2975,7 @@ export async function runGeneratorPhase(
           writtenTestCaseIds.push(testCase._id)
           if (testCase.file) writtenFileByTestCaseId[testCase._id] = testCase.file
           if (keptTest) teamTests.push({ name: testCase.name, checks: checkStepsOf(keptTest).length, sometimes: checksMadeSometimes(keptTest, scriptCode) })
-          log('info', `✓ Generated: ${testCase.name}`)
+          logRunLine(log, 'info', { stage: 'write', result: 'done', test: testCase.name, said: ['wrote its script'] })
 
           // Write the generation-context snapshot (per-assertion
           // input provenance). Best-effort: a failure here does not roll
@@ -3015,18 +3016,18 @@ export async function runGeneratorPhase(
           if (checkedOnly.length > 0) {
             try {
               const gone = await testCaseRepo.removePlannedDataFields(testCase._id, checkedOnly)
-              if (gone.length > 0) log('info', `Took ${gone.length} Test Data field(s) only its checks name off "${testCase.name}": ${gone.join(', ')}`)
+              if (gone.length > 0) log('debug', `Took ${gone.length} Test Data field(s) only its checks name off "${testCase.name}": ${gone.join(', ')}`)
             } catch (err: any) {
-              log('warn', `Could not take the Test Data fields only its checks name off "${testCase.name}": ${err?.message ?? err}`)
+              log('debug', `Could not take the Test Data fields only its checks name off "${testCase.name}": ${err?.message ?? err}`)
             }
           }
           const savedAddedFields = addedFieldsReadBy(scriptCode, addedDataFields, testCase.plannedDataFields)
           if (savedAddedFields.length > 0) {
             try {
               const recorded = await testCaseRepo.addPlannedDataFields(testCase._id, savedAddedFields)
-              if (recorded.length > 0) log('info', `Saved ${recorded.length} Test Data field(s) found while writing "${testCase.name}": ${recorded.join(', ')}`)
+              if (recorded.length > 0) logRunLine(log, 'info', { stage: 'write', result: 'done', test: testCase.name, said: [`saved ${countSaid(recorded.length, 'Test Data field')} found while writing it`] })
             } catch (err: any) {
-              log('warn', `Could not save the Test Data fields found while writing "${testCase.name}": ${err?.message ?? err}`)
+              log('debug', `Could not save the Test Data fields found while writing "${testCase.name}": ${err?.message ?? err}`)
             }
           }
           try {
@@ -3089,8 +3090,7 @@ export async function runGeneratorPhase(
             }
             observations = reported
             if (reported.length > 0) {
-              log('info', `Generator reported ${reported.length} observation(s) from "${testCase.name}" for the analyzer to judge`)
-              for (const learning of reported) log('info', `  • ${formatHintForLog(learning)}`)
+              log('debug', `Generator reported ${reported.length} observation(s) from "${testCase.name}" for the analyzer to judge`)
             }
           } catch { /* observations are optional */ }
         } else {
@@ -3099,7 +3099,7 @@ export async function runGeneratorPhase(
       }
     } finally {
       await generatorMcpClient?.close().catch((err: any) => {
-        log('warn', `MCP client close failed for ${testCase.name}: ${err?.message ?? err}`)
+        log('debug', `MCP client close failed for ${testCase.name}: ${err?.message ?? err}`)
       })
     }
 
@@ -3229,7 +3229,7 @@ export async function runGeneratorPhase(
               })
               inserted += r.inserted
             }
-            if (inserted > 0) log('info', `Mid-run: extracted ${inserted} new hint(s) from "${testCase.name}"`)
+            if (inserted > 0) log('debug', `Mid-run: extracted ${inserted} new hint(s) from "${testCase.name}"`)
           }
           // Write the extractor's AgentExecution row so the
           // analyzer's reasoning + prompt/model provenance lands on the
@@ -3307,14 +3307,14 @@ export async function runGeneratorPhase(
   progress.currentTest = undefined
   ctx.onProgress(progress)
 
-  log('info', `Generator produced ${scriptsGenerated}/${testCasesToGenerate.length} test scripts (${skippedExisting} with existing scripts, ${awaitingNotAlreadyListed.length} added from plan)`)
+  log('debug', `Generator produced ${scriptsGenerated}/${testCasesToGenerate.length} test scripts (${skippedExisting} with existing scripts, ${awaitingNotAlreadyListed.length} added from plan)`)
   // The stage's last line, in fixed words: each test in this pass was
   // written, or not, by the write loop or a preflight that stopped it.
   logRunLine(log, 'info', writeDoneParts(scriptsGenerated, writingTotal, new Set([...generationFailed, ...generationFailedPreflight].map(g => g.name)).size))
   writeOpen = undefined
   sayTeamTests()
   if (generationFailed.length > 0) {
-    log('warn', `${generationFailed.length} test case(s) failed generation: ${generationFailed.map(g => g.name).join(', ')}`)
+    log('debug', `${generationFailed.length} test case(s) failed generation: ${generationFailed.map(g => g.name).join(', ')}`)
   }
 
   // End-of-phase plan-driven hint extraction moved to a
@@ -3329,7 +3329,7 @@ export async function runGeneratorPhase(
   // takes `result.generatorAttempts` and threads it through the verifier
   // + extraction sequence after `runPlaywright` completes.
 
-  if (totalHintsAdded > 0) log('info', `Captured ${totalHintsAdded} new hint(s) from mid-run failure extraction`)
+  if (totalHintsAdded > 0) log('debug', `Captured ${totalHintsAdded} new hint(s) from mid-run failure extraction`)
   // Merge preflight failures into the loop's failures so the run
   // report surfaces both. Preflight cases never reached the MCP, so
   // they're absent from `generationFailed` collected inside the loop.
@@ -3476,7 +3476,7 @@ export async function runPostVerifyGeneratorHintExtraction(
       attemptsVerified++
     } catch (err) {
       if (err instanceof PlanVerifierError) {
-        ctx.log('warn', `Plan verifier failed for generator attempt "${attempt.testName}": ${err.message}`)
+        ctx.log('debug', `Plan verifier failed for generator attempt "${attempt.testName}": ${err.message}`)
         continue
       }
       throw err
@@ -3573,7 +3573,7 @@ export async function runPostVerifyGeneratorHintExtraction(
           kept += r.inserted + r.reinforced + r.superseded
         }
         if (hintsAdded > 0) {
-          ctx.log('info', `Post-verify: extracted ${hintsAdded} new hint(s) from ${plansToExtract.length} verifier-grounded generator plan(s)`)
+          ctx.log('debug', `Post-verify: extracted ${hintsAdded} new hint(s) from ${plansToExtract.length} verifier-grounded generator plan(s)`)
         }
       }
       // Offered vs kept, so the run log answers "did the generator's
@@ -3583,7 +3583,7 @@ export async function runPostVerifyGeneratorHintExtraction(
       // and it is exactly the case where that branch does not run.
       const offered = plansToExtract.reduce((n, a) => n + (a.observations?.length ?? 0), 0)
       if (offered > 0) {
-        ctx.log('info', `Post-verify: the generator offered ${offered} observation(s); the analyzer kept ${kept} as lesson(s)`)
+        ctx.log('debug', `Post-verify: the generator offered ${offered} observation(s); the analyzer kept ${kept} as lesson(s)`)
       }
       if (extracted.executionRecord) {
         await recordAgentExecution({
@@ -3611,7 +3611,8 @@ export async function runPostVerifyGeneratorHintExtraction(
     })
   } catch (err) {
     extractorError = err instanceof Error ? err.message : String(err)
-    ctx.log('warn', `Post-verify generator extraction failed: ${extractorError}`)
+    ctx.log('debug', `Post-verify generator extraction failed: ${extractorError}`)
+    logRunLineOnce(ctx.log, 'warn', learningSkippedParts(skippedWhyOf(err)))
   } finally {
     endAndRecordAgentSpan(extractorStarted, 'extractor', {
       success: extractorSuccess,
