@@ -16,6 +16,7 @@
 import { useRef, useState } from 'react'
 import { ExternalLink, FileArchive, Loader2 } from 'lucide-react'
 import {
+  Badge,
   Button,
   Dialog,
   DialogBody,
@@ -32,7 +33,7 @@ import { SourceCheckMessage } from '@/components/SourceCheckMessage'
 import { useToast } from '@/hooks/useToast'
 import { applicationsAPI, type ExistingTestsPreview } from '@/lib/api'
 import type { ProposePer } from '@/types'
-import { ADD_EXISTING_TESTS_LABEL } from '@/lib/existingTests'
+import { ADD_EXISTING_TESTS_BETA_NOTE, ADD_EXISTING_TESTS_LABEL } from '@/lib/existingTests'
 import { DOCS_BASE_URL } from '@/help/HelpPanel'
 
 /** The help section on what makes a zip import cleanly. */
@@ -132,11 +133,16 @@ export function AddExistingTestsDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{ADD_EXISTING_TESTS_LABEL}</DialogTitle>
+          {/* The badge is a block, so it sits beside the heading, not in it. */}
+          <div className="flex items-center gap-2">
+            <DialogTitle>{ADD_EXISTING_TESTS_LABEL}</DialogTitle>
+            <Badge variant="statusOff">Beta</Badge>
+          </div>
           <DialogDescription>
-            Upload your Playwright tests, and OttoTester proposes a test for each one, keeping every check it makes. Your
-            code is read, never run.
+            Upload your Playwright tests, and OttoTester proposes a test for each one, and keeps its checks where it
+            can. Your code is read, never run.
           </DialogDescription>
+          <p className="text-xs text-muted-foreground">{ADD_EXISTING_TESTS_BETA_NOTE}</p>
         </DialogHeader>
 
         <DialogBody className="space-y-4">

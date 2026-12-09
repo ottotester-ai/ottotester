@@ -49,7 +49,7 @@ import { DeleteAllIcon } from '@/components/DeleteAllIcon'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useToast } from '@/hooks/useToast'
 import { applicationsAPI, CandidateInUseError, type IssueTrackerProviderDescriptor } from '@/lib/api'
-import { ADD_EXISTING_TESTS_LABEL } from '@/lib/existingTests'
+import { ADD_EXISTING_TESTS_BETA_NOTE, ADD_EXISTING_TESTS_LABEL } from '@/lib/existingTests'
 import { trackerTileClass } from '@/components/TrackerLogo'
 import { useTrackerDescriptors } from '@/hooks/useTrackerDescriptors'
 import { normalizeIntent } from '@/lib/intent'
@@ -1520,7 +1520,9 @@ export function CandidatesSection({
             also <strong>Add manually</strong> to describe one yourself.
           </p>
           {onAddExistingTests && (
-            <p className="mt-2 text-xs text-muted-foreground max-w-md mx-auto">
+            <>
+            {/* A div, not a paragraph: the Beta badge is a block. */}
+            <div className="mt-2 text-xs text-muted-foreground max-w-md mx-auto">
               Already have Playwright tests?{' '}
               <Button
                 variant="bare"
@@ -1533,8 +1535,11 @@ export function CandidatesSection({
               >
                 {ADD_EXISTING_TESTS_LABEL}
               </Button>{' '}
+              <Badge variant="statusOff">Beta</Badge>{' '}
               to turn each one into a proposed test.
-            </p>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground max-w-md mx-auto">{ADD_EXISTING_TESTS_BETA_NOTE}</p>
+            </>
           )}
         </div>
       )}

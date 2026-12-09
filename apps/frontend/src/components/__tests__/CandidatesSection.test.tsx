@@ -2599,8 +2599,11 @@ describe('CandidatesSection — existing tests as a source', () => {
     const onAddExistingTests = vi.fn()
     render(<CandidatesSection appId="app-1" referenceDocs={[]} onAddExistingTests={onAddExistingTests} />)
     expect(await screen.findByText(/Already have Playwright tests\?/)).toHaveTextContent(
-      'Already have Playwright tests? Add existing tests to turn each one into a proposed test.',
+      'Already have Playwright tests? Add existing tests Beta to turn each one into a proposed test.',
     )
+    // A beta feature: its badge beside the name, and when it works best.
+    expect(screen.getByText('Beta')).toBeInTheDocument()
+    expect(screen.getByText('Works best for simple tests that are self-contained and do not use shared helper files.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Add existing tests' }))
     expect(onAddExistingTests).toHaveBeenCalledTimes(1)
   })

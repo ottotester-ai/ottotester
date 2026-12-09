@@ -51,6 +51,18 @@ beforeEach(() => {
 })
 
 describe('adding existing tests', () => {
+  it('is marked Beta beside its title, says when it works best under its description, and keeps checks where it can', () => {
+    renderDialog()
+    const title = screen.getByRole('heading', { name: 'Add existing tests' })
+    expect(title.parentElement).toHaveTextContent(/^Add existing testsBeta$/)
+    const description = screen.getByText(/^Upload your Playwright tests/)
+    expect(description).toHaveTextContent('Upload your Playwright tests, and OttoTester proposes a test for each one, and keeps its checks where it can. Your code is read, never run.')
+    const note = screen.getByText('Works best for simple tests that are self-contained and do not use shared helper files.')
+    // Right under the description, before the drop area.
+    expect(description.nextElementSibling).toBe(note)
+    expect(note.compareDocumentPosition(screen.getByText(/Drop a zip of your Playwright tests here/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('asks for a zip of the Playwright tests, with Add off until one is read', () => {
     renderDialog()
     expect(screen.getByRole('heading', { name: 'Add existing tests' })).toBeInTheDocument()

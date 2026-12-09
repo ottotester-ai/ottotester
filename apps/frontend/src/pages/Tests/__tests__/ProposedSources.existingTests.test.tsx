@@ -44,7 +44,7 @@ describe('the Sources row', () => {
     const add = screen.getByRole('button', { name: 'Add existing tests' })
     await userEvent.hover(add)
     expect(await screen.findByText(
-      'Add a zip of your Playwright tests. Each test becomes a proposed test with every check it makes, and your code is read, never run.',
+      'Add a zip of your Playwright tests. Each test becomes a proposed test, which keeps its checks where it can. Your code is read, never run.',
     )).toBeInTheDocument()
 
     await userEvent.click(add)

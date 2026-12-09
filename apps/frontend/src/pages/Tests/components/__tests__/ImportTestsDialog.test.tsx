@@ -100,6 +100,13 @@ beforeEach(() => {
 })
 
 describe('ImportTestsDialog', () => {
+  // Importing an export isn't the beta: only adding a team's own tests is.
+  it('is not marked Beta', () => {
+    renderDialog()
+    expect(screen.queryByText('Beta')).toBeNull()
+    expect(screen.queryByText(/Works best for simple tests/)).toBeNull()
+  })
+
   it('starts on the variant shown, with the drop area and Import grayed out', () => {
     renderDialog()
     expect(screen.getByText('Pick an export file from another app, workspace or OttoTester install. Its tests, Test Data and logins are added here. Nothing already here is deleted. To add your own Playwright tests, use Add existing tests on the Proposed tab.')).toBeInTheDocument()
