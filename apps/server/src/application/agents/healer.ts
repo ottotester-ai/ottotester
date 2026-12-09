@@ -785,7 +785,7 @@ export async function runMcpHealer(
           }
           return `Unknown tool: ${name}`
         },
-        log: (level, msg, details) => log(level, msg, details),
+        log: (level, msg, ...rest) => log(level, msg, ...rest),
         isCancelled: ctx.isCancelled,
         logLevel: (request.logLevel as LogLevel) || undefined,
         maxIterations: healerMaxIterations,

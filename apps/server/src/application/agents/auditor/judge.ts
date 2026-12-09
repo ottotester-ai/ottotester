@@ -188,7 +188,7 @@ export async function runJudge<T>(
         // auditor's spend is accounted in RunMetrics like the agent loop's.
         usageSink: req.usageSink,
         // So a supplier fix that acts on this call says so in the run log.
-        ...(log ? { log: (message: string) => log('info', message) } : {}),
+        ...(log ? { log: (message: string) => log('debug', message) } : {}),
       }).catch((err: unknown) => {
         if (ToolChoiceViolationError.isInstance(err)) return { toolCalls: [] }
         throw err

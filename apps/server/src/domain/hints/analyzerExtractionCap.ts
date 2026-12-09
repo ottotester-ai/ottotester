@@ -89,7 +89,7 @@ export function resolveAnalyzerMaxHintsPerTest(): number {
 export function trimCandidatesByTest<T extends CandidateWithSourceTest>(
   candidates: T[],
   cap: number,
-  log?: (level: 'info' | 'warn' | 'error', message: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void,
 ): T[] {
   // Always shallow-copy on the no-op paths so the "returns a new array"
   // contract holds for every call shape — callers can rely on the
@@ -115,7 +115,7 @@ export function trimCandidatesByTest<T extends CandidateWithSourceTest>(
   if (log && dropped.size > 0) {
     for (const [key, count] of dropped) {
       const label = key ?? '(unattributed)'
-      log('warn', `Trimmed ${count} analyzer hint(s) over per-test cap (${cap}) for test: ${label}`)
+      log('debug', `Trimmed ${count} analyzer hint(s) over per-test cap (${cap}) for test: ${label}`)
     }
   }
   return kept

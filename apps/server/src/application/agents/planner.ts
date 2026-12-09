@@ -1238,7 +1238,7 @@ export async function runPlannerPhase(
     ...(loginWallObserver
       ? { toolPreconditions: loginWallObserver.buildToolPreconditions() }
       : {}),
-    log: (level, msg, details) => log(level, msg, details),
+    log: (level, msg, ...rest) => log(level, msg, ...rest),
     // A refused login, or a report that the app isn't there, stops the loop
     // through the same check a cancel uses; each is turned into the run's
     // failure below.

@@ -180,7 +180,7 @@ export function resolveSemanticDedupThreshold(): number {
   return parsed
 }
 
-export type UpsertLogger = (level: 'info' | 'warn' | 'error', message: string) => void
+export type UpsertLogger = (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void
 
 export interface UpsertHintsInput {
   workspaceId: string
@@ -313,15 +313,13 @@ export async function upsertHints(
       result.validationRejected++
       if (input.log) {
         const ruleList = validation.errors.map(r => r.id).join(', ')
-        const preview = (candidate.pattern || candidate.element || candidate.selector || '').slice(0, 60)
-        input.log('warn', `Rejected hint (${ruleList}): ${candidate.category} — ${preview}`)
+        input.log('debug', `Rejected hint (${ruleList}): ${candidate.category}`)
       }
       continue
     }
     for (const w of validation.warnings) {
       if (input.log) {
-        const preview = (candidate.pattern || candidate.element || candidate.selector || '').slice(0, 60)
-        input.log('warn', `Hint warning (${w.id}): ${candidate.category} — ${preview}`)
+        input.log('debug', `Hint warning (${w.id}): ${candidate.category}`)
       }
     }
 
@@ -382,12 +380,9 @@ export async function upsertHints(
         if (top[0] && topScore >= semanticDedupThreshold) {
           result.semanticDropped++
           if (input.log) {
-            const preview = (candidate.pattern || candidate.element || candidate.selector || '').slice(0, 60)
-            const matchPreview = (top[0].hint.pattern || top[0].hint.element || top[0].hint.selector || '').slice(0, 60)
             input.log(
-              'info',
-              `Semantic-dropped hint (cosine=${topScore.toFixed(3)} ≥ ${semanticDedupThreshold}, match=${top[0].hint._id}): ` +
-                `${candidate.category} — ${preview} ↔ ${matchPreview}`,
+              'debug',
+              `Semantic-dropped hint (cosine=${topScore.toFixed(3)} ≥ ${semanticDedupThreshold}): ${candidate.category}`,
             )
           }
           continue
@@ -407,8 +402,7 @@ export async function upsertHints(
     if (match && recentRunIds.has(match.sourceRunId)) {
       result.gracedOut++
       if (input.log) {
-        const preview = (candidate.pattern || candidate.element || candidate.selector || '').slice(0, 60)
-        input.log('info', `Grace-skipped update (recent run ${match.sourceRunId}): ${candidate.category} — ${preview}`)
+        input.log('debug', `Grace-skipped update: ${candidate.category}`)
       }
       continue
     }
@@ -636,9 +630,8 @@ export async function enforceCap(
     )
     if (log) {
       const tag = wasGrace ? 'grace' : 'aged'
-      const desc = victim.element || (victim.pattern || '').slice(0, 40) || victim._id
-      log('info',
-        `Evicted hint (${tag}, score=${score}, ${victim.source}/${victim.category}): ${desc}`
+      log('debug',
+        `Evicted hint (${tag}, score=${score}, ${victim.source}/${victim.category})`
       )
     }
   }

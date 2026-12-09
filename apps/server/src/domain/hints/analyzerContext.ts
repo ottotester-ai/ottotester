@@ -278,7 +278,7 @@ export async function fetchHintsForAnalyzerContext(
     // too. Exact repeats, not all repeats, because a save under the same
     // outage falls back to exact matching (`hintUpsert.ts`).
     const reason = err instanceof Error ? err.message : String(err)
-    opts.log?.('warn', analyzerContextSearchFailedMessage(reason))
+    opts.log?.('debug', analyzerContextSearchFailedMessage(reason))
     return []
   }
 

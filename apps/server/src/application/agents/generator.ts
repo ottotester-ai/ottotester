@@ -2534,7 +2534,7 @@ export async function runGeneratorPhase(
               ? { generator_setup_page: (refusal => () => refusal)(repairing ? REPAIR_SETUP_PAGE_REFUSAL : SETUP_PAGE_REFUSAL) }
               : {}),
           },
-          log: (level, msg, details) => log(level, msg, details),
+          log: (level, msg, ...rest) => log(level, msg, ...rest),
           // A report that the app isn't there stops the loop like a cancel,
           // so the runner returns unsuccessful and no retry follows.
           isCancelled: () => appUnavailableReport.stopped() || ctx.isCancelled(),
