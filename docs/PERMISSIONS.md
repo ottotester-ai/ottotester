@@ -80,12 +80,8 @@ These rules layer on top of the matrices and are enforced at the handler level (
 ## Threat-surface notes
 
 - **Credentials**: secret fields (`password`, `token`, `totpSecret`, `clientSecret`) read as `null` for any workspace role without `credentials.readPlaintext`. Reviewer is the only such role today.
-- **Run logs and live-run events**: secret values are replaced with `***` when each line is written, by `apps/server/src/infrastructure/crypto/sanitizeBearers.ts`. That covers passwords, tokens, TOTP secrets and client secrets.
-  - They never reach the saved run log or the live view, for any role.
-  - A secret one character long is the one exception. It isn't masked, since it would match almost every line.
-  - The match is exact, against the run's own sign-in values. Guessing at secrets by their shape is left out on purpose: its mistakes would cost more than it catches.
-  - The AI's own text, such as its reasoning, isn't saved in the run log at all. It can reword a value, and an exact match then misses it. It goes only to the agent's debug file on the server's disk.
-  - Usernames of saved sign-ins are shown, not masked. A test's result can depend on which username signed in.
+- **Run logs and live-run events**: shown to every member of the run's workspace, Reviewers included, at every level. What a line may hold, and how secrets are masked: [ADR 0048](adrs/README.md#0048-what-the-run-log-records).
+- **The agent's debug file**: stays on the server's disk. No role can open it from the app.
 - **Trace bundles, run reports and the live-run connection**: the trace artifact and report endpoints (`/api/runs/:runId/artifacts/*`, `/api/runs/:runId/report/*`) and the WebSocket connection each require a signed-in member of the run's workspace with `testRuns.read`.
 
 ## See also
@@ -93,4 +89,5 @@ These rules layer on top of the matrices and are enforced at the handler level (
 - [ADR 0001](adrs/README.md#0001-no-per-resource-acls): why there is no per-resource grants table
 - [ADR 0002](adrs/README.md#0002-no-numeric-or-hierarchical-role-ordering): why roles are matrix-shaped, not ordered
 - [ADR 0003](adrs/README.md#0003-no-permissions-cached-in-jwt-claims): why session cookies, not permission-laden JWTs
+- [ADR 0048](adrs/README.md#0048-what-the-run-log-records): what the run log records
 <!-- hand-written:end -->

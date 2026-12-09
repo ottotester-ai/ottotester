@@ -12,6 +12,8 @@
  * test's name and its plan step's words are the tester's own plan. The
  * other runners build their lines here, so the words stay the same
  * everywhere; Slice 1 adds the other stages' lines to this file.
+ *
+ * What a line may hold: ADR 0048, docs/adrs/README.md#0048-what-the-run-log-records.
  */
 import type { ErrorType } from '@server/infrastructure/playwright/failureCategorizer.js'
 import { planStepOfTitle, type PlanStepWords } from '@server/application/scriptProcessing/outputChecks.js'
