@@ -8,7 +8,7 @@
  * panel, so the page's row took the dialog's two tabs, and the dialog's own
  * row drew none. Its Schedule tab couldn't be reached.
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -44,6 +44,12 @@ vi.mock('@/hooks/useAppContext', async (importOriginal) => ({
   useAppContext: () => ({ selectedAppId: 'app-1', selectedVariantId: 'v-1', apps: [{ id: 'app-1' }], appsLoaded: true }),
 }))
 
+const updateSuiteSchedule = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/createSuiteSchedule', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  updateSuiteSchedule,
+}))
+
 const Results = (await import('../Results')).default
 
 const schedule = {
@@ -61,6 +67,7 @@ const schedule = {
 }
 
 beforeEach(() => {
+  updateSuiteSchedule.mockReset().mockResolvedValue(undefined)
   api.getAllRuns.mockReset().mockResolvedValue({ runs: [] })
   api.getAllSuites.mockReset().mockResolvedValue([])
   api.getAllSchedules.mockReset().mockResolvedValue([schedule])
@@ -92,5 +99,18 @@ describe('editing a schedule on the Runs page', () => {
     await user.click(within(dialogRow).getByRole('tab', { name: 'Schedule' }))
     expect(await within(dialog).findByText('Frequency')).toBeInTheDocument()
     expect(within(pageRow).getByRole('tab', { name: /Scheduled/, hidden: true })).toHaveAttribute('aria-selected', 'true')
+
+    // Change it to weekly and save: the update carries the new timetable.
+    await user.click(within(dialog).getByRole('radio', { name: 'Weekly' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Update Schedule' }))
+    expect(updateSuiteSchedule).toHaveBeenCalledTimes(1)
+    expect(updateSuiteSchedule.mock.calls[0][0]).toMatchObject({
+      scheduleId: 'sched-1',
+      templateId: 'tpl-sched',
+      schedule: { frequency: 'weekly', timezone: 'America/New_York', startDate: '2026-12-09' },
+    })
+    // The dialog closes, and the page is still on Scheduled.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('tab', { name: /Scheduled/ })).toHaveAttribute('aria-selected', 'true')
   })
 })

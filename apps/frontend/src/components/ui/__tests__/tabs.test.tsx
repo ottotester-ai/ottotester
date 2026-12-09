@@ -168,6 +168,37 @@ describe('a tab row that draws tabs it was not given', () => {
     expect(errors.map((e) => String((e as Error)?.message))).toContainEqual(expect.stringMatching(/A tab row was given 1 tabs but draws 3/))
   })
 
+  it('throws too when the inner tabs arrive after the first render, as an opened dialog does', () => {
+    function Page({ open }: { open: boolean }) {
+      return (
+        <Tabs defaultValue="a">
+          <TabsList aria-label="Outer">
+            <TabsTrigger value="a">A</TabsTrigger>
+          </TabsList>
+          <TabsContent value="a">Panel A</TabsContent>
+          {open && (
+            <Tabs defaultValue="x">
+              <TabsList aria-label="Inner">
+                <TabsTrigger value="x">X</TabsTrigger>
+                <TabsTrigger value="y">Y</TabsTrigger>
+              </TabsList>
+              <TabsContent value="x">Panel X</TabsContent>
+            </Tabs>
+          )}
+        </Tabs>
+      )
+    }
+    const { rerender } = render(<Page open={false} />)
+    let thrown: unknown
+    try {
+      rerender(<Page open />)
+    } catch (e) {
+      thrown = e
+    }
+    const errors = thrown instanceof AggregateError ? thrown.errors : [thrown]
+    expect(errors.map((e) => String((e as Error)?.message))).toContainEqual(expect.stringMatching(/A tab row was given 1 tabs but draws 3/))
+  })
+
   it('stays quiet when the inner tabs sit inside a panel', () => {
     render(
       <Tabs defaultValue="a">
