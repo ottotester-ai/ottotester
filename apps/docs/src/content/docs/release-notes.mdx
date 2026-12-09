@@ -13,6 +13,35 @@ If you use OttoTester at ottotester.ai, you are always on the newest release. If
 
 {/* Newest release first. New sections go below this line. */}
 
+<a id="v1.1.52"></a>
+
+## v1.1.52 (December 9, 2026)
+
+The run log now says plainly what happened to each test, with filters you can search by, and adding your own Playwright tests is marked Beta.
+
+### New
+
+- **A clearer run log.** Every line says which stage it comes from, such as plan, write, run or repair, and how it went, such as done, failed or skipped. Filter by those words to find what you need. Each stage logs when it starts and ends, and a run that stops early says why.
+- **Lines that name what went wrong.** A test that couldn't be written names each step that failed. A script sent back for a rewrite names the steps whose checks it dropped, and the steps its code errors fall in.
+- **Kept out of the log:** passwords and Test Data marked secret, the AI's own text, and internal details. Sign-in usernames are shown, since a result can depend on who signed in.
+- **Long logs stay quick.** The run log shows the latest 300 lines, with Show earlier lines for the rest. One count is used for the header, the filters and the note, and a System button shows the run's own lines.
+- **Add existing tests is marked Beta.** The dialog and the help page say it works best for simple tests that are self-contained and don't use shared helper files. Each proposed test keeps your test's checks where it can.
+- **The test script pane** says why a test couldn't be written, and what to try next.
+
+### Fixed
+
+- Editing a schedule no longer looks frozen. The dialog's Settings and Schedule tabs work again.
+- Watching a live run's log on the Runs page no longer breaks the page.
+- Create Tests runs now save a result for each test they wrote.
+- A repair can now check a step it changed.
+- Test and step names in the run log are plain text, not links.
+
+### Other
+
+- For contributors: the dev stack's restart command is now `pnpm stack:restart`, and large answers from the backend now arrive whole through the dev server.
+
+{/* Release cut: bab50f8cc5cfa0263f83fb108ad5a5858861ff5c */}
+
 <a id="v1.1.51"></a>
 
 ## v1.1.51 (December 8, 2026)
