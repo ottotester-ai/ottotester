@@ -53,13 +53,13 @@ describe('ActivityLog — agent attribution', () => {
   it('shows a pill only for agents that have acted', () => {
     render(<ActivityLog logs={LOGS} />)
     // Planner, Executor and Analyzer acted, so they get pills; Generator
-    // and Healer did not. System is neutral infrastructure, not an
-    // agent — it gets a chip on its rows but never a pill.
+    // and Healer did not. System lines get a pill too, so they can be
+    // kept while other agents are filtered.
     const pillRow = screen.getByText('Agents').parentElement as HTMLElement
     expect(within(pillRow).getByText('Planner')).toBeInTheDocument()
     expect(within(pillRow).getByText('Executor')).toBeInTheDocument()
     expect(within(pillRow).getByText('Analyzer')).toBeInTheDocument()
-    expect(within(pillRow).queryByText('System')).not.toBeInTheDocument()
+    expect(within(pillRow).getByText('System')).toBeInTheDocument()
     expect(within(pillRow).queryByText('Generator')).not.toBeInTheDocument()
     expect(within(pillRow).queryByText('Healer')).not.toBeInTheDocument()
   })
@@ -142,10 +142,10 @@ describe('ActivityLog — empty + back-compat', () => {
     ]
     render(<ActivityLog logs={legacy} />)
     expect(screen.getByText('Old run, no agent tag')).toBeInTheDocument()
-    // The row still carries a System chip. System gets no pill, so a
-    // run with only untagged entries shows no pill row at all.
-    expect(screen.getByText('System')).toBeInTheDocument()
-    expect(screen.queryByText('Agents')).not.toBeInTheDocument()
+    // The row carries a System chip, and the pill row a System pill.
+    const pillRow = screen.getByText('Agents').parentElement as HTMLElement
+    expect(within(pillRow).getByText('System')).toBeInTheDocument()
+    expect(within(screen.getByRole('grid', { name: 'Run log' })).getByText('System')).toBeInTheDocument()
   })
 
   it('shows the empty state when there are no logs', () => {
