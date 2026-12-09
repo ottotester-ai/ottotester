@@ -21,7 +21,7 @@ export const ADD_EXISTING_TESTS_BETA_NOTE =
 
 /** The button's tooltip, as the other source buttons have one. */
 export const ADD_EXISTING_TESTS_TIP =
-  'Add a zip of your Playwright tests. Each test becomes a proposed test with every check it makes, and your code is read, never run.'
+  'Add a zip of your Playwright tests. Each test becomes a proposed test, which keeps its checks where it can. Your code is read, never run.'
 
 /** The tests of a zip that got no proposed test, in the suite's order. A test
  * split into its signed-in and signed-out halves is one test here, counted and
