@@ -65,7 +65,7 @@ import { REMOVED_BEFORE_SAVE_BY } from '@server/infrastructure/bi/index.js'
 import { entitlement, PlanError } from '@server/application/entitlement/index.js'
 import { collectProposalRecords } from '@server/application/telemetry/collect.js'
 
-const log = (level: 'info' | 'warn' | 'error', msg: string): void =>
+const log = (level: 'info' | 'warn' | 'error' | 'debug', msg: string): void =>
   console[level === 'info' ? 'log' : level](msg)
 
 /**

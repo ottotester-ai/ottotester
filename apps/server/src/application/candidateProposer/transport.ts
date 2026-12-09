@@ -277,7 +277,7 @@ async function readDocument(row: CandidateProposalOutboxRow): Promise<DispatchOu
   //    the proposer honors per-org/plan model selection, same as in-run
   //    agents — the shared boundary seam.
   const orgAgentModels = await entitlement().allowedModelsForWorkspace(workspaceId)
-  const log = (level: 'info' | 'warn' | 'error', msg: string) =>
+  const log = (level: 'info' | 'warn' | 'error' | 'debug', msg: string) =>
     console[level === 'info' ? 'log' : level](msg)
   // Safe to decide here: on a signing server, a missing organization has
   // already returned a retryable failure above, so `billingFor` only bills
@@ -322,7 +322,7 @@ interface ReadContext {
   /** Who pays for this read's model calls, decided once from `orgId`. */
   billing: CallBilling
   orgAgentModels: Awaited<ReturnType<ReturnType<typeof entitlement>['allowedModelsForWorkspace']>>
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
 }
 
 /** How many parts one round writes tests for. A round's answer must fit

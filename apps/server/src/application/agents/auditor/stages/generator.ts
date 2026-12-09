@@ -51,6 +51,7 @@ import { fetchAuditorPrompt } from '../promptFallback.js'
 import { AUDIT_SCORE_SCHEMA, hasReadableScores } from '../schemas.js'
 import { recordAgentExecution } from '@server/application/bi/agentExecutionHelpers.js'
 import { trace as otelTrace } from '@opentelemetry/api'
+import { countSaid, logRunLine } from '@server/application/pipeline/runLogLines.js'
 
 /** Per-test audit record. Five
  * customer-style quality dimensions on a uniform 0–4 scale, with an
@@ -258,7 +259,7 @@ export interface AuditGeneratorBatchOptions {
    * Mirrors the `ctx.log` shape used elsewhere — same level set, same
    * call convention. The auditor only emits at `warn` (failure paths)
    * and `info` (start/finish summary). */
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   /** The run's `TokenTracker` as a usage sink — threaded
    * into the judge call so the gen-quality audit's LLM spend lands in
    * `RunMetrics`. Omitted by test callers → judge spend unaccounted. */
@@ -334,7 +335,7 @@ export async function auditGeneratorBatch(
 ): Promise<void> {
   const log = options?.log
   if (!parseAuditorEnabled(process.env.AUDITOR_ENABLED)) {
-    log?.('info', '[auditor:generator] disabled (AUDITOR_ENABLED)')
+    log?.('debug', '[auditor:generator] disabled (AUDITOR_ENABLED)')
     return
   }
   if (scripts.length === 0) return
@@ -352,7 +353,7 @@ export async function auditGeneratorBatch(
   const model = auditorConfig.model
   const temperature = auditorConfig.temperature ?? 0.0
 
-  log?.('info', `[auditor:generator] auditing ${scripts.length} script(s) with ${model}`)
+  log?.('debug', `[auditor:generator] auditing ${scripts.length} script(s) with ${model}`)
 
   // Stamp the audit schema version once per run as a standalone score.
   // Lets longitudinal analytics split the timeline on
@@ -424,7 +425,7 @@ export async function auditGeneratorBatch(
   try {
     pricingRows = await getMetricsRepository().listModelPricing()
   } catch (err) {
-    log?.('warn', `[auditor:generator] could not read model pricing; scripts will be audited without a cost: ${err instanceof Error ? err.message : String(err)}`)
+    log?.('debug', `[auditor:generator] could not read model pricing; scripts will be audited without a cost: ${err instanceof Error ? err.message : String(err)}`)
   }
 
   for (const script of scripts) {
@@ -494,7 +495,7 @@ export async function auditGeneratorBatch(
           }
         }
       } catch (err: any) {
-        log?.('warn', `[auditor:generator] planned-data-fields fetch skipped for ${script.name}: ${err?.message ?? err}`)
+        log?.('debug', `[auditor:generator] planned-data-fields fetch skipped for ${script.name}: ${err?.message ?? err}`)
       }
 
       const result = await runJudge<AuditResult>(
@@ -528,7 +529,7 @@ export async function auditGeneratorBatch(
       // a false 0. The rest of the answer is kept.
       const readable = result.tests.filter(t => hasReadableScores(t, GENERATOR_SCORE_FIELDS))
       if (readable.length < result.tests.length) {
-        log?.('warn', `[auditor:generator] skipped ${result.tests.length - readable.length} script review(s) with an unreadable score`)
+        if (log) logRunLine(log, 'warn', { stage: 'review', result: 'skipped', said: [`${countSaid(result.tests.length - readable.length, 'script review')} had a score that couldn't be read, so ${result.tests.length - readable.length === 1 ? 'it was' : 'they were'} left out`] })
       }
       if (readable.length === 0) continue
       result.tests = readable
@@ -682,7 +683,7 @@ export async function auditGeneratorBatch(
         // Includes script id and per-test count so the log entry
         // pins down which audit batch lost data.
         log?.(
-          'error',
+          'debug',
           `[auditor:generator] runScore Mongo write failed for script ${script._id} (${scoreInputs.length} score(s) dropped from canonical sink, tracing tool copy still sent): ${writeErrorName(err)}`,
         )
         // Also emit a distinct observability signal so a dropped
@@ -697,7 +698,7 @@ export async function auditGeneratorBatch(
       // own errors. Anything that escapes them shouldn't propagate to
       // the orchestrator either — the auditor is best-effort.
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('warn', `[auditor:generator] unexpected failure for script ${script._id}: ${msg}`)
+      log?.('debug', `[auditor:generator] unexpected failure for script ${script._id}: ${msg}`)
     }
   }
 }

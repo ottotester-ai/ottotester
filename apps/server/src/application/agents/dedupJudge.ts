@@ -56,7 +56,7 @@ export interface DedupJudgeDeps {
   traceId: string
   /** Who pays: the organization the run or proposal belongs to. */
   billing: CallBilling
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
 }
 
 /** Build the injectable adjudicator the planner passes into

@@ -84,6 +84,7 @@ import { isFunctionTool } from './openaiToolCall.js'
 import type { Agent } from '@server/infrastructure/observability/index.js'
 import { readSetting, DEFAULT_MODEL_NAMES } from '@server/infrastructure/llm/supplierSettings.js'
 import { sanitizeBearers } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { logRunLine, type RunLogResult, type RunLogStage } from '@server/application/pipeline/runLogLines.js'
 
 /** Hidden values shorter than this are left in what the model sees, the
  * same floor the trace redaction uses (`registerActiveBearers`). A two- or
@@ -696,6 +697,9 @@ interface ToolCallInvocation {
 
 /** The run log's line when an AI call fails. Fixed: the supplier's own
  * text goes to a debug line, since it can quote the request. */
+/** The stage each agent that a tester's run uses works in. */
+const AGENT_STAGE: Partial<Record<string, RunLogStage>> = { planner: 'plan', generator: 'write', healer: 'repair' }
+
 export const LLM_CALL_FAILED = "The AI model's call failed, so this step stopped. If it keeps failing, check the model under Global Admin > AI Models."
 
 export class AgentRunner {
@@ -802,6 +806,18 @@ export class AgentRunner {
     if (this.options.log) {
       this.options.log(level, `[${this.options.agentName}] ${this.forLog(message)}`, details === undefined ? undefined : this.forLog(details))
     }
+  }
+
+  /** A line a tester reads, in the stage of the agent that says it (the
+   * planner plans, the generator writes, the healer repairs). An agent no
+   * stage runs, such as a background one, says it at debug. */
+  private sayLine(level: 'info' | 'warn' | 'error', result: RunLogResult, said: string[]): void {
+    const stage = AGENT_STAGE[this.options.agentName]
+    if (!stage) {
+      this.log('debug', said.join(' · '))
+      return
+    }
+    if (this.options.log) logRunLine(this.options.log, level, { stage, result, said: said.map(t => this.forLog(t).trim().replace(/\.$/, '')) })
   }
 
   /** Texts that reach the model but must not reach a log (`doNotLog`). */
@@ -994,7 +1010,7 @@ export class AgentRunner {
 
       // Check cancellation
       if (this.options.isCancelled?.()) {
-        this.log('info', 'Agent canceled')
+        this.log('debug', 'Agent canceled')
         return {
           success: false,
           message: null,
@@ -1025,7 +1041,7 @@ export class AgentRunner {
         // operator's stop signal takes effect within ~1s instead of
         // waiting for the in-flight call to complete.
         if (err instanceof LlmCallCancelledError) {
-          this.log('info', err.message)
+          this.log('debug', err.message)
           return {
             success: false,
             message: null,
@@ -1042,7 +1058,7 @@ export class AgentRunner {
           const message = err.attempts > 1
             ? `${reason} The step was tried ${err.attempts} times.`
             : reason
-          this.log('error', message)
+          this.sayLine('error', 'error', [message])
           return {
             success: false,
             message: null,
@@ -1063,7 +1079,8 @@ export class AgentRunner {
         // calls this exists to end. The refusal carries the same words the
         // check before a run gives for the same reason.
         if (err instanceof ModelSpendingRefusedError) {
-          this.log('error', `Model call refused: the account may not spend (${err.reason ?? 'no reason given'}). Stopping the run.`)
+          this.log('debug', `Model call refused: the account may not spend (${err.reason ?? 'no reason given'})`)
+          this.sayLine('error', 'limit', ['the account may not spend, so the run stops'])
           throw spendingRefusal(err.reason)
         }
         // AI SDK surfaces 429 either as an APICallError with .statusCode,
@@ -1080,7 +1097,7 @@ export class AgentRunner {
         const supplierMessage = supplierErrorText(err)
         // A fixed line for everyone; the supplier's own text, which can
         // quote the request, at debug only.
-        this.log('error', LLM_CALL_FAILED)
+        this.sayLine('error', 'error', [LLM_CALL_FAILED])
         this.debugLog('LLM ERROR', `${supplierMessage} [${describeLlmResponseError(err)}]`)
         // Capture explicitly — this catch block is exactly the
         // "Failed to process successful response" / planner-LLM-error
@@ -1150,7 +1167,7 @@ export class AgentRunner {
       if (cutOffTools.length > 0) {
         const calls = cutOffTools.length === 1 ? `a call to ${cutOffTools[0]}, which was` : `calls to ${cutOffTools.join(', ')}, which were`
         this.log(
-          'warn',
+          'debug',
           cutOffWarning(this.iteration, resolveMaxOutputTokens(), stepOutcome.reasoningTokens, `in the middle of ${calls} not run`),
         )
       }
@@ -1160,7 +1177,7 @@ export class AgentRunner {
       }
       if (this.malformedRepliesInARow > resolveMaxLlmRetries()) {
         const stop = cutOffTools.length > 0 ? cutOffToolCallsStop(resolveMaxOutputTokens()) : MALFORMED_TOOL_CALLS_STOP
-        this.log('error', `${stop} Stopping after ${this.malformedRepliesInARow} such replies.`)
+        this.sayLine('error', 'error', [stop, `stopped after ${this.malformedRepliesInARow} such replies`])
         return {
           success: false,
           message: null,
@@ -1225,7 +1242,7 @@ export class AgentRunner {
           // not. Reported as a share of the ceiling so it reads without
           // arithmetic.
           this.log(
-            'warn',
+            'debug',
             cutOffWarning(this.iteration, resolveMaxOutputTokens(), stepOutcome.reasoningTokens, 'before a tool call was emitted'),
           )
           this.messages.push({ role: 'user', content: TRUNCATED_RESPONSE_NUDGE })
@@ -1251,7 +1268,7 @@ export class AgentRunner {
     }
 
     // Hit max iterations
-    this.log('warn', `Hit max iterations (${this.maxIterations})`)
+    this.sayLine('warn', 'limit', [`used all ${this.maxIterations} of its AI steps`])
 
     // Fire agent.budget_tripped to workspace members so the cap
     // isn't a silent degradation. Wrapped — notification
@@ -1830,7 +1847,8 @@ export class AgentRunner {
    * gave up on, so the next one would wait behind it. The caller turns
    * `browserTimeout` into the run's stop (`BrowserStepTooSlowError`). */
   private browserTimeoutResult(toolName: string, error: string): AgentResult {
-    this.log('error', `MCP infrastructure timeout on ${toolName} — aborting agent`)
+    this.log('debug', `MCP infrastructure timeout on ${toolName} — aborting agent`)
+    this.sayLine('error', 'error', ['the browser stopped answering, so this AI step stopped'])
     return {
       success: false,
       message: null,

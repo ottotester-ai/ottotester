@@ -65,7 +65,7 @@ export interface CandidateGradeResult {
   judge: { model: string; promptVersion: { proposer?: number; refiner?: number } }
 }
 
-type Logger = (level: 'info' | 'warn' | 'error', msg: string) => void
+type Logger = (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
 
 /** Route a proposal's per-pass token trackers into `OrgUsage`, each under
  * its own source. Best-effort and org-gated: a null org (dev / self-host)
@@ -346,7 +346,7 @@ export async function scoreCandidatePasses(input: {
   /** Absent when no refiner read the tests. */
   refinerModel?: string
   scorerUsageSink?: LlmUsageSink
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
 }): Promise<CandidateGradeResult | undefined> {
   const auditorConfig = resolveAgentConfig('auditor', { agentConfig: undefined }, input.orgAgentModels)
   const model = auditorConfig.model

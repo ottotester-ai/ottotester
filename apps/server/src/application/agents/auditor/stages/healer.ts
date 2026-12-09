@@ -63,6 +63,7 @@ import {
   type TraceAction,
 } from '@server/infrastructure/playwright/traceNeighborhood.js'
 import { trace as otelTrace } from '@opentelemetry/api'
+import { logRunLine } from '@server/application/pipeline/runLogLines.js'
 
 // ── HQI weights + composite ───────────────────────────────────────
 
@@ -496,7 +497,7 @@ export interface AuditHealerBatchOptions {
    * Mirrors the `ctx.log` shape used elsewhere. The auditor emits at
    * `warn` (failure paths), `error` (canonical-sink failures), and
    * `info` (start/finish summary). */
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   /** The run's `TokenTracker` as a usage sink — threaded
    * into the judge call so the heal-quality audit's LLM spend lands in
    * `RunMetrics`. Omitted by test callers → judge spend unaccounted. */
@@ -554,7 +555,7 @@ export async function auditHealerBatch(
 ): Promise<void> {
   const log = options?.log
   if (!parseAuditorEnabled(process.env.AUDITOR_ENABLED)) {
-    log?.('info', '[auditor:healer] disabled (AUDITOR_ENABLED)')
+    log?.('debug', '[auditor:healer] disabled (AUDITOR_ENABLED)')
     return
   }
   if (heals.length === 0) return
@@ -566,7 +567,7 @@ export async function auditHealerBatch(
   const model = auditorConfig.model
   const temperature = auditorConfig.temperature ?? 0.0
 
-  log?.('info', `[auditor:healer] auditing ${heals.length} heal(s) with ${model}`)
+  log?.('debug', `[auditor:healer] auditing ${heals.length} heal(s) with ${model}`)
 
   // Trace-neighborhood gate — resolved once for the batch. The
   // judge gets the same actions-before-failure block the healer gets
@@ -615,7 +616,7 @@ export async function auditHealerBatch(
   try {
     pricingRows = await getMetricsRepository().listModelPricing()
   } catch (err) {
-    log?.('warn', `[auditor:healer] could not read model pricing; heals will be audited without a cost: ${err instanceof Error ? err.message : String(err)}`)
+    log?.('debug', `[auditor:healer] could not read model pricing; heals will be audited without a cost: ${err instanceof Error ? err.message : String(err)}`)
   }
 
   // `healIdx` feeds `slugifyTestName`'s fallback (`test-{idx}`) so two
@@ -695,7 +696,7 @@ export async function auditHealerBatch(
       // A repair review whose scores can't be read is not saved: saving
       // would turn each missing score into a false 0.
       if (!hasReadableScores(result, HEALER_SCORE_FIELDS)) {
-        log?.('warn', '[auditor:healer] skipped 1 repair review with an unreadable score')
+        if (log) logRunLine(log, 'warn', { stage: 'review', result: 'skipped', test: heal.testName, said: ["its repair review had a score that couldn't be read, so it was left out"] })
         continue
       }
 
@@ -824,7 +825,7 @@ export async function auditHealerBatch(
         // surfaces at error level so alerting on backend error rates
         // catches sustained Mongo-write failures.
         log?.(
-          'error',
+          'debug',
           `[auditor:healer] RunHealScore Mongo write failed for run ${ctx.runId} test "${heal.testName}" (canonical sink dropped, tracing tool copy still sent): ${writeErrorName(err)}`,
         )
         // Also emit a distinct observability signal so a dropped
@@ -848,7 +849,7 @@ export async function auditHealerBatch(
       // own errors. Anything that escapes them shouldn't propagate to
       // the orchestrator either — the auditor is best-effort.
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('warn', `[auditor:healer] unexpected failure for heal "${heal.testName}": ${msg}`)
+      log?.('debug', `[auditor:healer] unexpected failure for heal "${heal.testName}": ${msg}`)
     }
   }
 }

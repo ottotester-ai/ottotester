@@ -565,7 +565,7 @@ export interface ProposeCandidatesInput {
    * judge so a scoring failure LOGS while staying best-effort. The
    * transports pass their console-backed logger; omitted → the judge's
    * failure warnings are silent. */
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   /** Source lens for an imported issue. `'defect'` frames
    * the extraction as a regression-guard proposal; `'requirement'` /
    * omitted keep the neutral framing. Metadata only — the model, system
@@ -1174,7 +1174,7 @@ export async function proposeDocumentParts(input: {
   traceId?: string
   orgAgentModels?: IAgentModelDefaults
   usageSink?: LlmUsageSink
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   abortSignal?: AbortSignal
 }): Promise<FoundPart[]> {
   const resolved = resolveAgentConfig('proposer', { agentConfig: undefined }, input.orgAgentModels)

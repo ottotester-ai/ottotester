@@ -136,7 +136,7 @@ export interface AuditorScore {
  */
 export async function runJudge<T>(
   req: RunJudgeRequest<T>,
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
 ): Promise<T | null> {
   // Tool name + label default to the auditor's; a non-auditor judge
   // (dedup) overrides both. The tool object is keyed by this name
@@ -245,7 +245,7 @@ export async function runJudge<T>(
     // Once per review: its calls share the stage's logger, so a review
     // whose every call fails says it once.
     if (!req.agentLabel && log) logRunLineOnce(log, 'warn', reviewSkippedParts(req.ctx.kind, skippedWhyOf(err)))
-    else log?.('warn', `[${agentLabel}] judge call failed, so its answer was skipped`)
+    else log?.('debug', `[${agentLabel}] judge call failed, so its answer was skipped`)
     return null
   }
 }
@@ -344,7 +344,7 @@ function checkJudgeAnswer<T>(
   schema: ZodType<T>,
   args: unknown,
   label: { agentLabel: string; model: string },
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
 ): T | null {
   // A private copy: values read from text are written back into it, and the
   // tool call it came from belongs to the AI SDK.
@@ -389,7 +389,7 @@ function checkJudgeAnswer<T>(
   }
 
   if (readPaths.length > 0) {
-    log?.('info', clip(`[${label.agentLabel}] read values sent as text (model ${label.model}): ${readPaths.join(', ')}`))
+    log?.('debug', clip(`[${label.agentLabel}] read values sent as text (model ${label.model}): ${readPaths.join(', ')}`))
   }
   if (parsed.success) return answer as T
 
@@ -403,11 +403,11 @@ function checkJudgeAnswer<T>(
       i => i.code === 'invalid_type' && i.path.length === 1 && (i.expected === 'array' || i.expected === 'object'),
     )
   if (unusable) {
-    log?.('warn', clip(`[${label.agentLabel}] judge output unusable, skipped (model ${label.model}): ${fields}`))
+    log?.('debug', clip(`[${label.agentLabel}] judge output unusable, skipped (model ${label.model}): ${fields}`))
     return null
   }
   log?.(
-    'warn',
+    'debug',
     clip(
       `[${label.agentLabel}] judge output failed schema validation (returned anyway, degrades downstream) ` +
         `(model ${label.model}): ${fields}`,
@@ -463,7 +463,7 @@ export function writeErrorName(err: unknown): string {
 export async function postScores(
   ctx: { runId: string },
   scores: AuditorScore[],
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
 ): Promise<void> {
   if (scores.length === 0) return
   const provider = getProvider()
@@ -478,7 +478,7 @@ export async function postScores(
       })
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('warn', `[auditor] failed to post score ${s.name}=${s.value}: ${msg}`)
+      log?.('debug', `[auditor] failed to post score ${s.name}=${s.value}: ${msg}`)
     }
   }
 }

@@ -208,7 +208,7 @@ export interface AuditableHintAdoption {
 
 export interface AuditHintAdoptionBatchOptions {
   /** Optional logger threaded through for per-heal diagnostics. */
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   /** The run's `TokenTracker` as a usage sink — threaded
    * into the judge call so the hint-adoption audit's LLM spend lands in
    * `RunMetrics`. Omitted by test callers → judge spend unaccounted. */
@@ -248,7 +248,7 @@ export async function auditHintAdoptionBatch(
 ): Promise<void> {
   const log = options?.log
   if (!parseAuditorEnabled(process.env.AUDITOR_ENABLED)) {
-    log?.('info', '[auditor:hintAdoption] disabled (AUDITOR_ENABLED)')
+    log?.('debug', '[auditor:hintAdoption] disabled (AUDITOR_ENABLED)')
     return
   }
   if (heals.length === 0) return
@@ -261,7 +261,7 @@ export async function auditHintAdoptionBatch(
     retrievalRows = await getHintRetrievalRepository().findForRun(ctx.runId)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('warn', `[auditor:hintAdoption] could not load retrieval rows for run ${ctx.runId}: ${msg}`)
+    log?.('debug', `[auditor:hintAdoption] could not load retrieval rows for run ${ctx.runId}: ${msg}`)
     return
   }
 
@@ -282,13 +282,13 @@ export async function auditHintAdoptionBatch(
   )
   const systemPrompt = prompt.body
 
-  log?.('info', `[auditor:hintAdoption] judging hint adoption for ${heals.length} heal(s) with ${model}`)
+  log?.('debug', `[auditor:hintAdoption] judging hint adoption for ${heals.length} heal(s) with ${model}`)
 
   for (const heal of heals) {
     try {
       const injectedIds = selectInjectedHintIds(retrievalRows, heal.testCaseId)
       if (injectedIds.length === 0) {
-        log?.('info', `[auditor:hintAdoption] no injected hints for "${heal.testName}" — skipping`)
+        log?.('debug', `[auditor:hintAdoption] no injected hints for "${heal.testName}" — skipping`)
         continue
       }
 
@@ -298,7 +298,7 @@ export async function auditHintAdoptionBatch(
       // that was actually injected.
       const injectedHints = await hydrateHintsById(injectedIds)
       if (injectedHints.length === 0) {
-        log?.('warn', `[auditor:hintAdoption] injected hint ids for "${heal.testName}" no longer resolve — skipping`)
+        log?.('debug', `[auditor:hintAdoption] injected hint ids for "${heal.testName}" no longer resolve — skipping`)
         continue
       }
       // The resolved, adjudicated set — both the adoption denominator
@@ -346,13 +346,13 @@ export async function auditHintAdoptionBatch(
       await applyHintCounterDeltas(deltas, adjudicatedIds, 'healer', log)
 
       log?.(
-        'info',
+        'debug',
         `[auditor:hintAdoption] "${heal.testName}": ${deltas.adopted.length} adopted, ` +
           `${deltas.effective.length} effective, ${deltas.failed.length} failed`,
       )
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('warn', `[auditor:hintAdoption] unexpected failure for heal "${heal.testName}": ${msg}`)
+      log?.('debug', `[auditor:hintAdoption] unexpected failure for heal "${heal.testName}": ${msg}`)
     }
   }
 }
@@ -371,7 +371,7 @@ export async function applyHintCounterDeltas(
   deltas: HintCounterDeltas,
   injectedIds: readonly string[],
   phase: HintPhase,
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
 ): Promise<void> {
   const writes: Array<Promise<void>> = []
   // Denominator: each adjudicated injected hint counts once for this
@@ -384,7 +384,7 @@ export async function applyHintCounterDeltas(
   for (const r of results) {
     if (r.status === 'rejected') {
       const msg = r.reason instanceof Error ? r.reason.message : String(r.reason)
-      log?.('warn', `[auditor:hintAdoption] hint counter write failed: ${msg}`)
+      log?.('debug', `[auditor:hintAdoption] hint counter write failed: ${msg}`)
     }
   }
 }

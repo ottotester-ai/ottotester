@@ -61,7 +61,7 @@ export async function fetchAuditorPrompt(
   fallbackName: string,
   fallbackBody: string,
   tag: string,
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void,
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
 ): Promise<AuditorPromptFetchResult> {
   let result: AuditorPromptFetchResult = {
     // The stage's code-bundled rubric still carries the shared rule about
@@ -83,7 +83,7 @@ export async function fetchAuditorPrompt(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     log?.(
-      'error',
+      'debug',
       `[auditor:${tag}] prompt fetch failed, falling back to code-bundled rubric: ${msg}`,
     )
     // result retains the fallback shape set above.
