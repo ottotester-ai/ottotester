@@ -100,7 +100,7 @@ describe('reportFailuresToIssueTracker', () => {
     const { created, lines } = await run()
     expect(created).toBe(0)
     expect(h.resolveWorkspaceConnection).not.toHaveBeenCalled()
-    expect(lines[0][1]).toMatch(/No repository is picked/)
+    expect(lines[0][1]).toBe("finish · skipped · no repository is picked for failed-test issues in this app's settings, so no issue was opened")
   })
 
   it('opens nothing when the workspace has no GitHub Issues connection', async () => {
@@ -130,7 +130,7 @@ describe('reportFailuresToIssueTracker', () => {
     const { created, lines } = await run([failure, { ...failure, testCaseId: 'tc-2', name: 'Other' }])
     expect(created).toBe(0)
     expect(h.createIssue).toHaveBeenCalledTimes(1)
-    expect(lines.filter(([l]) => l === 'warn').map(([, m]) => m)).toEqual([APP_CANNOT_WRITE_ISSUES])
+    expect(lines.filter(([l]) => l === 'warn').map(([, m]) => m)).toEqual([`finish · refused · ${APP_CANNOT_WRITE_ISSUES.replace(/\.$/, '')}`])
   })
 
   it("names the connection's token when a token sign-in can't write", async () => {
@@ -138,7 +138,7 @@ describe('reportFailuresToIssueTracker', () => {
     h.createIssue.mockRejectedValue(new IssueWriteRefusedError('acme/shop-web'))
     const { lines } = await run()
     expect(lines.at(-1)![1]).toBe(
-      "The GitHub Issues connection's token can't write issues in acme/shop-web, so no issue was opened. Update the token on the GitHub card in Workspace Settings.",
+      "finish · refused · The GitHub Issues connection's token can't write issues in acme/shop-web, so no issue was opened. Update the token on the GitHub card in Workspace Settings",
     )
   })
 

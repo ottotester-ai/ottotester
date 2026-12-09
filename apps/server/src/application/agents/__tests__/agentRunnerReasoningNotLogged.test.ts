@@ -140,7 +140,7 @@ describe('the model\'s text in the run log', () => {
     resetFakeModel()
     const failed = await run({ replies: [supplierError(400)] })
     const errors = failed.lines.filter((l) => l.level === 'error').map((l) => l.message)
-    expect(errors).toContain(`[generator] ${LLM_CALL_FAILED}`)
+    expect(errors).toContain(`write · error · ${LLM_CALL_FAILED.replace(/\.$/, '')}`)
     expect(errors.join('\n')).not.toContain('upstream said')
     // The supplier's words at no level of the run log: only the debug file.
     expect(failed.lines.map((l) => `${l.message}\n${l.details ?? ''}`).join('\n')).not.toContain('upstream said')

@@ -62,7 +62,7 @@ describe('resolveRetrieverKind', () => {
     const log = vi.fn()
     expect(resolveRetrieverKind(log)).toBe('hybrid')
     expect(log).toHaveBeenCalledWith(
-      'warn',
+      'debug',
       expect.stringContaining('Unknown HINT_RETRIEVER value "gibberish"'),
     )
   })

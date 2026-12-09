@@ -292,7 +292,7 @@ describe('fetchHintsForAnalyzerContext', () => {
     // Surfaces in the activity log so a corpus-health issue isn't
     // silent — same pattern as `runRagPathSafe` in `fetchHints.ts`.
     expect(logSpy).toHaveBeenCalledWith(
-      'warn',
+      'debug',
       "Couldn't search Agent Memory, so extraction will continue without the notes it already has. "
       + 'Exact repeats are still caught when notes are saved. The embedding model is the usual cause: check its '
       + 'health under Embedding model on Global Admin, AI Models, Assignments. Reason: embed API down',

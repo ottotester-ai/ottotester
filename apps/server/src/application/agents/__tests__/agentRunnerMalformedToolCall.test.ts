@@ -147,6 +147,8 @@ function makeRunner(opts: {
 
 /** The warnings and errors a run logged. */
 const alerts = (lines: string[]) => lines.filter(l => l.startsWith('warn ') || l.startsWith('error '))
+/** The cut-off lines: token counts are internals, so they are at debug. */
+const cutOffLines = (lines: string[]) => lines.filter(l => l.startsWith('debug ') && / was cut off at the output limit /.test(l))
 
 /** The assistant tool calls and tool results in a request, in order. */
 function toolTurns(request: { messages: Array<Record<string, any>> }) {
@@ -320,27 +322,28 @@ describe('a tool call cut off at the output limit', () => {
     expect(results[0].content).not.toMatch(/valid JSON/)
   })
 
-  it('logs one warning naming the step, the tool, the limit and the thinking, with no model text', async () => {
+  it('logs one debug line naming the step, the tool, the limit and the thinking, with no model text', async () => {
     const lines: string[] = []
     http.replies.push(cutOffReply(['look', '{"text": "Sign in']), toolReply(['done', '{}']))
     const { runner } = makeRunner({ lines })
 
     await runner.run('go')
 
-    expect(alerts(lines)).toEqual([
-      `warn [planner] Iteration 1 was cut off at the output limit (${resolveMaxOutputTokens()} tokens) in the middle of a call to look, which was not run. 1,200 of them were spent thinking.`,
+    expect(alerts(lines)).toEqual([])
+    expect(cutOffLines(lines)).toEqual([
+      `debug [planner] Iteration 1 was cut off at the output limit (${resolveMaxOutputTokens()} tokens) in the middle of a call to look, which was not run. 1,200 of them were spent thinking.`,
     ])
     expect(lines.join('\n')).not.toContain('Sign in')
   })
 
-  it('names every cut-off tool in the reply in one warning', async () => {
+  it('names every cut-off tool in the reply in one debug line', async () => {
     const lines: string[] = []
     http.replies.push(cutOffReply(['look', '{"text'], ['done', '{"x']), toolReply(['done', '{}']))
     const { runner } = makeRunner({ lines })
 
     await runner.run('go')
 
-    expect(alerts(lines)).toEqual([expect.stringMatching(/in the middle of calls to look, done, which were not run\./)])
+    expect(cutOffLines(lines)).toEqual([expect.stringMatching(/in the middle of calls to look, done, which were not run\./)])
   })
 
   it('still runs a complete call in the same cut-off reply', async () => {
@@ -414,9 +417,11 @@ describe('stopping after malformed replies that were cut off', () => {
     const result = await runner.run('go')
 
     expect(result).toMatchObject({ failure: 'malformedToolCall', error: cutOffToolCallsStop(resolveMaxOutputTokens()) })
+    expect(cutOffLines(lines)).toEqual([
+      expect.stringMatching(/^debug \[planner\] Iteration 1 was cut off at the output limit \(\d+ tokens\) in the middle of a call to look, which was not run\./),
+    ])
     expect(alerts(lines)).toEqual([
-      expect.stringMatching(/^warn \[planner\] Iteration 1 was cut off at the output limit \(\d+ tokens\) in the middle of a call to look, which was not run\./),
-      expect.stringMatching(/^error \[planner\] The model kept sending incomplete or invalid tool calls\. Its last reply reached the output limit of [\d,]+ tokens\. Stopping after 1 such replies\.$/),
+      expect.stringMatching(/^error plan · error · The model kept sending incomplete or invalid tool calls\. Its last reply reached the output limit of [\d,]+ tokens · stopped after 1 such replies$/),
     ])
   })
 })

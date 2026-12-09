@@ -224,7 +224,9 @@ describe("the repair lines' words", () => {
     for (const { words, message } of lines) {
       const { testRef, ...fromText } = words ?? ({} as RunLogWords)
       expect(fromText).toEqual(runLogWordsOfOldLine(message))
-      if (words?.test) expect(testRef).toEqual({ kind: 'test', id: `tc-${words.test}` })
+      // A check's pass line names the test with no link; every other line
+      // about a test links to it.
+      if (words?.test && words.result !== 'passed') expect(testRef).toEqual({ kind: 'test', id: `tc-${words.test}` })
       else expect(testRef).toBeUndefined()
     }
     expect(lines.find(l => l.words?.result === 'not-repaired')?.words).toEqual({ stage: 'repair', result: 'not-repaired', test: 'B', stepNumber: 2, stepWords: 'Click Search', testRef: { kind: 'test', id: 'tc-B' } })

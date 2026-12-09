@@ -767,7 +767,7 @@ describe('auditHealerBatch — resilience', () => {
     })
 
     expect(hoisted.writeRunHealScoreMock).toHaveBeenCalledTimes(1)
-    expect(logs.some(e => e.level === 'error' && e.msg.includes('Mongo write failed'))).toBe(true)
+    expect(logs.some(e => e.level === 'debug' && e.msg.includes('Mongo write failed'))).toBe(true)
     // Phoenix mirror still fired despite the Mongo failure.
     expect(hoisted.recordScoreMock).toHaveBeenCalled()
   })
@@ -792,7 +792,7 @@ describe('auditHealerBatch — resilience', () => {
 
     const errors: string[] = []
     await auditHealerBatch(sampleCtx, [sampleHeal], {
-      log: (level, msg) => { if (level === 'error') errors.push(msg) },
+      log: (level, msg) => { if (level === 'debug') errors.push(msg) },
     })
 
     expect(spy).toHaveBeenCalledTimes(1)

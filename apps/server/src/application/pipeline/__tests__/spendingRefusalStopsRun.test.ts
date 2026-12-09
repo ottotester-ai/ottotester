@@ -84,7 +84,7 @@ describe('a run canceled during planning stays canceled', () => {
   it('keeps the canceled status in the no-scripts branch instead of marking it completed', () => {
     // The planner returns an empty plan when the run is canceled, so the
     // run reaches the no-scripts branch; it used to set `completed` there.
-    const at = orchestrator.indexOf("'Agent produced no test scripts'")
+    const at = orchestrator.indexOf("'no test was written, so nothing ran'")
     expect(at).toBeGreaterThan(-1)
     const after = orchestrator.slice(at, at + 600)
     expect(after).toMatch(/progress\.status = runningTest\.cancelled \? 'cancelled' : 'completed'/)

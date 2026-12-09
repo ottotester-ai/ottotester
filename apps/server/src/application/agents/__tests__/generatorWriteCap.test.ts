@@ -76,8 +76,7 @@ describe('capTestsKeepingDependencies', () => {
       1,
       (_l, m) => lines.push(m),
     )
-    expect(lines.join(' ')).toMatch(/1 test\(s\) this pass \(limit 1\)/)
-    expect(lines.join(' ')).toMatch(/2 still need a script/)
+    expect(lines.join(' ')).toMatch(/^write · skipped · this pass writes 1 test, its limit · 2 tests left for the next run$/)
   })
 
   it('keeps every test when the cap exceeds what is available', () => {

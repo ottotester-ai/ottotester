@@ -118,9 +118,10 @@ describe('the planning phase step limit', () => {
     const ctx = context() as unknown as { request: Record<string, unknown> }
     ctx.request.logLevel = 'debug'
     await runPlannerPhase(ctx as never, mcpClient).catch(() => {})
-    const limitLine = logs.indexOf("Planner limit 30 steps: 10 per test × 3 tests, set by the server's setting")
+    // The limit is an internal: a debug line, before the model line.
+    const limitLine = logs.indexOf("debug: Planner limit 30 steps: 10 per test × 3 tests, set by the server's setting")
     expect(limitLine).toBeGreaterThanOrEqual(0)
-    expect(limitLine).toBeLessThan(logs.findIndex((l) => l.startsWith('Planner — using')))
+    expect(limitLine).toBeLessThan(logs.findIndex((l) => l.startsWith('debug: Planner — using')))
     expect(logs.some((l) => l.endsWith('Iteration 1/30'))).toBe(true)
   })
 })

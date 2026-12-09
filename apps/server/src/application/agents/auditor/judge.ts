@@ -235,7 +235,11 @@ export async function runJudge<T>(
     // values the model sent as text, keeps an answer whose problems are
     // below the top level (the downstream missing-score guards degrade
     // gracefully), and drops one with nothing usable in it.
-    return checkJudgeAnswer(req.schema, toolCall.args, { agentLabel, model: req.model }, log)
+    const checked = checkJudgeAnswer(req.schema, toolCall.args, { agentLabel, model: req.model }, log)
+    // An answer with nothing usable in it: the review didn't run, the same
+    // as no answer, and says so once.
+    if (checked === null && !req.agentLabel && log) logRunLineOnce(log, 'warn', reviewSkippedParts(req.ctx.kind, { kind: 'no-answer' }))
+    return checked
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     // The supplier's own words can say anything, so they go on the trace,

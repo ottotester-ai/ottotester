@@ -198,7 +198,12 @@ describe('auditPlannerBatch — unreadable scores', () => {
     const input = hoisted.writeRunPlanScoreMock.mock.calls[0]![0]
     expect(input.tests.map((t: { testName: string }) => t.testName)).toEqual(['Admin can create a record'])
     expect(input.pqi).toBe(alone.pqi)
-    expect(log).toHaveBeenCalledWith('warn', '[auditor:planner] dropped 1 test review(s) with an unreadable score')
+    expect(log).toHaveBeenCalledWith(
+      'warn',
+      "review · skipped · 1 test review had a score that couldn't be read, so it was left out",
+      undefined, undefined, undefined,
+      { stage: 'review', result: 'skipped' },
+    )
   })
 
   it('saves no review when every test row is unreadable', async () => {
@@ -479,10 +484,10 @@ describe('auditPlannerBatch — pre-scan caps and disagreements', () => {
     expect(mirrored.get('auditor.planner.schemaVersion')).toBe(5)
   })
 
-  it('stores one of each disagreement in the saved flags and the trace, and names both tests in the log', async () => {
+  it('stores one of each disagreement in the saved flags and the trace, and counts both in a debug line', async () => {
     hoisted.callLlmMock.mockResolvedValueOnce(llmReturns(judged))
     const logEntries: string[] = []
-    await auditPlannerBatch(sampleCtx, { plan, request: sampleRequest }, { log: (_level, msg) => logEntries.push(msg) })
+    await auditPlannerBatch(sampleCtx, { plan, request: sampleRequest }, { log: (level, msg) => { if (level === 'debug') logEntries.push(msg) } })
 
     const saved = hoisted.writeRunPlanScoreMock.mock.calls[0][0]
     expect(saved.flags.weakExpect).toBe(2)
@@ -494,8 +499,8 @@ describe('auditPlannerBatch — pre-scan caps and disagreements', () => {
     expect(mirrored.get('auditor.planner.flags.modelMissesButNotFlaggedCount')).toBe(1)
 
     const line = logEntries.find(m => m.includes('pre-scan and judge disagree'))
-    expect(line).toContain('"Page shows"')
-    expect(line).toContain('"Filter by status"')
+    expect(line).toContain('1 flagged that the judge says a check catches')
+    expect(line).toContain("1 the judge says nothing catches that weren't flagged")
   })
 
   it('stores zero disagreements and logs nothing when both sides agree', async () => {
@@ -537,8 +542,8 @@ describe('auditPlannerBatch — failure paths', () => {
 
     // Mongo write attempted (and failed)
     expect(hoisted.writeRunPlanScoreMock).toHaveBeenCalledTimes(1)
-    // Failure logged at error level for alerting
-    expect(logEntries.some(e => e.level === 'error' && e.msg.includes('Mongo write failed'))).toBe(true)
+    // Failure logged on a debug line (internal, off the tester's run log)
+    expect(logEntries.some(e => e.level === 'debug' && e.msg.includes('Mongo write failed'))).toBe(true)
     // Phoenix mirror still fired despite the Mongo failure
     expect(hoisted.recordScoreMock).toHaveBeenCalled()
   })

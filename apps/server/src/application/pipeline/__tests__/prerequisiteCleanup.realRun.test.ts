@@ -177,7 +177,7 @@ beforeAll(async () => {
   // As the run step does: the list, the pass, then the pass's end.
   cleanups = new RunCleanups(new Set(['Add a project']), chains.cleansUpAfterPass)
   logged = []
-  cleanups.writeList(dir, RUN_ID, m => logged.push(m))
+  cleanups.writeList(dir, RUN_ID, (level, m) => logged.push(`${level} ${m}`))
   const text = await new Promise<string>((resolve) => {
     const child = spawn(process.execPath, [cli(), 'test', '--config=playwright.config.ts', '--workers=1'], { cwd: dir, env: { ...process.env, ...env() } })
     let out = ''
@@ -198,7 +198,7 @@ beforeAll(async () => {
     throw new Error('Playwright reported nothing:\n' + text + (fs.existsSync(report) ? JSON.stringify(JSON.parse(fs.readFileSync(report, 'utf8')).errors) : ''))
   }
   beforeStep = { left: left(), deleted: deleted(), names: results.map(r => r.name) }
-  await finishPassCleanups(cleanups, results, dir, RUN_ID, cleanupPassKeyFromEnv({}), passSettings(), m => logged.push(m))
+  await finishPassCleanups(cleanups, results, dir, RUN_ID, cleanupPassKeyFromEnv({}), passSettings(), (level, m) => logged.push(`${level} ${m}`))
 }, 240_000)
 
 afterAll(async () => {
@@ -281,7 +281,7 @@ describe('a prerequisite test\'s data in a real Playwright run', () => {
     expect(byName('Create a location')!.cleanup).toMatchObject({
       outcome: 'not-confirmed', unconfirmed: [{ record: 'Loc-1', reason: 'did-not-run' }],
     })
-    expect(logged.join('\n')).toContain('Couldn\'t remove what "Create a location" made: its sign-in from this run is missing')
+    expect(logged.join('\n')).toContain("warn run · error · test: Create a location · couldn't remove what it made: its sign-in from this run is missing")
   })
 
   it('adds no result and no count: the cleanup step is not a test', () => {

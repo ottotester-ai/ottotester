@@ -76,14 +76,14 @@ describe('planStepsForResult, for two tests that share a title', () => {
   })
 })
 
-describe("the run's ✗ line", () => {
-  it("is followed by failedRunLine's line, with both test lists and the health write's maps", () => {
-    const at = orchestrator.indexOf("`${result.status === 'passed' ? '✓' : '✗'} ${result.name}")
+describe("the run's line for a test that ended", () => {
+  it("is failedRunLine's line when it failed, with both test lists and the health write's maps", () => {
+    const at = orchestrator.indexOf("const failedLine = result.status === 'passed' ? undefined : failedRunParts(result, testsForLines, lineMaps)")
     expect(at).toBeGreaterThan(-1)
     const after = orchestrator.slice(at, at + 600)
-    expect(after).toMatch(/const failedLine = failedRunParts\(result, testsForLines, lineMaps\)/)
     // Logged with its words, through the run's own log().
-    expect(after).toMatch(/if \(failedLine\) logRunLine\(\(level, message, \.\.\.rest\) => log\(progress, level, message, \.\.\.rest\), 'warn', failedLine\)/)
+    expect(after).toMatch(/if \(failedLine\) logRunLine\(sayLine, 'warn', failedLine\)/)
+    expect(orchestrator).toMatch(/const sayLine: RunLog = \(level, message, \.\.\.rest\) =>\s*log\(progress, level, message, \.\.\.rest\)/)
     expect(orchestrator).toMatch(/const testsForLines = \[\.\.\.new Map\(\[\.\.\.mcpTestCases, \.\.\.executeTestCases\]/)
     expect(orchestrator).toMatch(/const lineMaps = \{ replayScriptIdByName, testNameToId, runDir, scriptIdByKey: replayScriptIdByKey \}/)
   })

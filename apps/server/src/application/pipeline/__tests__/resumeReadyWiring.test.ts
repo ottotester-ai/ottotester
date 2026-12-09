@@ -34,7 +34,7 @@ describe('the run step', () => {
     const leaves = orchestrator.indexOf('\n      return\n    }', exit)
     expect(leaves).toBeGreaterThan(exit)
     expect(leaves).toBeLessThan(at('executeResult = await runPlaywright({'))
-    expect(orchestrator.slice(exit, leaves)).toContain("'Resume: no test in this batch was ready to run, so nothing ran.'")
+    expect(orchestrator.slice(exit, leaves)).toContain("logRunLine(sayLine, 'warn', { stage: 'run', result: 'skipped', said: ['no test this Resume picked was ready to run, so nothing ran'] })")
     expect([...orchestrator.matchAll(/decideRunStep\(/g)]).toHaveLength(1)
   })
 })

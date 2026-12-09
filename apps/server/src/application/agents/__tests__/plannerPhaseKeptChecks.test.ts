@@ -164,7 +164,7 @@ describe("the planner phase with a pick made from a team's existing test", () =>
     expect(reply).toContain(KEPT_CHECKS_RULE)
     expect(reply).toContain('- "Finds a stopword": no step checks result 2, "Each result highlights "the""; no step checks result 3, "The document opens at the match"; '
       + 'step 1 adds a check of its own, "the page is visible"; step 2 checks result 9, and there is no such result; step 3 comes after its last check, "step 3"; it adds cleanup steps')
-    expect(logs).toContain("Sent the plan back (1 of 2): 1 test(s) don't check what the team's own test checks, in 6 place(s).")
+    expect(logs).toContain("plan · retried · sent the plan back, try 1 of 2 · 1 test(s) don't check what the team's own test checks, in 6 place(s)")
     expect(saved).toHaveLength(1)
     expect(saved[0]).toMatchObject({ name: 'Finds a stopword', candidateTestId: 'cand-1', keepsAllChecks: true, cleanupSteps: [] })
     const text = (words: string) => ({ kind: 'freeform', text: words })
@@ -222,7 +222,7 @@ describe("the planner phase with a pick made from a team's existing test", () =>
     }]])
     // The log gives the reason and a count; the problems quote the team's
     // checks, which are recorded on the pick, not logged.
-    expect(logs).toContain(`Didn't save "Finds a stopword". The plan for this test didn't check what your own test checks, so it wasn't saved. (1 problem(s))`)
+    expect(logs).toContain("plan · not-written · test: Finds a stopword · The plan for this test didn't check what your own test checks, so it wasn't saved · 1 problem")
     expect(logs.join('\n')).not.toContain('The document opens at the match')
   })
 
@@ -244,7 +244,7 @@ describe("the planner phase with a pick made from a team's existing test", () =>
     }
 
     expect(picks.writeProblems.map(([id, p]) => [id, p.steps])).toEqual([['cand-1', ['Step 2 ("Open the first result") adds a check of its own, "an extra is visible".']]])
-    expect(logs).toContain(`Didn't save "Finds a stopword". The plan for this test didn't check what your own test checks, so it wasn't saved. (1 problem(s))`)
+    expect(logs).toContain("plan · not-written · test: Finds a stopword · The plan for this test didn't check what your own test checks, so it wasn't saved · 1 problem")
     expect(logs.join('\n')).not.toContain('an extra is visible')
   })
 

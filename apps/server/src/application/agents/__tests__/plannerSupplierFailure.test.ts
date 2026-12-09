@@ -78,7 +78,7 @@ describe('the supplier refuses the planning call', () => {
     expect(debugFile()).toContain('thinking blocks in the latest assistant message')
     expect(logs.join('\n')).not.toContain('thinking blocks')
     // The supplier's words at debug only; everyone sees a fixed line.
-    expect(shown).toContain(`[planner] ${LLM_CALL_FAILED}`)
+    expect(shown).toContain(`plan · error · ${LLM_CALL_FAILED.replace(/\.$/, '')}`)
     expect(shown.join('\n')).not.toContain('thinking blocks')
   })
 

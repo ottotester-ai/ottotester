@@ -153,7 +153,7 @@ describe('the heal check pass', () => {
     expect(healed.verifiedHeals).toEqual([])
     expect(healed.savedFixes).toEqual([])
     expect(ctx.progress.results).toEqual(before)
-    expect(logs).toContainEqual(expect.stringContaining("the fixes weren't checked and none was saved"))
+    expect(logs).toContainEqual("repair · error · couldn't work out who the check signs in as, so the repairs weren't checked and none was saved")
   })
 
   it('says the re-run passed for 2 of 2 changed tests when both healed tests pass, though another test failed the check', async () => {

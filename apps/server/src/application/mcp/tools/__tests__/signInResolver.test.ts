@@ -579,8 +579,15 @@ describe('handleSignInResolver — Login.gov in-place recipe', () => {
     const log = vi.fn()
     const callTool = makeSmartCallTool()
     await handleSignInResolver({ args: { role: 'applicant' }, variantId: 'v1', mcpClient: makeMcpClient(callTool), log })
-    expect(log).toHaveBeenCalledWith('info', expect.stringMatching(/invoked for role 'applicant'/))
-    expect(log).toHaveBeenCalledWith('info', expect.stringMatching(/Login\.gov result for role 'applicant'.*ok=true/))
+    expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/invoked for role 'applicant'/))
+    expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/Login\.gov result for role 'applicant'.*ok=true page=\/dashboard$/))
+    // The tester's line: fixed words, and the page as a path only.
+    expect(log).toHaveBeenCalledWith(
+      'info',
+      'plan · done · signed in as applicant with Login.gov, reaching /dashboard',
+      undefined, undefined, undefined,
+      { stage: 'plan', result: 'done' },
+    )
   })
 })
 
@@ -636,7 +643,9 @@ describe('handleSignInResolver — auto-discovery of sign-in entry URL', () => {
     )
     expect(log).toHaveBeenCalledWith(
       'info',
-      expect.stringMatching(/discovered sign-in entry for role 'applicant' at https:\/\/staging\.example\.com\/api\/auth\/login.*saved to Test Data/),
+      'plan · done · found where sign-in starts for applicant, /api/auth/login, and saved it to Test Data',
+      undefined, undefined, undefined,
+      { stage: 'plan', result: 'done' },
     )
     fetchSpy.mockRestore()
   })
@@ -655,7 +664,7 @@ describe('handleSignInResolver — auto-discovery of sign-in entry URL', () => {
     await handleSignInResolver({ args: { role: 'applicant' }, variantId: 'v1', mcpClient: makeMcpClient(), log })
 
     expect(persistDiscoveredCredentialLoginUrl).toHaveBeenCalledTimes(1)
-    expect(log).toHaveBeenCalledWith('info', expect.stringMatching(/matches the saved value/))
+    expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/matches the saved value/))
     fetchSpy.mockRestore()
   })
 
@@ -684,8 +693,10 @@ describe('handleSignInResolver — auto-discovery of sign-in entry URL', () => {
 
     const warn = log.mock.calls.find(([level]) => level === 'warn')?.[1] as string | undefined
     expect(warn).toBeDefined()
-    expect(warn).toContain('https://staging.example.com/')                 // what is saved
-    expect(warn).toContain('https://staging.example.com/api/auth/login')   // what we found
+    // Both addresses, as paths only: the host stays off the line.
+    expect(warn).toContain('address for applicant is /,')   // what is saved
+    expect(warn).toContain('sign-in starts at /api/auth/login')   // what we found
+    expect(warn).not.toContain('staging.example.com')
     fetchSpy.mockRestore()
   })
 
@@ -704,7 +715,7 @@ describe('handleSignInResolver — auto-discovery of sign-in entry URL', () => {
     const log = vi.fn()
     await handleSignInResolver({ args: { role: 'applicant' }, variantId: 'v1', mcpClient: makeMcpClient(), log })
     expect(persistDiscoveredCredentialLoginUrl).not.toHaveBeenCalled()
-    expect(log).toHaveBeenCalledWith('info', expect.stringMatching(/no authEntryPathHints/))
+    expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/no authEntryPathHints/))
   })
 
   it('does not break the sign-in result if the discovery pass throws', async () => {
@@ -714,7 +725,7 @@ describe('handleSignInResolver — auto-discovery of sign-in entry URL', () => {
     const log = vi.fn()
     const r = JSON.parse(await handleSignInResolver({ args: { role: 'applicant' }, variantId: 'v1', mcpClient: makeMcpClient(), log }))
     expect(r.ok).toBe(true)
-    expect(log).toHaveBeenCalledWith('warn', expect.stringMatching(/discovery pass failed.*mongo blew up/))
+    expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/discovery pass failed.*mongo blew up/))
   })
 })
 
@@ -902,6 +913,12 @@ describe('handleSignInResolver — Okta in-place recipe + provider registry', ()
     totpCred()
     const log = vi.fn()
     await handleSignInResolver({ args: { role: 'admin' }, variantId: 'v1', mcpClient: makeMcpClient(oktaSmartCallTool()), log })
-    expect(log).toHaveBeenCalledWith('info', expect.stringMatching(/Okta result for role 'admin'.*ok=true/))
+    expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/Okta result for role 'admin'.*ok=true/))
+    expect(log).toHaveBeenCalledWith(
+      'info',
+      expect.stringMatching(/^plan · done · signed in as admin with Okta, reaching \//),
+      undefined, undefined, undefined,
+      { stage: 'plan', result: 'done' },
+    )
   })
 })

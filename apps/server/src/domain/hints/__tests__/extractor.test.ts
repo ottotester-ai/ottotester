@@ -1389,7 +1389,7 @@ describe('extractFromFailures — image capability gate', () => {
     const call = hoisted.callLlmMock.mock.calls[0][0]
     expect(call.userImageAttachments).toBeUndefined()
     expect(log).toHaveBeenCalledWith(
-      'info',
+      'debug',
       expect.stringMatching(/skipped 1 failure screenshot.*can't read images/),
     )
   })

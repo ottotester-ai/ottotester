@@ -145,7 +145,7 @@ describe('trimCandidatesByTest', () => {
       c('checkout', 'h-9'), // dropped
     ]
     trimCandidatesByTest(input, 3, log)
-    const warns = log.mock.calls.filter(call => call[0] === 'warn')
+    const warns = log.mock.calls.filter(call => call[0] === 'debug')
     expect(warns).toHaveLength(2)
     const loginWarn = warns.find(call => String(call[1]).includes('login'))
     const checkoutWarn = warns.find(call => String(call[1]).includes('checkout'))
@@ -171,7 +171,7 @@ describe('trimCandidatesByTest', () => {
     expect(out.map(x => x.pattern)).toEqual(['u-1', 'u-2'])
     // Warn message labels the bucket so the operator can tell which
     // sourceTestName group over-emitted.
-    const warns = log.mock.calls.filter(call => call[0] === 'warn')
+    const warns = log.mock.calls.filter(call => call[0] === 'debug')
     expect(warns).toHaveLength(1)
     expect(String(warns[0][1])).toMatch(/unattributed/i)
   })

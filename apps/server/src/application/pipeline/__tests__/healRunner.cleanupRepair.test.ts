@@ -364,7 +364,7 @@ describe('a cleanup repair', () => {
 
     expect(hoisted.runMcpHealer).not.toHaveBeenCalled()
     expect(hoisted.runPlaywright).not.toHaveBeenCalled()
-    expect(logged).toContainEqual(expect.stringContaining(`The script of "${ADD}" has a file name a check can't run on its own`))
+    expect(logged).toContainEqual("repair · not-repaired · test: Add a new employee · its script's file name can't be run on its own, so its cleanup isn't repaired · it keeps its cleanup warning")
   })
 })
 
@@ -567,6 +567,6 @@ describe('what is not a cleanup repair', () => {
     await runHealLoop(ctx)
 
     expect(hoisted.runMcpHealer).not.toHaveBeenCalled()
-    expect(logged).toContainEqual(expect.stringContaining(`Couldn't find the script of "${ADD}" to fix its cleanup`))
+    expect(logged).toContainEqual("repair · not-repaired · test: Add a new employee · couldn't find its script to fix its cleanup · it keeps its cleanup warning")
   })
 })
