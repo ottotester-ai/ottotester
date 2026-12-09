@@ -85,6 +85,8 @@ const TestRunLogSchema = new Schema<ITestRunLog>({
       test: String,
       stepNumber: Number,
       stepWords: String,
+      // No longer written or read: a log line names its test as plain text.
+      // Older rows still hold it, so the field stays until a migration.
       testRef: {
         type: new Schema({
           kind: { type: String, enum: ['test', 'proposed'], required: true },

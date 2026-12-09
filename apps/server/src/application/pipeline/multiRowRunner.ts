@@ -29,7 +29,7 @@ import type { BrowserConfig } from '@server/infrastructure/playwright/index.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { LogFn } from '@server/application/agents/types.js'
 import { recordResult, summarizeResults } from './resultDedup.js'
-import { failedTestParts, logRunLine, runDoneParts, runStartedParts, setupEndedParts, setupStartedParts, testForResult, withTestRef, writtenTestRef } from './runLogLines.js'
+import { failedTestParts, logRunLine, runDoneParts, runStartedParts, setupEndedParts, setupStartedParts, testForResult } from './runLogLines.js'
 import { finishPassCleanups, type RunCleanups } from './cleanupEvidence.js'
 import { writeRunStepConfig, type SignInUse } from './runArtifacts.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -329,7 +329,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
         const test = testForResult({ name: title, file: result.file }, testCasesForFiles, {
           replayScriptIdByName: ctx.replayScriptIdByName, testNameToId: testCaseIdByName, runDir: ctx.runDir,
         })
-        const failedLine = withTestRef(failedTestParts('run', result, test?.mcpSteps ?? undefined), writtenTestRef(test?._id))
+        const failedLine = failedTestParts('run', result, test?.mcpSteps ?? undefined)
         if (failedLine) logRunLine(log, 'warn', failedLine)
         onProgress(progress)
       },

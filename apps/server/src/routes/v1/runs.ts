@@ -47,7 +47,6 @@ import {
   PlanError,
 } from '@server/application/runs/admissionGate.js'
 import { toCiSummary } from '@server/application/runs/ciSummary.js'
-import { withTestRefsByName } from '@server/application/runs/runLogLinks.js'
 import { startTestRun, assertAgentPromptPresent, AgentPromptRequiredError } from '@server/application/pipeline/orchestrator.js'
 import { dedupeAndWarn, summarizeResults } from '@server/application/pipeline/resultDedup.js'
 import {
@@ -415,7 +414,7 @@ router.get(
         testRunLogRepo.getByRun(id, { offset, limit, level }),
         testRunLogRepo.countByRun(id, level),
       ])
-      res.json({ logs: await withTestRefsByName(logs, id, req.params.workspaceId as string), total, offset, limit })
+      res.json({ logs, total, offset, limit })
     } catch (err) {
       console.error('[v1 GET /runs/:id/logs] failed:', err)
       res.status(500).json({ error: 'failed to fetch run logs' })

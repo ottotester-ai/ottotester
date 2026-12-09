@@ -4,7 +4,6 @@ import { testRunLogRepo } from '@server/domain/testRuns/runLogRepository.js'
 import type { LogLevel } from '@server/domain/testRuns/runLogRepository.js'
 import { requireWorkspacePermission } from '@server/infrastructure/auth/middleware.js'
 import { toCustomerRun } from '@server/application/runs/customerRunView.js'
-import { withTestRefsByName } from '@server/application/runs/runLogLinks.js'
 import { resolveMaxTestCasesHardCap } from '@server/application/budgets/resolver.js'
 import { getRunningTestsInWorkspaces } from '@server/application/pipeline/orchestrator.js'
 import { firstNonFieldKey, NON_FIELD_KEY_MESSAGE } from '@server/db/scoped.js'
@@ -100,7 +99,7 @@ router.get('/:id/logs', async (req, res) => {
       testRunLogRepo.getByRun(id as string, { offset, limit, level }),
       testRunLogRepo.countByRun(id as string, level),
     ])
-    res.json({ logs: await withTestRefsByName(logs, id as string, req.workspaceId as string), total, offset, limit })
+    res.json({ logs, total, offset, limit })
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch run logs' })
   }

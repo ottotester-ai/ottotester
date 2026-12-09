@@ -98,8 +98,6 @@ vi.mock('@/pages/Tests/useTestsSelection', () => ({
   // `?stage=`) resolves to the Active stage, which is where both
   // empty-state branches below live.
   parseStage: (raw: string | null) => (raw === 'proposed' ? 'proposed' : 'active'),
-  // And `?step=`, the step a run log link opened a test at: none here.
-  parseStepParam: () => undefined,
 }))
 
 // Heavy detail panes — stubbed so the empty-list branch is testable

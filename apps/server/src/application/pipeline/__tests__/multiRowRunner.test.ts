@@ -490,6 +490,6 @@ describe('runMultiRowExecution — the line for a test that failed', () => {
     expect(lines.join('\n')).not.toContain('s3cret')
     // With its words, as data, after the other arguments.
     // Linked to the test it found the plan step in.
-    expect(log.mock.calls[at + 1]![5]).toEqual({ stage: 'run', result: 'failed', test: 'My Test [row 2]', stepNumber: 2, stepWords: 'Click Save', testRef: { kind: 'test', id: 'tc-1' } })
+    expect(log.mock.calls[at + 1]![5]).toEqual({ stage: 'run', result: 'failed', test: 'My Test [row 2]', stepNumber: 2, stepWords: 'Click Save' })
   })
 })
