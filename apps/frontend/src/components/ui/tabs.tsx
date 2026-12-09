@@ -8,7 +8,7 @@
  * selected tab is in the Tab-key order; the arrow keys, Home and End move
  * between tabs and open the one they land on.
  */
-import { useContext, useId, useRef, type ReactNode } from 'react'
+import { Children, createContext, Fragment, isValidElement, useContext, useEffect, useId, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import {
   Tab as AriaTab,
   TabList as AriaTabList,
@@ -40,6 +40,43 @@ export function Tabs({ defaultValue, value, onValueChange, children, className }
   )
 }
 
+/** How many tabs a row was given: its element children, through fragments. */
+function declaredTabs(children: ReactNode): number {
+  let n = 0
+  Children.forEach(children, (child) => {
+    if (!isValidElement(child)) return
+    n += child.type === Fragment ? declaredTabs((child.props as { children?: ReactNode }).children) : 1
+  })
+  return n
+}
+
+/** The row a tab is drawn in, and how many tabs that row was given. */
+const RowCheckContext = createContext<{ row: RefObject<HTMLDivElement | null>; declared: number } | null>(null)
+
+/**
+ * Says when a tab row draws more tabs than it was given. React Aria builds
+ * the row from everything inside `Tabs` that is not in a `TabsContent`, so a
+ * dialog with its own tabs placed there hands them to this row. Its own row
+ * then draws none, and the page can't be used. Each tab checks its row as it
+ * appears, since tabs taken from elsewhere arrive after the row's first pass.
+ * It sits in the tab's content, which React Aria draws in the row the tab
+ * lands in. Tests fail on it; the dev server says so in the console.
+ */
+function RowCheck() {
+  const check = useContext(RowCheckContext)
+  useEffect(() => {
+    if (!check || (!import.meta.env.DEV && import.meta.env.MODE !== 'test')) return
+    const row = check.row.current
+    if (!row) return
+    const drawn = [...row.querySelectorAll('[role="tab"]')].filter((tab) => tab.closest('[role="tablist"]') === row).length
+    if (drawn <= check.declared) return
+    const message = `A tab row was given ${check.declared} tabs but draws ${drawn}. Something inside Tabs but outside a TabsContent (often a dialog with its own tabs) is adding to it. Move it out of Tabs or into a TabsContent.`
+    if (import.meta.env.MODE === 'test') throw new Error(message)
+    console.error(message)
+  }, [check])
+  return null
+}
+
 export function TabsList({
   children,
   className,
@@ -51,9 +88,14 @@ export function TabsList({
   'aria-label'?: string
   'data-testid'?: string
 }) {
+  const row = useRef<HTMLDivElement>(null)
+  const declared = declaredTabs(children)
+  const check = useMemo(() => ({ row, declared }), [declared])
   return (
+    <RowCheckContext.Provider value={check}>
     <TabRowContext.Provider value>
       <AriaTabList
+        ref={row}
         aria-label={ariaLabel}
         data-testid={testId}
         className={cn(
@@ -64,6 +106,7 @@ export function TabsList({
         {children}
       </AriaTabList>
     </TabRowContext.Provider>
+    </RowCheckContext.Provider>
   )
 }
 
@@ -107,6 +150,7 @@ export function TabsTrigger({
         className
       )}
     >
+      <RowCheck />
       {children}
       {tip && (
         // Drawn at the page level, so it is not part of the tab's name.
