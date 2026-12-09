@@ -18,9 +18,9 @@ const orchestrator = readFileSync(resolve(here, '..', 'orchestrator.ts'), 'utf-8
 describe('a run over the connection limit', () => {
   it('is checked right after each place a run is marked completed', () => {
     const sites = [
-      "progress.status = runningTest.cancelled ? 'cancelled' : 'completed'\n      await failIfConnectionsRefused()",
-      "progress.status = 'completed'\n      await failIfConnectionsRefused()",
-      // The main path says its stopped line after its test counts.
+      // Every path says its stopped line after its test counts.
+      "progress.status = runningTest.cancelled ? 'cancelled' : 'completed'\n      await failIfConnectionsRefused(false)",
+      "progress.status = 'completed'\n      await failIfConnectionsRefused(false)",
       "progress.status = loadFailure ? 'failed' : 'completed'\n    await failIfConnectionsRefused(false)",
     ]
     for (const site of sites) expect(orchestrator).toContain(site)
@@ -32,7 +32,7 @@ describe('a run over the connection limit', () => {
   it('reads the count before the run user is released, which removes it', () => {
     const helper = orchestrator.indexOf('const failIfConnectionsRefused = async')
     expect(helper).toBeGreaterThan(orchestrator.indexOf('const runUser = await reserveRunUser()'))
-    expect(orchestrator.lastIndexOf('await failIfConnectionsRefused()')).toBeLessThan(orchestrator.indexOf('await runUser.release()'))
+    expect(orchestrator.lastIndexOf('await failIfConnectionsRefused(')).toBeLessThan(orchestrator.indexOf('await runUser.release()'))
   })
 
   const helper = () => {
@@ -87,9 +87,11 @@ describe('a run over the connection limit', () => {
     expect([...orchestrator.matchAll(/await notifyRunCompleted\(/g)]).toHaveLength(3)
   })
 
-  it('ends the run with its stopped line: at once on the early paths, after the counts on the main one', () => {
+  it('ends the run with its stopped line, after its counts on every path', () => {
     expect(orchestrator).toMatch(/progress\.errorReason = reason\s*if \(sayStopped\) logRunLine\([^\n]*runStoppedParts\(reason\)\)/)
     // By the run's status, so a load failure ends the same way.
-    expect(orchestrator).toMatch(/const endedFailed = progress\.status === 'failed'\s*log\(progress, 'info', `\$\{endedFailed \? 'Tests ran' : 'Test run complete'\}[^\n]*\n\s*if \(endedFailed\) logRunLine\([^\n]*runStoppedParts\(progress\.errorReason\)\)/)
+    expect(orchestrator).toMatch(/logRunLine\(sayLine, 'info', finishDoneParts\([^\n]*\)\)\n\s*if \(progress\.status === 'failed'\) logRunLine\(sayLine, 'error', runStoppedParts\(progress\.errorReason\)\)/)
+    // Each place a run ends says its counts there.
+    expect([...orchestrator.matchAll(/\n\s*sayRunEnd\(\)\n/g)]).toHaveLength(3)
   })
 })

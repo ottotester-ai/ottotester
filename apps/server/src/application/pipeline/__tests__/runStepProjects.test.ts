@@ -4,6 +4,7 @@
  * (`readRunStepProjects`), from a real folder and stand-in repositories.
  * `signInOnlyWhenNeeded.realRun` runs the same projects in Playwright.
  */
+import { runLogLine, setupStartedParts } from '../runLogLines.js'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
@@ -28,7 +29,7 @@ vi.mock('@server/domain/testScripts/scriptRepository.js', () => ({
 }))
 
 const {
-  runsSignedIn, sessionsReadBy, readRunStepProjects, readRunChains, writeRunStepConfig, sessionsInRunFolder, signsInFirstMessage,
+  runsSignedIn, sessionsReadBy, readRunStepProjects, readRunChains, writeRunStepConfig, sessionsInRunFolder,
   writeMissingPrerequisiteStandIns, writeSeed, removeSeed, SEED_MARKER,
 } = await import('../runArtifacts.js')
 const { findByTestCaseIds } = await import('@server/domain/testScripts/scriptRepository.js')
@@ -405,7 +406,10 @@ test('Log in', async ({ browser }) => {
     write('tests/_fixtures/leave.spec.ts', "test('leave', () => {})")
     const { signsInFor } = await read()
     expect(signsInFor).toEqual([{ role: 'Admin', tests: 3 }, { role: 'Member', tests: 1 }])
-    expect(signsInFor.map(signsInFirstMessage)).toEqual(['Signs in first as Admin, for 3 tests.', 'Signs in first as Member, for 1 test.'])
+    expect(signsInFor.map(u => runLogLine(setupStartedParts(u.role, u.tests)))).toEqual([
+      'setup · started · signing in first as Admin, for 3 tests',
+      'setup · started · signing in first as Member, for 1 test',
+    ])
   })
 
   describe('a setup step picked itself', () => {

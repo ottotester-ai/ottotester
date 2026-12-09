@@ -31,7 +31,6 @@ import {
   readRunChains,
   writeRunConfig,
   writeRunStepConfig,
-  signsInFirstMessage,
   sessionsInRunFolder,
   writeSeed,
   removeSeed,
@@ -77,6 +76,7 @@ import { buildCandidateAugmentation } from './candidateAugmentation.js'
 import { resolveAgentConfig } from '@server/application/agents/resolveAgentConfig.js'
 import { getModelCapabilities } from '@server/application/agents/getModelCapabilities.js'
 import { auditGeneratorBatch, auditPlannerBatch, selectPlannerAuditContext } from '@server/application/agents/auditor/index.js'
+import { parseAuditorEnabled } from '@server/application/agents/auditor/config.js'
 import { runHealAuditors } from './healAuditing.js'
 import { endAndRecordAgentSpan } from '@server/application/agents/agentSpanClose.js'
 import { runGeneratorAuditors } from './generatorAuditing.js'
@@ -114,7 +114,7 @@ import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
-import { failedRunParts, learningSkippedParts, logRunLine, reviewSkippedParts, runCanceledParts, runStoppedParts, skippedWhyOf } from './runLogLines.js'
+import { failedRunParts, FINALIZE_FAILED_REASON, finishDoneParts, finishStartedParts, learningSkippedParts, logRunLine, repairDoneParts, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
 import { runMultiRowExecution } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -132,7 +132,7 @@ import {
 } from '@server/application/runs/admissionGate.js'
 import { DEFAULT_PLAYWRIGHT_TIMEOUT_MS, FIXTURE_TIMEOUT_FLOOR_MS, resolveFixturesTimeoutMs } from '@server/domain/runTemplates/timeoutDefaults.js'
 import { enrichSignInTimeout } from '@server/infrastructure/playwright/signInTimeoutMessage.js'
-import { hasCopyOutcome, recordResult, summarizeResults } from './resultDedup.js'
+import { hasCopyOutcome, recordResult, savedCounts, summarizeResults } from './resultDedup.js'
 import { runSummaryHasFailure, type RunLogWords } from '@ottotester/shared-types'
 import { entitlement } from '@server/application/entitlement/index.js'
 import { runCreditsUsed } from '@server/application/runs/customerRunView.js'
@@ -286,6 +286,18 @@ export function sayReviewSkipped(
   logTo('debug', `A review failed (${errorKindOf(err)})`)
   keepErrorOffTheLog('review.failed', err)
   logRunLine(logTo, 'warn', reviewSkippedParts(kind, skippedWhyOf(err)))
+}
+
+/** A review stage's first or last line. One that failed ends with
+ * `sayReviewSkipped` instead. Nothing when reviews are turned off, since
+ * the stage then never runs. */
+export function sayReviewEdge(
+  logTo: (level: 'info' | 'warn' | 'error' | 'debug', message: string, details?: string, agent?: undefined, modelSpec?: undefined, words?: RunLogWords) => void,
+  kind: string,
+  edge: 'started' | 'done',
+): void {
+  if (!parseAuditorEnabled(process.env.AUDITOR_ENABLED)) return
+  logRunLine(logTo, 'info', reviewEdgeParts(kind, edge))
 }
 
 /** Learning from the run that didn't happen: one fixed line, and the
@@ -880,6 +892,17 @@ async function executeTestRun(
   onProgress: ProgressCallback
 ): Promise<void> {
   const { request, progress } = runningTest
+  /** This run's log, for `logRunLine`: a line's words reach the row. */
+  const sayLine = (level: 'info' | 'warn' | 'error', message: string, ...rest: [undefined?, undefined?, undefined?, RunLogWords?]) =>
+    log(progress, level, message, ...rest)
+  /** The run's last lines: its counts, as saved, then the stopped line of
+   * a run that failed, so the counts never read as a run that ended well.
+   * A canceled run says so where it's canceled. */
+  const sayRunEnd = (): void => {
+    if (progress.status !== 'completed' && progress.status !== 'failed') return
+    logRunLine(sayLine, 'info', finishDoneParts(progress.summary ?? savedCounts(progress.results)))
+    if (progress.status === 'failed') logRunLine(sayLine, 'error', runStoppedParts(progress.errorReason))
+  }
   const isAiMode = !request.testCaseIds?.length
   /** The run's kind, by the one rule: a request that names no tests plans
    * and writes them. Recorded on the run (beside `ranPhases`) and on every
@@ -1399,7 +1422,7 @@ async function executeTestRun(
       // setup runs under the chains it was written from.
       const writeExploringConfig = async (copiesFor: readonly string[]): Promise<RunChains> => {
         const sessions = sessionsInRunFolder(runDir)
-        const chains = await readRunChains(variantId, (level, msg) => log(progress, level, msg), copiesFor, runDir)
+        const chains = await readRunChains(variantId, (level, msg, ...rest) => log(progress, level, msg, ...rest), copiesFor, runDir)
         writeRunConfig(runDir, request, browserConfig, chains)
         configChains = chains
         exploringCopiesFor = copiesFor
@@ -1672,7 +1695,7 @@ async function executeTestRun(
               variantId,
               runId: agentCtx.runId,
               runDir: agentCtx.runDir,
-              log: (level, msg) => agentCtx.log(level, msg),
+              log: (level, msg, ...rest) => agentCtx.log(level, msg, ...rest),
             })
             // MCP server startup is internal plumbing — not logged
             const mcpClient = await createAgentMcpClient(agentCtx, {
@@ -1759,7 +1782,7 @@ async function executeTestRun(
                 },
                 agent: 'planner',
                 payload: plannerExecutionRecord,
-                log: (level, msg) => agentCtx.log(level, msg),
+                log: (level, msg, ...rest) => agentCtx.log(level, msg, ...rest),
               })
             }
 
@@ -1787,6 +1810,7 @@ async function executeTestRun(
               let plannerAuditSuccess = false
               let plannerAuditError: string | undefined
               try {
+                sayReviewEdge((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'plan-quality', 'started')
                 // Resolve the user's picked candidate tests so the auditor
                 // grades objectiveCompletion against them — they are the
                 // user's directives, a proxy for the prompt.
@@ -1861,6 +1885,7 @@ async function executeTestRun(
                     { log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
                   )
                 })
+                sayReviewEdge((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'plan-quality', 'done')
                 plannerAuditSuccess = true
               } catch (err) {
                 // A review never stops the run: one fixed line says it
@@ -2007,7 +2032,7 @@ async function executeTestRun(
         if (isResumeMode && resumeScope.size === 0) {
           const blockPassedOver = createBlockTestCase({
             checkpoint,
-            log: (level, msg) => agentCtx.log(level, msg),
+            log: (level, msg, ...rest) => agentCtx.log(level, msg, ...rest),
             runId: runningTest.id,
             workspaceId,
             applicationId: request.applicationId,
@@ -2139,7 +2164,7 @@ async function executeTestRun(
                 },
                 agent: 'generator',
                 payload: generatorResult.executionRecord,
-                log: (level, msg) => agentCtx.log(level, msg),
+                log: (level, msg, ...rest) => agentCtx.log(level, msg, ...rest),
               })
             }
 
@@ -2172,6 +2197,7 @@ async function executeTestRun(
               let auditorSuccess = false
               let auditorError: string | undefined
               try {
+                sayReviewEdge((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'gen-quality', 'started')
                 await otelContext.with(auditorCtx, async () => {
                   // Grade the cases the generator actually WROTE, not the
                   // batch it was asked for. The generator appends
@@ -2247,6 +2273,7 @@ async function executeTestRun(
                     },
                   )
                 })
+                sayReviewEdge((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'gen-quality', 'done')
                 auditorSuccess = true
               } catch (err: any) {
                 auditorError = err?.message ?? String(err)
@@ -2444,7 +2471,7 @@ async function executeTestRun(
       const pricingRowsForAgentSummary = await getMetricsRepository().listModelPricing()
       const costRollup = tokenTracker.summarize(
         pricingRowsForAgentSummary,
-        (level, msg) => log(progress, level, msg),
+        (level, msg, ...rest) => log(progress, level, msg, ...rest),
       )
       progress.costCents = costRollup.totalCostCents
       lines.push('', `Total cost: ${costRollup.totalCostCents}¢`)
@@ -2521,13 +2548,14 @@ async function executeTestRun(
       // It stays canceled: marking it completed would read as a run that
       // finished and found nothing to test.
       progress.status = runningTest.cancelled ? 'cancelled' : 'completed'
-      await failIfConnectionsRefused()
+      await failIfConnectionsRefused(false)
       progress.phase = undefined
       progress.progress = 100
       progress.summary = {
         total: 0, passed: 0, failed: 0, skipped: 0,
         generationFailed: generationFailures.length,
       }
+      sayRunEnd()
       onProgress(progress)
       // Every test it was asked for went unwritten: say so, or nobody hears.
       if (generationFailures.length > 0 && progress.status === 'completed') await notifyRunCompleted()
@@ -2541,7 +2569,7 @@ async function executeTestRun(
       log(progress, 'info', `Script linter: fixed ${lintResult.totalFixes} issues in ${lintResult.linted} scripts`)
       const persisted = await persistLintFixesToDb(
         lintResult.modifiedFiles, request.applicationId, variantId, runningTest.id,
-        (level, msg) => log(progress, level, msg),
+        (level, msg, ...rest) => log(progress, level, msg, ...rest),
       )
       if (persisted > 0) {
         log(progress, 'info', `Persisted linter fixes to ${persisted} TestScript record(s)`)
@@ -2573,13 +2601,14 @@ async function executeTestRun(
     if (!shouldExecute) {
       log(progress, 'info', `Skipping execute phase (not in requested phases: ${requestedPhases.join(', ')})`)
       progress.status = 'completed'
-      await failIfConnectionsRefused()
+      await failIfConnectionsRefused(false)
       progress.phase = undefined
       progress.progress = 100
       progress.summary = {
         total: 0, passed: 0, failed: 0, skipped: 0,
         generationFailed: generationFailures.length,
       }
+      sayRunEnd()
       onProgress(progress)
       // A run that only writes tests ends here: it still says how many it
       // couldn't write.
@@ -2588,12 +2617,9 @@ async function executeTestRun(
     }
 
     progress.phase = 'executing'
-    if (mcpTestCases.length > 0) {
-      const testNames = mcpTestCases.map(tc => tc.name).join(', ')
-      log(progress, 'info', `Executing ${scriptCount} test${scriptCount !== 1 ? 's' : ''}: ${testNames}`)
-    } else {
-      log(progress, 'info', `Executing ${scriptCount} test script${scriptCount !== 1 ? 's' : ''}...`)
-    }
+    // The stage's first line. Each test's own line names it, so this one
+    // only counts them.
+    logRunLine(sayLine, 'info', runStartedParts(scriptCount))
     progress.progress = 50
     onProgress(progress)
 
@@ -2647,7 +2673,7 @@ async function executeTestRun(
         // Only these tests are stopped; the rest of the run executes.
         const blockExecuteTestCase = createBlockTestCase({
           checkpoint: createCheckpointService(),
-          log: (level, msg) => log(progress, level, msg),
+          log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
           runId: runningTest.id,
           workspaceId,
           applicationId: request.applicationId,
@@ -2839,7 +2865,7 @@ async function executeTestRun(
     // this run doesn't run.
     const runStepOptions = { runTestCaseIds, log: (level: 'warn', msg: string) => log(progress, level, msg) }
     const { signsInFor } = await writeRunStepConfig(runDir, request, browserConfig, runStepOptions)
-    for (const use of signsInFor) log(progress, 'info', signsInFirstMessage(use))
+    for (const use of signsInFor) logRunLine(sayLine, 'info', setupStartedParts(use.role, use.tests))
     let runStepSessions = sessionsInRunFolder(runDir)
 
     let testsCompleted = 0
@@ -2862,10 +2888,17 @@ async function executeTestRun(
           file: result.file, timedOut: !!result.timedOut,
           helpers: signInHelperPlans, timeoutMs: fixturesTimeoutMs,
         })
-        log(progress, result.status === 'passed' ? 'info' : 'warn',
-          enriched
-            ? `✗ ${enriched}`
-            : `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
+        // A setup step, such as a sign-in, ends the setup stage for the
+        // tests that need it.
+        if (result.setupStep) {
+          logRunLine(sayLine, result.status === 'passed' ? 'info' : 'warn',
+            setupEndedParts(result.name, result.status === 'passed', result.duration / 1000, enriched ?? undefined))
+        } else {
+          log(progress, result.status === 'passed' ? 'info' : 'warn',
+            enriched
+              ? `✗ ${enriched}`
+              : `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
+        }
         // Which plan step failed and why, in fixed words.
         const failedLine = failedRunParts(result, testsForLines, lineMaps)
         if (failedLine) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', failedLine)
@@ -2889,6 +2922,9 @@ async function executeTestRun(
     // The count of tests that weren't written rides along, so the healer's
     // rebuilds, which pass this summary on, keep it too.
     progress.summary = summarizeResults(progress.results, { generationFailed: generationFailures.length })
+    // The stage's last line: what this pass's tests did, counted as the
+    // run's saved results are (`savedCounts`).
+    logRunLine(sayLine, 'info', runDoneParts(savedCounts(progress.results)))
     onProgress(progress)
 
     // Checkpoint: completed executing, for this run's own tests as before.
@@ -2925,7 +2961,7 @@ async function executeTestRun(
         variantId,
         runDir,
         fixturePlans,
-        log: (level, msg) => log(progress, level, msg),
+        log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
       })
     } catch (err) {
       log(progress, 'warn', `Sign-in write-back flush failed for run ${runningTest.id}`,
@@ -3023,7 +3059,7 @@ async function executeTestRun(
             // The extractor runs outside any phase; this puts its span
             // under the run's top span instead of in a trace of its own.
             runTrace: trace,
-            log: (level, msg) => log(progress, level, msg),
+            log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
           },
         )
       } catch (err) {
@@ -3133,6 +3169,7 @@ async function executeTestRun(
       let genAuditorSuccess = false
       let genAuditorError: string | undefined
       try {
+        sayReviewEdge((level, message, details, _agent, modelSpec, words) => log(progress, level, message, details, 'auditor', modelSpec, words), 'generator-hint-adoption', 'started')
         await otelContext.with(genAuditorCtx, async () => {
           await runGeneratorAuditors(
             { runId: runningTest.id, workspaceId, orgId, applicationId: request.applicationId, variantId },
@@ -3145,6 +3182,7 @@ async function executeTestRun(
             },
           )
         })
+        sayReviewEdge((level, message, details, _agent, modelSpec, words) => log(progress, level, message, details, 'auditor', modelSpec, words), 'generator-hint-adoption', 'done')
         genAuditorSuccess = true
       } catch (err: any) {
         genAuditorError = err?.message ?? String(err)
@@ -3283,7 +3321,7 @@ async function executeTestRun(
             },
             agent: 'healer',
             payload: healResult.executionRecord,
-            log: (level, msg) => log(progress, level, msg),
+            log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
           })
         }
 
@@ -3307,6 +3345,7 @@ async function executeTestRun(
           let healAuditorSuccess = false
           let healAuditorError: string | undefined
           try {
+            sayReviewEdge((level, message, details, _agent, modelSpec, words) => log(progress, level, message, details, 'auditor', modelSpec, words), 'heal-quality', 'started')
             await otelContext.with(healAuditorCtx, async () => {
               // Runs both heal-phase auditor stages in their required
               // order — `auditHealerBatch` (HQI) then
@@ -3351,6 +3390,7 @@ async function executeTestRun(
                 },
               )
             })
+            sayReviewEdge((level, message, details, _agent, modelSpec, words) => log(progress, level, message, details, 'auditor', modelSpec, words), 'heal-quality', 'done')
             healAuditorSuccess = true
           } catch (err: any) {
             healAuditorError = err?.message ?? String(err)
@@ -3452,7 +3492,7 @@ async function executeTestRun(
       // ── Process results + analyze ── (closing-beat, no span emitted)
 
       progress.phase = 'processing'
-      log(progress, 'info', 'Processing results...')
+      logRunLine(sayLine, 'info', finishStartedParts())
       progress.progress = 75
       onProgress(progress)
 
@@ -3608,7 +3648,7 @@ async function executeTestRun(
                 // What taught it, not who wrote it.
                 source: 'failure-analysis', sourceTestName, applicationId: request.applicationId,
                 candidates,
-                log: (level, msg) => log(progress, level, msg),
+                log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
                 // Meter the embeds these hints trigger. The same
                 // tracker the extractor's own LLM call uses a few lines up.
                 usageSink: tokenTracker.asUsageSink(),
@@ -3625,7 +3665,7 @@ async function executeTestRun(
                 workspaceId, variantId, runId: runningTest.id,
                 source: 'heal-analysis', sourceTestName, applicationId: request.applicationId,
                 candidates,
-                log: (level, msg) => log(progress, level, msg),
+                log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
                 // Meter the embeds these hints trigger.
                 usageSink: tokenTracker.asUsageSink(),
               })
@@ -3675,7 +3715,7 @@ async function executeTestRun(
                 ...residualExecutionRecord,
                 ...(residualReasoning ? { reasoning: residualReasoning } : {}),
               },
-              log: (level, msg) => log(progress, level, msg),
+              log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
             })
           }
           extractorSuccess = true
@@ -3764,7 +3804,9 @@ async function executeTestRun(
     await failIfConnectionsRefused(false)
     progress.phase = undefined
     progress.progress = 100
-    progress.summary = summarizeResults(progress.results, { generationFailed: generationFailures.length })
+    // Counted as the save counts them, so the last line's counts and the
+    // saved run's never differ.
+    progress.summary = savedCounts(progress.results, { generationFailed: generationFailures.length })
 
     if (loadFailure) {
       // Surface the failure: a plain reason on the run (so the operator isn't
@@ -3819,18 +3861,7 @@ async function executeTestRun(
     // every completion path — fixes that. `materializeRunMetrics` must
     // precede `recordRunSpend` there (it reads `RunMetrics.totalCostCents`).
 
-    const genFailedSuffix = generationFailures.length > 0
-      ? `, ${generationFailures.length} generation-failed`
-      : ''
-    const setupFailedSuffix = progress.summary.setupFailed
-      ? `, ${progress.summary.setupFailed} setup step${progress.summary.setupFailed === 1 ? '' : 's'} failed`
-      : ''
-    // One last line by the run's status: a run that failed (the connection
-    // limit, a load failure) says its counts, then ends with its stopped
-    // line and saved reason, so it never reads as complete.
-    const endedFailed = progress.status === 'failed'
-    log(progress, 'info', `${endedFailed ? 'Tests ran' : 'Test run complete'}: ${progress.summary.passed} passed, ${progress.summary.failed} failed, ${progress.summary.skipped} skipped${genFailedSuffix}${setupFailedSuffix}`)
-    if (endedFailed) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(progress.errorReason))
+    sayRunEnd()
     onProgress(progress)
 
     // Fire run.failed when the happy path completes with at least one
@@ -4115,7 +4146,7 @@ async function executeTestRun(
           applicationId: request.applicationId,
           variantId,
           capturedAt: coverageCapturedAt,
-          log: (level, msg) => log(progress, level, msg),
+          log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
         })
         // Requirements coverage snapshot — same finalized
         // state, same `capturedAt`, same best-effort contract, so the two
@@ -4126,7 +4157,7 @@ async function executeTestRun(
           applicationId: request.applicationId,
           variantId,
           capturedAt: coverageCapturedAt,
-          log: (level, msg) => log(progress, level, msg),
+          log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
         })
       }
     } catch (err) {
@@ -4321,8 +4352,16 @@ async function finalizeRunRepo(
     } catch (err) {
       // Git failures abort the run. Worktree is
       // retained per retention setting (handled by the abandon path).
+      // The run's last line says it stopped, with a saved fixed reason, so
+      // a run its save failed never ends on counts that read complete. The
+      // error's own text is debug.
       progress.status = 'failed'
-      log(progress, 'error', `Run finalize failed: ${err instanceof Error ? err.message : String(err)}`)
+      progress.errorReason = FINALIZE_FAILED_REASON
+      log(progress, 'debug', `Run finalize failed: ${err instanceof Error ? err.message : String(err)}`)
+      logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(FINALIZE_FAILED_REASON))
+      void runRepo.updateRunStatus(runningTest.id, { errorReason: FINALIZE_FAILED_REASON }).catch((saveErr) => {
+        log(progress, 'debug', `Failed to persist errorReason: ${(saveErr as Error)?.message ?? String(saveErr)}`)
+      })
       try {
         await appRepo.abandonRun(handle, 'finalize-failed')
       } catch { /* best effort — already in a failed-finalize state */ }

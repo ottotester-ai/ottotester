@@ -29,7 +29,7 @@ import type { BrowserConfig } from '@server/infrastructure/playwright/index.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { LogFn } from '@server/application/agents/types.js'
 import { recordResult, summarizeResults } from './resultDedup.js'
-import { failedTestParts, logRunLine, testForResult, withTestRef, writtenTestRef } from './runLogLines.js'
+import { failedTestParts, logRunLine, runDoneParts, runStartedParts, testForResult, withTestRef, writtenTestRef } from './runLogLines.js'
 import { finishPassCleanups, type RunCleanups } from './cleanupEvidence.js'
 import { writeRunStepConfig } from './runArtifacts.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -183,7 +183,8 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
     }
     if (scriptsForRow.length === 0) continue
 
-    log('info', `--- Data row ${rowIdx + 1}/${maxRows} (${scriptsForRow.length} script${scriptsForRow.length !== 1 ? 's' : ''}) ---`)
+    const rowSaid = { row: rowIdx + 1, of: maxRows }
+    logRunLine(log, 'info', runStartedParts(scriptsForRow.length, rowSaid))
 
     // Clear existing spec files, write only participating scripts. Every
     // spec under tests/ goes, sub-folders included, so a test this pass
@@ -203,7 +204,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
     // config was written for other specs. Its tests count as failed, so a
     // row that never ran can't read as a run that passed.
     try {
-      await writeRunStepConfig(ctx.runDir, ctx.request, ctx.browserConfig, { log: (level, msg) => log(level, msg) })
+      await writeRunStepConfig(ctx.runDir, ctx.request, ctx.browserConfig, { log: (level, msg, ...rest) => log(level, msg, ...rest) })
     } catch (err) {
       log('error', `Couldn't work out who data row ${rowIdx + 1} signs in as, so it didn't run: ${err instanceof Error ? err.message : String(err)}`)
       for (const s of scriptsForRow) {
@@ -296,6 +297,8 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
     await finishPassCleanups(ctx.cleanups, progress.results, ctx.runDir, ctx.runId, rowPassKey,
       { runUser: ctx.runUser, request: ctx.request, browserConfig: ctx.browserConfig, configFile: ctx.configFile, env: rowEnv }, m => log('warn', m),
       title => `${title} [${rowTag(testCaseIdByName.get(title), rowIdx)}]`)
+    // The row's own counts: this pass's last try of each test.
+    logRunLine(log, 'info', runDoneParts(summarizeResults([...rowOutcomes.values()]), rowSaid))
     laterRows.push({ row: rowIdx + 1, failed: failedTests([...rowOutcomes.values()]) })
     await ctx.onRowPassFinished?.(rowIdx)
     onProgress(progress)

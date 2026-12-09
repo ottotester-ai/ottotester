@@ -44,7 +44,7 @@ describe('the run step\'s config', () => {
       'removeSeed(runDir)',
       'removeLeftoverSetupSeeds(runDir)',
       'await writeRunStepConfig(runDir, request, browserConfig',
-      'log(progress, \'info\', signsInFirstMessage(use))',
+      'logRunLine(sayLine, \'info\', setupStartedParts(use.role, use.tests))',
       'executeResult = await runPlaywright(',
     ])
     expect(runArtifacts.slice(runArtifacts.indexOf('export async function writeScriptsToDisk('))).not.toContain('writeRunConfig(')
@@ -68,7 +68,7 @@ describe('the run step\'s config', () => {
   })
 
   it('says nothing about signing in when nothing signs in', () => {
-    expect(orchestrator).toContain('for (const use of signsInFor) log(progress, \'info\', signsInFirstMessage(use))')
+    expect(orchestrator).toContain('for (const use of signsInFor) logRunLine(sayLine, \'info\', setupStartedParts(use.role, use.tests))')
     expect(orchestrator).not.toContain('Multi-project config')
   })
 })

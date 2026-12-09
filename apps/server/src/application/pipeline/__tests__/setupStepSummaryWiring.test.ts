@@ -104,15 +104,18 @@ describe('tests that were not written', () => {
   it('are counted while the tests run, so the healer has a count to keep', () => {
     // Both rebuilds during the run pass the count in. The healer passes on
     // the summary it is given, so without these it would keep nothing.
-    const during = orchestrator.match(/progress\.summary = summarizeResults\(progress\.results, \{ generationFailed: generationFailures\.length \}\)/g) ?? []
+    // The last count is the one the save makes (`savedCounts`), so the
+    // final line and the saved run agree.
+    const during = orchestrator.match(/progress\.summary = (summarizeResults|savedCounts)\(progress\.results, \{ generationFailed: generationFailures\.length \}\)/g) ?? []
     expect(during.length).toBeGreaterThanOrEqual(3)
+    expect(orchestrator).toContain('progress.summary = savedCounts(progress.results, { generationFailed: generationFailures.length })')
     expect(orchestrator).not.toMatch(/progress\.summary = summarizeResults\(progress\.results\)/)
   })
 
   it('send the run-completed alert from both early exits, where nothing ran', () => {
     // A run that wrote none of its tests, and a run that only writes tests,
     // stop before the main alert. Each still says how many weren't written.
-    const exits = orchestrator.split('generationFailed: generationFailures.length,\n      }\n      onProgress(progress)')
+    const exits = orchestrator.split('generationFailed: generationFailures.length,\n      }\n      sayRunEnd()\n      onProgress(progress)')
     expect(exits.length).toBe(3)
     for (const after of exits.slice(1)) {
       expect(after.slice(0, 300)).toMatch(/if \(generationFailures\.length > 0[^)]*\) await notifyRunCompleted\(\)\s*\n\s*return/)

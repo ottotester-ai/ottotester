@@ -150,7 +150,10 @@ describe('the repair lines in the run log', () => {
       "repair · not-repaired · test: B · step 2: Click Search · the step's element never appeared · " +
       'tried 2 times: changed the page address in step 1, then changed a check in step 2 · look at step 2 in the app, then edit the step or the test',
     ])
-    expect(logs.at(-1)).toMatch(/^repair · not-repaired · test: B/)
+    // The test still failing is the stage's last test line; the stage's own
+    // end line follows, with its counts.
+    expect(logs.at(-2)).toMatch(/^repair · not-repaired · test: B/)
+    expect(logs.at(-1)).toMatch(/^repair · done · repaired \d+ tests? · \d+ tests? still failing$/)
     // The AI's own description of its change is never in the run log.
     expect(logs.join('\n')).not.toContain('AI-OWN-WORDS')
   })

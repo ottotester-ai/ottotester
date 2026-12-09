@@ -923,12 +923,6 @@ export async function readRunStepProjects(
   }
 }
 
-/** The run log's line for one sign-in step: who the run signs in as, and
- * how many of its tests need it. */
-export function signsInFirstMessage(use: SignInUse): string {
-  return `Signs in first as ${use.role}, for ${use.tests} ${use.tests === 1 ? 'test' : 'tests'}.`
-}
-
 /**
  * Write a run's Playwright config: the run's own settings, with the
  * projects given. The one writer, for the scaffold, for exploring and for

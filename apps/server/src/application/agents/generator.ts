@@ -38,7 +38,7 @@ import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { readSpecAt, specFileFor, specPathIn, writeSpecIn } from '@server/domain/testScripts/scriptWriter.js'
 import { runsSignedIn, writePrerequisiteScripts, loadChainLinks, findDeletedPrerequisiteBlocks, findUnreadPrerequisiteCutOffs, unreadPrerequisiteMessage, setupGroupFor, writeSetupSeed, removeSetupSeed, failedSpecFilesInSetup, type RunChains, type SetupSeed } from '@server/application/pipeline/runArtifacts.js'
 import { matchLockoutSignal } from '@server/application/pipeline/lockoutDetect.js'
-import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
+import { learningSkippedParts, logRunLine, logRunLineOnce, skippedWhyOf, withTestRef, writtenTestRef, notSeenParts, notWrittenParts, refusedNotWrittenParts, sentBackParts, skippedNotWrittenParts, stillNotCompilingParts, writeDoneParts, writeStartedParts, writeStoppedParts, type NotWrittenKept, type SentBackFor } from '@server/application/pipeline/runLogLines.js'
 import { RUN_PASS_ENV } from '@server/application/fixtures/runtime.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
 import { getCredentials } from '@server/domain/credentials/index.js'
@@ -1654,6 +1654,8 @@ export async function runGeneratorPhase(
     for (const t of made) for (const what of t.sometimes) log('warn', `  • "${t.name}": ${what}`)
   }
 
+  // The stage's first line; its last is `writeDoneParts`, over the same list.
+  logRunLine(log, 'info', writeStartedParts(testCasesToGenerate.length))
   for (const picked of testCasesToGenerate) {
     // A test made from a team's own may have been planned when a value only
     // a check names was still its data. It is written without those fields,
@@ -2339,7 +2341,7 @@ export async function runGeneratorPhase(
       const mailbox = mailboxToolForRun({
         workspaceId: ctx.workspaceId,
         since: mailboxSince(Date.now()),
-        log: (level, msg) => log(level, msg),
+        log: (level, msg, ...rest) => log(level, msg, ...rest),
         isCancelled: ctx.isCancelled,
       })
       // One for this test's attempts: a report in any attempt ends them all.
@@ -3183,7 +3185,7 @@ export async function runGeneratorPhase(
               applicationUsageContext: ctx.applicationUsageContext,
             },
             agentPromptText: ctx.agentPromptText,
-            log: (level, msg) => log(level, msg),
+            log: (level, msg, ...rest) => log(level, msg, ...rest),
             // Attach extractor generations under the run trace.
             // Parentage is set automatically by OTel context propagation
             // — the LLM call inside `extractFromFailures` fires while the
@@ -3211,7 +3213,7 @@ export async function runGeneratorPhase(
                 workspaceId: ctx.workspaceId, variantId, runId: ctx.runId,
                 // What taught it, not who wrote it. This drain reads failures.
                 source: 'failure-analysis', sourceTestName, applicationId: request.applicationId,
-                candidates, log: (level, msg) => log(level, msg),
+                candidates, log: (level, msg, ...rest) => log(level, msg, ...rest),
                 // Meter the embeds these hints trigger. `AgentContext`
                 // carries the run's tracker rather than a sink, so this is the
                 // same accessor the planner and the orchestrator use.
@@ -3255,7 +3257,7 @@ export async function runGeneratorPhase(
               },
               agent: 'extractor',
               payload: extracted.executionRecord,
-              log: (level, msg) => log(level, msg),
+              log: (level, msg, ...rest) => log(level, msg, ...rest),
             })
           }
           extractorSuccess = true
