@@ -3,6 +3,9 @@
  * word, counts the code knows, and nothing else.
  */
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'fs'
+import { fileURLToPath } from 'url'
+import { dirname, resolve } from 'path'
 import {
   finishDoneParts,
   finishStartedParts,
@@ -97,5 +100,16 @@ describe('savedCounts', () => {
   it('counts a failed setup step apart, and keeps the not-written count', () => {
     const counts = savedCounts([result('Sign in', 'failed', true), result('B', 'skipped')], { generationFailed: 1 })
     expect(counts).toEqual({ total: 1, passed: 0, failed: 0, skipped: 1, setupFailed: 1, generationFailed: 1 })
+  })
+})
+
+describe('where the run step says it started', () => {
+  const orchestrator = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'orchestrator.ts'), 'utf-8')
+
+  it('says it when the first test begins, after the sign-in steps, and at the latest when the pass ends', () => {
+    // Sign-in steps aren't reported as begun, so their setup lines come first.
+    expect(orchestrator).toMatch(/onTestBegin: \(test\) => \{\n\s*sayRunStarted\(\)/)
+    expect(orchestrator).toMatch(/progress\.currentTest = undefined\n\s*sayRunStarted\(\)/)
+    expect([...orchestrator.matchAll(/runStartedParts\(/g)]).toHaveLength(1)
   })
 })

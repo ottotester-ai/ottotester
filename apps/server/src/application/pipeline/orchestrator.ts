@@ -2617,9 +2617,6 @@ async function executeTestRun(
     }
 
     progress.phase = 'executing'
-    // The stage's first line. Each test's own line names it, so this one
-    // only counts them.
-    logRunLine(sayLine, 'info', runStartedParts(scriptCount))
     progress.progress = 50
     onProgress(progress)
 
@@ -2868,6 +2865,16 @@ async function executeTestRun(
     for (const use of signsInFor) logRunLine(sayLine, 'info', setupStartedParts(use.role, use.tests))
     let runStepSessions = sessionsInRunFolder(runDir)
 
+    // The stage's first line, when its first test begins: the sign-in
+    // steps run before it, and say their own setup lines. Each test's own
+    // line names it, so this one only counts them. Said at the latest
+    // when the pass ends, so a pass whose tests never began still has it.
+    let runStartSaid = false
+    const sayRunStarted = (): void => {
+      if (runStartSaid) return
+      runStartSaid = true
+      logRunLine(sayLine, 'info', runStartedParts(scriptCount))
+    }
     let testsCompleted = 0
     const configFile = 'playwright.config.ts'
     executeResult = await runPlaywright({
@@ -2907,12 +2914,14 @@ async function executeTestRun(
       // What the live run card names, set as each test actually starts.
       // Not the checkpoints above, which mark every test before any runs.
       onTestBegin: (test) => {
+        sayRunStarted()
         progress.currentTest = { ...test, activity: 'running' }
         onProgress(progress)
       },
       onStderr: (line) => log(progress, 'debug', 'Playwright stderr', line),
     })
     progress.currentTest = undefined
+    sayRunStarted()
     // Own copies that never started count before the pass is read (ADR 0041).
     recordNotStartedCopies(progress.results, runDir, runningTest.id)
     // Every cleanup the pass left evidence of, a test it stopped included.
