@@ -34,7 +34,10 @@ import type { TestLog, LogAgent } from '@/types'
 interface ActivityLogProps {
   /** If provided, render these logs directly (live-run path populated via WebSocket). */
   logs?: TestLog[]
-  /** If provided and `logs` is absent, fetch the logs for this run ID via API (past-run path). */
+  /**
+   * The run's ID. When `logs` is absent, its logs are fetched via API
+   * (past-run path). Either way, a new run starts again from its latest lines.
+   */
   runId?: string
   /** Drives the "Processing..." spinner at the bottom while a run is in flight. */
   isRunning?: boolean
@@ -377,6 +380,13 @@ function LogRow({
 const LOG_PAGE = 5000
 
 /**
+ * Most lines drawn at first, and how many more "Show earlier lines" adds.
+ * Drawing thousands of rows at once froze the page for seconds; the
+ * latest lines are the ones a person reads first.
+ */
+export const RUN_LOG_ROWS = 300
+
+/**
  * Every line of a saved run, read a page at a time, so a line past the
  * first page is counted and shown too. Stops at the total the server
  * gives, or at a page that comes back empty.
@@ -400,7 +410,8 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
    * agent filter (show all) — the natural "nothing toggled" state. */
   const [agentFilter, setAgentFilter] = useState<Set<DisplayAgent>>(new Set())
   const [shown, setShown] = useState<RunLogFilterId>('all')
-  const [fetched, setFetched] = useState<TestLog[] | null>(null)
+  /** A saved run's lines, with the run they belong to. */
+  const [fetched, setFetched] = useState<{ runId: string; rows: TestLog[] } | null>(null)
   const [fetchError, setFetchError] = useState<string | null>(null)
   /**
    * Per-row thinking-panel expansion, keyed by the row's sourceIndex
@@ -438,14 +449,14 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
     allLogsOf(runId)
       .then((rows) => {
         if (cancelled) return
-        setFetched(rows.map((l) => ({
+        setFetched({ runId, rows: rows.map((l) => ({
           timestamp: new Date(l.timestamp),
           level: l.level,
           message: l.message,
           details: l.details,
           agent: l.agent,
           ...(l.words ? { words: l.words } : {}),
-        })))
+        })) })
       })
       .catch((err) => {
         if (!cancelled) setFetchError(err instanceof Error ? err.message : String(err))
@@ -455,9 +466,12 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
 
   // Debug lines never show, for a live run or a saved one: they're for
   // whoever runs the server, and the filters count only what's shown.
+  // A saved run's lines show only once they're its own: while another
+  // run's lines are still held, nothing is drawn, so "Show earlier
+  // lines" can't be pressed for the wrong run.
   const displayLogs: TestLog[] = useMemo(
-    () => (logs ?? fetched ?? []).filter((l) => l.level !== 'debug'),
-    [logs, fetched],
+    () => (logs ?? (fetched && fetched.runId === runId ? fetched.rows : [])).filter((l) => l.level !== 'debug'),
+    [logs, fetched, runId],
   )
 
   // Distinct agents that have acted, in fixed order — drives the pill
@@ -489,10 +503,22 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
   const shownFilter = RUN_LOG_FILTERS.find((f) => f.id === shown) ?? RUN_LOG_FILTERS[0]
   const filteredLogs = searchedLogs.filter(({ log }) => shownFilter.keeps(log, notCreated))
 
+  // Only the latest lines the filters keep are drawn; "Show earlier lines"
+  // adds more. Picking another filter, search or run starts again from the
+  // latest. The counts above still cover every line.
+  const drawKey = `${runId ?? ''}|${shown}|${filter}|${[...agentFilter].sort().join(',')}`
+  const [drawn, setDrawn] = useState({ key: drawKey, rows: RUN_LOG_ROWS })
+  // React's way to reset state when what it depends on changes: set it
+  // during render, so the stale row count is never drawn.
+  if (drawn.key !== drawKey) setDrawn({ key: drawKey, rows: RUN_LOG_ROWS })
+  const drawnRows = drawn.key === drawKey ? drawn.rows : RUN_LOG_ROWS
+  const earlierCount = Math.max(0, filteredLogs.length - drawnRows)
+  const drawnLogs = earlierCount > 0 ? filteredLogs.slice(earlierCount) : filteredLogs
+
   // Whether any *currently visible* entry carries a thinking payload —
-  // gates the header's expand-all control. Derived from the filtered
-  // set so the control disappears when filters leave nothing to expand.
-  const hasAnyThinking = filteredLogs.some(
+  // gates the header's expand-all control. Derived from the drawn rows
+  // so the control disappears when filters leave nothing to expand.
+  const hasAnyThinking = drawnLogs.some(
     ({ log }) => Boolean(log.details && log.details.trim()),
   )
 
@@ -550,13 +576,13 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
    * keep their current state so toggling filters back doesn't surface
    * an unexpected mass change the operator never asked for.
    */
-  const isAllExpanded = filteredLogs
+  const isAllExpanded = drawnLogs
     .filter(({ log }) => Boolean(log.details && log.details.trim()))
     .every(({ sourceIndex }) => expandedRows.get(sourceIndex) === true)
   function setAllVisible(expandedValue: boolean) {
     setExpandedRows((prev) => {
       const next = new Map(prev)
-      for (const { log, sourceIndex } of filteredLogs) {
+      for (const { log, sourceIndex } of drawnLogs) {
         if (!log.details || !log.details.trim()) continue
         next.set(sourceIndex, expandedValue)
       }
@@ -720,6 +746,21 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
             {fetchError && (
               <div className="text-destructive">Failed to load logs: {fetchError}</div>
             )}
+            {earlierCount > 0 && (
+              <div className="mb-2 flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onPress={() => setDrawn({ key: drawKey, rows: drawnRows + RUN_LOG_ROWS })}
+                >
+                  Show earlier lines
+                </Button>
+                <span className="text-muted-foreground">
+                  {earlierCount} earlier {earlierCount === 1 ? 'line' : 'lines'} not shown
+                </span>
+              </div>
+            )}
             {filteredLogs.length > 0 && (
               <Table aria-label="Run log" containerClassName="max-h-80 rounded border" className="text-xs">
                 <TableHeader className="sticky top-0 bg-background">
@@ -730,7 +771,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredLogs.map(({ log, sourceIndex }) => (
+                  {drawnLogs.map(({ log, sourceIndex }) => (
                     <LogRow
                       key={sourceIndex}
                       log={log}
@@ -756,8 +797,8 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
                 {filter || agentFilter.size > 0 ? 'No log entries match the current filter.' : shownFilter.empty}
               </div>
             )}
-            {filteredLogs.length > 0 && filteredLogs.length < displayLogs.length && (
-              <p className="mt-2 text-muted-foreground">Showing {filteredLogs.length} of {displayLogs.length} lines.</p>
+            {drawnLogs.length > 0 && drawnLogs.length < displayLogs.length && (
+              <p className="mt-2 text-muted-foreground">Showing {drawnLogs.length} of {displayLogs.length} lines.</p>
             )}
           </div>
         </CardContent>

@@ -37,6 +37,30 @@ describe('ActivityLog for a saved run', () => {
     expect(screen.getByText("the page didn't load")).toBeInTheDocument()
   })
 
+  it("hides the last run's lines while another run's lines load, so its button can't raise the new run's limit", async () => {
+    const lines = (run: string) => Array.from({ length: 650 }, (_, i) => ({ ...plain(i + 1), message: `${run} line ${i + 1}` }))
+    let finishB: (v: unknown) => void = () => {}
+    getLogs.mockReset().mockImplementation(async (id: string, opts: { offset: number; limit: number }) =>
+      id === 'run-a'
+        ? { logs: lines('A'), total: 650, offset: opts.offset, limit: opts.limit }
+        : new Promise((resolve) => { finishB = resolve }))
+    const user = userEvent.setup()
+    const { rerender } = render(<ActivityLog runId="run-a" />)
+    await screen.findByText('A line 650')
+
+    // Run B is picked; its lines haven't come back yet.
+    rerender(<ActivityLog runId="run-b" />)
+    expect(screen.queryByText('A line 650')).not.toBeInTheDocument()
+    const early = screen.queryByRole('button', { name: 'Show earlier lines' })
+    if (early) await user.click(early)
+    expect(early).toBeNull()
+
+    finishB({ logs: lines('B'), total: 650, offset: 0, limit: 5000 })
+    await screen.findByText('B line 650')
+    const rows = within(screen.getByRole('grid', { name: 'Run log' })).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(300)
+  })
+
   it('stops at a page that comes back empty', async () => {
     getLogs.mockReset().mockResolvedValueOnce({ logs: [plain(1)], total: 3, offset: 0, limit: 5000 }).mockResolvedValueOnce({ logs: [], total: 3, offset: 1, limit: 5000 })
     render(<ActivityLog runId="run-2" />)
