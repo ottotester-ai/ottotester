@@ -584,9 +584,9 @@ describe('handleSignInResolver — Login.gov in-place recipe', () => {
     // The tester's line: fixed words, and the page as a path only.
     expect(log).toHaveBeenCalledWith(
       'info',
-      'plan · done · signed in as applicant with Login.gov, reaching /dashboard',
+      'setup · done · signed in as applicant with Login.gov, reaching /dashboard',
       undefined, undefined, undefined,
-      { stage: 'plan', result: 'done' },
+      { stage: 'setup', result: 'done' },
     )
   })
 })
@@ -643,9 +643,9 @@ describe('handleSignInResolver — auto-discovery of sign-in entry URL', () => {
     )
     expect(log).toHaveBeenCalledWith(
       'info',
-      'plan · done · found where sign-in starts for applicant, /api/auth/login, and saved it to Test Data',
+      'setup · done · found where sign-in starts for applicant, /api/auth/login, and saved it to Test Data',
       undefined, undefined, undefined,
-      { stage: 'plan', result: 'done' },
+      { stage: 'setup', result: 'done' },
     )
     fetchSpy.mockRestore()
   })
@@ -916,9 +916,9 @@ describe('handleSignInResolver — Okta in-place recipe + provider registry', ()
     expect(log).toHaveBeenCalledWith('debug', expect.stringMatching(/Okta result for role 'admin'.*ok=true/))
     expect(log).toHaveBeenCalledWith(
       'info',
-      expect.stringMatching(/^plan · done · signed in as admin with Okta, reaching \//),
+      expect.stringMatching(/^setup · done · signed in as admin with Okta, reaching \//),
       undefined, undefined, undefined,
-      { stage: 'plan', result: 'done' },
+      { stage: 'setup', result: 'done' },
     )
   })
 })

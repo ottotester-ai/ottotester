@@ -175,7 +175,7 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
   // interpolated into the Playwright code the MCP server runs.
   const cred = await findCredentialByRole(p.variantId, role)
   if (!cred) {
-    if (p.log) logRunLine(p.log, 'warn', { stage: 'plan', result: 'error', said: [`no sign-in is saved for ${role}`, 'add one in Test Data'] })
+    if (p.log) logRunLine(p.log, 'warn', { stage: 'setup', result: 'error', said: [`no sign-in is saved for ${role}`, 'add one in Test Data'] })
     return jsonResult({
       ok: false, url: '',
       error: `No credential is configured for role "${role}" in Test Data. Add one and run the planner again.`,
@@ -218,8 +218,8 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
       null)
     p.log?.('debug', `sign_in_resolver: ${provider.displayName} result for role '${role}' — ok=${result.ok} page=${pathOnly(result.url)}`)
     if (p.log) logRunLine(p.log, result.ok ? 'info' : 'warn', result.ok
-      ? { stage: 'plan', result: 'done', said: [`signed in as ${role} with ${provider.displayName}, reaching ${pathOnly(result.url)}`] }
-      : { stage: 'plan', result: 'failed', said: [`signing in as ${role} with ${provider.displayName} didn't work`, `check the ${role} sign-in in Test Data`] })
+      ? { stage: 'setup', result: 'done', said: [`signed in as ${role} with ${provider.displayName}, reaching ${pathOnly(result.url)}`] }
+      : { stage: 'setup', result: 'failed', said: [`signing in as ${role} with ${provider.displayName} didn't work`, `check the ${role} sign-in in Test Data`] })
     // Fire-and-track auto-discovery only on a green sign-in. The
     // discovery never blocks the planner — its result is persisted out-of-
     // band so the NEXT run (and replay) reads it from the credential.
@@ -311,13 +311,13 @@ async function runSavedWalkReplay(
       findLogin: findCredentialByRole,
     })
     if (r.refused) {
-      if (p.log) logRunLine(p.log, 'warn', { stage: 'plan', result: 'refused', said: [`the app refused the saved sign-in for ${role}, at step ${i + 1} of ${walk.steps.length}`] })
+      if (p.log) logRunLine(p.log, 'warn', { stage: 'setup', result: 'refused', said: [`the app refused the saved sign-in for ${role}, at step ${i + 1} of ${walk.steps.length}`] })
       p.onLoginRefused?.(role, r.refusalText ?? '')
       return jsonResult({ ok: false, url: r.url || '', error: loginRefusedToolError(role, r.refusalText) })
     }
     if (!r.ok) {
       p.log?.('debug', `sign_in_resolver: replay step ${i + 1}/${walk.steps.length} failed for role '${role}'`)
-      if (p.log) logRunLine(p.log, 'warn', { stage: 'plan', result: 'failed', said: [`signing in again as ${role} stopped at step ${i + 1} of ${walk.steps.length}`] })
+      if (p.log) logRunLine(p.log, 'warn', { stage: 'setup', result: 'failed', said: [`signing in again as ${role} stopped at step ${i + 1} of ${walk.steps.length}`] })
       return jsonResult({
         ok: false, url: r.url || '',
         error: `Replaying the saved sign-in for "${role}" failed at step ${i + 1} of ${walk.steps.length}: ${r.error ?? 'the saved field locators no longer match the page.'}`,
@@ -330,13 +330,13 @@ async function runSavedWalkReplay(
     ? !!landedUrl && urlHostPathEquals(landedUrl, walk.reachedUrl)
     : !!landedUrl && !urlHostPathEquals(landedUrl, walk.loginUrl)
   if (!reached) {
-    if (p.log) logRunLine(p.log, 'warn', { stage: 'plan', result: 'failed', said: [`signing in again as ${role} didn't reach the app: it ended on ${pathOnly(landedUrl)}`] })
+    if (p.log) logRunLine(p.log, 'warn', { stage: 'setup', result: 'failed', said: [`signing in again as ${role} didn't reach the app: it ended on ${pathOnly(landedUrl)}`] })
     return jsonResult({
       ok: false, url: landedUrl ?? '',
       error: `Replaying the saved sign-in for "${role}" did not reach the app (now at ${landedUrl ?? 'an unexpected page'}). The saved login may be stale.`,
     })
   }
-  if (p.log) logRunLine(p.log, 'info', { stage: 'plan', result: 'done', said: [`signed in again as ${role} with the saved sign-in, reaching ${pathOnly(landedUrl)}`] })
+  if (p.log) logRunLine(p.log, 'info', { stage: 'setup', result: 'done', said: [`signed in again as ${role} with the saved sign-in, reaching ${pathOnly(landedUrl)}`] })
   return jsonResult({ ok: true, url: landedUrl ?? '' })
 }
 
@@ -902,10 +902,10 @@ async function maybeDiscoverAndPersistLoginUrl(
   const outcome = await persistDiscoveredCredentialLoginUrl(variantId, role, discovered)
   switch (outcome) {
     case 'written':
-      if (log) logRunLine(log, 'info', { stage: 'plan', result: 'done', said: [`found where sign-in starts for ${role}, ${pathOnly(discovered)}, and saved it to Test Data`] })
+      if (log) logRunLine(log, 'info', { stage: 'setup', result: 'done', said: [`found where sign-in starts for ${role}, ${pathOnly(discovered)}, and saved it to Test Data`] })
       return
     case 'suggested':
-      if (log) logRunLine(log, 'warn', { stage: 'plan', result: 'done', said: [`the saved sign-in address for ${role} is ${pathOnly(savedBefore)}, but sign-in starts at ${pathOnly(discovered)}`, 'the saved one is used; accept the found address in Test Data to switch'] })
+      if (log) logRunLine(log, 'warn', { stage: 'setup', result: 'done', said: [`the saved sign-in address for ${role} is ${pathOnly(savedBefore)}, but sign-in starts at ${pathOnly(discovered)}`, 'the saved one is used; accept the found address in Test Data to switch'] })
       return
     case 'skipped-operator':
       log?.('debug', `sign_in_resolver: discovered sign-in entry for role '${role}' at ${pathOnly(discovered)}; matches the saved value.`)
