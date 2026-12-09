@@ -14,6 +14,7 @@
 import { render, screen, waitFor, act, within, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 
 const wsProgress = vi.hoisted(() => [] as Array<(p: unknown) => void>)
 /** The app context the page reads; a test changes it for a new account. */
@@ -128,12 +129,28 @@ describe('Runs — a live run must not squeeze the list off the page', () => {
       logs: [{ timestamp: new Date().toISOString(), level: 'info', message: 'Planning tests for the app', agent: 'planner' }],
     })
 
+    const user = userEvent.setup()
     renderPage()
 
-    const card = await screen.findByTestId('live-run')
-    const log = await within(card).findByRole('grid', { name: 'Run log' })
-    expect(within(log).getByText('Planning tests for the app')).toBeInTheDocument()
+    /** The open tab's panel holds the one live card, and the card its log. */
+    async function expectCardInOpenPanel() {
+      const panel = await screen.findByRole('tabpanel')
+      const card = await within(panel).findByTestId('live-run')
+      const log = await within(card).findByRole('grid', { name: 'Run log' })
+      expect(within(log).getByText('Planning tests for the app')).toBeInTheDocument()
+      expect(screen.getAllByTestId('live-run')).toHaveLength(1)
+    }
+
+    await expectCardInOpenPanel()
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Completed', 'Scheduled'])
+
+    await user.click(screen.getByRole('tab', { name: 'Scheduled' }))
+    expect(screen.getByRole('tab', { name: 'Scheduled' })).toHaveAttribute('aria-selected', 'true')
+    await expectCardInOpenPanel()
+
+    await user.click(screen.getByRole('tab', { name: 'Completed' }))
+    expect(screen.getByRole('tab', { name: 'Completed' })).toHaveAttribute('aria-selected', 'true')
+    await expectCardInOpenPanel()
   })
 
   it('floors and shows the two-pane browser when no run is on screen', async () => {
