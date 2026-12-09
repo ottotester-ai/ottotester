@@ -25,7 +25,8 @@ export default defineConfig({
   },
   test: {
     root: path.resolve(import.meta.dirname),
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // The dev server's own settings are tested beside them.
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'vite.config.test.ts'],
     globals: false,
     // jsdom needed for the React component tests under src/auth/screens.
     // Pure-node tests (e.g., authClient integration) run fine here too —
