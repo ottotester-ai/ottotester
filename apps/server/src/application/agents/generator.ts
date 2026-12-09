@@ -3124,7 +3124,8 @@ export async function runGeneratorPhase(
           ...f,
           ...loadFailureGrounding({ runDir, file: f.file, testName: f.testName, ...(f.artifacts ? { artifacts: f.artifacts } : {}) }),
         })),
-        (msg) => log('warn', msg),
+        log,
+        'write',
       )
       if (pending.length > 0 && extractorConfig) {
         // Two-level phase→agent hierarchy: this mid-run extractor

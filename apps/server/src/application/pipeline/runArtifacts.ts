@@ -46,6 +46,7 @@ import type { TestRunRequest } from '@server/types/index.js'
 import type { BrowserConfig } from '@server/infrastructure/playwright/index.js'
 import { resultKeyOf } from '@server/infrastructure/playwright/resultKey.js'
 import { ACTION_TIMEOUT_FLOOR_MS, DEFAULT_PLAYWRIGHT_TIMEOUT_MS, FIXTURE_TIMEOUT_FLOOR_MS } from '@server/domain/runTemplates/timeoutDefaults.js'
+import { cleanupNotRemovedParts, logRunLine, type RunLog } from './runLogLines.js'
 
 /**
  * Lint the test scripts in a run directory. Returns fix counts and the
@@ -1048,7 +1049,7 @@ export function prerequisiteCleanupSpec(source: string, title: string, copyFile:
  * that isn't there gets no copy: its records stay waiting, which reads as
  * "not confirmed" (didn't run). So does a test whose script can't be read.
  */
-export function writePrerequisiteCleanupSpecs(runDir: string, tests: ReadonlyArray<PrerequisiteCleanup>, log: (msg: string) => void): string[] {
+export function writePrerequisiteCleanupSpecs(runDir: string, tests: ReadonlyArray<PrerequisiteCleanup>, log: RunLog, stage: 'run' | 'repair' = 'run'): string[] {
   removePrerequisiteCleanupSpecs(runDir)
   const written: string[] = []
   const inOrder = [...tests].reverse()
@@ -1059,12 +1060,12 @@ export function writePrerequisiteCleanupSpecs(runDir: string, tests: ReadonlyArr
       // as no script at all: the copy is written where test code runs.
       source = readFileUnder(runDir, specPathIn(runDir, t.file, t.name), PARSED_FILE_LIMIT_BYTES, 'utf-8')
     } catch {
-      log(`Couldn't remove what "${t.name}" made: its script isn't in this run's folder.`)
+      logRunLine(log, 'warn', cleanupNotRemovedParts(stage, t.name, "its script isn't in this run's folder"))
       return
     }
     const missing = sessionsReadBy(source).files.filter(f => !fs.existsSync(path.join(runDir, f)))
     if (missing.length > 0) {
-      log(`Couldn't remove what "${t.name}" made: its sign-in from this run is missing, and OttoTester doesn't sign in again just to clean up.`)
+      logRunLine(log, 'warn', cleanupNotRemovedParts(stage, t.name, "its sign-in from this run is missing, and OttoTester doesn't sign in again just to clean up"))
       return
     }
     const copyFile = path.posix.join(
@@ -1073,7 +1074,7 @@ export function writePrerequisiteCleanupSpecs(runDir: string, tests: ReadonlyArr
     )
     const copy = prerequisiteCleanupSpec(source, t.name, copyFile)
     if (!copy) {
-      log(`Couldn't remove what "${t.name}" made: its script has no test in it.`)
+      logRunLine(log, 'warn', cleanupNotRemovedParts(stage, t.name, 'its script has no test in it'))
       return
     }
     writeSpecIn(runDir, copyFile, t.name, copy)

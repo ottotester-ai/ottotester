@@ -372,7 +372,7 @@ export async function runMcpHealer(
       // before the model, like used-up data below, but it makes no edit
       // and marks nothing: the fix is writing the prerequisite test again.
       const failingTestCaseId = extractTestCaseIdFromHeader(scriptCode)
-      const valueMissing = await findPrerequisiteValueMissing(failure.error, failingTestCaseId, m => log('warn', m))
+      const valueMissing = await findPrerequisiteValueMissing(failure.error, failingTestCaseId, m => log('debug', m))
       if (valueMissing) {
         const reason = prerequisiteValueMissingReason(valueMissing, failure.testName)
         log('info', reason)

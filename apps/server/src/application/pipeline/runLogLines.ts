@@ -764,3 +764,62 @@ export const FINALIZE_FAILED_REASON =
 /** The saved reason of a run whose end couldn't be saved. */
 export const RESULTS_NOT_SAVED_REASON =
   "The run's results couldn't be saved at its end, so this run failed. Run it again, and if it fails the same way, report it with the run's details."
+
+/* ── Slice 1b: the other lines a tester reads ──────────────────────── */
+
+/** "1 test", "2 tests": a count and its noun, for a line. */
+export const countSaid = count
+
+/** A run's log, for code that says a line a tester reads (`logRunLine`)
+ * and detail at debug. */
+export type RunLog = (
+  level: 'info' | 'warn' | 'error' | 'debug',
+  message: string,
+  details?: string,
+  agent?: undefined,
+  modelSpec?: undefined,
+  words?: RunLogWords,
+) => void
+
+/** A prerequisite test's data that the cleanup step couldn't remove, with
+ * the fixed reason. */
+export function cleanupNotRemovedParts(stage: 'run' | 'repair', test: string, why: string): RunLogParts {
+  return { stage, result: 'error', test, said: [`couldn't remove what it made: ${why}`, "if it's still in the app, delete it by hand"] }
+}
+
+/** Tests left out because a prerequisite test they need couldn't be
+ * found: before writing them, or before running them. */
+export function unreadPrerequisiteParts(tests: number, stage: 'write' | 'run'): RunLogParts {
+  return {
+    stage, result: 'skipped',
+    said: [
+      `${count(tests, 'test')} left out: a prerequisite test ${tests === 1 ? 'it needs' : 'they need'} couldn't be found`,
+      `open ${tests === 1 ? 'the test' : 'each test'} and choose its prerequisites again`,
+    ],
+  }
+}
+
+/** One test's run ended: passed, or failed with no step the code can name
+ * (a failure it can name gets `failedRunParts` instead). */
+export function testRanParts(stage: 'run' | 'repair', test: string, passed: boolean, seconds: number): RunLogParts {
+  return { stage, result: passed ? 'passed' : 'failed', test, said: [`${passed ? 'passed' : 'failed'} (${seconds.toFixed(1)}s)`] }
+}
+
+/** A test skipped because something it needs didn't run, with the fixed
+ * reason the code gives it. */
+export function testSkippedParts(stage: 'run' | 'repair', test: string, reason: string): RunLogParts {
+  return { stage, result: 'skipped', test, said: [oneLine(reason).replace(/\.$/, '')] }
+}
+
+/** A page address as a line may show it: its path only. Its query and
+ * fragment can carry a token, so they never reach a line; the host is the
+ * app's own. An address that can't be read says so. */
+export function pathOnly(address: string | undefined | null): string {
+  if (!address) return 'an unknown page'
+  try {
+    return new URL(address).pathname || '/'
+  } catch {
+    const cut = address.split(/[?#]/)[0] ?? ''
+    return cut.startsWith('/') ? cut : 'an unknown page'
+  }
+}

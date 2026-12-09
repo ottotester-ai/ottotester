@@ -44,6 +44,7 @@
  */
 
 import { createHash } from 'crypto'
+import { logRunLine, type RunLog } from '@server/application/pipeline/runLogLines.js'
 
 /** Coarse failure-type bucket for the fingerprint. Computed
  * from regex sniffing of the error text. Keep the buckets
@@ -187,7 +188,8 @@ export function isRateLimitedFailure(failure: RateLimitEvidence): boolean {
  * fixes it. */
 export function dropRateLimitedFailures<T extends RateLimitEvidence & { testName?: string }>(
   failures: T[],
-  log: (message: string) => void,
+  log: RunLog,
+  stage: 'write' | 'finish',
 ): T[] {
   const named = new Set<string>()
   const kept: T[] = []
@@ -196,13 +198,13 @@ export function dropRateLimitedFailures<T extends RateLimitEvidence & { testName
       kept.push(failure)
       continue
     }
-    const test = failure.testName ? `"${failure.testName}"` : 'a test'
+    const test = failure.testName ?? ''
     if (named.has(test)) continue
     named.add(test)
-    log(
-      `The site answered "too many requests" during ${test}, so no Agent Memory note was saved from it. `
-        + 'If this keeps happening, raise "Pause between test steps" in the run settings.',
-    )
+    logRunLine(log, 'warn', {
+      stage, result: 'skipped', ...(test ? { test } : {}),
+      said: ['the site answered "too many requests" during it, so no Agent Memory note was saved from it', 'if this keeps happening, raise "Pause between test steps" in the run settings'],
+    })
   }
   return kept
 }

@@ -876,7 +876,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
         // (ADR 0041), so one copy passing can't verify a heal another didn't.
         recordNotStartedCopies(checkResults, ctx.runDir, ctx.runId, checkResultsFile)
         await finishPassCleanups(ctx.cleanups, checkResults, ctx.runDir, ctx.runId, checkPassKey,
-          { runUser: ctx.runUser, request: ctx.request, browserConfig: ctx.browserConfig, configFile: ctx.configFile, env: checkEnv }, m => log('warn', m))
+          { runUser: ctx.runUser, request: ctx.request, browserConfig: ctx.browserConfig, configFile: ctx.configFile, env: checkEnv, stage: 'repair' }, log)
         const verifyFailures = parseFailuresFromResultsJson(ctx.runDir, checkResultsFile)
         // What a repair's edit did, for its next attempt. Only a repair
         // check ran the edit; a full check ran the saved script.
@@ -1012,7 +1012,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
           // The check hit a prerequisite test that didn't hand on a value
           // (ADR 0041), on any round, the last included. Not something the
           // fix got wrong, so no hint.
-          if (await findPrerequisiteValueMissing(postVerify?.error, caseOf(a)?._id, m => log('warn', m))) continue
+          if (await findPrerequisiteValueMissing(postVerify?.error, caseOf(a)?._id, m => log('debug', m))) continue
           const artifacts = verifyFailureOf(a)?.artifacts
           ctx.hintTracker.recordFailure({
             phase: 'healing',

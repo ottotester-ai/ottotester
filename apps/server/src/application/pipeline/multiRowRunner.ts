@@ -346,7 +346,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
     progress.currentTest = undefined
     sayRowStarted()
     await finishPassCleanups(ctx.cleanups, progress.results, ctx.runDir, ctx.runId, rowPassKey,
-      { runUser: ctx.runUser, request: ctx.request, browserConfig: ctx.browserConfig, configFile: ctx.configFile, env: rowEnv }, m => log('warn', m),
+      { runUser: ctx.runUser, request: ctx.request, browserConfig: ctx.browserConfig, configFile: ctx.configFile, env: rowEnv }, log,
       title => `${title} [${rowTag(testCaseIdByName.get(title), rowIdx)}]`)
     // The row's own counts: this pass's last try of each test.
     sayRowDone([...rowOutcomes.values()])
