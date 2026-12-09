@@ -188,7 +188,7 @@ Each channel has its own outbox collection beside the domain entity it works on.
 
 #### Agent output checks run at the finish step
 
-A deterministic content check that reliably finds a real defect in an agent's output runs at that agent's finish step, not only in the audit. It is written once, in the shared set for that kind of output, and marks itself stop or record. The step checks for plans are in `domain/testPlans/checks/`, run at the planner's finish step by `checkTestSteps` (`application/scriptProcessing/outputChecks.ts`), and read by the plan audit too. Logs get the check's fixed reason and counts, never its words.
+A deterministic content check that reliably finds a real defect in an agent's output runs at that agent's finish step, not only in the audit. It is written once, in the shared set for that kind of output, and marks itself stop or record. The step checks for plans are in `domain/testPlans/checks/`, run at the planner's finish step by `checkTestSteps` (`application/scriptProcessing/outputChecks.ts`), and read by the plan audit too.
 
 #### Schema-change discipline
 
@@ -391,13 +391,9 @@ Attach retrieval data as attributes on the consuming LLM-call span, not on a sib
 
 Prompt-version metadata goes on span EVENTS, not attributes — so `role=system` and `role=user` prompt versions can coexist on the same span without clobbering each other. The pattern is established in the scanner's prompt-version recording.
 
-#### The run log holds no AI text
+#### What the run log records
 
-The run log is saved with the run and shown to everyone who can open it, Reviewers included. So no line at info, warn or error level holds the AI's own text. That covers its reasoning, its descriptions of what it saw or changed, page text it quotes, and an AI supplier's error text. The AI can repeat or reword a value the run hides, and masking only catches exact matches.
-
-- Build a line a tester reads from what the code knows: fixed reasons and counts, the test's name and its plan step's words. Use `logRunLine` in `application/pipeline/runLogLines.ts`, so the line carries its stage and result words.
-- Put the AI's text in the agent's debug file on the server's disk (`AgentRunner.diagnose`), never in a run log line at any level: the log routes return debug lines too. Retries and internal details with none of its text can go at debug level.
-- This widens the output checks' rule above, that logs get a check's fixed reason and counts, never its words, to the whole run log.
+What a run log line may and may not hold is [ADR 0048](docs/adrs/README.md#0048-what-the-run-log-records). Build lines with `logRunLine` in `application/pipeline/runLogLines.ts`, and send the AI's text to the agent's debug file with `AgentRunner.diagnose`.
 
 #### Agent identifier convention
 

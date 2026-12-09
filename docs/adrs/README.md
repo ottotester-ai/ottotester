@@ -192,3 +192,7 @@ Code comments cite these as "ADR 0034". The entry with that number is the one me
 ## 0047 Supplier differences live in the supplier's adapter
 
 **Stands.** When one AI supplier treats a request differently from the others, the fix goes in that supplier's adapter in the shared model-call code, as one small, named fix with its own tests. Agent code never names a supplier. The hosted gateway stays a plain router: its adapter carries the same fixes as the supplier its requests end up at. A fix reacts to what the supplier refuses rather than keeping a list of models, changes and resends a request at most once, and says in the run log when it does.
+
+## 0048 What the run log records
+
+**Stands.** The run log says what happened to each test in fixed words a tester can filter on. Every line has a stage word and a result word. Lines also give the test's name and step, a fixed reason and what to do next, and usernames, since a result can depend on who signed in. It never holds secrets, Test Data marked secret, the AI's own text, supplier error text, server paths or internal ids. Anything raw needed for debugging goes to the server's own debug file. Secrets are masked by exact match before a line is saved or sent live.

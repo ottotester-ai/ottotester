@@ -19,6 +19,9 @@
  * don't see plaintext credentials in logs either, by design —
  * for debugging fidelity, dev environments can rely on the
  * agentRunner's separate disk-only debug log file.
+ *
+ * Why exact match, and what the run log may hold: ADR 0048,
+ * docs/adrs/README.md#0048-what-the-run-log-records.
  */
 
 import { ENCRYPTED_BEARER_FIELDS, type EncryptedBearerField } from '@server/infrastructure/crypto/secretField.js'
