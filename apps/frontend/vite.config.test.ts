@@ -8,11 +8,11 @@
  * This starts a real Vite dev server with the app's own proxy settings,
  * in front of a stand-in backend that answers with 300 KB.
  */
-import http from 'node:http'
+import http, { Agent } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createServer, type ViteDevServer } from 'vite'
-import { devProxy } from './vite.config'
+import config, { devProxy } from './vite.config'
 
 const SIZE = 300_000
 
@@ -64,5 +64,16 @@ describe('the dev server proxy', () => {
 
   it('passes it again on the next request', async () => {
     expect(await readSlowly('/mcp/large')).toBe(SIZE)
+  })
+})
+
+describe("the app's own dev server settings", () => {
+  it('send /api, /mcp and /.well-known through one keep-alive agent', () => {
+    const proxy = config.server?.proxy as Record<string, { agent?: unknown }>
+    const agent = proxy['/api'].agent
+    expect(agent).toBeInstanceOf(Agent)
+    expect((agent as Agent & { keepAlive: boolean }).keepAlive).toBe(true)
+    expect(proxy['/mcp'].agent).toBe(agent)
+    expect(proxy['/.well-known'].agent).toBe(agent)
   })
 })
