@@ -16,6 +16,7 @@
  * the fixed reasons and counts (`PLAN_CHECK_REASONS`): a check's words are
  * the customer's, and logs leave this server.
  */
+import ts from 'typescript'
 import { findSavedNumberProblems } from '@server/db/models/mcpStep.js'
 import { isSignInStep } from '@ottotester/shared-types'
 import {
@@ -749,6 +750,50 @@ export function planStepOfTitle(
     return [{ number: i + 1, words }]
   })
   return named.length === 1 ? named[0] : undefined
+}
+
+/**
+ * The number (from 1) of the plan step a `test.step` title names: the step
+ * that title is (`planStepOfTitle`), or else the one step that holds a check
+ * in those words, as a test made from a team's own titles each check's step.
+ * Undefined when no step, or more than one, has them. Pure.
+ */
+export function planStepNumberOf(planSteps: readonly PlanStepWords[], title: string): number | undefined {
+  const titled = planStepOfTitle(planSteps, title)
+  if (titled) return titled.number
+  const wanted = titleOf(title.trim())
+  if (!wanted) return undefined
+  const holding = planSteps.flatMap((step, i) => (checkWordsOf(step).some(w => titleOf(w.trim()) === wanted) ? [i + 1] : []))
+  return holding.length === 1 ? holding[0] : undefined
+}
+
+/**
+ * The plan steps a script's compile errors fall in. Each error, at the
+ * compiler's line and column (from 1), is in the innermost `test.step` around
+ * it, as the script checks read steps (`scriptChecksIn`), and that step's
+ * title names a plan step (`planStepNumberOf`). An error in no step, in a
+ * step whose title can't be read or names no one plan step, names none.
+ * `all` says whether every error named one. Each number once, in order. Pure.
+ */
+export function planStepsOfErrors(
+  code: string,
+  errors: ReadonlyArray<{ line: number; column: number }>,
+  planSteps: readonly PlanStepWords[],
+): { steps: number[]; all: boolean } {
+  let steps: ReturnType<typeof scriptChecksIn>['steps']
+  try { steps = scriptChecksIn(code).steps } catch { return { steps: [], all: false } }
+  const sf = ts.createSourceFile('script.ts', code, ts.ScriptTarget.Latest)
+  const lines = sf.getLineStarts().length
+  const found = errors.map(e => {
+    if (!(e.line >= 1 && e.line <= lines && e.column >= 1)) return undefined
+    const at = ts.getPositionOfLineAndCharacter(sf, e.line - 1, 0) + e.column - 1
+    const around = steps.filter(s => s.at.start <= at && at < s.at.end)
+    if (around.length === 0) return undefined
+    const inner = around.reduce((a, b) => (b.at.end - b.at.start < a.at.end - a.at.start ? b : a))
+    return inner.unreadTitle ? undefined : planStepNumberOf(planSteps, inner.said)
+  })
+  const named = [...new Set(found.filter((n): n is number => n !== undefined))].sort((a, b) => a - b)
+  return { steps: named, all: errors.length > 0 && found.every(n => n !== undefined) }
 }
 
 /**

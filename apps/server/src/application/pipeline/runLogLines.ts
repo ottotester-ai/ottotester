@@ -462,10 +462,46 @@ function listed(items: readonly string[]): string {
  * words: the script's checks (`summary`, which never quotes the script), the
  * code not compiling, or values in neither its plan nor its Test Data. */
 export type SentBackFor =
-  | { check: 'contract'; summary: string | undefined }
-  | { check: 'types'; errors: number }
+  | { check: 'contract'; summary: string | undefined; teamChecks?: TeamCheckSteps }
+  | { check: 'types'; errors: number; steps?: ErrorSteps }
   | { check: 'values'; count: number }
   | { check: 'no-script'; refused?: string | null }
+
+/** The steps, as the line numbers them, whose checks of the team's own a
+ * script dropped, and whose it checks another way. */
+export interface TeamCheckSteps {
+  dropped: readonly number[]
+  changed: readonly number[]
+}
+
+/** The steps, as the line numbers them, that a script's compile errors fall
+ * in, and whether every error fell in one. */
+export interface ErrorSteps {
+  numbers: readonly number[]
+  all: boolean
+}
+
+/** "(8 errors)", or with the steps they fall in: "(8 errors, in steps 2
+ * and 4)", or "(8 errors, some in step 2)" when not all of them do. */
+function errorsSaid(errors: number, steps: ErrorSteps | undefined): string {
+  const count = `${errors} error${errors === 1 ? '' : 's'}`
+  if (!steps || steps.numbers.length === 0) return `(${count})`
+  return `(${count}, ${steps.all ? '' : 'some '}in ${stepsSaid(steps.numbers)})`
+}
+
+/** "step 2", "steps 2, 3 and 5". */
+function stepsSaid(numbers: readonly number[]): string {
+  return `step${numbers.length === 1 ? '' : 's'} ${listed(numbers.map(String))}`
+}
+
+/** What a script did to the team's own checks, by step, each a line part. */
+function teamChecksSaid(steps: TeamCheckSteps | undefined): string[] {
+  if (!steps) return []
+  return [
+    ...(steps.dropped.length > 0 ? [`dropped the checks in ${stepsSaid(steps.dropped)}`] : []),
+    ...(steps.changed.length > 0 ? [`changed the checks in ${stepsSaid(steps.changed)}`] : []),
+  ]
+}
 
 /**
  * The line for a written script sent back for another try: what sent it
@@ -478,10 +514,10 @@ export function sentBackLine(test: string, whys: SentBackFor | readonly SentBack
 /** What `sentBackLine` is built from, for `logRunLine`. */
 export function sentBackParts(test: string, whys: SentBackFor | readonly SentBackFor[], next: 'repair' | 'rewrite'): RunLogParts {
   // One line for a try, however many checks sent it back.
-  const said = (Array.isArray(whys) ? whys : [whys] as readonly SentBackFor[]).map(why => why.check === 'contract' ? checksSaid(why.summary)
-    : why.check === 'types' ? `the script doesn't compile (${why.errors} error${why.errors === 1 ? '' : 's'})`
-      : why.check === 'values' ? `the script uses ${why.count} value${why.count === 1 ? '' : 's'} not in its plan or Test Data`
-        : WRITE_TOOL_REFUSED[why.refused ?? ''] ?? 'the try ended without writing a script')
+  const said = (Array.isArray(whys) ? whys : [whys] as readonly SentBackFor[]).flatMap(why => why.check === 'contract' ? [checksSaid(why.summary), ...teamChecksSaid(why.teamChecks)]
+    : why.check === 'types' ? [`the script doesn't compile ${errorsSaid(why.errors, why.steps)}`]
+      : why.check === 'values' ? [`the script uses ${why.count} value${why.count === 1 ? '' : 's'} not in its plan or Test Data`]
+        : [WRITE_TOOL_REFUSED[why.refused ?? ''] ?? 'the try ended without writing a script'])
   return ({ stage: 'write', result: 'refused', test, said: [...said, next === 'repair' ? 'trying a repair of this script' : 'writing it again'] })
 }
 
@@ -516,16 +552,16 @@ export function writeStoppedParts(test: string, why: 'same-checks' | 'repair-wro
 /** The line for a script that still doesn't compile once the tries are
  * over. It is run anyway, so its test is expected to fail. The compiler's
  * own words quote the script, so they never go in this line. */
-export function stillNotCompilingLine(test: string, tries: number, errors: number): string {
-  return runLogLine(stillNotCompilingParts(test, tries, errors))
+export function stillNotCompilingLine(test: string, tries: number, errors: number, steps?: ErrorSteps): string {
+  return runLogLine(stillNotCompilingParts(test, tries, errors, steps))
 }
 
 /** What `stillNotCompilingLine` is built from, for `logRunLine`. */
-export function stillNotCompilingParts(test: string, tries: number, errors: number): RunLogParts {
+export function stillNotCompilingParts(test: string, tries: number, errors: number, steps?: ErrorSteps): RunLogParts {
   return ({
     stage: 'write', result: 'error', test,
     said: [
-      `the script still doesn't compile after ${tries} tr${tries === 1 ? 'y' : 'ies'} (${errors} error${errors === 1 ? '' : 's'})`,
+      `the script still doesn't compile after ${tries} tr${tries === 1 ? 'y' : 'ies'} ${errorsSaid(errors, steps)}`,
       'it runs anyway, so expect it to fail; run it again, and if it fails the same way, edit the test\'s plan',
     ],
   })

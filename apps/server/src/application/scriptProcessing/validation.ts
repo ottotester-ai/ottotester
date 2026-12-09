@@ -671,6 +671,10 @@ export type SpecContractResult =
      * script instead of writing it again (`refusedFor` also names the other
      * gates, so its being set says nothing of this one). */
     refusedTeamChecks?: true
+    /** Set with `refusedTeamChecks`: the plan steps, from 1, of the test's
+     * own checks the script dropped, and of those it checks another way.
+     * Each the check's own step, as the saved plan has it. For the run log. */
+    teamChecks?: { dropped: number[]; changed: number[] }
   }
 
 /** Each contract gate's reason, in fixed words, for `summary`. The script
@@ -766,6 +770,7 @@ export function evaluateSpecContract(
   const said: string[] = []
   const refusedFor: string[] = []
   let refusedTeamChecks = false
+  let teamChecks: { dropped: number[]; changed: number[] } | undefined
   const refuse = (gate: keyof typeof CONTRACT_GATE_REASONS | 'script-check', problems: readonly string[], saying?: readonly string[]) => {
     if (problems.length === 0) return
     const unique = [...new Set(problems)]
@@ -794,6 +799,9 @@ export function evaluateSpecContract(
     refuse('checks', faults.map(f => f.says))
     refusedFor.push(...faults.map(f => f.about))
     refusedTeamChecks = faults.length > 0
+    const stepsOf = (how: 'dropped' | 'changed') =>
+      [...new Set(faults.flatMap(f => (f.check?.how === how && f.check.planStep !== undefined ? [f.check.planStep] : [])))].sort((a, b) => a - b)
+    if (refusedTeamChecks) teamChecks = { dropped: stepsOf('dropped'), changed: stepsOf('changed') }
   }
   // A generated test must run. A test made from a team's own keeps its own
   // rule about skips, the `checks` gate above.
@@ -813,7 +821,7 @@ export function evaluateSpecContract(
   }
   const failed = { ok: false as const, error: errors.join('\n'), summary: contractSummary(said) }
   return kept
-    ? { ...failed, refusedFor: [...new Set(refusedFor)].sort(), ...(refusedTeamChecks ? { refusedTeamChecks: true as const } : {}) }
+    ? { ...failed, refusedFor: [...new Set(refusedFor)].sort(), ...(refusedTeamChecks ? { refusedTeamChecks: true as const, ...(teamChecks ? { teamChecks } : {}) } : {}) }
     : failed
 }
 
