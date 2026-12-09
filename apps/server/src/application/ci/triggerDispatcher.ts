@@ -408,6 +408,9 @@ async function dispatchTemplateRun(opts: DispatchTemplateRunOptions): Promise<vo
     built.browserConfig,
     async (progress) => {
       if (progress.status !== 'running') {
+        // Only a failed save is passed back: the run then ends on its stopped
+        // line and is saved as failed. A reporter's failure isn't the save's.
+        let saved = false
         try {
           const dedupedResults = dedupeAndWarn(progress.results, (dupNames) => {
             console.warn(
@@ -423,6 +426,7 @@ async function dispatchTemplateRun(opts: DispatchTemplateRunOptions): Promise<vo
             completedAt: new Date(),
             duration: persistedDuration,
           })
+          saved = true
 
           const failingTests: FailingTestSummary[] = dedupedResults
             .filter(r => r.status === 'failed')
@@ -458,6 +462,7 @@ async function dispatchTemplateRun(opts: DispatchTemplateRunOptions): Promise<vo
           })
         } catch (persistErr) {
           console.error(`[triggerDispatcher run ${runId}] persist failed:`, persistErr)
+          if (!saved) throw persistErr
         }
       }
     },

@@ -643,3 +643,124 @@ const REPAIR_DECLINED_SAID: Record<RepairDeclinedFor, readonly string[]> = {
 export function repairDeclinedParts(test: string, why: RepairDeclinedFor): RunLogParts {
   return { stage: 'repair', result: 'not-repaired', test, said: REPAIR_DECLINED_SAID[why] }
 }
+
+/* ── Slice 1: each stage's start and end lines ──────────────────────── */
+
+const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
+/** Setup starts: the run signs in as a role first, for some of its tests. */
+export function setupStartedParts(role: string, tests: number): RunLogParts {
+  return { stage: 'setup', result: 'started', said: [`signing in first as ${oneLine(role)}, for ${count(tests, 'test')}`] }
+}
+
+/** Setup ends: a setup step, such as a sign-in, passed or didn't. One that
+ * didn't skips the tests that need it. `why` is a fixed reason the code
+ * knows, such as a sign-in's time limit. */
+export function setupEndedParts(step: string, passed: boolean, seconds: number, why?: string): RunLogParts {
+  return passed
+    ? { stage: 'setup', result: 'done', test: step, said: [`passed (${seconds.toFixed(1)}s)`] }
+    : { stage: 'setup', result: 'failed', test: step, said: [...(why ? [why] : [`didn't pass (${seconds.toFixed(1)}s)`]), 'the tests that need it are skipped'] }
+}
+
+/** Planning starts. */
+export function planStartedParts(): RunLogParts {
+  return { stage: 'plan', result: 'started', said: ['planning tests'] }
+}
+
+/** Planning ends: how many tests the plan saved. */
+export function planDoneParts(tests: number): RunLogParts {
+  return { stage: 'plan', result: 'done', said: [`planned ${count(tests, 'test')}`] }
+}
+
+/** Planning ends before a plan was saved: it stopped early, failed or was
+ * canceled. The lines before it say why. */
+export function planEndedEarlyParts(): RunLogParts {
+  return { stage: 'plan', result: 'stopped', said: ['planning ended before a plan was saved'] }
+}
+
+/** Writing starts: how many tests this pass writes. Its end is
+ * `writeDoneParts`. */
+export function writeStartedParts(tests: number): RunLogParts {
+  return { stage: 'write', result: 'started', said: [`writing ${count(tests, 'test')}`] }
+}
+
+/** Writing ends on an error before its last test: how many it wrote, of
+ * how many. The lines before it say why. */
+export function writeEndedEarlyParts(written: number, total: number): RunLogParts {
+  return { stage: 'write', result: 'stopped', said: [`wrote ${written} of ${count(total, 'test')} before writing stopped`] }
+}
+
+/** Running starts: how many tests this pass runs, and which data row when
+ * the run goes through each row. */
+export function runStartedParts(tests: number, row?: { row: number; of: number }): RunLogParts {
+  return { stage: 'run', result: 'started', said: [`running ${count(tests, 'test')}${row ? ` on data row ${row.row} of ${row.of}` : ''}`] }
+}
+
+/** The counts a run's results add up to, as `summarizeResults` gives them. */
+export type RunCounts = {
+  total: number
+  passed: number
+  failed: number
+  skipped: number
+  generationFailed?: number
+  setupFailed?: number
+}
+
+function countsSaid(c: RunCounts): string[] {
+  return [
+    `${count(c.total, 'test')}: ${c.passed} passed, ${c.failed} failed, ${c.skipped} skipped`,
+    ...(c.generationFailed ? [`${count(c.generationFailed, 'test')} not written`] : []),
+    ...(c.setupFailed ? [`${count(c.setupFailed, 'setup step')} failed`] : []),
+  ]
+}
+
+/** Running ends: what the pass's tests did, on which data row. */
+export function runDoneParts(c: RunCounts, row?: { row: number; of: number }): RunLogParts {
+  return { stage: 'run', result: 'done', said: [...(row ? [`data row ${row.row} of ${row.of}`] : []), ...countsSaid(c)] }
+}
+
+/** Repair starts: how many failing tests, and cleanups, it tries to fix. */
+export function repairStartedParts(tests: number, cleanups: number): RunLogParts {
+  return {
+    stage: 'repair', result: 'started',
+    said: [[tests > 0 ? `repairing ${count(tests, 'failing test')}` : '', cleanups > 0 ? `fixing ${count(cleanups, 'cleanup')}` : '']
+      .filter(Boolean).join(' and ') || 'repairing'],
+  }
+}
+
+/** Repair ends: how many it repaired, and how many still fail. */
+export function repairDoneParts(repaired: number, stillFailing: number): RunLogParts {
+  return {
+    stage: 'repair', result: 'done',
+    said: [`repaired ${count(repaired, 'test')}`, ...(stillFailing > 0 ? [`${count(stillFailing, 'test')} still failing`] : [])],
+  }
+}
+
+/** A review starts, or ends. One that didn't run says so with
+ * `reviewSkippedParts` instead of ending. */
+export function reviewEdgeParts(kind: string, edge: 'started' | 'done'): RunLogParts {
+  const review = REVIEW_NAMES[kind]?.name ?? 'a review'
+  return { stage: 'review', result: edge, said: [edge === 'started' ? `${review} started` : `${review} ended`] }
+}
+
+/** Finishing starts: the run saves its results. */
+export function finishStartedParts(): RunLogParts {
+  return { stage: 'finish', result: 'started', said: ['saving the results'] }
+}
+
+/**
+ * The run's last counts line, from the counts saved on the run. A run that
+ * failed follows it with its stopped line (`runStoppedParts`), so the
+ * counts never read as a run that ended well.
+ */
+export function finishDoneParts(c: RunCounts): RunLogParts {
+  return { stage: 'finish', result: 'done', said: countsSaid(c) }
+}
+
+/** The saved reason of a run whose tests couldn't be kept at its end. */
+export const FINALIZE_FAILED_REASON =
+  "The run's tests couldn't be saved at its end, so this run failed. Run it again, and if it fails the same way, report it with the run's details."
+
+/** The saved reason of a run whose end couldn't be saved. */
+export const RESULTS_NOT_SAVED_REASON =
+  "The run's results couldn't be saved at its end, so this run failed. Run it again, and if it fails the same way, report it with the run's details."

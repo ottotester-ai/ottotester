@@ -269,3 +269,16 @@ export function summarizeResults<T extends ResultLike>(
   }
   return counters
 }
+
+/**
+ * The counts a run's results add up to, as its save counts them: the
+ * results with repeats dropped (`dedupeAndWarn` at each save), then
+ * `summarizeResults`. A run log line that says counts reads them here, so
+ * it never says other counts than the run keeps.
+ */
+export function savedCounts<T extends ResultLike>(
+  results: T[],
+  priorSummary?: { generationFailed?: number },
+): ReturnType<typeof summarizeResults> {
+  return summarizeResults(dedupeResultsByName(results), priorSummary)
+}
