@@ -54,7 +54,7 @@ services:
       # Vendored upstream data (currently: the LiteLLM-derived model
       # pricing seed). Read-only mount so the daily refresh PR
       # (.github/workflows/refresh-model-pricing.yml) flows to the
-      # running container on `pnpm restart` without an image rebuild —
+      # running container on `pnpm stack:restart` without an image rebuild —
       # same pattern as src/ and tsconfig.json above. The Dockerfile
       # also bakes the data dir into the image so a non-dev run that
       # doesn't volume-mount still has it.
@@ -73,7 +73,7 @@ services:
       # SharedSetFileStore writes (default <stateDir>/sharedSetFiles/,
       # used in dev when RUN_ARTIFACT_STORE != s3). Same persistence
       # need as artifacts/ above: without this mount the bytes are
-      # container-internal, so a `pnpm restart` wipes every uploaded
+      # container-internal, so a `pnpm stack:restart` wipes every uploaded
       # file while its Mongo ref survives — a replay then fails to
       # materialize the file (ENOENT).
       - ./apps/server/sharedSetFiles:/app/apps/server/sharedSetFiles
@@ -202,7 +202,7 @@ services:
       # Which tracing tool gets the traces: phoenix, langfuse or off.
       # Phoenix by default, as before. For Langfuse, set
       # TRACING_TOOL=langfuse in .env and start its containers:
-      #   COMPOSE_PROFILES=langfuse pnpm restart
+      #   COMPOSE_PROFILES=langfuse pnpm stack:restart
       # The Langfuse values below already point at those containers and
       # the project they make on first start, so nothing else is needed.
       # Only the named tool's settings are read for sending.
@@ -467,7 +467,7 @@ services:
   # setting is EMAIL_PROVIDER=none, so most people never need this running.
   # Start it only when you want it:
   #
-  #   COMPOSE_PROFILES=mail pnpm restart
+  #   COMPOSE_PROFILES=mail pnpm stack:restart
   #
   # then set EMAIL_PROVIDER=smtp, EMAIL_SMTP_HOST=mailpit and
   # EMAIL_SMTP_PORT=1025 with no user, and read the mail at
@@ -499,7 +499,7 @@ services:
   # application under test should not pay for a web server and a database it
   # will never use. Start it deliberately:
   #
-  #   COMPOSE_PROFILES=demo pnpm restart
+  #   COMPOSE_PROFILES=demo pnpm stack:restart
   #
   # Two addresses, and the difference matters. A person opens
   # http://localhost:8080. The backend reaches it at http://demo, because from
@@ -522,7 +522,7 @@ services:
       - "8080:80"
     volumes:
       # Keeps the installed database, its install marker and the reset
-      # snapshot. Without it `pnpm restart`, which is `up -d
+      # snapshot. Without it `pnpm stack:restart`, which is `up -d
       # --force-recreate`, throws all three away and reinstalls OrangeHRM
       # every single time.
       - demo-data:/var/lib/mysql
@@ -546,7 +546,7 @@ services:
   # keeping artifacts on disk, which is the default, should not run a
   # storage server it never talks to. Start it with:
   #
-  #   COMPOSE_PROFILES=storage pnpm restart
+  #   COMPOSE_PROFILES=storage pnpm stack:restart
   #
   # Then set RUN_ARTIFACT_STORE=s3, RUN_ARTIFACT_ENDPOINT=http://seaweedfs:9000,
   # RUN_ARTIFACT_BUCKET=ottotester-local, and credentials ottotester /
@@ -580,7 +580,7 @@ services:
   # Start it, and send traces to it, with:
   #
   #   TRACING_TOOL=langfuse in .env, then
-  #   COMPOSE_PROFILES=langfuse pnpm restart
+  #   COMPOSE_PROFILES=langfuse pnpm stack:restart
   #
   # It opens at http://localhost:3300, signed in as dev@ottotester.local
   # with the password ottotester-local-only. The organization, project,
