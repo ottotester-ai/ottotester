@@ -14,6 +14,11 @@ import type { ReferenceDoc, ReferenceDocPart } from '@/types'
 /** The button's label, wherever it shows. */
 export const ADD_EXISTING_TESTS_LABEL = 'Add existing tests'
 
+/** Shown beside the feature's title in the dialog and the empty state,
+ * with a Beta badge. The help page says the same. */
+export const ADD_EXISTING_TESTS_BETA_NOTE =
+  'Works best for simple tests that are self-contained and do not use shared helper files.'
+
 /** The button's tooltip, as the other source buttons have one. */
 export const ADD_EXISTING_TESTS_TIP =
   'Add a zip of your Playwright tests. Each test becomes a proposed test with every check it makes, and your code is read, never run.'

@@ -131,7 +131,9 @@ If the list was found before OttoTester kept the document's words, or the docume
 
 ## Add your existing Playwright tests
 
-If your team already has Playwright tests, OttoTester can turn each one into a proposed test. On the **Tests › Proposed** tab, open **Manage** beside **Sources**, then press **Add existing tests**, the last button in the row.
+**Beta.** Works best for simple tests that are self-contained and do not use shared helper files.
+
+Upload your Playwright tests, and OttoTester proposes a test for each one, and keeps its checks where it can. Your code is read, never run. On the **Tests › Proposed** tab, open **Manage** beside **Sources**, then press **Add existing tests**, the last button in the row.
 
 1. Zip the folder that holds your tests and the code they use, with your `playwright.config`, `tsconfig.json` and `package.json`, and drop the zip in the window. Leave out `node_modules`. Files like `.env` are left out for you.
 2. OttoTester reads the zip and shows how many test files and tests it holds, and says when some may be missing, or missing checks. Your code is read, never run.
