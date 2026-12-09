@@ -123,10 +123,10 @@ const AGENT_STYLE: Record<DisplayAgent, { label: string; c: string; bg: string; 
  * runs first; `rag` (hint retrieval) feeds the generator's prompt, so
  * it precedes it; the generator runs; the `auditor` grades the
  * generator's output, so it follows it; then executor → healer;
- * `analyzer` (hint extraction) closes the run. `system` is
- * intentionally absent: System entries are neutral infrastructure
- * logs, not a pipeline component's work. They still get a System chip
- * on their rows, but no pill — and so no per-component filter toggle.
+ * `analyzer` (hint extraction) closes the run. `system` comes last:
+ * its lines are the run's own, not one agent's. It has a pill like the
+ * rest, so its lines can be kept while other agents are filtered; with no
+ * pill, pressing any agent hid every System line with no way back.
  */
 const PILL_AGENT_ORDER: DisplayAgent[] = [
   'planner',
@@ -136,6 +136,7 @@ const PILL_AGENT_ORDER: DisplayAgent[] = [
   'executor',
   'healer',
   'analyzer',
+  'system',
 ]
 
 /**
@@ -610,7 +611,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
           <DisclosureTrigger className="flex w-full items-center gap-2 text-left cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Terminal className="h-4 w-4" />
             Run Log
-            <Chip className="ml-1 px-1.5 py-0 hover:bg-transparent">{displayLogs.length}</Chip>
+            <Chip className="ml-1 px-1.5 py-0 hover:bg-transparent">{searchedLogs.length}</Chip>
           </DisclosureTrigger>
         </CardTitle>
         {/* Expand/collapse every thinking panel at once. Shown only
@@ -797,8 +798,14 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
                 {filter || agentFilter.size > 0 ? 'No log entries match the current filter.' : shownFilter.empty}
               </div>
             )}
-            {drawnLogs.length > 0 && drawnLogs.length < displayLogs.length && (
-              <p className="mt-2 text-muted-foreground">Showing {drawnLogs.length} of {displayLogs.length} lines.</p>
+            {/* Counted, like the header and "All lines", over the lines the
+                search and the agent buttons keep. */}
+            {drawnLogs.length > 0 && (
+              <p className="mt-2 text-muted-foreground">
+                {drawnLogs.length < searchedLogs.length
+                  ? `Showing ${drawnLogs.length} of ${searchedLogs.length} ${searchedLogs.length === 1 ? 'line' : 'lines'}.`
+                  : `Showing all ${searchedLogs.length} ${searchedLogs.length === 1 ? 'line' : 'lines'}.`}
+              </p>
             )}
           </div>
         </CardContent>
