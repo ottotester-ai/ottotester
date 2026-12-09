@@ -34,7 +34,10 @@ import type { TestLog, LogAgent } from '@/types'
 interface ActivityLogProps {
   /** If provided, render these logs directly (live-run path populated via WebSocket). */
   logs?: TestLog[]
-  /** If provided and `logs` is absent, fetch the logs for this run ID via API (past-run path). */
+  /**
+   * The run's ID. When `logs` is absent, its logs are fetched via API
+   * (past-run path). Either way, a new run starts again from its latest lines.
+   */
   runId?: string
   /** Drives the "Processing..." spinner at the bottom while a run is in flight. */
   isRunning?: boolean
@@ -790,8 +793,8 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
                 {filter || agentFilter.size > 0 ? 'No log entries match the current filter.' : shownFilter.empty}
               </div>
             )}
-            {filteredLogs.length > 0 && filteredLogs.length < displayLogs.length && (
-              <p className="mt-2 text-muted-foreground">Showing {filteredLogs.length} of {displayLogs.length} lines.</p>
+            {drawnLogs.length > 0 && drawnLogs.length < displayLogs.length && (
+              <p className="mt-2 text-muted-foreground">Showing {drawnLogs.length} of {displayLogs.length} lines.</p>
             )}
           </div>
         </CardContent>

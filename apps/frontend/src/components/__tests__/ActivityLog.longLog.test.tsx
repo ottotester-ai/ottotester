@@ -71,6 +71,24 @@ describe('a long Run Log', () => {
     expect(bodyRows()).toHaveLength(RUN_LOG_ROWS)
   })
 
+  it('says how many lines are drawn, not how many match', async () => {
+    const user = userEvent.setup()
+    render(<ActivityLog logs={logs} />)
+    expect(screen.getByText(`Showing ${RUN_LOG_ROWS} of ${total} lines.`)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show earlier lines' }))
+    expect(screen.getByText(`Showing ${RUN_LOG_ROWS * 2} of ${total} lines.`)).toBeInTheDocument()
+  })
+
+  it('starts a live run that replaces another from its latest lines', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<ActivityLog logs={logs} runId="live-1" isRunning />)
+    await user.click(screen.getByRole('button', { name: 'Show earlier lines' }))
+    expect(bodyRows()).toHaveLength(RUN_LOG_ROWS * 2)
+
+    rerender(<ActivityLog logs={[...logs]} runId="live-2" isRunning />)
+    expect(bodyRows()).toHaveLength(RUN_LOG_ROWS)
+  })
+
   it('shows no button for a log shorter than the limit', () => {
     render(<ActivityLog logs={logs.slice(0, 20)} />)
     expect(bodyRows()).toHaveLength(20)
