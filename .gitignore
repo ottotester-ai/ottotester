@@ -62,7 +62,7 @@ apps/server/repos/
 /artifacts/
 apps/server/artifacts/
 # Shared-set file-cell store (uploaded-file bytes) — dev disk store,
-# host-mounted so it survives `pnpm restart`. Never committed.
+# host-mounted so it survives `pnpm stack:restart`. Never committed.
 apps/server/sharedSetFiles/
 
 # Build outputs (monorepo)

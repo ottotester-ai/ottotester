@@ -14,7 +14,7 @@
  * exactly the failure the criteria asking for a real server exist to
  * prevent. So: skip on a laptop, fail on the build.
  *
- * Start storage locally with `COMPOSE_PROFILES=storage pnpm restart`.
+ * Start storage locally with `COMPOSE_PROFILES=storage pnpm stack:restart`.
  */
 import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
@@ -83,7 +83,7 @@ if (!reachable) {
       + 'The workflow starts it before the server tests.',
     )
   }
-  console.warn(`${message} — skipping. Start it with COMPOSE_PROFILES=storage pnpm restart.`)
+  console.warn(`${message} — skipping. Start it with COMPOSE_PROFILES=storage pnpm stack:restart.`)
 }
 
 let client: S3Client

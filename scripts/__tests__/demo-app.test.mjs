@@ -97,7 +97,7 @@ test('the service body stops before the next service', () => {
 })
 
 test('the demo app keeps its data across a restart', () => {
-  // `pnpm restart` is `up -d --force-recreate`. Without a volume that throws
+  // `pnpm stack:restart` is `up -d --force-recreate`. Without a volume that throws
   // away the installed database, its install marker and the reset snapshot, so
   // every restart reinstalls OrangeHRM from scratch.
   assert.match(serviceBody('demo'), /- demo-data:\/var\/lib\/mysql/)

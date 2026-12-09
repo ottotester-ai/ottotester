@@ -12,11 +12,11 @@
  * surfacing the auto-generated change list.
  *
  * Every dev-stack lifecycle script in the root package.json
- * (`dev` for the backend, `rebuild`, `restart`, `stop`) routes through
+ * (`dev` for the backend, `rebuild`, `stack:restart`, `stop`) routes through
  * here, so the metadata is injected no matter how the stack is started
  * or bounced.
  *
- * Note `restart` maps to `up -d --force-recreate`, NOT `docker compose
+ * Note `stack:restart` maps to `up -d --force-recreate`, NOT `docker compose
  * restart`: a plain restart bounces the existing containers without
  * re-reading the compose file, so it would keep stale build metadata.
  * `up --force-recreate` recreates them with the freshly-injected env.
@@ -35,6 +35,11 @@ import { spawn } from 'node:child_process'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { computeBuildMetadata } from './build-metadata.mjs'
+import { isPnpmBuiltInRestart, refusePnpmRestart } from './refuse-pnpm-restart.mjs'
+
+// pnpm's built-in `restart` runs "stop" first, which would take the
+// stack down. Refuse before docker starts. See refuse-pnpm-restart.mjs.
+if (isPnpmBuiltInRestart(process.env)) refusePnpmRestart()
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const COMPOSE_FILE = 'docker-compose.dev.yml'
