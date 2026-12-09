@@ -1,6 +1,6 @@
 /**
- * The other lines a tester reads (slice 1b of #92): each has its stage and
- * result words, and a page address shows only its path.
+ * The other lines a tester reads, beyond each stage's first and last: each
+ * has its stage and result words, and a page address shows only its path.
  */
 import { describe, it, expect } from 'vitest'
 import {
