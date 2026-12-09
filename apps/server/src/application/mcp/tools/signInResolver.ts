@@ -61,6 +61,7 @@ import { fillLoginStep } from '@server/infrastructure/auth/index.js'
 import { loginRefusedToolError } from './fillLoginStep.js'
 import type { ISignInWalk } from '@server/db/models/TestCase.js'
 import type { PlaywrightMcpClient } from '@server/infrastructure/playwright/index.js'
+import { logRunLine, pathOnly, type RunLog } from '@server/application/pipeline/runLogLines.js'
 
 const SIGN_IN_RESOLVER_DESCRIPTION =
   'Sign in to the application as the named credential role using the curated system fixture installed for that role. ' +
@@ -124,7 +125,7 @@ export interface SignInResolverParams {
    * that an operator inspecting the run log can confirm sign_in_resolver
    * was actually called (the summary log otherwise does not capture per-
    * tool dispatches). */
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: RunLog
   /** Called when replaying a saved login reaches the app's sign-in form and
    * the app turns the login down. Same sink and meaning as
    * `fill_login_step`'s: the planner stops rather than retry a wrong
@@ -154,10 +155,10 @@ export const NO_CURATED_HELPER_REJECTION =
 export async function handleSignInResolver(p: SignInResolverParams): Promise<string> {
   const role = typeof p.args.role === 'string' ? p.args.role.trim() : ''
   if (!role) {
-    p.log?.('warn', `sign_in_resolver: refused — role argument missing.`)
+    p.log?.('debug', `sign_in_resolver: refused — role argument missing.`)
     return jsonResult({ ok: false, url: '', error: 'sign_in_resolver requires a role argument.' })
   }
-  p.log?.('info', `sign_in_resolver: invoked for role '${role}'.`)
+  p.log?.('debug', `sign_in_resolver: invoked for role '${role}'.`)
 
   // Look up the role's fixture plan. The hard gate: refuse unless the
   // role has EITHER a curated helper (`sourceLibraryId`, stamped at
@@ -165,7 +166,7 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
   // prior run). With neither there's nothing to run in place.
   const plan = await testCaseRepo.findFixturePlanByRole(p.variantId, role)
   if (!plan?.sourceLibraryId && !plan?.signInWalk) {
-    p.log?.('warn', `sign_in_resolver: refused for role '${role}' — no curated helper or saved sign-in.`)
+    p.log?.('debug', `sign_in_resolver: refused for role '${role}' — no curated helper or saved sign-in.`)
     return jsonResult({ ok: false, url: '', error: NO_CURATED_HELPER_REJECTION })
   }
 
@@ -174,7 +175,7 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
   // interpolated into the Playwright code the MCP server runs.
   const cred = await findCredentialByRole(p.variantId, role)
   if (!cred) {
-    p.log?.('warn', `sign_in_resolver: no credential configured for role '${role}'.`)
+    if (p.log) logRunLine(p.log, 'warn', { stage: 'plan', result: 'error', said: [`no sign-in is saved for ${role}`, 'add one in Test Data'] })
     return jsonResult({
       ok: false, url: '',
       error: `No credential is configured for role "${role}" in Test Data. Add one and run the planner again.`,
@@ -195,7 +196,7 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
   // re-navigates rather than misinterpreting a generic locator timeout.
   const currentUrl = await currentPageUrl(p.mcpClient)
   if (provider && currentUrl && !provider.idpPattern.test(currentUrl)) {
-    p.log?.('warn', `sign_in_resolver: refused for role '${role}' — current page is not ${provider.displayName} (${currentUrl}).`)
+    p.log?.('debug', `sign_in_resolver: refused for role '${role}' — current page is not ${provider.displayName} (${pathOnly(currentUrl)}).`)
     return jsonResult({
       ok: false, url: currentUrl,
       error:
@@ -215,9 +216,10 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
       p.workspaceId ??
       (await Variant.findById(p.variantId).select('workspaceId').lean<{ workspaceId?: string } | null>())?.workspaceId ??
       null)
-    p.log?.(result.ok ? 'info' : 'warn',
-      `sign_in_resolver: ${provider.displayName} result for role '${role}' — ok=${result.ok} url=${result.url || '(unknown)'}` +
-      (result.error ? ` error="${result.error.slice(0, 200)}"` : ''))
+    p.log?.('debug', `sign_in_resolver: ${provider.displayName} result for role '${role}' — ok=${result.ok} page=${pathOnly(result.url)}`)
+    if (p.log) logRunLine(p.log, result.ok ? 'info' : 'warn', result.ok
+      ? { stage: 'plan', result: 'done', said: [`signed in as ${role} with ${provider.displayName}, reaching ${pathOnly(result.url)}`] }
+      : { stage: 'plan', result: 'failed', said: [`signing in as ${role} with ${provider.displayName} didn't work`, `check the ${role} sign-in in Test Data`] })
     // Fire-and-track auto-discovery only on a green sign-in. The
     // discovery never blocks the planner — its result is persisted out-of-
     // band so the NEXT run (and replay) reads it from the credential.
@@ -233,7 +235,7 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
         try {
           await testCaseRepo.setSignInNavigationLandingUrlByRole(p.variantId, role, safeUrl(result.url))
         } catch (err) {
-          p.log?.('warn', `sign_in_resolver: could not save the sign-in landing page for role '${role}': ${(err as Error)?.message ?? String(err)}`)
+          p.log?.('debug', `sign_in_resolver: could not save the sign-in landing page for role '${role}': ${(err as Error)?.message ?? String(err)}`)
         }
       }
       try {
@@ -244,13 +246,13 @@ export async function handleSignInResolver(p: SignInResolverParams): Promise<str
           p.log,
         )
       } catch (err) {
-        p.log?.('warn', `sign_in_resolver: discovery pass failed for role '${role}': ${(err as Error)?.message ?? String(err)}`)
+        p.log?.('debug', `sign_in_resolver: discovery pass failed for role '${role}': ${(err as Error)?.message ?? String(err)}`)
       }
     }
     return jsonResult(result)
   }
   if (plan.sourceLibraryId) {
-    p.log?.('warn', `sign_in_resolver: no route wired for system fixture '${plan.sourceLibraryId}'.`)
+    p.log?.('debug', `sign_in_resolver: no route wired for system fixture '${plan.sourceLibraryId}'.`)
     return jsonResult({
       ok: false, url: '',
       error: `No in-place sign-in resolver is wired for system fixture '${plan.sourceLibraryId}'. This is a code change — add a route in sign_in_resolver.`,
@@ -291,7 +293,7 @@ async function runSavedWalkReplay(
   // verify," not a mismatch, so we don't wrongly refuse (same posture as
   // the curated precondition).
   if (currentUrl && !urlHostPathEquals(currentUrl, walk.loginUrl)) {
-    p.log?.('warn', `sign_in_resolver: replay refused for role '${role}' — not on the saved sign-in page (${currentUrl}).`)
+    p.log?.('debug', `sign_in_resolver: replay refused for role '${role}' — not on the saved sign-in page (${pathOnly(currentUrl)}).`)
     return jsonResult({
       ok: false, url: currentUrl,
       error:
@@ -309,12 +311,13 @@ async function runSavedWalkReplay(
       findLogin: findCredentialByRole,
     })
     if (r.refused) {
-      p.log?.('warn', `sign_in_resolver: the app refused the saved login for role '${role}' at step ${i + 1}/${walk.steps.length}.`)
+      if (p.log) logRunLine(p.log, 'warn', { stage: 'plan', result: 'refused', said: [`the app refused the saved sign-in for ${role}, at step ${i + 1} of ${walk.steps.length}`] })
       p.onLoginRefused?.(role, r.refusalText ?? '')
       return jsonResult({ ok: false, url: r.url || '', error: loginRefusedToolError(role, r.refusalText) })
     }
     if (!r.ok) {
-      p.log?.('warn', `sign_in_resolver: replay step ${i + 1}/${walk.steps.length} failed for role '${role}': ${r.error ?? 'unknown'}`)
+      p.log?.('debug', `sign_in_resolver: replay step ${i + 1}/${walk.steps.length} failed for role '${role}'`)
+      if (p.log) logRunLine(p.log, 'warn', { stage: 'plan', result: 'failed', said: [`signing in again as ${role} stopped at step ${i + 1} of ${walk.steps.length}`] })
       return jsonResult({
         ok: false, url: r.url || '',
         error: `Replaying the saved sign-in for "${role}" failed at step ${i + 1} of ${walk.steps.length}: ${r.error ?? 'the saved field locators no longer match the page.'}`,
@@ -327,13 +330,13 @@ async function runSavedWalkReplay(
     ? !!landedUrl && urlHostPathEquals(landedUrl, walk.reachedUrl)
     : !!landedUrl && !urlHostPathEquals(landedUrl, walk.loginUrl)
   if (!reached) {
-    p.log?.('warn', `sign_in_resolver: replay for role '${role}' did not reach the app (landed ${landedUrl ?? '(unknown)'}).`)
+    if (p.log) logRunLine(p.log, 'warn', { stage: 'plan', result: 'failed', said: [`signing in again as ${role} didn't reach the app: it ended on ${pathOnly(landedUrl)}`] })
     return jsonResult({
       ok: false, url: landedUrl ?? '',
       error: `Replaying the saved sign-in for "${role}" did not reach the app (now at ${landedUrl ?? 'an unexpected page'}). The saved login may be stale.`,
     })
   }
-  p.log?.('info', `sign_in_resolver: replayed saved sign-in for role '${role}' — reached ${landedUrl}.`)
+  if (p.log) logRunLine(p.log, 'info', { stage: 'plan', result: 'done', said: [`signed in again as ${role} with the saved sign-in, reaching ${pathOnly(landedUrl)}`] })
   return jsonResult({ ok: true, url: landedUrl ?? '' })
 }
 
@@ -861,14 +864,14 @@ async function maybeDiscoverAndPersistLoginUrl(
   variantId: string,
   role: string,
   sourceLibraryId: string,
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void,
+  log?: RunLog,
 ): Promise<void> {
   // Provider routing through the same registry the sign-in path uses — the
   // IdP host pattern is the one seam discovery needs, and it lives on the
   // provider entry, so a new curated provider is covered here for free.
   const idpPattern = SIGN_IN_PROVIDERS[sourceLibraryId]?.idpPattern ?? null
   if (!idpPattern) {
-    log?.('info', `sign_in_resolver: no discovery pattern wired for system fixture '${sourceLibraryId}'; skipping.`)
+    log?.('debug', `sign_in_resolver: no discovery pattern wired for system fixture '${sourceLibraryId}'; skipping.`)
     return
   }
 
@@ -877,18 +880,18 @@ async function maybeDiscoverAndPersistLoginUrl(
     fixtureRepo.findById(sourceLibraryId),
   ])
   if (!variant?.baseUrl) {
-    log?.('info', `sign_in_resolver: discovery skipped for role '${role}' — variant has no baseUrl.`)
+    log?.('debug', `sign_in_resolver: discovery skipped for role '${role}' — variant has no baseUrl.`)
     return
   }
   const hints = fixture?.authEntryPathHints ?? []
   if (hints.length === 0) {
-    log?.('info', `sign_in_resolver: discovery skipped for role '${role}' — no authEntryPathHints on system fixture '${sourceLibraryId}'.`)
+    log?.('debug', `sign_in_resolver: discovery skipped for role '${role}' — no authEntryPathHints on system fixture '${sourceLibraryId}'.`)
     return
   }
 
   const discovered = await discoverSignInEntryUrl(variant.baseUrl, hints, idpPattern)
   if (!discovered) {
-    log?.('info', `sign_in_resolver: discovery for role '${role}' found no matching sign-in entry against ${variant.baseUrl} (${hints.length} candidate(s) tried).`)
+    log?.('debug', `sign_in_resolver: discovery for role '${role}' found no matching sign-in entry (${hints.length} candidate(s) tried).`)
     return
   }
 
@@ -899,20 +902,16 @@ async function maybeDiscoverAndPersistLoginUrl(
   const outcome = await persistDiscoveredCredentialLoginUrl(variantId, role, discovered)
   switch (outcome) {
     case 'written':
-      log?.('info', `sign_in_resolver: discovered sign-in entry for role '${role}' at ${discovered}; saved to Test Data.`)
+      if (log) logRunLine(log, 'info', { stage: 'plan', result: 'done', said: [`found where sign-in starts for ${role}, ${pathOnly(discovered)}, and saved it to Test Data`] })
       return
     case 'suggested':
-      log?.(
-        'warn',
-        `sign_in_resolver: role '${role}' has sign-in address ${savedBefore}, but ${discovered} is where sign-in actually starts. `
-        + `Using the saved one — accept the found address in Test Data to switch.`,
-      )
+      if (log) logRunLine(log, 'warn', { stage: 'plan', result: 'done', said: [`the saved sign-in address for ${role} is ${pathOnly(savedBefore)}, but sign-in starts at ${pathOnly(discovered)}`, 'the saved one is used; accept the found address in Test Data to switch'] })
       return
     case 'skipped-operator':
-      log?.('info', `sign_in_resolver: discovered sign-in entry for role '${role}' at ${discovered}; matches the saved value.`)
+      log?.('debug', `sign_in_resolver: discovered sign-in entry for role '${role}' at ${pathOnly(discovered)}; matches the saved value.`)
       return
     case 'skipped-no-credential':
-      log?.('warn', `sign_in_resolver: discovered sign-in entry for role '${role}' at ${discovered}, but no credential row exists to save it on.`)
+      log?.('debug', `sign_in_resolver: discovered sign-in entry for role '${role}' at ${pathOnly(discovered)}, but no credential row exists to save it on.`)
       return
   }
 }

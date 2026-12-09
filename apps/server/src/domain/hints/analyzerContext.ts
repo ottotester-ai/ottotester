@@ -206,7 +206,7 @@ export function renderHintLine(hint: ExistingHintForPrompt): string {
 export interface FetchAnalyzerContextOpts {
   variantId: string
   failures: FailureItem[]
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   /** The run's usage sink. This path embeds a query like any other
    * retrieval; without it the spend was invisible. */
   usageSink?: LlmUsageSink

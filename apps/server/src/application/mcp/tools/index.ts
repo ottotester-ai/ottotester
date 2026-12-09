@@ -133,6 +133,7 @@ import { getLogoutTool, handleLogout } from './logout.js'
 import { getMatchLibraryFixtureTool, handleMatchLibraryFixture } from './matchLibraryFixture.js'
 import { getSignInResolverTool, handleSignInResolver } from './signInResolver.js'
 import type { PlaywrightMcpClient } from '@server/infrastructure/playwright/index.js'
+import type { RunLog } from '@server/application/pipeline/runLogLines.js'
 
 /** Tool schemas for the auth surface (fill_login_step + logout +
  * match_library_fixture + sign_in_resolver). Spread into an agent's
@@ -153,7 +154,7 @@ export interface AuthDispatchContext {
   applicationId?: string
   runId?: string
   runDir?: string
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: RunLog
   /** Forwarded to `fill_login_step` so the planner can accumulate
    * a replayable `signInWalk` per role. Only the planner supplies it. */
   onWalkCaptured?: (role: string, result: FillLoginStepResult) => void

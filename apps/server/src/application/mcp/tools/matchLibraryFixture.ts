@@ -137,7 +137,7 @@ export interface HandleMatchLibraryFixtureParams {
   variantId: string
   runId: string
   runDir?: string
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
 }
 
 export interface MatchLibraryFixtureResult {
@@ -247,7 +247,7 @@ export async function handleMatchLibraryFixture(p: HandleMatchLibraryFixturePara
     })
   }
 
-  p.log('info', `match_library_fixture: '${hit.libraryId}' matched URL hostname via pattern '${hit.matchedPattern}' — copied for role '${role}'`)
+  p.log('debug', `match_library_fixture: '${hit.libraryId}' matched URL hostname via pattern '${hit.matchedPattern}' — copied for role '${role}'`)
 
   return jsonResult({
     matched: true,

@@ -3706,7 +3706,7 @@ async function executeTestRun(
               applicationUsageContext: variantApplicationUsageContext || undefined,
             },
             agentPromptText: variantAgentPromptText,
-            log: (level: 'info' | 'warn' | 'error', msg: string) => log(progress, level, msg),
+            log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => log(progress, level, msg),
             // Attach end-of-pipeline extractor generations under
             // the run trace.
             traceId: runningTest.id,

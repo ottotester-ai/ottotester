@@ -167,18 +167,18 @@ export async function handleReadTestMailbox(args: Record<string, unknown>, ctx: 
       switch (outcome.status) {
         case 'found':
           ctx.given.set(key, [...skip, outcome.email.id])
-          ctx.log?.('info', `read_test_mailbox: found an email to ${to}`)
+          ctx.log?.('debug', 'read_test_mailbox: found the email')
           return describe(to, outcome.email)
         case 'no-mailbox':
-          ctx.log?.('info', 'read_test_mailbox: no test mailbox is connected')
+          ctx.log?.('debug', 'read_test_mailbox: no test mailbox is connected')
           return `${outcome.message} Report that this email step can't be checked because no test mailbox is connected. Never make up what the email says.`
         case 'wrong-address':
         case 'too-large':
         case 'attachment-refused':
-          ctx.log?.('info', `read_test_mailbox: refused (${outcome.status})`)
+          ctx.log?.('debug', `read_test_mailbox: refused (${outcome.status})`)
           return outcome.message
         case 'unreadable':
-          ctx.log?.('info', `read_test_mailbox: the mailbox couldn't be read (${outcome.reason})`)
+          ctx.log?.('debug', `read_test_mailbox: the mailbox couldn't be read (${outcome.reason})`)
           if (!outcome.retry) return `The test mailbox couldn't be read: ${outcome.message}`
           trouble = outcome.message
           break
@@ -197,7 +197,7 @@ export async function handleReadTestMailbox(args: Record<string, unknown>, ctx: 
     stop.abort()
   }
 
-  ctx.log?.('info', `read_test_mailbox: no email to ${to} yet`)
+  ctx.log?.('debug', 'read_test_mailbox: no email yet')
   const seconds = Math.round(waitMs / 1000)
   if (trouble !== null) return `The test mailbox couldn't be read in ${seconds} seconds: ${trouble}`
   return `No ${lookingFor} arrived in the ${seconds} seconds this tool waited. ` +

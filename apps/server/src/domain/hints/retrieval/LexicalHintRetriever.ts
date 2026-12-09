@@ -36,7 +36,7 @@ import { sanitizeMongoTextQuery } from '@server/db/mongoTextQuery.js'
 import type { HintRetriever, HintQueryOpts, ScoredHint } from './types.js'
 
 export interface LexicalHintRetrieverOptions {
-  log?: (level: 'info' | 'warn' | 'error', message: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void
 }
 
 export class LexicalHintRetriever implements HintRetriever {
@@ -54,7 +54,7 @@ export class LexicalHintRetriever implements HintRetriever {
     if (!cleanedQuery) return []
     if (changed) {
       this.opts.log?.(
-        'info',
+        'debug',
         `LexicalHintRetriever: query sanitized (${queryOpts.queryText.length} → ${cleanedQuery.length} chars)`,
       )
     }
@@ -86,7 +86,7 @@ export class LexicalHintRetriever implements HintRetriever {
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e)
       this.opts.log?.(
-        'warn',
+        'debug',
         `LexicalHintRetriever: $text query failed (${reason}); returning empty result`,
       )
       return []

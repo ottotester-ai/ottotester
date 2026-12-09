@@ -96,11 +96,11 @@ export async function withLinkedSignInSteps(
   variantId: string,
   cases: TestCaseRow[],
   hasScript: ReadonlySet<string>,
-  log: (level: 'info' | 'warn', msg: string) => void,
+  log: (level: 'info' | 'warn' | 'debug', msg: string) => void,
 ): Promise<TestCaseRow[]> {
   const repaired = new Set(await testCaseRepo.relinkSignInDependencies(variantId))
   if (repaired.size > 0) {
-    log('info', `Re-linked ${repaired.size} test(s) to the current sign-in step for their role`)
+    log('debug', `Re-linked ${repaired.size} test(s) to the current sign-in step for their role`)
   }
   let list = cases
   const stale = cases.filter(tc => repaired.has(tc._id)).map(tc => tc._id)
@@ -119,7 +119,7 @@ export async function withLinkedSignInSteps(
     isSignInStep(tc) && !hasScript.has(tc._id) && (tc.status === 'planned' || tc.status === 'blocked'),
   )
   if (toAdd.length === 0) return list
-  log('info', `Also writing ${toAdd.length} sign-in step(s) the tests in this pass need`)
+  log('debug', `Also writing ${toAdd.length} sign-in step(s) the tests in this pass need`)
   return [...list, ...toAdd]
 }
 

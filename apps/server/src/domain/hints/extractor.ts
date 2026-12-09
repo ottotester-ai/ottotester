@@ -133,7 +133,7 @@ export interface ExtractionContext {
    * intent get suppressed. */
   agentPromptText?: string
   /** Optional logger threaded through for per-call diagnostics. */
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   /** Optional Langfuse trace id — the pipeline run id by convention.
    * Threaded into the extractor's `callLlm` invocation so the
    * resulting generation nests under the run trace alongside the
@@ -368,7 +368,7 @@ async function runExtractionLlmCall(args: {
   /** Resolved model + temperature for the extractor. Threaded
    * through from `ExtractionContext.config`. */
   config: ResolvedAgentConfig
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   traceId?: string
   /** Optional failure-screenshot attachments — when non-empty
    * the wrapper sends the user prompt as a multimodal `ModelMessage[]`

@@ -46,7 +46,7 @@ import type { HintRetriever, HintQueryOpts, ScoredHint } from './types.js'
 export interface MongoHintRetrieverOptions {
   /** Optional logger — receives the skipped-mismatch count and any
    * non-fatal warnings. Falls back to silence when omitted. */
-  log?: (level: 'info' | 'warn' | 'error', message: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void
 }
 
 export class MongoHintRetriever implements HintRetriever {
@@ -98,7 +98,7 @@ export class MongoHintRetriever implements HintRetriever {
       const skipped = totalActive - candidates.length
       if (skipped > 0) {
         this.opts.log(
-          'info',
+          'debug',
           `MongoHintRetriever: ${skipped}/${totalActive} hints for variant ${variantId} ` +
             `skipped (missing vector, model mismatch, or pending re-embed; current model=${model})`,
         )

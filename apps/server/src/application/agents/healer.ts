@@ -663,7 +663,7 @@ export async function runMcpHealer(
           if (testCaseRow && variantId) {
             // Its "explores with" line is about writing a test, not a heal.
             chosenSet = await loadChosenSetForTest(ctx.workspaceId, variantId, testCaseRow,
-              (level, msg) => { if (level !== 'info') log(level, msg) }).catch(() => null)
+              (level, msg, ...rest) => { if (level !== 'info') log(level, msg, ...rest) }, 'repair').catch(() => null)
           }
           const credentials = variantId ? await getCredentials(variantId).catch(() => []) : []
           secretValues = [

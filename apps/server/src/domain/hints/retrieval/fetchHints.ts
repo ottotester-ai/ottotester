@@ -67,7 +67,7 @@ import type { ScoredHint, RetrievalProvenance, RetrievalResult } from './types.j
  * The `details` slot is unused on this seam — declared for structural
  * assignability with the pipeline's `LogFn`. */
 type LogFn = (
-  level: 'info' | 'warn' | 'error',
+  level: 'info' | 'warn' | 'error' | 'debug',
   message: string,
   details?: string,
   agent?: 'rag',
@@ -353,7 +353,7 @@ async function runRagPathSafe(
     return { scored: applyEfficacyRerank(scored), failed: false }
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e)
-    log?.('warn', `Dual-mode RAG retrieval failed; logging empty ragIds: ${reason}`)
+    log?.('debug', `Dual-mode RAG retrieval failed; logging empty ragIds: ${reason}`)
     return { failed: true, failureReason: reason }
   }
 }
@@ -373,7 +373,7 @@ function logRetrievedHints(
 ): void {
   if (hintCount < 1) return
   log?.(
-    'info',
+    'debug',
     `Retrieved ${hintCount} hint${hintCount === 1 ? '' : 's'} from memory, injected into the ${agentPhase} prompt`,
   )
 }
@@ -433,7 +433,7 @@ async function bumpInjectedCounts(hintIds: string[], log?: LogFn): Promise<void>
     await hintRepo.incrementInjectedCounts(hintIds)
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e)
-    log?.('warn', `Failed to bump hint injectedCount for ${hintIds.length} hint(s): ${reason}`)
+    log?.('debug', `Failed to bump hint injectedCount for ${hintIds.length} hint(s): ${reason}`)
   }
 }
 

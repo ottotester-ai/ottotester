@@ -106,7 +106,7 @@ describe('TokenTracker.summarize', () => {
   it('warns once and skips cost contribution for an unknown model', () => {
     const tracker = new TokenTracker()
     const logged: Array<{ level: string; msg: string }> = []
-    const log = vi.fn((level: 'warn', msg: string) => {
+    const log = vi.fn((level: 'debug', msg: string) => {
       logged.push({ level, msg })
     })
     // Two calls against the same unknown model — warn must fire exactly
