@@ -484,8 +484,7 @@ describe('ActivityLog — debug lines', () => {
 })
 
 // A run log line names its test and step for reading, not as a way to the
-// Tests page. An older line saved with a link it no longer gets shows the
-// same plain text.
+// Tests page. An older line, saved with a link, shows the same plain text.
 describe('ActivityLog — the test and step a line names', () => {
   const line = (testRef?: { kind: 'test' | 'proposed'; id: string }): TestLog => ({
     timestamp: new Date('2026-12-08T10:00:00Z'), level: 'warn', agent: 'executor',
