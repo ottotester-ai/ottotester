@@ -118,6 +118,24 @@ describe('Runs — a live run must not squeeze the list off the page', () => {
     expect(card.className).not.toContain('overflow-y-auto')
   })
 
+  it("draws a live run's log lines without crashing the page", async () => {
+    // The run log is a table. On the card outside a tab panel, React Aria
+    // took its header for part of the tab list and the page crashed as
+    // soon as a live run had a line to show.
+    api.getActiveRuns.mockResolvedValue(['run-9'])
+    api.getTestRunStatus.mockResolvedValue({
+      status: 'running', results: [], summary: undefined, ranPhases: [],
+      logs: [{ timestamp: new Date().toISOString(), level: 'info', message: 'Planning tests for the app', agent: 'planner' }],
+    })
+
+    renderPage()
+
+    const card = await screen.findByTestId('live-run')
+    const log = await within(card).findByRole('grid', { name: 'Run log' })
+    expect(within(log).getByText('Planning tests for the app')).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Completed', 'Scheduled'])
+  })
+
   it('floors and shows the two-pane browser when no run is on screen', async () => {
     // With nothing current, the past-runs list is the focus: it keeps its
     // floor and is NOT collapsed to a strip.
