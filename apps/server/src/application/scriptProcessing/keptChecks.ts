@@ -337,6 +337,9 @@ export interface KeptCheck extends PointedCheck {
   /** Whether the team's code swallows its failure. Absent on a check
    * saved before this was kept. */
   swallowed?: boolean
+  /** The plan step it is in, from 1, for a test read from its saved plan
+   * (`keptTestOfSaved`). */
+  planStep?: number
 }
 
 /** A test made from a team's own: its checks, numbered by `key` from 1. */
@@ -396,10 +399,10 @@ export function keptTestOfSaved(
   const take = codeTaker(t.sourceChecks?.map(c => ({ ...c, code: relativizeAppAddresses(c.code, appAddresses).code })))
   return {
     name: t.name,
-    checks: (t.mcpSteps ?? []).flatMap(s => s.expect ?? []).map((clause, i) => {
+    checks: (t.mcpSteps ?? []).flatMap((s, at) => (s.expect ?? []).map(clause => ({ clause, planStep: at + 1 }))).map(({ clause, planStep }, i) => {
       const words = renderAssertion(clause)
       const source = take(words)
-      return { key: String(i + 1), words, clause, ...ofSource(source) }
+      return { key: String(i + 1), words, clause, ...ofSource(source), planStep }
     }),
     signsIn: Boolean(t.role?.trim()),
   }
@@ -847,6 +850,8 @@ interface CheckStep {
   /** Set when the check can't read its title as words: `said` is then its
    * code. */
   unreadTitle?: boolean
+  /** Where its `test.step` call is in the script, as source offsets. */
+  at: { start: number; end: number }
 }
 
 /** What a script checks, and where. */
@@ -932,7 +937,7 @@ export function scriptChecksIn(script: string, { data = new Map(), cleanup = fal
     else if (!assertion.caught) loose.push(assertion)
   }
   const newStep = (n: ts.Node, said: string, from: ReadFrom): CheckStep =>
-    ({ title: titleOf(said), said: oneLine(said), assertions: [], otherwise: [], inLoop: from.inLoop || isLooped(n) })
+    ({ title: titleOf(said), said: oneLine(said), assertions: [], otherwise: [], inLoop: from.inLoop || isLooped(n), at: { start: n.getStart(sf), end: n.getEnd() } })
   const functionOf = (e: ts.Expression, from: ReadFrom): OwnFunction | undefined => {
     const at = unwrap(e)
     return ts.isIdentifier(at) ? from.names.functionOf(at) : asFunction(at)
@@ -1287,7 +1292,7 @@ export interface ScriptCheckFault {
   about: string
   /** Set when the fault is one of the test's own checks: its words, and
    * whether the script dropped it or checks it another way. */
-  check?: { words: string; how: 'dropped' | 'changed' }
+  check?: { planStep?: number; how: 'dropped' | 'changed' }
 }
 
 /** What is said of a step that asserts something and isn't a check's. One
@@ -1359,11 +1364,11 @@ export function scriptCheckFaults(kept: Pick<KeptTest, 'checks'>, script: string
         says: own.length === 0 ? `no step is titled ${quoted(m.words)}`
           : `the step ${quoted(m.words)} has no assertion${own.some(s => s.assertions.some(a => a.caught)) ? ' that fails the test' : ''}${countOf(titleOf(m.words)) > 1 ? ', or the script has fewer of it than the plan' : ''}`,
         about: `missing ${m.key}`,
-        check: { words: m.words, how: 'dropped' },
+        check: { ...(m.planStep !== undefined ? { planStep: m.planStep } : {}), how: 'dropped' },
       }
     }),
     ...onceEach(added.map(a => ({ says: a.says, about: a.about }))),
-    ...onceEach(changed.map((c): ScriptCheckFault => ({ says: `the step ${quoted(c.kept.words)} isn't the team's check: ${c.how}`, about: `changed ${c.kept.key}`, check: { words: c.kept.words, how: 'changed' } }))),
+    ...onceEach(changed.map((c): ScriptCheckFault => ({ says: `the step ${quoted(c.kept.words)} isn't the team's check: ${c.how}`, about: `changed ${c.kept.key}`, check: { ...(c.kept.planStep !== undefined ? { planStep: c.kept.planStep } : {}), how: 'changed' } }))),
     ...onceEach(skips.map(s => ({ says: `${s} keeps the test from failing`, about: 'a skip' }))),
   ]
 }

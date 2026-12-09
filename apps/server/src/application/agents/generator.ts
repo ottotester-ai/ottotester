@@ -26,7 +26,7 @@ import * as candidateTestRepo from '@server/domain/candidateTests/index.js'
 import { TestPlanRepository } from '@server/domain/testPlans/index.js'
 import { openSavedSuites } from '@server/application/candidateProposer/savedSuites.js'
 import { analyzeStepStructure, resolveAssertionRatioMax, checkStepsOf, checksMadeSometimes, proposedStepOf, deriveAssertionInputContext, evaluateSpecContract, keptTestOfSaved, applySourceRewrites, extractUrlsFromSteps, planStartUrl, findValuesOutsideTestData, addedFieldsReadBy, fixProblemsMessage, scriptCheckContextOf } from '@server/application/scriptProcessing/index.js'
-import { planStepNumberOf, planStepsOfLines } from '@server/application/scriptProcessing/outputChecks.js'
+import { planStepsOfErrors } from '@server/application/scriptProcessing/outputChecks.js'
 import { findMissingFixtureSpecsOnDisk, findSignInBlocksForTests, withLinkedSignInSteps } from '@server/application/fixtures/service.js'
 import { hasRoleTaggedTests } from '@server/application/fixtures/signInPreflight.js'
 import { createBlockTestCase } from '@server/application/checkpoint/blockTestCase.js'
@@ -1161,31 +1161,31 @@ export function shownStepNumbers(
 
 /** The steps a script's compile errors fall in, and the steps whose checks
  * of the team's own it dropped or changed, as the run log numbers them
- * (`shownStepNumbers`). Plan steps from the script's `test.step` titles and
- * the check's words; never the compiler's or the script's text. */
+ * (`shownStepNumbers`). The errors' plan steps come from the `test.step`
+ * around each (`planStepsOfErrors`); the checks' from the saved plan, each
+ * check's own step. Never the compiler's or the script's text. */
 export function sentBackStepsOf(
   testCase: Pick<TestCaseRow, 'mcpSteps' | 'candidateTestId'>,
   proposed: Parameters<typeof proposedStepOf>[2],
 ): {
-    errors: (code: string, lines: readonly number[]) => ErrorSteps | undefined
-    teamChecks: (checks: { dropped: readonly string[]; changed: readonly string[] } | undefined) => TeamCheckSteps | undefined
+    errors: (code: string, at: ReadonlyArray<{ line: number; column: number }>) => ErrorSteps | undefined
+    teamChecks: (planSteps: { dropped: readonly number[]; changed: readonly number[] } | undefined) => TeamCheckSteps | undefined
   } {
   const planSteps = testCase.mcpSteps ?? []
   const byPlan = !testCase.candidateTestId
   const shown = (numbers: readonly number[]) => {
     try { return shownStepNumbers(numbers, planSteps, proposed, byPlan) } catch { return [] }
   }
-  const ofWords = (words: readonly string[]) => shown(words.flatMap(w => planStepNumberOf(planSteps, w, 'check') ?? []))
   return {
-    errors: (code, lines) => {
-      if (lines.length === 0) return undefined
-      const found = planStepsOfLines(code, lines, planSteps)
+    errors: (code, at) => {
+      if (at.length === 0) return undefined
+      const found = planStepsOfErrors(code, at, planSteps)
       const numbers = shown(found.steps)
       // A plan step with no number on the line makes the list partial. Two
       // plan steps may be one shown step: that's still all of them.
       return numbers.length === 0 ? undefined : { numbers, all: found.all && found.steps.every(n => shown([n]).length > 0) }
     },
-    teamChecks: checks => (checks ? { dropped: ofWords(checks.dropped), changed: ofWords(checks.changed) } : undefined),
+    teamChecks: checks => (checks ? { dropped: shown(checks.dropped), changed: shown(checks.changed) } : undefined),
   }
 }
 
@@ -2744,7 +2744,7 @@ export async function runGeneratorPhase(
         const linesSteps = !typeCheck.ok || (!contract.ok && contract.teamChecks)
           ? sentBackStepsOf(testCase, await proposedForLines())
           : undefined
-        const errorSteps = !typeCheck.ok ? linesSteps?.errors(readSpecAt(runDir, scriptPath) ?? '', typeCheck.diagnostics.map(d => d.line)) : undefined
+        const errorSteps = !typeCheck.ok ? linesSteps?.errors(readSpecAt(runDir, scriptPath) ?? '', typeCheck.diagnostics) : undefined
         if (attempt < retryBudget) {
           if (!typeCheck.ok) {
             // The count, and the steps the errors fall in: the compiler's

@@ -305,15 +305,31 @@ ${body}
       error: "checks: no step is titled \"The box holds it\"; expect(page.getByRole('list')).toBeVisible() is in no check's step",
       refusedFor: ['an assertion in no step', 'missing The box holds it\n1'],
       refusedTeamChecks: true,
-      teamChecks: { dropped: ['The box holds it'], changed: [] },
+      teamChecks: { dropped: [1], changed: [] },
     })
   })
 
   // For the run log, which names the steps of these checks, never the words.
-  it('says which of the test\'s checks the script dropped, and which it checks another way', () => {
-    const t = keptTest([['The box holds it', "expect(box).toHaveValue('laser')"], ['The list shows'], ['The count reads 3']])
-    const v = verdict(spec(`${check('The box holds it', "await expect(page.getByLabel('Search')).toHaveValue('maser')")}\n  ${check('The count reads 3', "await expect(page.getByText('3')).toBeVisible()")}`), t)
-    expect(!v.ok && v.teamChecks).toEqual({ dropped: ['The list shows'], changed: ['The box holds it'] })
+  // Each check's own step, as the saved plan has it: never another step whose
+  // action has the same words, and each of two checks with the same words.
+  it("says the plan steps of the test's checks the script dropped, and of those it checks another way", () => {
+    const t = keptTestOfSaved({
+      name: 'T',
+      mcpSteps: [
+        { expect: [{ kind: 'freeform', text: 'Results show' }, { kind: 'freeform', text: 'The box holds it' }] },
+        { perform: 'Results show', expect: [] },
+        { expect: [{ kind: 'freeform', text: 'The count reads 3' }] },
+        { expect: [{ kind: 'freeform', text: 'Results show' }] },
+      ] as never,
+      sourceChecks: [{ words: 'The box holds it', code: "expect(box).toHaveValue('laser')" }],
+    })
+    const body = [
+      check('The box holds it', "await expect(page.getByLabel('Search')).toHaveValue('maser')"),
+      check('The count reads 3', "await expect(page.getByText('3')).toBeVisible()"),
+      check('Results show', "await expect(page.getByText('Results')).toBeVisible()"),
+    ].join('\n')
+    const v = verdict(spec(body), t)
+    expect(!v.ok && v.teamChecks).toEqual({ dropped: [4], changed: [1] })
   })
 
   // What the writer's retry compares: the same faults on the plan's side,

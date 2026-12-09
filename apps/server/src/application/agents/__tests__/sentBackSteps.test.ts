@@ -40,29 +40,31 @@ const script = [
   '})', //                                                      9
 ].join('\n')
 
+/** Errors at these lines, at the line's first non-space character. */
+const at = (...lines: number[]) => lines.map(line => ({ line, column: script.split('\n')[line - 1]!.search(/\S/) + 1 }))
+
 describe('sentBackStepsOf', () => {
   it("numbers a test's dropped and changed checks by its proposed test's steps", () => {
-    expect(sentBackStepsOf(fromProposed, proposed).teamChecks({ dropped: ['The match is highlighted', 'Read it'], changed: ['Three results show'] }))
+    expect(sentBackStepsOf(fromProposed, proposed).teamChecks({ dropped: [5, 4], changed: [2] }))
       .toEqual({ dropped: [2], changed: [1] })
   })
 
-  it("numbers them by the plan for a test not made from a proposed test", () => {
-    expect(sentBackStepsOf(ownPlan, null).teamChecks({ dropped: ['The match is highlighted'], changed: ['Press Enter'] }))
+  it('numbers them by the plan for a test not made from a proposed test', () => {
+    expect(sentBackStepsOf(ownPlan, null).teamChecks({ dropped: [5], changed: [2] }))
       .toEqual({ dropped: [5], changed: [2] })
   })
 
-  it("names none when the proposed test can't be read, or the words are no step's", () => {
-    expect(sentBackStepsOf(fromProposed, null).teamChecks({ dropped: ['Read it'], changed: [] })).toEqual({ dropped: [], changed: [] })
-    expect(sentBackStepsOf(ownPlan, null).teamChecks({ dropped: ['Delete a loan'], changed: [] })).toEqual({ dropped: [], changed: [] })
+  it("names none when the proposed test can't be read", () => {
+    expect(sentBackStepsOf(fromProposed, null).teamChecks({ dropped: [5], changed: [] })).toEqual({ dropped: [], changed: [] })
   })
 
   it('names the steps compile errors fall in, and says when some fall in none', () => {
-    expect(sentBackStepsOf(fromProposed, proposed).errors(script, [3, 6])).toEqual({ numbers: [1, 2], all: true })
-    expect(sentBackStepsOf(ownPlan, null).errors(script, [6, 8])).toEqual({ numbers: [5], all: false })
+    expect(sentBackStepsOf(fromProposed, proposed).errors(script, at(3, 6))).toEqual({ numbers: [1, 2], all: true })
+    expect(sentBackStepsOf(ownPlan, null).errors(script, at(6, 8))).toEqual({ numbers: [5], all: false })
     // Two plan steps of one proposed step: every error is still in a step.
     const twoInOne = script.replace("'Press Enter'", "'Click the first result'")
-    expect(sentBackStepsOf(fromProposed, proposed).errors(twoInOne, [3, 6])).toEqual({ numbers: [2], all: true })
-    expect(sentBackStepsOf(ownPlan, null).errors(script, [8])).toBeUndefined()
+    expect(sentBackStepsOf(fromProposed, proposed).errors(twoInOne, at(3, 6))).toEqual({ numbers: [2], all: true })
+    expect(sentBackStepsOf(ownPlan, null).errors(script, at(8))).toBeUndefined()
     expect(sentBackStepsOf(ownPlan, null).errors(script, [])).toBeUndefined()
   })
 })
