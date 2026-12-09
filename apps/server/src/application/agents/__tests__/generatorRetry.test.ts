@@ -757,7 +757,7 @@ describe("runGeneratorPhase — the team's own code", () => {
     await runGeneratorPhase(ctx, tests.map(([tc]) => tc), 'variant-1', makeCheckpoint())
     return logs
   }
-  const counted = (logs: string[]) => logs.slice(Math.max(0, logs.findIndex(l => l.includes('put under a condition')))).filter(l => l.includes('put under a condition') || l.includes('•'))
+  const counted = (logs: string[]) => logs.slice(Math.max(0, logs.findIndex(l => l.includes('put under a condition')))).filter(l => l.includes('put under a condition') || l.startsWith('warn: write · done · test: '))
 
   it('is in the prompt of every attempt, read once, with room for what is sent beside it, and kept out of the log file', async () => {
     hoisted.teamCodeOf.mockResolvedValue({ text: CODE, leftOut: [] })
@@ -811,15 +811,15 @@ describe("runGeneratorPhase — the team's own code", () => {
     const plain = written(step('The box is checked', box), step('Two show', "await expect(page.locator('p')).toHaveCount(2)"))
     const under = written(step('The box is checked', `if (await page.locator('#a').isVisible()) ${box}`), step('Two show', "await expect(page.locator('p')).toHaveCount(2)"))
     const other = written(step('The box is checked', box), step('Two show', "for (const p of await page.locator('p').all()) await expect(p).toBeVisible()"))
-    expect(counted(await write([kept(), plain]))).toEqual(["info: Your own tests' checks put under a condition their code doesn't have: 0 of 2, in 0 of 1 tests."])
+    expect(counted(await write([kept(), plain]))).toEqual(["info: write · done · your own tests' checks put under a condition their code doesn't have: 0 of 2, in 0 of 1 tests"])
     expect(counted(await write(
       [kept({ _id: 'tc-1', name: 'First', file: 'tests/first.spec.ts' }), under],
       [kept({ _id: 'tc-2', name: 'Second', file: 'tests/second.spec.ts' }), plain],
       [kept({ _id: 'tc-3', name: 'Third', file: 'tests/third.spec.ts' }), other],
     ))).toEqual([
-      "warn: Your own tests' checks put under a condition their code doesn't have: 2 of 6, in 2 of 3 tests.",
-      `warn:   • "First": the step "The box is checked" isn't the team's check: expect(page.locator('#box')).toBeChecked() only runs sometimes, and the team's always runs`,
-      `warn:   • "Third": the step "Two show" isn't the team's check: expect(p).toBeVisible() only runs sometimes, and the team's always runs`,
+      "warn: write · done · your own tests' checks put under a condition their code doesn't have: 2 of 6, in 2 of 3 tests",
+      `warn: write · done · test: First · the step "The box is checked" isn't the team's check: expect(page.locator('#box')).toBeChecked() only runs sometimes, and the team's always runs`,
+      `warn: write · done · test: Third · the step "Two show" isn't the team's check: expect(p).toBeVisible() only runs sometimes, and the team's always runs`,
     ])
   })
 
@@ -832,7 +832,7 @@ describe("runGeneratorPhase — the team's own code", () => {
       queueRun({ writeFileForTestCase: first, code: written(step('The box is checked', box)) })
       hoisted.runQueue.push(stop)
       await expect(runGeneratorPhase(ctx, [first, second], 'variant-1', makeCheckpoint())).rejects.toThrow()
-      expect(counted(logs)).toEqual(["info: Your own tests' checks put under a condition their code doesn't have: 0 of 2, in 0 of 1 tests."])
+      expect(counted(logs)).toEqual(["info: write · done · your own tests' checks put under a condition their code doesn't have: 0 of 2, in 0 of 1 tests"])
     }
   })
 
@@ -853,7 +853,7 @@ describe("runGeneratorPhase — the team's own code", () => {
   it('counts none whose own code says it runs only sometimes, and none of a script that was not kept', async () => {
     const under = written(step('The box is checked', `if (await page.locator('#a').isVisible()) ${box}`))
     const own = kept({ mcpSteps: [{ perform: 'a', expect: [{ kind: 'freeform', text: 'The box is checked' }] }], sourceChecks: [{ words: 'The box is checked', code: 'expect(box).toBeChecked()', runs: 'sometimes' }] })
-    expect(counted(await write([own, under]))).toEqual(["info: Your own tests' checks put under a condition their code doesn't have: 0 of 1, in 0 of 1 tests."])
+    expect(counted(await write([own, under]))).toEqual(["info: write · done · your own tests' checks put under a condition their code doesn't have: 0 of 1, in 0 of 1 tests"])
     hoisted.contractDefault = { ok: false, error: 'refused' }
     queueRun({ writeFileForTestCase: kept(), code: under })
     queueRun({ writeFileForTestCase: kept(), code: under })
@@ -939,7 +939,8 @@ describe('runGeneratorPhase — the first goto', () => {
 
     await runGeneratorPhase(ctx, [tc], 'variant-1', makeCheckpoint())
 
-    expect(logs).toContainEqual({ level: 'info', msg: `Rewrote ${tc.file}: {"firstGoto":1}` })
+    // A file path and rewrite counts are internals: debug.
+    expect(logs).toContainEqual({ level: 'debug', msg: `Rewrote ${tc.file}: {"firstGoto":1}` })
   })
 })
 
@@ -1343,7 +1344,7 @@ describe('runGeneratorPhase — salvage on max_iterations with spec written', ()
 
     const diag = logs.find(l => l.msg.startsWith('[salvage-diag]'))
     expect(diag, 'expected a [salvage-diag] log line on the silent-done path').toBeDefined()
-    expect(diag!.level).toBe('warn')
+    expect(diag!.level).toBe('debug')
     // Every field the next live failure will need:
     expect(diag!.msg).toContain(`testCase.file=${JSON.stringify(tc.file)}`)
     expect(diag!.msg).toMatch(/scriptPath="[^"]+"/)
@@ -3012,7 +3013,7 @@ describe('runGeneratorPhase — mid-run hint extraction skips a rate-limited fai
     expect(hoisted.extractFromFailuresSpy).not.toHaveBeenCalled()
     const said = lines.filter((l) => l.includes('too many requests'))
     expect(said).toHaveLength(1)
-    expect(said[0]).toContain('"Search with Quick Lookup"')
+    expect(said[0]).toMatch(/^write · skipped · test: Search with Quick Lookup · /)
     expect(said[0]).toContain('Pause between test steps')
   })
 

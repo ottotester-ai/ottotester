@@ -42,6 +42,7 @@ import { fingerprintScriptSource } from '@server/domain/testScripts/scriptFinger
 import { getCredentials } from '@server/domain/credentials/credentialsRepository.js'
 import { loginFileStem, loginKeyFor, loginSettingStem } from '@server/db/normalizeRole.js'
 import { recordDiscoveredAuthUrl } from '@server/domain/variants/variantRepository.js'
+import { logRunLine, pathOnly, type RunLog } from '@server/application/pipeline/runLogLines.js'
 
 const planRepo = new TestPlanRepository()
 
@@ -54,7 +55,7 @@ export interface LibraryCopyArgs {
    * when omitted, only DB state is updated and the caller must write the
    * spec to disk separately. */
   runDir?: string
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: RunLog
 }
 
 export interface LibraryCopyResult {
@@ -237,7 +238,7 @@ export async function copyLibraryFixtureToVariant(args: LibraryCopyArgs & {
   // a replacement must keep the casing its dependent tests load.
   const trimmedRole = role.trim() ? ((await testCaseRepo.linkToLogin(variantId, role)).role ?? role.trim()) : ''
   if (!trimmedRole) {
-    log('warn', `copyLibraryFixtureToVariant: empty role; skipping`)
+    log('debug', `copyLibraryFixtureToVariant: empty role; skipping`)
     return null
   }
 
@@ -262,7 +263,7 @@ export async function copyLibraryFixtureToVariant(args: LibraryCopyArgs & {
         if (runDir) {
           writeSpecIn(runDir, filename, existing.name, ensureProvenanceHeader(pinnedScript.scriptCode, existing._id))
         }
-        log('info', `Library binding: existing fixture plan for role '${trimmedRole}' already matches pinned version v${stampedLibraryVersion} of '${libraryId}' — preserved without re-copy.`)
+        log('debug', `Library binding: existing fixture plan for role '${trimmedRole}' already matches pinned version v${stampedLibraryVersion} of '${libraryId}' — preserved without re-copy.`)
         return {
           testCaseId: existing._id,
           testScriptId: pinnedScript._id,
@@ -282,7 +283,8 @@ export async function copyLibraryFixtureToVariant(args: LibraryCopyArgs & {
 
   const sysFixture = await fixtureRepo.findById(libraryId)
   if (!sysFixture) {
-    log('warn', `Credential '${trimmedRole}' references library id '${libraryId}' which is not in the SystemFixture catalog — skipping. The fixture may have been removed since this binding was saved; reselect from the dropdown.`)
+    log('debug', `Credential '${trimmedRole}' references library id '${libraryId}', which is not in the catalog`)
+    logRunLine(log, 'warn', { stage: 'setup', result: 'failed', said: [`the ${trimmedRole} sign-in names a built-in sign-in step that isn't available any more`, 'pick its sign-in step again in Test Data'] })
     return null
   }
 
@@ -362,7 +364,7 @@ export async function copyLibraryFixtureToVariant(args: LibraryCopyArgs & {
     writeSpecIn(runDir, filename, testName, ensureProvenanceHeader(scriptCode, tc._id))
   }
 
-  log('info', `Library binding: copied '${sysFixture.name}' v${sysFixture.version} into fixture for role '${trimmedRole}' (testCaseId=${tc._id})`)
+  log('debug', `Library binding: copied '${sysFixture.name}' v${sysFixture.version} into fixture for role '${trimmedRole}'`)
   return {
     testCaseId: tc._id,
     testScriptId: script._id,
@@ -463,7 +465,7 @@ export async function writeBackConfirmedSignIns(args: {
   variantId: string
   runDir: string
   fixturePlans: ReadonlyArray<{ role?: string; signInSourceUrl?: string; signInMatchedVia?: string }>
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: RunLog
 }): Promise<number> {
   let written = 0
   // In the output folder, never through the run folder's `.auth` link.
@@ -485,9 +487,9 @@ export async function writeBackConfirmedSignIns(args: {
     try {
       await recordDiscoveredAuthUrl(args.variantId, fp.signInSourceUrl)
       written++
-      args.log('info', `Sign-in URL write-back: '${fp.signInSourceUrl}' for role '${fp.role}' (authenticated green)`)
+      args.log('debug', `Sign-in URL write-back: '${pathOnly(fp.signInSourceUrl)}' for role '${fp.role}' (authenticated green)`)
     } catch (err) {
-      args.log('warn', `Sign-in URL write-back failed for role '${fp.role}': ${err instanceof Error ? err.message : String(err)}`)
+      args.log('debug', `Sign-in URL write-back failed for role '${fp.role}'`, String(err instanceof Error ? err.message : String(err)))
     }
   }
   return written
@@ -639,7 +641,7 @@ export async function autoMatchLibraryFixturesByUrl(args: LibraryCopyArgs & {
       if (decision.action === 'skip') continue
       if (decision.action === 'keep-edited') {
         await testCaseRepo.setSignInHelperUpgradeAvailable(existing._id, decision.catalogVersion)
-        log('info', `Run-start: role '${role}' helper '${existing.sourceLibraryId}' v${existing.sourceLibraryVersion} is behind v${decision.catalogVersion} but hand-edited — kept your copy; a newer version is available.`)
+        logRunLine(log, 'info', { stage: 'setup', result: 'skipped', test: existing.name, said: [`a newer version (${decision.catalogVersion}) of this built-in sign-in step is out, but your copy was edited, so it's kept`] })
         continue
       }
       // action === 'upgrade' — re-materialize the SAME library at the
@@ -666,7 +668,7 @@ export async function autoMatchLibraryFixturesByUrl(args: LibraryCopyArgs & {
       })
       if (upgraded) {
         results.push(upgraded)
-        log('info', `Run-start: upgraded role '${role}' helper '${existing.sourceLibraryId}' v${existing.sourceLibraryVersion} → v${decision.catalogVersion}.`)
+        logRunLine(log, 'info', { stage: 'setup', result: 'done', test: existing.name, said: [`updated this built-in sign-in step to version ${decision.catalogVersion}`] })
       }
       continue
     }
@@ -674,7 +676,7 @@ export async function autoMatchLibraryFixturesByUrl(args: LibraryCopyArgs & {
     for (const cand of ordered) {
       const hit = await copyLibraryFixtureByUrl({ ...args, role, url: cand.url, via: cand.via, catalog })
       if (hit) {
-        log('info', `Run-start auto-match: '${hit.libraryId}' v${hit.libraryVersion} → role '${role}' via ${cand.via} URL '${cand.url}' (pattern '${hit.matchedPattern}')`)
+        log('debug', `Run-start auto-match: '${hit.libraryId}' v${hit.libraryVersion} → role '${role}' via ${cand.via} page '${pathOnly(cand.url)}' (pattern '${hit.matchedPattern}')`)
         results.push(hit)
         break
       }

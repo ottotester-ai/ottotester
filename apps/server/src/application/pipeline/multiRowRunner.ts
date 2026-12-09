@@ -29,7 +29,7 @@ import type { BrowserConfig } from '@server/infrastructure/playwright/index.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { LogFn } from '@server/application/agents/types.js'
 import { recordResult, summarizeResults } from './resultDedup.js'
-import { failedTestParts, logRunLine, runDoneParts, runStartedParts, setupEndedParts, setupStartedParts, testForResult } from './runLogLines.js'
+import { failedTestParts, logRunLine, runDoneParts, runStartedParts, setupEndedParts, setupStartedParts, testRanParts, testSkippedParts, testForResult } from './runLogLines.js'
 import { finishPassCleanups, type RunCleanups } from './cleanupEvidence.js'
 import { writeRunStepConfig, type SignInUse } from './runArtifacts.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -178,7 +178,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
 
   if (maxRows <= 1) return []
 
-  log('info', `All rows: up to ${maxRows} data rows, running ${maxRows - 1} additional iteration(s)`)
+  log('debug', `All rows: up to ${maxRows} data rows, running ${maxRows - 1} additional iteration(s)`)
 
   for (let rowIdx = 1; rowIdx < maxRows; rowIdx++) {
     if (ctx.isCancelled()) break
@@ -203,13 +203,13 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
     // The row's first line, once: when its first test begins, after its
     // sign-in steps, or at once when none of its tests can run. The tests it
     // skips are said right after it.
-    const skippedLines: string[] = []
+    const skippedNames: string[] = []
     let rowStartSaid = false
     const sayRowStarted = (): void => {
       if (rowStartSaid) return
       rowStartSaid = true
       logRunLine(log, 'info', runStartedParts(withRow.length, rowSaid))
-      for (const line of skippedLines) log('info', line)
+      for (const name of skippedNames) logRunLine(log, 'info', testSkippedParts('run', name, CHAINED_ROW_SKIP_REASON))
     }
     for (const s of withRow.filter(s => chained.has(s.testCaseId))) {
       const name = `${s.name} [${rowTag(s.testCaseId, rowIdx)}]`
@@ -219,7 +219,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
       }
       progress.results.push(skipped)
       rowNotRun.push(skipped)
-      skippedLines.push(`↷ ${name}: ${CHAINED_ROW_SKIP_REASON}`)
+      skippedNames.push(name)
     }
     if (scriptsForRow.length === 0) {
       sayRowStarted()
@@ -249,7 +249,8 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
       setupLines.signingInFirst(signsInFor)
     } catch (err) {
       sayRowStarted()
-      log('error', `Couldn't work out who data row ${rowIdx + 1} signs in as, so it didn't run: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Couldn't work out who data row ${rowIdx + 1} signs in as`, String(err instanceof Error ? err.message : String(err)))
+      logRunLine(log, 'error', { stage: 'run', result: 'error', said: [`couldn't work out who data row ${rowIdx + 1} signs in as, so it didn't run`] })
       for (const s of scriptsForRow) {
         const name = `${s.name} [${rowTag(s.testCaseId, rowIdx)}]`
         const notSetUp: TestResult = {
@@ -258,7 +259,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
         }
         recordResult(progress.results, notSetUp)
         rowNotRun.push(notSetUp)
-        log('warn', `✗ ${name}: ${ROW_NOT_SET_UP_REASON}`)
+        logRunLine(log, 'warn', { stage: 'run', result: 'failed', test: name, said: [ROW_NOT_SET_UP_REASON.trim().replace(/\.$/, '')] })
       }
       progress.summary = summarizeResults(progress.results)
       sayRowDone()
@@ -321,16 +322,19 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
         // rather than catching up after the last row.
         progress.summary = summarizeResults(progress.results)
         // A sign-in step says its setup line, as in the run's first pass.
-        if (result.setupStep) setupLines.ended(result)
-        else log(result.status === 'passed' ? 'info' : 'warn',
-          `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
         // Which plan step failed and why, in fixed words.
         // The plan is found by the result's own spec, then its title.
         const test = testForResult({ name: title, file: result.file }, testCasesForFiles, {
           replayScriptIdByName: ctx.replayScriptIdByName, testNameToId: testCaseIdByName, runDir: ctx.runDir,
         })
         const failedLine = failedTestParts('run', result, test?.mcpSteps ?? undefined)
-        if (failedLine) logRunLine(log, 'warn', failedLine)
+        // A sign-in step says its setup line, as in the run's first pass.
+        // A pass, and a failure with no step the code can name, get their
+        // own line.
+        if (result.setupStep) setupLines.ended(result)
+        else if (failedLine) logRunLine(log, 'warn', failedLine)
+        else if (result.status === 'skipped') logRunLine(log, 'info', testSkippedParts('run', result.name, "it didn't run"))
+        else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000))
         onProgress(progress)
       },
       // Counted within this row's pass, like the run step it stands in for.
@@ -346,7 +350,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
     progress.currentTest = undefined
     sayRowStarted()
     await finishPassCleanups(ctx.cleanups, progress.results, ctx.runDir, ctx.runId, rowPassKey,
-      { runUser: ctx.runUser, request: ctx.request, browserConfig: ctx.browserConfig, configFile: ctx.configFile, env: rowEnv }, m => log('warn', m),
+      { runUser: ctx.runUser, request: ctx.request, browserConfig: ctx.browserConfig, configFile: ctx.configFile, env: rowEnv }, log,
       title => `${title} [${rowTag(testCaseIdByName.get(title), rowIdx)}]`)
     // The row's own counts: this pass's last try of each test.
     sayRowDone([...rowOutcomes.values()])

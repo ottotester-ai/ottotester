@@ -198,7 +198,7 @@ describe('the heal loop and setup steps', () => {
     // second lookup by name alone finds nothing here, so without the reuse
     // the step would get a second attempt.
     expect(healedNames()).toEqual([[SIGN_IN.name]])
-    expect(logs.join('\n')).toContain('already heal-attempted; sign-in steps cap at 1 attempt')
+    expect(logs.join('\n')).toContain('repair · skipped · test: Sign in as admin · a sign-in step gets one repair a run, so the sign-in service never locks the account')
   })
 
   it('caps each of two sign-in steps that share a title, told apart by their specs', async () => {
@@ -233,9 +233,9 @@ describe('the heal loop and setup steps', () => {
 
     await runHealLoop(ctx)
 
-    expect(logs.join('\n')).toContain("Lockout signal detected on sign-in step 'Sign in as admin'")
+    expect(logs.join('\n')).toContain('repair · stopped · test: Sign in as admin · the app showed a lockout on this sign-in step, so no more repairs use the admin sign-in this run')
     expect(healedNames()).toEqual([[SIGN_IN.name, SETUP.name], [SETUP.name]])
-    expect(logs.join('\n')).not.toContain("'Ensure leave type' (credential role")
+    expect(logs.join('\n')).not.toContain('test: Ensure leave type · the admin sign-in showed a lockout earlier this run')
   })
 })
 
@@ -410,8 +410,8 @@ describe('the heal loop and a test that used up its setup', () => {
     await runHealLoop(ctx)
 
     const said = logs.join('\n')
-    expect(said).toContain('Setup no longer repeatable for "Create an employee": what it creates still exists from an earlier run')
-    expect(said).toContain('No failing test needs a script fix: the one failing test used up its setup.')
+    expect(said).toContain("repair · skipped · test: Create an employee · what it creates still exists from an earlier run, so it can't run again as written")
+    expect(said).toContain('repair · skipped · the one failing test used up its setup, so no script needs a fix')
     expect(said).not.toContain('Healer declined')
     expect(said).not.toContain('could not fix any')
     expect(recordFailure).not.toHaveBeenCalled()

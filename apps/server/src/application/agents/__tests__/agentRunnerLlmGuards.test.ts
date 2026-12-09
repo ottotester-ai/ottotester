@@ -525,11 +525,12 @@ describe('AgentRunner — what a timeout says', () => {
     const result = await makeRunner({ lines }).run('hi')
     expect(result.success).toBe(true)
     expect(result.error).toBeUndefined()
-    // The cut-off call's own warning is the one already logged before
-    // this change; keeping the streak adds no line, and no timeout
-    // wording appears when nothing timed out.
-    expect(lines.filter(l => l.startsWith('warn ') || l.startsWith('error '))).toEqual([
-      expect.stringMatching(/^warn \[planner\] Iteration 1 was cut off at the output limit/),
+    // The cut-off call's own line (at debug: token counts are internals)
+    // is the one already logged before this change; keeping the streak
+    // adds no line, and no timeout wording appears when nothing timed out.
+    expect(lines.filter(l => l.startsWith('warn ') || l.startsWith('error '))).toEqual([])
+    expect(lines.filter(l => /cut off|time limit|finished call|stalled/.test(l))).toEqual([
+      expect.stringMatching(/^debug \[planner\] Iteration 1 was cut off at the output limit/),
     ])
     expect(lines.join('\n')).not.toMatch(/time limit|finished call|stalled/)
   })

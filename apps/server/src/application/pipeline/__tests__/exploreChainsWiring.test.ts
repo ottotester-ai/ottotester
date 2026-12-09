@@ -52,7 +52,7 @@ describe('the chains an exploration setup runs under', () => {
 
   it('warn when the skip records can\'t tell what a test waited for', () => {
     const run = source('../orchestrator.ts')
-    expect(run).toMatch(/if \(notRun\.length > 0 && !projectListRead\) \{\s*log\(progress, 'warn',/)
+    expect(run).toMatch(/if \(notRun\.length > 0 && !projectListRead\) \{\s*logRunLine\([^\n]*, 'warn', \{ stage: 'run', result: 'skipped'/)
   })
 
   it('are never read again by the generator', () => {

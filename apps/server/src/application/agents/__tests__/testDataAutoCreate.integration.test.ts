@@ -120,8 +120,8 @@ if (!mongoReachable) {
       expect(after!.rows).toEqual(before!.rows)
       expect(after!.rows).toHaveLength(1)
       expect(logLines).toContain(
-        `Input variations skipped for test "Place an order": it reads the Test Data Set "Order form values", ` +
-          `which a person made. OttoTester adds variation rows only to Sets it made itself.`,
+        'write · skipped · test: Place an order · no input variation rows were added: it reads the Test Data Set "Order form values", which a person made'
+          + ' · OttoTester adds variation rows only to Sets it made itself',
       )
       // The rest of regeneration still ran: the link follows the new
       // script, and the new field is reported.

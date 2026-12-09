@@ -158,7 +158,7 @@ export async function handleMakeSampleFile(params: {
     const real = await params.pickedFile(field.trim())
     if (real && 'error' in real) return `Error: ${real.error} This test can't be written until the file is there.`
     if (real) {
-      params.log?.('info', `make_sample_file: using the picked Test Data Set's file for ${field.trim()}`)
+      params.log?.('debug', `make_sample_file: using the picked Test Data Set's file for ${field.trim()}`)
       return real.path
     }
   }
@@ -167,6 +167,6 @@ export async function handleMakeSampleFile(params: {
   await fs.mkdir(dir, { recursive: true })
   const abs = path.resolve(dir, `sample.${file.ext}`)
   await fs.writeFile(abs, file.buffer)
-  params.log?.('info', `make_sample_file: wrote a ${type} sample to ${abs}`)
+  params.log?.('debug', `make_sample_file: wrote a ${type} sample to ${abs}`)
   return abs
 }

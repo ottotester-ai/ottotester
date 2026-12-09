@@ -128,6 +128,7 @@ export type SkippedWhy =
   | { kind: 'timed-out' }
   | { kind: 'no-answer' }
   | { kind: 'call-failed' }
+  | { kind: 'unexpected' }
 
 /** The reviews a run makes, by the judge's kind. */
 const REVIEW_NAMES: Readonly<Record<string, { name: string; what: string }>> = {
@@ -144,6 +145,7 @@ function skippedSaid(why: SkippedWhy): { because: string; next?: string } {
   if (why.kind === 'model-unavailable') return { because: `its model, ${oneLine(why.model)}, isn't available on this install`, next: PICK_ANOTHER }
   if (why.kind === 'timed-out') return { because: 'its AI call ran out of time' }
   if (why.kind === 'no-answer') return { because: 'its AI model sent no usable answer' }
+  if (why.kind === 'unexpected') return { because: "it stopped on an error OttoTester didn't expect" }
   return { because: 'its AI call failed' }
 }
 
@@ -786,3 +788,78 @@ export const FINALIZE_FAILED_REASON =
 /** The saved reason of a run whose end couldn't be saved. */
 export const RESULTS_NOT_SAVED_REASON =
   "The run's results couldn't be saved at its end, so this run failed. Run it again, and if it fails the same way, report it with the run's details."
+
+/* ── Slice 1b: the other lines a tester reads ──────────────────────── */
+
+/** "1 test", "2 tests": a count and its noun, for a line. */
+export const countSaid = count
+
+/** A run's log, for code that says a line a tester reads (`logRunLine`)
+ * and detail at debug. */
+export type RunLog = (
+  level: 'info' | 'warn' | 'error' | 'debug',
+  message: string,
+  details?: string,
+  agent?: undefined,
+  modelSpec?: undefined,
+  words?: RunLogWords,
+) => void
+
+/** A test the site answered "too many requests" during: no Agent Memory
+ * note is saved from it (`dropRateLimitedFailures`). */
+export function rateLimitedParts(stage: 'write' | 'finish', test: string | undefined): RunLogParts {
+  return {
+    stage, result: 'skipped', ...(test ? { test } : {}),
+    said: ['the site answered "too many requests" during it, so no Agent Memory note was saved from it', 'if this keeps happening, raise "Pause between test steps" in the run settings'],
+  }
+}
+
+/** A review's scores that couldn't be saved: the review ran, but its
+ * scores are missing from the run's results. */
+export function reviewScoresNotSavedParts(kind: string, test?: string): RunLogParts {
+  const review = REVIEW_NAMES[kind]?.name ?? 'a review'
+  return { stage: 'review', result: 'error', ...(test ? { test } : {}), said: [`${review}'s scores couldn't be saved, so they're missing from this run's results`] }
+}
+
+/** A prerequisite test's data that the cleanup step couldn't remove, with
+ * the fixed reason. */
+export function cleanupNotRemovedParts(stage: 'run' | 'repair', test: string, why: string): RunLogParts {
+  return { stage, result: 'error', test, said: [`couldn't remove what it made: ${why}`, "if it's still in the app, delete it by hand"] }
+}
+
+/** Tests left out because a prerequisite test they need couldn't be
+ * found: before writing them, or before running them. */
+export function unreadPrerequisiteParts(tests: number, stage: 'write' | 'run'): RunLogParts {
+  return {
+    stage, result: 'skipped',
+    said: [
+      `${count(tests, 'test')} left out: a prerequisite test ${tests === 1 ? 'it needs' : 'they need'} couldn't be found`,
+      `open ${tests === 1 ? 'the test' : 'each test'} and choose its prerequisites again`,
+    ],
+  }
+}
+
+/** One test's run ended: passed, or failed with no step the code can name
+ * (a failure it can name gets `failedRunParts` instead). */
+export function testRanParts(stage: 'run' | 'repair', test: string, passed: boolean, seconds: number): RunLogParts {
+  return { stage, result: passed ? 'passed' : 'failed', test, said: [`${passed ? 'passed' : 'failed'} (${seconds.toFixed(1)}s)`] }
+}
+
+/** A test skipped because something it needs didn't run, with the fixed
+ * reason the code gives it. */
+export function testSkippedParts(stage: 'run' | 'repair', test: string, reason: string): RunLogParts {
+  return { stage, result: 'skipped', test, said: [oneLine(reason).replace(/\.$/, '')] }
+}
+
+/** A page address as a line may show it: its path only. Its query and
+ * fragment can carry a token, so they never reach a line; the host is the
+ * app's own. An address that can't be read says so. */
+export function pathOnly(address: string | undefined | null): string {
+  if (!address) return 'an unknown page'
+  try {
+    return new URL(address).pathname || '/'
+  } catch {
+    const cut = address.split(/[?#]/)[0] ?? ''
+    return cut.startsWith('/') ? cut : 'an unknown page'
+  }
+}

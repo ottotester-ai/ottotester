@@ -85,10 +85,10 @@ describe('which tests a run expects to clean up', () => {
   it('says the list is not complete when the scripts\' tests can\'t be read, and says so', async () => {
     vi.mocked(scriptRepo.findByIds).mockRejectedValueOnce(new Error('connection lost'))
     const logged: string[] = []
-    const expected = await loadTestsExpectingCleanup([{ _id: 'tc-1', name: 'Add a new employee', cleanupSteps: [{}] }], ['sc-1'], () => false, m => logged.push(m))
+    const expected = await loadTestsExpectingCleanup([{ _id: 'tc-1', name: 'Add a new employee', cleanupSteps: [{}] }], ['sc-1'], () => false, (level, m) => logged.push(`${level} ${m}`))
     expect([...expected.titles]).toEqual(['Add a new employee'])
     expect(expected.complete).toBe(false)
-    expect(logged).toEqual([expect.stringContaining('each test keeps the cleanup status it had')])
+    expect(logged).toEqual([expect.stringMatching(/^debug .*each test keeps the cleanup status it had/)])
   })
 })
 
@@ -140,10 +140,10 @@ describe('RunCleanups', () => {
     leave('first', 't-2', 'Add a leave type', { record: 'Leave-9' })
     const results = [result('Add a new employee', { status: 'failed' })]
     const logged: string[] = []
-    await finishPassCleanups(cleanups, results, runDir, RUN_ID, 'first', PASS, m => logged.push(m))
+    await finishPassCleanups(cleanups, results, runDir, RUN_ID, 'first', PASS, (level, m) => logged.push(`${level} ${m}`))
 
     expect(results[0]!.cleanup).toEqual({ expected: true, outcome: 'not-confirmed', unconfirmed: [{ record: 'Casey-1', reason: 'did-not-run' }] })
-    expect(logged).toEqual(['"Add a leave type" stopped before OttoTester could confirm it removed Leave-9. If it\'s still in the app, delete it by hand.'])
+    expect(logged).toEqual(['warn run · not-seen · test: Add a leave type · it stopped before OttoTester could confirm it removed Leave-9 · if it\'s still in the app, delete it by hand'])
   })
 
   it('reads a data row\'s pass under its tagged result name, still expected by the test\'s own title', async () => {
@@ -197,8 +197,8 @@ describe('RunCleanups', () => {
 
   it('says in the run log when it can\'t hand the list on', () => {
     const logged: string[] = []
-    new RunCleanups(new Set(['A'])).writeList(runDir, '../x', m => logged.push(m))
-    expect(logged.join('\n')).toMatch(/which of them may clean up after themselves, so none will/)
+    new RunCleanups(new Set(['A'])).writeList(runDir, '../x', (level, m) => logged.push(`${level} ${m}`))
+    expect(logged.join('\n')).toMatch(/^warn run · error · couldn't tell this run's tests which of them clean up after themselves, so none will/m)
   })
 
   it('ignores what a test it didn\'t expect to clean up left, as one with a Provides label', async () => {
@@ -261,7 +261,7 @@ describe('every pass reads its own evidence', () => {
     ['the run step', '../orchestrator.ts', /runCleanups\.arrived\(runStepPassKey, result\)/,
       /await finishPassCleanups\(runCleanups, progress\.results, runDir, runningTest\.id, runStepPassKey,\s*\{ runUser, request, browserConfig, configFile, env: authEnv \},/],
     ['the heal check', '../healRunner.ts', /ctx\.cleanups\.arrived\(checkPassKey, result\)/,
-      /await finishPassCleanups\(ctx\.cleanups, checkResults, ctx\.runDir, ctx\.runId, checkPassKey,\s*\{ runUser: ctx\.runUser, request: ctx\.request, browserConfig: ctx\.browserConfig, configFile: ctx\.configFile, env: checkEnv \},/],
+      /await finishPassCleanups\(ctx\.cleanups, checkResults, ctx\.runDir, ctx\.runId, checkPassKey,\s*\{ runUser: ctx\.runUser, request: ctx\.request, browserConfig: ctx\.browserConfig, configFile: ctx\.configFile, env: checkEnv, stage: 'repair' \},/],
     ['a data row', '../multiRowRunner.ts', /ctx\.cleanups\.arrived\(rowPassKey, result, title\)/,
       /await finishPassCleanups\(ctx\.cleanups, progress\.results, ctx\.runDir, ctx\.runId, rowPassKey,\s*\{ runUser: ctx\.runUser, request: ctx\.request, browserConfig: ctx\.browserConfig, configFile: ctx\.configFile, env: rowEnv \},/],
   ])('%s keeps each result\'s cleanup as it arrives, and after it runs the cleanup step with its own settings and reads its files', (_where, file, arrives, finishes) => {

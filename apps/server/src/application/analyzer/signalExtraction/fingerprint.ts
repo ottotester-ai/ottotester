@@ -187,7 +187,7 @@ export function isRateLimitedFailure(failure: RateLimitEvidence): boolean {
  * fixes it. */
 export function dropRateLimitedFailures<T extends RateLimitEvidence & { testName?: string }>(
   failures: T[],
-  log: (message: string) => void,
+  onRateLimited: (testName: string | undefined) => void,
 ): T[] {
   const named = new Set<string>()
   const kept: T[] = []
@@ -196,13 +196,10 @@ export function dropRateLimitedFailures<T extends RateLimitEvidence & { testName
       kept.push(failure)
       continue
     }
-    const test = failure.testName ? `"${failure.testName}"` : 'a test'
+    const test = failure.testName ?? ''
     if (named.has(test)) continue
     named.add(test)
-    log(
-      `The site answered "too many requests" during ${test}, so no Agent Memory note was saved from it. `
-        + 'If this keeps happening, raise "Pause between test steps" in the run settings.',
-    )
+    onRateLimited(test || undefined)
   }
   return kept
 }

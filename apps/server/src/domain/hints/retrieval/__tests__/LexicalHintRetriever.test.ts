@@ -145,7 +145,7 @@ describe('LexicalHintRetriever — edge cases', () => {
     const result = await retriever.query({ variantId: 'v1', queryText: 'query', k: 10 })
 
     expect(result).toEqual([])
-    expect(log).toHaveBeenCalledWith('warn', expect.stringContaining('text index missing'))
+    expect(log).toHaveBeenCalledWith('debug', expect.stringContaining('$text query failed'), expect.stringContaining('text index missing'))
   })
 
   it('returns [] silently when $text throws and no log option supplied', async () => {

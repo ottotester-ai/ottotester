@@ -316,7 +316,7 @@ export const externalIssueProposerTransport: Transport<ExternalIssueProposalOutb
     const proposerTracker = new TokenTracker()
     const refinerTracker = new TokenTracker()
     const dedupTracker = new TokenTracker()
-    const accountLog = (level: 'info' | 'warn' | 'error', msg: string) => console[level === 'info' ? 'log' : level](msg)
+    const accountLog = (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => console[level === 'info' ? 'log' : level](msg)
     // One accounting point, after every step that records into these
     // trackers has settled, whether the import succeeds, fails or throws.
     // Accounting earlier dropped what a later step spent, and accounting in

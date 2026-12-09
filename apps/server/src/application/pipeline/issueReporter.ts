@@ -23,6 +23,7 @@ import {
   repositoryNameById,
 } from '@server/infrastructure/issueTracking/github.js'
 import { SignInUnavailableError } from '@server/infrastructure/issueTracking/inbound.js'
+import { logRunLine, type RunLog, type RunLogParts } from './runLogLines.js'
 
 const LABEL_PREFIX = 'ottotester:'
 const LEGACY_LABEL_PREFIX = 'asta:'
@@ -45,16 +46,20 @@ interface IssueReporterParams {
   applicationId: string
   runId: string
   failures: IssueFailure[]
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: RunLog
 }
 
 export async function reportFailuresToIssueTracker(params: IssueReporterParams): Promise<number> {
   const { applicationId, runId, failures, log } = params
   if (failures.length === 0) return 0
+  // Each line is the finish stage's: opening issues for the failed tests.
+  const say = (level: 'info' | 'warn', result: RunLogParts['result'], said: string[], test?: string): void => {
+    if (log) logRunLine(log, level, { stage: 'finish', result, ...(test ? { test } : {}), said })
+  }
 
   const app = await applicationRepo.findById(applicationId)
   if (!app?.failedTestRepositoryId) {
-    log?.('warn', "No repository is picked for failed-test issues in this app's settings, so no issue was opened.")
+    say('warn', 'skipped', ["no repository is picked for failed-test issues in this app's settings, so no issue was opened"])
     return 0
   }
 
@@ -63,7 +68,7 @@ export async function reportFailuresToIssueTracker(params: IssueReporterParams):
   try {
     const conn = await resolveWorkspaceConnection(String(app.workspaceId), 'github')
     if (!conn?.credentials.token) {
-      log?.('warn', 'This workspace has no GitHub Issues connection, so no issue was opened. Connect GitHub Issues in Workspace Settings.')
+      say('warn', 'skipped', ['this workspace has no GitHub Issues connection, so no issue was opened', 'connect GitHub Issues in Workspace Settings'])
       return 0
     }
     token = conn.credentials.token
@@ -72,9 +77,10 @@ export async function reportFailuresToIssueTracker(params: IssueReporterParams):
   } catch (err) {
     // Opening issues is optional: a sign-in that fails here must not fail
     // the run, so it is logged like every other reason no issue opened.
-    log?.('warn', err instanceof SignInUnavailableError
-      ? "The GitHub App isn't installed for this workspace any more, so no issue was opened."
-      : `Couldn't sign in to GitHub, so no issue was opened: ${messageOf(err)}`)
+    if (!(err instanceof SignInUnavailableError)) log?.('debug', `Couldn't sign in to GitHub`, String(messageOf(err)))
+    say('warn', 'failed', [err instanceof SignInUnavailableError
+      ? "the GitHub App isn't installed for this workspace any more, so no issue was opened"
+      : "couldn't sign in to GitHub, so no issue was opened"])
     return 0
   }
 
@@ -83,11 +89,13 @@ export async function reportFailuresToIssueTracker(params: IssueReporterParams):
   try {
     repo = await repositoryNameById(app.failedTestRepositoryId, token)
   } catch (err) {
-    log?.('warn', refusalMessage(err, signIn, 'the picked repository') ?? `Couldn't look up the picked repository, so no issue was opened: ${messageOf(err)}`)
+    const refused = refusalMessage(err, signIn, 'the picked repository')
+    if (!refused) log?.('debug', `Couldn't look up the picked repository`, String(messageOf(err)))
+    say('warn', refused ? 'refused' : 'failed', [(refused ?? "couldn't look up the picked repository, so no issue was opened").trim().replace(/\.$/, '')])
     return 0
   }
   if (!repo) {
-    log?.('warn', "The GitHub Issues connection can't see the picked repository any more, so no issue was opened. Pick another one in the app's settings.")
+    say('warn', 'failed', ["the GitHub Issues connection can't see the picked repository any more, so no issue was opened", "pick another one in the app's settings"])
     return 0
   }
 
@@ -103,7 +111,7 @@ export async function reportFailuresToIssueTracker(params: IssueReporterParams):
       const existing = await provider.findOpenIssue(repo, token, label)
         ?? await provider.findOpenIssue(repo, token, `${LEGACY_LABEL_PREFIX}${key}`)
       if (existing) {
-        log?.('info', `Issue already open for "${failure.name}": ${existing.url}`)
+        say('info', 'skipped', [`an issue is already open: ${existing.url}`], failure.name)
         continue
       }
 
@@ -111,17 +119,18 @@ export async function reportFailuresToIssueTracker(params: IssueReporterParams):
       const body = buildIssueBody(failure, runId)
 
       const result = await provider.createIssue(repo, token, title, body, [label, 'ottotester', 'test-failure'])
-      log?.('info', `Created issue for "${failure.name}": ${result.url}`)
+      say('info', 'done', [`opened an issue: ${result.url}`], failure.name)
       created++
     } catch (err) {
       const refusal = refusalMessage(err, signIn, repo)
       if (refusal) {
         // A refusal or a rate limit applies to every remaining failure
         // too, so say it once and stop.
-        log?.('warn', refusal)
+        say('warn', err instanceof IssueRateLimitedError ? 'limit' : 'refused', [refusal.trim().replace(/\.$/, '')])
         break
       }
-      log?.('warn', `Failed to create issue for "${failure.name}": ${messageOf(err)}`)
+      log?.('debug', `Failed to create issue for "${failure.name}"`, String(messageOf(err)))
+      say('warn', 'failed', ["couldn't open an issue for it"], failure.name)
     }
   }
 

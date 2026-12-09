@@ -63,7 +63,7 @@ export interface AuditGeneratorHintAdoptionOptions {
    * absent here wasn't executed (no result) and is skipped — without a
    * pass/fail there's no effectiveness to derive. */
   firstRunPassedByTestCaseId: ReadonlyMap<string, boolean>
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** Run's `TokenTracker` as a usage sink — the judge's spend
    * lands in `RunMetrics`. Omitted by test callers. */
   usageSink?: LlmUsageSink
@@ -94,7 +94,7 @@ export async function auditGeneratorHintAdoptionBatch(
 ): Promise<void> {
   const log = options.log
   if (!parseAuditorEnabled(process.env.AUDITOR_ENABLED)) {
-    log?.('info', '[auditor:generatorHintAdoption] disabled (AUDITOR_ENABLED)')
+    log?.('debug', '[auditor:generatorHintAdoption] disabled (AUDITOR_ENABLED)')
     return
   }
   if (options.firstRunPassedByTestCaseId.size === 0) return
@@ -104,7 +104,7 @@ export async function auditGeneratorHintAdoptionBatch(
     retrievalRows = await getHintRetrievalRepository().findForRun(ctx.runId)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('warn', `[auditor:generatorHintAdoption] could not load retrieval rows for run ${ctx.runId}: ${msg}`)
+    log?.('debug', `[auditor:generatorHintAdoption] could not load retrieval rows for run ${ctx.runId}`, String(msg))
     return
   }
 
@@ -126,7 +126,7 @@ export async function auditGeneratorHintAdoptionBatch(
     scripts = await findGeneratedScriptsByRunForCases(ctx.runId, genTestCaseIds)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('warn', `[auditor:generatorHintAdoption] could not re-query generated scripts for run ${ctx.runId}: ${msg}`)
+    log?.('debug', `[auditor:generatorHintAdoption] could not re-query generated scripts for run ${ctx.runId}`, String(msg))
     return
   }
   const scriptByCase = new Map(scripts.map(s => [s.testCaseId, s]))
@@ -144,7 +144,7 @@ export async function auditGeneratorHintAdoptionBatch(
   )
   const systemPrompt = prompt.body
 
-  log?.('info', `[auditor:generatorHintAdoption] judging generator hint adoption for ${genTestCaseIds.length} test(s) with ${model}`)
+  log?.('debug', `[auditor:generatorHintAdoption] judging generator hint adoption for ${genTestCaseIds.length} test(s) with ${model}`)
 
   for (const testCaseId of genTestCaseIds) {
     try {
@@ -156,7 +156,7 @@ export async function auditGeneratorHintAdoptionBatch(
       }
       const script = scriptByCase.get(testCaseId)
       if (!script || !script.scriptCode) {
-        log?.('warn', `[auditor:generatorHintAdoption] no generated script for testCase ${testCaseId} — skipping`)
+        log?.('debug', `[auditor:generatorHintAdoption] no generated script for testCase ${testCaseId} — skipping`)
         continue
       }
       const injectedIds = selectInjectedHintIds(retrievalRows, testCaseId, 'generator')
@@ -164,7 +164,7 @@ export async function auditGeneratorHintAdoptionBatch(
 
       const injectedHints = await hydrateHintsById(injectedIds)
       if (injectedHints.length === 0) {
-        log?.('warn', `[auditor:generatorHintAdoption] injected hint ids for testCase ${testCaseId} no longer resolve — skipping`)
+        log?.('debug', `[auditor:generatorHintAdoption] injected hint ids for testCase ${testCaseId} no longer resolve — skipping`)
         continue
       }
       const adjudicatedIds = injectedHints.map(h => h._id)
@@ -195,13 +195,13 @@ export async function auditGeneratorHintAdoptionBatch(
       await applyHintCounterDeltas(deltas, adjudicatedIds, 'generator', log)
 
       log?.(
-        'info',
+        'debug',
         `[auditor:generatorHintAdoption] testCase ${testCaseId}: ${deltas.adopted.length} adopted, ` +
           `${deltas.effective.length} effective, ${deltas.failed.length} failed`,
       )
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      log?.('warn', `[auditor:generatorHintAdoption] unexpected failure for testCase ${testCaseId}: ${msg}`)
+      log?.('debug', `[auditor:generatorHintAdoption] unexpected failure for testCase ${testCaseId}`, String(msg))
     }
   }
 }

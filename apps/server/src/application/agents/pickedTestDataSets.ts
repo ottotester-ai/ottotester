@@ -27,6 +27,7 @@ import {
   type PickedTestDataSet,
   type RefusalRule,
 } from '@server/domain/testDataSets/index.js'
+import { logRunLine, type RunLog } from '@server/application/pipeline/runLogLines.js'
 
 /** The most columns per picked Set the planner sees, when
  * `MAX_PLANNER_TEST_DATA_COLUMNS` isn't set. */
@@ -42,7 +43,7 @@ export function maxPlannerTestDataColumns(): number {
   return Number.isInteger(n) && n >= 1 ? n : DEFAULT_MAX_PLANNER_TEST_DATA_COLUMNS
 }
 
-type Log = (level: 'info' | 'warn' | 'debug' | 'error', msg: string) => void
+type Log = RunLog
 
 /** The picked Sets a run can use, in the order the tester picked them.
  * Duplicates collapse. Any left out (deleted, another variant's, or with no
@@ -58,15 +59,12 @@ export async function loadPickedSetsForRun(
   const sets = await findPickedSetsForRun(workspaceId, variantId, unique)
   const missing = unique.length - sets.length
   if (missing > 0) {
-    log(
-      'warn',
-      missing === 1
-        ? 'One Test Data Set picked for this run was deleted or isn\'t one of this variant\'s Sets, so the run carries on without it.'
-        : `${missing} Test Data Sets picked for this run were deleted or aren't this variant's Sets, so the run carries on without them.`,
-    )
+    logRunLine(log, 'warn', { stage: 'plan', result: 'skipped', said: [missing === 1
+      ? "one Test Data Set picked for this run was deleted or isn't one of this app's Sets, so the run carries on without it"
+      : `${missing} Test Data Sets picked for this run were deleted or aren't this app's Sets, so the run carries on without them`] })
   }
   if (sets.length > 0) {
-    log('info', `Test Data Sets picked for this run: ${sets.map((s) => `"${s.name}"`).join(', ')}`)
+    logRunLine(log, 'info', { stage: 'plan', result: 'done', said: [`uses the Test Data ${sets.length === 1 ? 'Set' : 'Sets'} picked for this run: ${sets.map((s) => `"${s.name}"`).join(', ')}`] })
   }
   return sets
 }
@@ -422,14 +420,15 @@ export async function loadChosenSetForTest(
   variantId: string,
   test: { name: string; chosenDataSetId?: string },
   log: Log,
+  stage: 'write' | 'repair' = 'write',
 ): Promise<ITestDataSet | null> {
   if (!test.chosenDataSetId) return null
   const set = await findTestDataSetById(workspaceId, test.chosenDataSetId)
   if (!set || set.variantId !== variantId) {
-    log('warn', `The Test Data Set chosen for "${test.name}" was deleted or isn't one of this variant's Sets, so OttoTester makes a Set for it instead.`)
+    logRunLine(log, 'warn', { stage, result: 'skipped', test: test.name, said: ["the Test Data Set chosen for it was deleted or isn't one of this app's Sets, so OttoTester makes a Set for it instead"] })
     return null
   }
-  log('info', `"${test.name}" explores with the first row of the Test Data Set "${set.name}".`)
+  logRunLine(log, 'info', { stage, result: 'started', test: test.name, said: [`explores with the first row of the Test Data Set "${set.name}"`] })
   return set
 }
 

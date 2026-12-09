@@ -54,6 +54,7 @@ import * as testScriptRepo from '@server/domain/testScripts/scriptRepository.js'
 import { testKeyOf } from './resultParser.js'
 import type { TestRunRequest } from '@server/types/index.js'
 import { removePrerequisiteCleanupSpecs, writePrerequisiteCleanupSpecs, type PrerequisiteCleanup } from './runArtifacts.js'
+import { logRunLine, type RunLog } from './runLogLines.js'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -108,7 +109,7 @@ export async function loadTestsExpectingCleanup(
   loaded: ReadonlyArray<CleanupCandidate>,
   scriptIds: Iterable<string>,
   isRequired: (id: string) => boolean,
-  log: (msg: string) => void,
+  log: RunLog,
 ): Promise<{ titles: Set<string>; complete: boolean }> {
   const titles = testsExpectingCleanup(loaded, isRequired)
   const ids = [...scriptIds]
@@ -118,7 +119,7 @@ export async function loadTestsExpectingCleanup(
     const caseIds = [...new Set(scripts.map(s => s.testCaseId).filter((id): id is string => typeof id === 'string' && id.length > 0))]
     if (caseIds.length > 0) for (const name of testsExpectingCleanup(await testCaseRepo.findByIds(caseIds), isRequired)) titles.add(name)
   } catch (err) {
-    log(`Couldn't read which tests in this run clean up after themselves, so each test keeps the cleanup status it had: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Couldn't read which tests in this run clean up after themselves, so each test keeps the cleanup status it had`, String(err instanceof Error ? err.message : String(err)))
     return { titles, complete: false }
   }
   return { titles, complete: true }
@@ -168,11 +169,12 @@ export class RunCleanups {
    * expects cleanups from, so the two can't disagree. When it can't be
    * written, no test removes anything, and a test that noted a create
    * reads as "not confirmed". */
-  writeList(runDir: string, runId: string, log: (msg: string) => void): void {
+  writeList(runDir: string, runId: string, log: RunLog): void {
     try {
       writeCleanupList(runDir, runId, { afterTest: this.afterTest, afterPass: this.afterPass.map(t => t.name) })
     } catch (err) {
-      log(`Couldn't tell this run's tests which of them may clean up after themselves, so none will: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Couldn't write the cleanup list`, String(err instanceof Error ? err.message : String(err)))
+      logRunLine(log, 'warn', { stage: 'run', result: 'error', said: ["couldn't tell this run's tests which of them clean up after themselves, so none will", 'data they make stays in the app'] })
     }
   }
 
@@ -356,6 +358,8 @@ export interface PassSettings {
   browserConfig: BrowserConfig
   configFile: string
   env: Record<string, string>
+  /** The stage the pass is in, for its lines: the run step by default. */
+  stage?: 'run' | 'repair'
 }
 
 /**
@@ -374,8 +378,9 @@ export async function runAfterPassCleanups(
   runId: string,
   passKey: string | null,
   pass: PassSettings,
-  log: (msg: string) => void,
+  log: RunLog,
 ): Promise<void> {
+  const stage = pass.stage ?? 'run'
   const evidence = readPassCleanupEvidence(runDir, runId, passKey)
   const tests = cleanups.waitingAfterPass(evidence)
   if (tests.length === 0) return
@@ -384,7 +389,7 @@ export async function runAfterPassCleanups(
   const names = new Set(tests.map(t => t.name))
   const records = evidence.filter(e => e.waiting && names.has(e.title)).length
   try {
-    const copies = writePrerequisiteCleanupSpecs(runDir, tests, log)
+    const copies = writePrerequisiteCleanupSpecs(runDir, tests, log, stage)
     if (copies.length === 0) return
     writeFileInFolder(runDir, CLEANUP_CONFIG_FILE, cleanupConfigSource(pass.configFile, BROWSER_TO_PROJECT_NAME[pass.browserConfig.type], copies))
     const ran = await runPlaywright({
@@ -401,10 +406,11 @@ export async function runAfterPassCleanups(
       onTestComplete: () => {},
     })
     if (ran.spawnError || (ran.exitCode !== 0 && ran.exitCode !== 1)) {
-      log(`The step that removes what this run's prerequisite tests made didn't finish, so OttoTester can't confirm it removed it.`)
+      logRunLine(log, 'warn', { stage, result: 'error', said: ["the step that removes what this run's prerequisite tests made didn't finish, so OttoTester can't confirm it removed it", "if it's still in the app, delete it by hand"] })
     }
   } catch (err) {
-    log(`Couldn't remove what this run's prerequisite tests made: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Couldn't remove what this run's prerequisite tests made`, String(err instanceof Error ? err.message : String(err)))
+    logRunLine(log, 'warn', { stage, result: 'error', said: ["couldn't remove what this run's prerequisite tests made", "if it's still in the app, delete it by hand"] })
   } finally {
     try {
       removePrerequisiteCleanupSpecs(runDir)
@@ -425,7 +431,7 @@ export async function finishPassCleanups(
   runId: string,
   passKey: string | null,
   pass: PassSettings,
-  log: (msg: string) => void,
+  log: RunLog,
   nameOf?: (title: string) => string,
 ): Promise<void> {
   if (!cleanups) return
@@ -433,6 +439,6 @@ export async function finishPassCleanups(
   const orphans = cleanups.passEnded(passKey, readPassCleanupEvidence(runDir, runId, passKey), results, nameOf)
   for (const e of orphans) {
     if (e.outcome !== 'not-confirmed') continue
-    log(`"${e.title}" stopped before OttoTester could confirm it removed ${e.record}. If it's still in the app, delete it by hand.`)
+    logRunLine(log, 'warn', { stage: pass.stage ?? 'run', result: 'not-seen', test: e.title, said: [`it stopped before OttoTester could confirm it removed ${e.record}`, "if it's still in the app, delete it by hand"] })
   }
 }

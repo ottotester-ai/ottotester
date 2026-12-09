@@ -38,7 +38,6 @@ import {
   type RunChains,
   ReservedSpecFileError,
   SuiteNotRunnableError,
-  unreadPrerequisiteMessage,
   findUnreadPrerequisiteCutOffs,
   scriptIdByResultKey,
   writtenScriptIdsByKey,
@@ -114,7 +113,7 @@ import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
-import { failedRunParts, FINALIZE_FAILED_REASON, RESULTS_NOT_SAVED_REASON, finishDoneParts, finishStartedParts, learningSkippedParts, logRunLine, repairDoneParts, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
+import { countSaid as count, rateLimitedParts, type RunLog, failedRunParts, FINALIZE_FAILED_REASON, RESULTS_NOT_SAVED_REASON, testRanParts, testSkippedParts, unreadPrerequisiteParts, finishDoneParts, finishStartedParts, learningSkippedParts, logRunLine, repairDoneParts, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
 import { runMultiRowExecution, type SetupLines } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -165,6 +164,9 @@ interface RunningTest {
    * before population are safe. See infrastructure/crypto/sanitizeBearers.ts
    * for the redaction contract. */
   bearers: ReadonlyArray<string>
+  /** The run's folder, once it has one: where its server-only debug file
+   * goes (`keepForServerDebug`). */
+  runDir?: string
   /** Workspace this run belongs to, resolved once via the variant.
    * Read by the route-layer auth resolver so endpoints
    * like `GET /api/runs/:runId/...` can gate by membership in the
@@ -271,6 +273,11 @@ function keepErrorOffTheLog(event: string, err: unknown): void {
 /** A line's words, from the arguments a review's logger was handed after
  * its message (`logRunLine` puts them sixth), so a review's "skipped" line
  * keeps its stage and result on the way through the stage's logger. */
+/** A forwarded log call's details: its first extra argument, when text. */
+export function detailsOf(rest: readonly unknown[]): string | undefined {
+  return typeof rest[0] === 'string' ? rest[0] : undefined
+}
+
 export function wordsOf(rest: readonly unknown[]): RunLogWords | undefined {
   const words = rest[3]
   return words && typeof words === 'object' && 'stage' in words && 'result' in words ? words as RunLogWords : undefined
@@ -472,6 +479,23 @@ export function maskWordsForRunLog(
   }
 }
 
+/** The run's server-only debug file, beside the agents' own, in the run
+ * folder: never uploaded, and git-ignored as every `*.log` is. Before the
+ * run has a folder, the text goes on the trace instead. */
+const RUN_DEBUG_FILE = 'run-debug.log'
+
+export function keepForServerDebug(runningTest: Pick<RunningTest, 'runDir'> | undefined, label: string, text: string): void {
+  try {
+    if (runningTest?.runDir) {
+      writeFileInFolder(runningTest.runDir, RUN_DEBUG_FILE, `[${new Date().toISOString()}] ${label}\n${text}\n\n`, { append: true })
+      return
+    }
+  } catch {
+    // Falls through to the trace.
+  }
+  otelTrace.getActiveSpan()?.addEvent('run.debug', { label: label.slice(0, 500), text: text.slice(0, 2000) })
+}
+
 function log(
   progress: TestRunProgress,
   level: 'info' | 'warn' | 'error' | 'debug',
@@ -500,7 +524,12 @@ function log(
   const runningTest = runningTests.get(progress.runId)
   const workspaceId = runningTest?.workspaceId
   const sanitizedMessage = maskForRunLog(message, runningTest)
-  const sanitizedDetails = details ? maskForRunLog(details, runningTest) : details
+  const maskedDetails = details ? maskForRunLog(details, runningTest) : details
+  // A debug row's details are raw diagnostics, such as an error's own
+  // words: they go to the run's server-only debug file, never the saved
+  // run log or the live view (ADR 0048).
+  if (level === 'debug' && maskedDetails) keepForServerDebug(runningTest, sanitizedMessage, maskedDetails)
+  const sanitizedDetails = level === 'debug' ? undefined : maskedDetails
   const sanitizedWords = maskWordsForRunLog(words, runningTest)
   // Agent attribution: an explicit override wins, otherwise the
   // tag is derived from the run's current phase at this single choke
@@ -955,10 +984,10 @@ async function executeTestRun(
   // were recorded. Best-effort, like the phase stamp below: a metadata
   // write must not fail the run.
   void runRepo.updateRunStatus(runningTest.id, { runType }).catch((err) => {
-    log(progress, 'warn', `Failed to stamp runType: ${err instanceof Error ? err.message : String(err)}`)
+    log(progress, 'debug', `Failed to stamp runType`, String(err instanceof Error ? err.message : String(err)))
   })
   /** This run's log, for `logRunLine`: a line's words reach the row. */
-  const sayLine = (level: 'info' | 'warn' | 'error', message: string, ...rest: [undefined?, undefined?, undefined?, RunLogWords?]) =>
+  const sayLine: RunLog = (level, message, ...rest) =>
     log(progress, level, message, ...rest)
   /** The run's last lines: its counts, as saved, then the stopped line of
    * a run that failed, so the counts never read as a run that ended well.
@@ -1171,22 +1200,24 @@ async function executeTestRun(
       const refused = await runUser.connectionsRefused()
       if (refused === 0) return
       reason = CONNECTION_LIMIT_REASON
-      log(progress, 'error', `${reason} Refused: ${refused}.`)
+      log(progress, 'debug', `Connections refused: ${refused}.`)
+      logRunLine(sayLine, 'error', { stage: 'finish', result: 'limit', said: [`${count(refused, 'connection')} refused`, reason.trim().replace(/\.$/, '')] })
     } catch (err) {
       // A run that already failed keeps its own reason.
       if (alreadyFailed) {
-        log(progress, 'warn', `${CONNECTION_LIMIT_UNCHECKED_REASON} ${err instanceof Error ? err.message : String(err)}`)
+        log(progress, 'debug', `Couldn't read the connection count`, String(err instanceof Error ? err.message : String(err)))
+        logRunLine(sayLine, 'warn', { stage: 'finish', result: 'error', said: [CONNECTION_LIMIT_UNCHECKED_REASON.trim().replace(/\.$/, '')] })
         return
       }
       reason = CONNECTION_LIMIT_UNCHECKED_REASON
-      log(progress, 'error', `${reason} ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Couldn't read the connection count`, String(err instanceof Error ? err.message : String(err)))
     }
     connectionLimitFailed = true
     progress.status = 'failed'
     progress.errorReason = reason
     if (sayStopped) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'error', runStoppedParts(reason))
     void runRepo.updateRunStatus(runningTest.id, { errorReason: reason }).catch((err) => {
-      log(progress, 'warn', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
+      log(progress, 'debug', `Failed to persist errorReason`, String((err as Error)?.message ?? String(err)))
     })
     // Sent once the run's end is saved (`endRun`).
     afterSave.push(async () => {
@@ -1206,7 +1237,7 @@ async function executeTestRun(
           },
         })
       } catch (notifyErr) {
-        log(progress, 'warn', `[notifications] notifyEvent(run.failed, connection limit) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+        log(progress, 'debug', `[notifications] notifyEvent(run.failed, connection limit) failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
       }
     })
   }
@@ -1216,6 +1247,7 @@ async function executeTestRun(
     runId: runningTest.id,
   })
   const runDir = repoHandle.worktreePath
+  runningTest.runDir = runDir
   // Defense-in-depth: assert the workspaceId the route layer
   // passed in (set on runningTest at startTestRun time) matches the
   // variant's actual workspace. Mismatch would be a programming
@@ -1357,7 +1389,7 @@ async function executeTestRun(
         },
       })
     } catch (notifyErr) {
-      log(progress, 'warn', `[notifications] notifyEvent(run.completed) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+      log(progress, 'debug', `[notifications] notifyEvent(run.completed) failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
     }
   }
 
@@ -1385,11 +1417,11 @@ async function executeTestRun(
     // best-effort: a metadata write must not fail the run.
     progress.ranPhases = requestedPhases
     void runRepo.updateRunStatus(runningTest.id, { ranPhases: requestedPhases }).catch((err) => {
-      log(progress, 'warn', `Failed to stamp ranPhases: ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Failed to stamp ranPhases`, String(err instanceof Error ? err.message : String(err)))
     })
     const effectiveViewportW = browserConfig.viewportWidth ?? DEFAULT_VIEWPORT_WIDTH
     const effectiveViewportH = browserConfig.viewportHeight ?? DEFAULT_VIEWPORT_HEIGHT
-    log(progress, 'info', `Viewport: ${effectiveViewportW}×${effectiveViewportH}${browserConfig.viewportWidth === undefined ? ' (default)' : ''}`)
+    log(progress, 'debug', `Viewport: ${effectiveViewportW}×${effectiveViewportH}${browserConfig.viewportWidth === undefined ? ' (default)' : ''}`)
 
     const fingerprint = computeConfigFingerprint()
     // Friendly labels for Langfuse trace title + tags.
@@ -1522,7 +1554,7 @@ async function executeTestRun(
       // model ("Planner — using …", "Generator — using …", "Healer —
       // using …"), which is the source of truth; the banner was
       // redundant and misleading, so it's dropped.
-      log(progress, 'info', 'Using MCP browser tools (accessibility tree)')
+      log(progress, 'debug', 'Using MCP browser tools (accessibility tree)')
 
       const agentCtx: AgentContext = {
         runId: runningTest.id, runDir, runUser, workspaceId, orgId, orgAgentModels, request, browserConfig, progress,
@@ -1586,7 +1618,7 @@ async function executeTestRun(
             agentAuthEnv, credentials, runId: runningTest.id, workspaceId, variantId,
             testDataMode: request.testDataMode,
             addresses: runAddresses,
-            logPlans: (msg) => agentCtx.log('info', msg),
+            logPlans: (msg) => agentCtx.log('debug', msg),
           }),
           lockedOutRoles,
           nextPass: () => `explore-${++explorePasses}`,
@@ -1604,7 +1636,7 @@ async function executeTestRun(
       if (existingPlan) {
         const resetCount = await testCaseRepo.resetInProgress(existingPlan._id)
         if (resetCount > 0) {
-          agentCtx.log('info', `Recovered ${resetCount} test case(s) from previous interrupted run`)
+          agentCtx.log('debug', `Recovered ${resetCount} test case(s) from previous interrupted run`)
         }
       }
 
@@ -1622,9 +1654,9 @@ async function executeTestRun(
       const resumePhases = request.resumePhases || ['generate', 'execute', 'heal']
 
       if (isResumeMode) {
-        agentCtx.log('info', `Resume mode: phases: ${resumePhases.join(', ')}`)
+        agentCtx.log('debug', `Resume mode: phases: ${resumePhases.join(', ')}`)
       } else if (request.phases && request.phases.length > 0) {
-        agentCtx.log('info', `Template phases: ${request.phases.join(', ')}`)
+        agentCtx.log('debug', `Template phases: ${request.phases.join(', ')}`)
       }
 
       // Defense against stale auth state. Worktrees
@@ -1666,7 +1698,7 @@ async function executeTestRun(
         log: agentCtx.log,
       })
       if (libraryCopies.length > 0) {
-        agentCtx.log('info', `Resolved ${libraryCopies.length} sign-in helper(s) before planning`)
+        logRunLine(sayLine, 'info', { stage: 'setup', result: 'done', said: [`found ${count(libraryCopies.length, 'sign-in step')} for this run before planning`] })
       }
 
       // Tests that provide or require a label run in chain order, each
@@ -1748,10 +1780,10 @@ async function executeTestRun(
           const planningRoute = decidePlanningRoute(request, skipPlanning)
           if (planningRoute === 'load-existing') {
             planningSkipReason = 'resume mode'
-            agentCtx.log('info', 'Resume mode: skipping planning phase')
+            agentCtx.log('debug', 'Resume mode: skipping planning phase')
             const plan = await testRunnerPlanRepo.find(request.applicationId, variantId)
             mcpTestCases = plan ? await testCaseRepo.findByPlan(plan._id) : []
-            agentCtx.log('info', `Loaded ${mcpTestCases.length} existing test cases from plan`)
+            logRunLine(sayLine, 'info', { stage: 'plan', result: 'skipped', said: [`Resume uses the saved plan, with ${count(mcpTestCases.length, 'test')}`] })
           } else {
             // Capture across the MCP scope so the audit (which doesn't
             // need MCP at all) can run AFTER mcpClient.close() and the
@@ -1814,7 +1846,7 @@ async function executeTestRun(
               const planningCounts = planningCountsPatch(mcpTestCases)
               testsPlannedIds = planningCounts.testsPlannedIds
               void runRepo.updateRunStatus(runningTest.id, planningCounts).catch((err) => {
-                log(progress, 'warn', `Failed to stamp plannedCount: ${err instanceof Error ? err.message : String(err)}`)
+                log(progress, 'debug', `Failed to stamp plannedCount`, String(err instanceof Error ? err.message : String(err)))
               })
               // Stamp the dedup judge outcome + suppression audit
               // record on the run (feeds the run-detail "Skipped as
@@ -1822,7 +1854,7 @@ async function executeTestRun(
               // dedup pass had activity; best-effort, never fails the run.
               if (planResult.semanticDedup) {
                 void runRepo.updateRunStatus(runningTest.id, { semanticDedup: planResult.semanticDedup }).catch((err) => {
-                  log(progress, 'warn', `Failed to stamp semanticDedup: ${err instanceof Error ? err.message : String(err)}`)
+                  log(progress, 'debug', `Failed to stamp semanticDedup`, String(err instanceof Error ? err.message : String(err)))
                 })
               }
               auditInputs = planResult.auditInputs
@@ -1967,7 +1999,7 @@ async function executeTestRun(
                     // plan-quality judge reuses the auditor config and
                     // honors per-org/plan model selection below the
                     // per-run override.
-                    { log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
+                    { log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, detailsOf(rest), 'auditor', undefined, wordsOf(rest)), orgAgentModels, usageSink: tokenTracker.asUsageSink() },
                   )
                 })
                 sayReviewEdge((level, message, details, _agent, modelSpec, words) => agentCtx.log(level, message, details, 'auditor', modelSpec, words), 'plan-quality', 'done')
@@ -2033,7 +2065,7 @@ async function executeTestRun(
           const materialized = await materializeFixtureSpecs(runDir, postPlanFixtures)
           for (const id of materialized.inFolder) setupInFolder.add(id)
           if (materialized.written > 0) {
-            log(progress, 'info', `Materialized ${materialized.written} pre-existing fixture spec(s) from Mongo`)
+            log(progress, 'debug', `Materialized ${materialized.written} pre-existing fixture spec(s) from Mongo`)
           }
         }
         await writeExploringConfig(isResumeMode ? [] : mcpTestCases.map(tc => tc._id))
@@ -2100,7 +2132,7 @@ async function executeTestRun(
             resumeCandidates,
             tests => findDeletedPrerequisiteBlocks(variantId, tests),
             ids => testCaseRepo.syncDeletedPrerequisiteBlocks(variantId, ids).catch((err: unknown) => {
-              agentCtx.log('warn', `Could not mark the tests a deleted prerequisite test cut off as blocked: ${err instanceof Error ? err.message : String(err)}`)
+              agentCtx.log('debug', `Could not mark the tests a deleted prerequisite test cut off as blocked`, String(err instanceof Error ? err.message : String(err)))
             }),
           )
           resumeCandidates = cut.kept
@@ -2112,7 +2144,7 @@ async function executeTestRun(
           const unread = await leaveOutCutOffTests(resumeCandidates, findUnreadPrerequisiteCutOffs, async () => undefined)
           resumeCandidates = unread.kept
           for (const id of unread.cutOff) leftOutOfExecuteIds.add(id)
-          if (unread.cutOff.size > 0) agentCtx.log('warn', unreadPrerequisiteMessage(unread.cutOff.size))
+          if (unread.cutOff.size > 0) logRunLine(sayLine, 'warn', unreadPrerequisiteParts(unread.cutOff.size, 'write'))
         }
         if (isResumeMode && resumeScope.size === 0) {
           const blockPassedOver = createBlockTestCase({
@@ -2134,9 +2166,9 @@ async function executeTestRun(
           resumeCandidates = pick.candidates
           for (const c of pick.passedOver) leftOutOfExecuteIds.add(c.testCaseId)
           if (pick.passedOver.length > 0) {
-            agentCtx.log('info', pick.passedOver.length === pick.incomplete
-              ? `Resume: none of the ${pick.incomplete} unfinished test(s) can sign in yet, so nothing was picked`
-              : `Resume: passed over ${pick.passedOver.length} test(s) that can't sign in yet`)
+            logRunLine(sayLine, 'info', { stage: 'write', result: 'skipped', said: [pick.passedOver.length === pick.incomplete
+              ? `none of the ${count(pick.incomplete, 'unfinished test')} can sign in yet, so this Resume picked none`
+              : `passed over ${count(pick.passedOver.length, 'test')} that can't sign in yet`, "check each one's sign-in in Test Data"] })
           }
         }
         // A scripted test whose failing script has passed with its current
@@ -2155,10 +2187,10 @@ async function executeTestRun(
           resumeRetryCases = resumePass.toRetry
           resumeTargetedIds = resumeTargets(resumePass)
           if (resumePass.leftOut.length > 0) {
-            agentCtx.log('info', `Resume: left out ${resumePass.leftOut.length} test(s) whose script passed before; a Resume that runs tests will try them again before rewriting them`)
+            logRunLine(sayLine, 'info', { stage: 'write', result: 'skipped', said: [`left out ${count(resumePass.leftOut.length, 'test')} whose script passed before`, 'a Resume that runs tests tries them again before rewriting them'] })
           }
           if (resumePass.toRetry.length > 0) {
-            agentCtx.log('info', `Resume: running ${resumePass.toRetry.length} test(s) again instead of rewriting them, since each script passed before: ${resumePass.toRetry.map(tc => tc.name).join(', ')}`)
+            for (const tc of resumePass.toRetry) logRunLine(sayLine, 'info', { stage: 'run', result: 'retried', test: tc.name, said: ['its script passed before, so it runs again instead of being rewritten'] })
           }
         }
         const pickedForResume = resumePass?.picked ?? mcpTestCases
@@ -2171,7 +2203,7 @@ async function executeTestRun(
         if (isResumeMode) {
           const totalIncomplete = resumeCandidates.filter(tc => isIncompleteForResume(tc, failingScriptCaseIds)).length
           const remaining = Math.max(totalIncomplete - pickedForResume.length, 0)
-          agentCtx.log('info', `Resume: ${pickedForResume.length} test case(s) selected this pass (oldest first), ${remaining} still pending after this run`)
+          logRunLine(sayLine, 'info', { stage: 'write', result: 'started', said: [`this Resume picked ${count(pickedForResume.length, 'test')}, oldest first`, ...(remaining > 0 ? [`${count(remaining, 'test')} left for the next Resume`] : [])] })
         }
         if (casesToGenerate.length > 0) {
           // The outer `phase:generation` span (opened above) stays open
@@ -2210,7 +2242,7 @@ async function executeTestRun(
               runningTest.id,
               generationCountsPatch(scriptCount, testsPlannedIds, generatorResult.writtenTestCaseIds ?? []),
             ).catch((err) => {
-              log(progress, 'warn', `Failed to stamp generatedCount: ${err instanceof Error ? err.message : String(err)}`)
+              log(progress, 'debug', `Failed to stamp generatedCount`, String(err instanceof Error ? err.message : String(err)))
             })
             // Keeps the tests a Resume passed over before the batch was picked.
             generationFailures = [...passedOverForSignIn, ...generatorResult.generationFailed]
@@ -2328,7 +2360,7 @@ async function executeTestRun(
                       // `generator`. Stamp `'auditor'` explicitly so every
                       // line the gen-quality judge emits carries the right
                       // tag.
-                      log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
+                      log: (level, msg, ...rest: unknown[]) => agentCtx.log(level, msg, detailsOf(rest), 'auditor', undefined, wordsOf(rest)),
                       // Thread the per-run `agentConfig.auditor`
                       // override (if any) through so the auditor's
                       // model + temperature respect request-level
@@ -2385,13 +2417,13 @@ async function executeTestRun(
         }
       } else if (!shouldGenerate) {
         generationSkipReason = 'phase not in requested phases'
-        agentCtx.log('info', `Skipping generating phase (not in requested phases: ${requestedPhases.join(', ')})`)
+        logRunLine(sayLine, 'info', { stage: 'write', result: 'skipped', said: ["this run doesn't write tests"] })
       } else {
         // shouldGenerate && mcpTestCases.length === 0
         generationSkipReason = 'no test cases from planner'
       }
       if (mcpTestCases.length === 0 && !isResumeMode) {
-        agentCtx.log('warn', 'Planner produced no test cases')
+        logRunLine(sayLine, 'warn', { stage: 'plan', result: 'failed', said: ['the plan has no tests', 'look at the plan lines above, or pick tests to plan'] })
       }
        })
        generationSuccess = true
@@ -2453,7 +2485,7 @@ async function executeTestRun(
         // in the variant.
         const { scripts: failingScripts } = selectResumeExecuteScripts(loaded, [], new Set(request.resumeTestCaseIds ?? []), runHeals)
         if (failingScripts.length > 0) {
-          log(progress, 'info', `Resume heal: loading ${failingScripts.length} script(s) to fix`)
+          logRunLine(sayLine, 'info', { stage: 'repair', result: 'started', said: [`this Resume repairs ${count(failingScripts.length, 'failing test')}`] })
           const healResult = await writeScriptsToDisk(failingScripts, runDir, request, browserConfig)
           scriptCount = healResult.scriptCount
           runTestCaseIds = healResult.testCaseIds
@@ -2516,7 +2548,8 @@ async function executeTestRun(
             )
             if (scripts.length > 0) {
               const skippedNote = skipped > 0 ? ` (skipping ${skipped} green script(s))` : ''
-              log(progress, 'info', `Resume mode: loading ${scripts.length} existing script(s) for execution${skippedNote}`)
+              log(progress, 'debug', `Resume mode: loading ${scripts.length} existing script(s) for execution${skippedNote}`)
+              if (skipped > 0) logRunLine(sayLine, 'info', { stage: 'run', result: 'skipped', said: [`${count(skipped, 'test')} already passing`] })
               const result = await writeScriptsToDisk(scripts, runDir, request, browserConfig)
               scriptCount = result.scriptCount
               runTestCaseIds = result.testCaseIds
@@ -2533,7 +2566,7 @@ async function executeTestRun(
               const what = resumeScope.size > 0
                 ? `the ${considered} script(s) this run asked for are`
                 : `all ${considered} existing script(s) for this variant are`
-              log(progress, 'info', `Resume mode: ${what} green — nothing to re-execute`)
+              log(progress, 'debug', `Resume mode: ${what} green — nothing to re-execute`)
               allGreenSkipped = true
             }
           }
@@ -2542,7 +2575,7 @@ async function executeTestRun(
 
       // Token summary
       const tokenSummary = tokenTracker.summary()
-      log(progress, 'info', tokenSummary)
+      log(progress, 'debug', tokenSummary)
       const tokenDetailPath = path.join(runDir, 'token-usage.log')
       const calls = tokenTracker.getCalls()
       const lines = calls.map(c => tokenTracker.callDetail(c))
@@ -2614,20 +2647,17 @@ async function executeTestRun(
         requestedPhases.includes('execute') || requestedPhases.includes('heal')
       )
       if (runStep.reason === 'no-test-ready') {
-        log(progress, 'warn',
-          'Resume: no test in this batch was ready to run, so nothing ran.')
+        logRunLine(sayLine, 'warn', { stage: 'run', result: 'skipped', said: ['no test this Resume picked was ready to run, so nothing ran'] })
       } else if (allGreenSkipped) {
-        log(progress, 'info',
-          `Resume complete — every existing script for this variant is already green. ` +
-          `Nothing to re-execute.`)
+        logRunLine(sayLine, 'info', { stage: 'run', result: 'skipped', said: ['every test this Resume asked for already passes, so nothing ran'] })
       } else if (executeOrHealRequested) {
-        log(progress, 'warn',
-          `Resume requested (${requestedPhases.join(', ')}) but no executable scripts ` +
-          `found for variant. Are the test cases scripted in a prior run?`)
+        logRunLine(sayLine, 'warn', { stage: 'run', result: 'skipped', said: ['this Resume found no written tests to run', 'run Create Tests first to write them'] })
       } else if (!generateRequested) {
-        log(progress, 'info', `Plan-only run complete — ${mcpTestCases.length} test case(s) planned`)
+        logRunLine(sayLine, 'info', { stage: 'write', result: 'skipped', said: ["this run only plans tests, so none were written or run"] })
       } else {
-        log(progress, 'warn', isAiMode ? 'Agent produced no test scripts' : 'No test scripts to execute')
+        logRunLine(sayLine, 'warn', isAiMode
+          ? { stage: 'write', result: 'not-written', said: ['no test was written, so nothing ran', 'look at the write lines above for why'] }
+          : { stage: 'run', result: 'skipped', said: ['no written test was found to run'] })
       }
       // A run canceled during planning arrives here with no scripts too.
       // It stays canceled: marking it completed would read as a run that
@@ -2650,13 +2680,13 @@ async function executeTestRun(
 
     const lintResult = lintScripts(runDir)
     if (lintResult.totalFixes > 0) {
-      log(progress, 'info', `Script linter: fixed ${lintResult.totalFixes} issues in ${lintResult.linted} scripts`)
+      log(progress, 'debug', `Script linter: fixed ${lintResult.totalFixes} issues in ${lintResult.linted} scripts`)
       const persisted = await persistLintFixesToDb(
         lintResult.modifiedFiles, request.applicationId, variantId, runningTest.id,
         (level, msg, ...rest) => log(progress, level, msg, ...rest),
       )
       if (persisted > 0) {
-        log(progress, 'info', `Persisted linter fixes to ${persisted} TestScript record(s)`)
+        log(progress, 'debug', `Persisted linter fixes to ${persisted} TestScript record(s)`)
       }
     }
 
@@ -2683,7 +2713,7 @@ async function executeTestRun(
     // failing test or a cleanup that didn't confirm alike.
     const shouldExecute = !isAiMode || requestedPhases.includes('execute') || requestedPhases.includes('heal')
     if (!shouldExecute) {
-      log(progress, 'info', `Skipping execute phase (not in requested phases: ${requestedPhases.join(', ')})`)
+      logRunLine(sayLine, 'info', { stage: 'run', result: 'skipped', said: ["this run doesn't run tests"] })
       progress.status = 'completed'
       await failIfConnectionsRefused(false)
       progress.phase = undefined
@@ -2709,7 +2739,7 @@ async function executeTestRun(
     removeSeed(runDir)
     const leftoverSeeds = removeLeftoverSetupSeeds(runDir)
     if (leftoverSeeds.length > 0) {
-      log(progress, 'warn', `Removed ${leftoverSeeds.length} leftover setup file(s) before the run: ${leftoverSeeds.join(', ')}`)
+      log(progress, 'debug', `Removed ${leftoverSeeds.length} leftover setup file(s) before the run: ${leftoverSeeds.join(', ')}`)
     }
 
     // Execute-phase env for the Playwright subprocess: the run's data
@@ -2721,7 +2751,7 @@ async function executeTestRun(
       agentAuthEnv, credentials, runId: runningTest.id, workspaceId, variantId,
       testDataMode: request.testDataMode,
       addresses: runAddresses,
-      logPlans: (msg) => log(progress, 'info', msg),
+      logPlans: (msg) => log(progress, 'debug', msg),
     })
 
     // ── Sign-in preflight ──
@@ -2818,7 +2848,7 @@ async function executeTestRun(
     // script. The reporter reads it with `scriptIdForResult`.
     const manifestPath = writeResultsManifest(runDir, replayScriptIdByKey)
     authEnv.OTTOTESTER_MANIFEST_PATH = manifestPath
-    log(progress, 'info',
+    log(progress, 'debug',
       `Wrote testScriptId manifest: ${replayScriptIdByKey.size} entries → ${manifestPath}`,
     )
     // Persist run-level tags onto the authoritative TestRun record.
@@ -2851,12 +2881,12 @@ async function executeTestRun(
         byRole[role].push(field)
       }
       const summary = Object.entries(byRole).map(([role, fields]) => `${role}=[${fields.join(',')}]`).join(' ')
-      log(progress, 'info', `Auth env composed for subprocess: ${summary}`)
+      log(progress, 'debug', `Auth env composed for subprocess: ${summary}`)
     } else if (credentials.length > 0) {
       // Credentials exist on the variant but produced zero env vars —
       // values are missing on every credential. Common cause: user
       // configured credential rows but didn't fill in usernames/passwords.
-      log(progress, 'warn', `Variant has ${credentials.length} credential(s) but no env vars composed — credentials may have empty values. Fixture specs will fill blank into form fields.`)
+      logRunLine(sayLine, 'warn', { stage: 'setup', result: 'failed', said: [`${count(credentials.length, 'saved sign-in')} but none has its values filled in, so sign-in steps type blank values`, 'fill in each sign-in in Test Data'] })
     }
 
     // Write the composed env keys (NOT values) to a file in the run dir
@@ -2884,19 +2914,19 @@ async function executeTestRun(
       try {
         chainsNow = await readRunChains(variantId)
       } catch (err) {
-        log(progress, 'warn', `Couldn't read which tests other tests require, so no test with a Provides label cleans up in this run, and each test keeps the cleanup status it had: ${err instanceof Error ? err.message : String(err)}`)
+        log(progress, 'debug', `Couldn't read which tests other tests require, so no test with a Provides label cleans up in this run, and each test keeps the cleanup status it had`, String(err instanceof Error ? err.message : String(err)))
       }
     }
     const requiredNow = chainsNow?.required
     const expectingCleanup = await loadTestsExpectingCleanup(
-      mcpTestCases, replayScriptIdByName.values(), id => !requiredNow || requiredNow.has(id), msg => log(progress, 'warn', msg),
+      mcpTestCases, replayScriptIdByName.values(), id => !requiredNow || requiredNow.has(id), (level, message, ...rest) => log(progress, level, message, ...rest),
     )
     // Without the chains, a test with a Provides label that would clean up
     // reads as required, so the list isn't complete either.
     const runCleanups = new RunCleanups(
       expectingCleanup.titles, chainsNow?.cleansUpAfterPass ?? [], expectingCleanup.complete && requiredNow !== undefined,
     )
-    runCleanups.writeList(runDir, runningTest.id, msg => log(progress, 'warn', msg))
+    runCleanups.writeList(runDir, runningTest.id, (level, message, ...rest) => log(progress, level, message, ...rest))
     const runStepPassKey = cleanupPassKeyFromEnv(authEnv)
 
     const checkpoint = createCheckpointService()
@@ -2933,7 +2963,7 @@ async function executeTestRun(
     try {
       signInHelperPlans = (await getFixturePlans(variantId)).filter((p) => !!p.role && !p.stateId)
     } catch (err) {
-      log(progress, 'warn', `Could not load sign-in helpers for run ${runningTest.id}`,
+      log(progress, 'debug', `Could not load sign-in helpers for run ${runningTest.id}`,
         err instanceof Error ? err.message : String(err))
     }
     const fixturesTimeoutMs = resolveFixturesTimeoutMs(
@@ -2960,7 +2990,7 @@ async function executeTestRun(
     // The config of the run step: the projects the specs now in the folder
     // need, whichever path put them there, so nothing signs in for a test
     // this run doesn't run.
-    const runStepOptions = { runTestCaseIds, log: (level: 'warn', msg: string) => log(progress, level, msg) }
+    const runStepOptions = { runTestCaseIds, log: sayLine }
     const { signsInFor } = await writeRunStepConfig(runDir, request, browserConfig, runStepOptions)
     setupLines.signingInFirst(signsInFor)
     let runStepSessions = sessionsInRunFolder(runDir)
@@ -2988,26 +3018,19 @@ async function executeTestRun(
         // The same builder the save uses, so setup steps stay out of the
         // counts while the run goes too.
         progress.summary = summarizeResults(progress.results, { generationFailed: generationFailures.length })
-        // A sign-in helper that timed out gets a line naming the
-        // helper, its login role, and the limit it hit; everything else keeps
-        // the generic ✓/✗ line.
-        const enriched = enrichSignInTimeout({
-          file: result.file, timedOut: !!result.timedOut,
-          helpers: signInHelperPlans, timeoutMs: fixturesTimeoutMs,
-        })
         // A setup step, such as a sign-in, ends the setup stage for the
-        // tests that need it.
+        // tests that need it. A sign-in helper that timed out names the
+        // helper, its role and the limit it hit (`setupLines`).
         if (result.setupStep) {
           setupLines.ended(result)
         } else {
-          log(progress, result.status === 'passed' ? 'info' : 'warn',
-            enriched
-              ? `✗ ${enriched}`
-              : `${result.status === 'passed' ? '✓' : '✗'} ${result.name} (${(result.duration / 1000).toFixed(1)}s)`)
+          // A failure with a step the code can name says it there; any
+          // other gets its own line.
+          const failedLine = result.status === 'passed' ? undefined : failedRunParts(result, testsForLines, lineMaps)
+          if (failedLine) logRunLine(sayLine, 'warn', failedLine)
+          else if (result.status === 'skipped') logRunLine(sayLine, 'info', testSkippedParts('run', result.name, "it didn't run"))
+          else logRunLine(sayLine, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000))
         }
-        // Which plan step failed and why, in fixed words.
-        const failedLine = failedRunParts(result, testsForLines, lineMaps)
-        if (failedLine) logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', failedLine)
         onProgress(progress)
       },
       // What the live run card names, set as each test actually starts.
@@ -3025,7 +3048,7 @@ async function executeTestRun(
     recordNotStartedCopies(progress.results, runDir, runningTest.id)
     // Every cleanup the pass left evidence of, a test it stopped included.
     await finishPassCleanups(runCleanups, progress.results, runDir, runningTest.id, runStepPassKey,
-      { runUser, request, browserConfig, configFile, env: authEnv }, msg => log(progress, 'warn', msg))
+      { runUser, request, browserConfig, configFile, env: authEnv }, (level, message, ...rest) => log(progress, level, message, ...rest))
     keepCleanupWithoutResult(progress, runCleanups)
     // The count of tests that weren't written rides along, so the healer's
     // rebuilds, which pass this summary on, keep it too.
@@ -3072,7 +3095,7 @@ async function executeTestRun(
         log: (level, msg, ...rest) => log(progress, level, msg, ...rest),
       })
     } catch (err) {
-      log(progress, 'warn', `Sign-in write-back flush failed for run ${runningTest.id}`,
+      log(progress, 'debug', `Sign-in write-back flush failed for run ${runningTest.id}`,
         err instanceof Error ? err.message : String(err))
     }
 
@@ -3115,7 +3138,7 @@ async function executeTestRun(
         // etc.) shouldn't abort the run-level pipeline either —
         // log and continue. Downstream UI treats missing summaries
         // as silence, which is the right surface.
-        log(progress, 'warn', `Issues-summary computation failed for run ${runningTest.id}`,
+        log(progress, 'debug', `Issues-summary computation failed for run ${runningTest.id}`,
           err instanceof Error ? err.message : String(err))
       }
     }
@@ -3172,7 +3195,7 @@ async function executeTestRun(
         )
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err)
-        log(progress, 'warn', `Post-verify generator extraction errored at the call site (run continues): ${reason}`)
+        log(progress, 'debug', `Post-verify generator extraction errored at the call site (run continues)`, String(reason))
       }
     }
 
@@ -3286,7 +3309,7 @@ async function executeTestRun(
               request,
               orgAgentModels,
               usageSink: tokenTracker.asUsageSink(),
-              log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
+              log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, detailsOf(rest), 'auditor', undefined, wordsOf(rest)),
             },
           )
         })
@@ -3494,7 +3517,7 @@ async function executeTestRun(
                   // its lines `healer`. Stamp `'auditor'` explicitly so
                   // every line `runHealAuditors` emits carries the right
                   // tag.
-                  log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, undefined, 'auditor', undefined, wordsOf(rest)),
+                  log: (level, msg, ...rest: unknown[]) => log(progress, level, msg, detailsOf(rest), 'auditor', undefined, wordsOf(rest)),
                 },
               )
             })
@@ -3546,7 +3569,7 @@ async function executeTestRun(
           progress.rowReports = rowReports
           onProgress(progress)
           await runRepo.updateRunStatus(runningTest.id, { rowReports }).catch((err) => {
-            log(progress, 'warn', `Couldn't save the list of data row reports: ${err instanceof Error ? err.message : String(err)}`)
+            log(progress, 'debug', `Couldn't save the list of data row reports`, String(err instanceof Error ? err.message : String(err)))
           })
         }
       }
@@ -3556,7 +3579,7 @@ async function executeTestRun(
       keepCleanupWithoutResult(progress, runCleanups)
       if (progress.cleanupWithoutResult) {
         await runRepo.updateRunStatus(runningTest.id, { cleanupWithoutResult: progress.cleanupWithoutResult }).catch((err) => {
-          log(progress, 'warn', `Couldn't save which tests may have left data with no result: ${err instanceof Error ? err.message : String(err)}`)
+          log(progress, 'debug', `Couldn't save which tests may have left data with no result`, String(err instanceof Error ? err.message : String(err)))
         })
       }
 
@@ -3575,7 +3598,7 @@ async function executeTestRun(
         replayScriptIdByKey,
       )
       if (healthResult.updated > 0) {
-        log(progress, 'info', `Health status updated for ${healthResult.updated} script(s): ${healthResult.passed} healthy, ${healthResult.failed} failing`)
+        log(progress, 'debug', `Health status updated for ${healthResult.updated} script(s): ${healthResult.passed} healthy, ${healthResult.failed} failing`)
       }
 
       // A retried test that still failed, after the heal step when one ran,
@@ -3587,7 +3610,7 @@ async function executeTestRun(
         const usedRetry = retriesThatFailed(resumeRetryCases, progress.results, resumeRetryIdByName)
         if (usedRetry.length > 0) {
           await testScriptRepo.markRerunFailed(usedRetry.map(tc => tc._id))
-          log(progress, 'info', `Resume: ${usedRetry.length} test(s) failed again after their retry, so the next Resume rewrites them: ${usedRetry.map(tc => tc.name).join(', ')}`)
+          for (const tc of usedRetry) logRunLine(sayLine, 'info', { stage: 'run', result: 'failed', test: tc.name, said: ['it failed again after running once more', 'the next Resume rewrites it'] })
         }
       }
 
@@ -3610,7 +3633,7 @@ async function executeTestRun(
       const finalPassed = processed.results.filter(r => r.status === 'passed').length
       const finalFailed = processed.results.filter(r => r.status === 'failed').length
       if (finalPassed > 0 || finalFailed > 0) {
-        log(progress, 'info', `Test library: ${finalPassed} healthy, ${finalFailed} broken`)
+        log(progress, 'debug', `Test library: ${finalPassed} healthy, ${finalFailed} broken`)
       }
 
       // End-of-pipeline hint extraction (ADR-0007). The legacy
@@ -3669,7 +3692,7 @@ async function executeTestRun(
           // speaks for it, as the healer is.
           const ownEvidence = new Map(parseFailuresFromResultsJson(runDir).flatMap(f => (f.artifacts ? [[f.testName, f.artifacts] as const] : [])))
           const hintFailures = await executionFailuresForHints(
-            processed!.results, runDir, replayScriptIdByName, testNameToId, m => log(progress, 'warn', m))
+            processed!.results, runDir, replayScriptIdByName, testNameToId, m => log(progress, 'debug', m))
           for (const r of hintFailures) {
             hintTracker.recordFailure({
               phase: 'execution',
@@ -3714,7 +3737,7 @@ async function executeTestRun(
               applicationUsageContext: variantApplicationUsageContext || undefined,
             },
             agentPromptText: variantAgentPromptText,
-            log: (level: 'info' | 'warn' | 'error', msg: string) => log(progress, level, msg),
+            log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => log(progress, level, msg, details),
             // Attach end-of-pipeline extractor generations under
             // the run trace.
             traceId: runningTest.id,
@@ -3732,7 +3755,7 @@ async function executeTestRun(
               ...f,
               ...playwright.loadFailureGrounding({ runDir, file: f.file, testName: f.testName, ...(f.artifacts ? { artifacts: f.artifacts } : {}) }),
             })),
-            (msg) => log(progress, 'warn', msg),
+            test => logRunLine(sayLine, 'warn', rateLimitedParts('finish', test)),
           )
           const failureResult = await extractFromFailures(pending, extractionContext)
           const healResult = await extractFromHeals(allVerifiedHeals, extractionContext)
@@ -3764,7 +3787,7 @@ async function executeTestRun(
               })
               inserted += r.inserted
             }
-            if (inserted > 0) log(progress, 'info', `Extracted ${inserted} new hint(s) from failures`)
+            if (inserted > 0) logRunLine(sayLine, 'info', { stage: 'finish', result: 'done', said: [`learned ${count(inserted, 'new hint')} from failures, for later runs`] })
           }
           if (healResult.candidates.length > 0) {
             const groups = groupBySourceTest(healResult.candidates)
@@ -3780,7 +3803,7 @@ async function executeTestRun(
               })
               inserted += r.inserted
             }
-            if (inserted > 0) log(progress, 'info', `Extracted ${inserted} new hint(s) from healer fixes`)
+            if (inserted > 0) logRunLine(sayLine, 'info', { stage: 'finish', result: 'done', said: [`learned ${count(inserted, 'new hint')} from repairs, for later runs`] })
           }
           // Write the extractor's AgentExecution row carrying the
           // analyzer's reasoning + prompt/model provenance. This is the
@@ -3880,10 +3903,10 @@ async function executeTestRun(
           applicationId: request.applicationId,
           runId: runningTest.id,
           failures: issueFailures,
-          log: (level, msg) => { log(progress, level, msg); onProgress(progress) },
+          log: (level, msg, ...rest) => { log(progress, level, msg, ...rest); onProgress(progress) },
         })
         if (issuesCreated > 0) {
-          log(progress, 'info', `Created ${issuesCreated} issue(s) in issue tracker`)
+          logRunLine(sayLine, 'info', { stage: 'finish', result: 'done', said: [`opened ${count(issuesCreated, 'issue')} in the issue tracker`] })
         }
       }
     }
@@ -3923,7 +3946,8 @@ async function executeTestRun(
       // prepared-vs-collected counts + the stderr excerpt. Reported THROUGH the
       // errorReporter abstraction (no vendor name in this layer). Best-effort —
       // a reporting failure must never change the run outcome.
-      log(progress, 'error', `Run could not execute its tests — ${loadFailure.logDetail}`)
+      log(progress, 'debug', `Run could not execute its tests — ${loadFailure.logDetail}`)
+      logRunLine(sayLine, 'error', { stage: 'run', result: 'error', said: [loadFailure.operatorMessage.trim().replace(/\.$/, '')] })
       // Persist directly on the run (top-level field; the caller's terminal
       // `summary` write doesn't touch it) so it survives across every
       // run-dispatch path — same approach as the `ranPhases` and count stamps.
@@ -3932,7 +3956,7 @@ async function executeTestRun(
       if (!connectionLimitFailed) {
         progress.errorReason = loadFailure.operatorMessage
         void runRepo.updateRunStatus(runningTest.id, { errorReason: loadFailure.operatorMessage }).catch((err) => {
-          log(progress, 'warn', `Failed to persist errorReason: ${(err as Error)?.message ?? String(err)}`)
+          log(progress, 'debug', `Failed to persist errorReason`, String((err as Error)?.message ?? String(err)))
         })
       }
       try {
@@ -3951,7 +3975,7 @@ async function executeTestRun(
           },
         )
       } catch (err) {
-        log(progress, 'warn', `Failed to report load failure: ${(err as Error)?.message ?? String(err)}`)
+        log(progress, 'debug', `Failed to report load failure`, String((err as Error)?.message ?? String(err)))
       }
     }
     // The run's final cost is not worked out here. It is computed and
@@ -3999,7 +4023,7 @@ async function executeTestRun(
             },
           })
         } catch (notifyErr) {
-          log(progress, 'warn', `[notifications] notifyEvent(run.failed) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+          log(progress, 'debug', `[notifications] notifyEvent(run.failed) failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
         }
 
         // Fire run.regressed in addition when previously-passing tests
@@ -4030,7 +4054,7 @@ async function executeTestRun(
           if (notifyErr instanceof RegressionDeltaNotApplicableError) {
             // Discovery runs — expected, swallow.
           } else {
-            log(progress, 'warn', `[notifications] run.regressed delta/notify failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+            log(progress, 'debug', `[notifications] run.regressed delta/notify failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
           }
         }
       }
@@ -4063,7 +4087,7 @@ async function executeTestRun(
           }
         }
       } catch (issuesErr) {
-        log(progress, 'warn', `[notifications] run issues count failed: ${issuesErr instanceof Error ? issuesErr.message : String(issuesErr)}`)
+        log(progress, 'debug', `[notifications] run issues count failed`, String(issuesErr instanceof Error ? issuesErr.message : String(issuesErr)))
       }
 
       // A run the connection limit failed already sent run.failed.
@@ -4087,7 +4111,7 @@ async function executeTestRun(
     if (reason) {
       progress.errorReason = reason
       void runRepo.updateRunStatus(runningTest.id, { errorReason: reason }).catch((persistErr) => {
-        log(progress, 'warn', `Failed to persist errorReason: ${(persistErr as Error)?.message ?? String(persistErr)}`)
+        log(progress, 'debug', `Failed to persist errorReason`, String((persistErr as Error)?.message ?? String(persistErr)))
       })
     }
     onProgress(progress)
@@ -4112,7 +4136,7 @@ async function executeTestRun(
           },
         })
       } catch (notifyErr) {
-        log(progress, 'warn', `[notifications] notifyWorkspaceMembers(run.failed, crash) failed: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`)
+        log(progress, 'debug', `[notifications] notifyWorkspaceMembers(run.failed, crash) failed`, String(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)))
       }
     })
   } finally {
@@ -4148,8 +4172,9 @@ async function executeTestRun(
           triggeredByUserId: runningTest.triggeredByUserId,
         })
       } catch (err) {
-        log(progress, 'warn',
-          `[billing.attribution] failed to persist triggeredByUserId on run ${runningTest.id}: ${err instanceof Error ? err.message : String(err)}`,
+        log(progress, 'debug',
+          '[billing.attribution] failed to persist triggeredByUserId on the run',
+          err instanceof Error ? err.message : String(err),
         )
       }
     }
@@ -4240,11 +4265,8 @@ async function executeTestRun(
           // Fixed locale so grouping doesn't vary by the server's runtime
           // locale; singular/plural so a 1-credit run doesn't read "1 AI
           // credits".
-          log(
-            progress,
-            'info',
-            `This run used ${credits.toLocaleString('en-US')} AI credit${credits === 1 ? '' : 's'}`,
-          )
+          sayFinishStarted()
+          logRunLine(sayLine, 'info', { stage: 'finish', result: 'done', said: [`this run used ${count(credits, 'AI credit')}`] })
         }
       }
       // Candidate coverage snapshot — gives the variant dashboard's trend
@@ -4454,7 +4476,7 @@ async function finalizeRunRepo(
       runRepo.existsByIdInWorkspace(runningTest.id, runningTest.workspaceId),
     )
   } catch (err) {
-    log(progress, 'warn', `Failed to upload run artifacts: ${err instanceof Error ? err.message : String(err)}`)
+    log(progress, 'debug', `Failed to upload run artifacts`, String(err instanceof Error ? err.message : String(err)))
   }
 
   if (progress.status === 'completed') {
@@ -4466,7 +4488,7 @@ async function finalizeRunRepo(
         // Don't fail the run for a metadata-write blip, but operators
         // need a signal — without commitSha the UI can't link this run
         // back to its merge commit.
-        log(progress, 'warn', `Failed to persist commitSha ${mergeSha.slice(0, 8)} on TestRun: ${err instanceof Error ? err.message : String(err)}`)
+        log(progress, 'debug', `Failed to persist commitSha ${mergeSha.slice(0, 8)} on TestRun`, String(err instanceof Error ? err.message : String(err)))
       }
       log(progress, 'debug', `Run merged to main (sha ${mergeSha.slice(0, 8)})`)
     } catch (err) {
@@ -4476,9 +4498,9 @@ async function finalizeRunRepo(
       // (`endRun`) says it stopped. The error's own text is debug.
       progress.status = 'failed'
       progress.errorReason = FINALIZE_FAILED_REASON
-      log(progress, 'debug', `Run finalize failed: ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Run finalize failed`, String(err instanceof Error ? err.message : String(err)))
       void runRepo.updateRunStatus(runningTest.id, { errorReason: FINALIZE_FAILED_REASON }).catch((saveErr) => {
-        log(progress, 'debug', `Failed to persist errorReason: ${(saveErr as Error)?.message ?? String(saveErr)}`)
+        log(progress, 'debug', `Failed to persist errorReason`, String((saveErr as Error)?.message ?? String(saveErr)))
       })
       try {
         await appRepo.abandonRun(handle, 'finalize-failed')
@@ -4488,7 +4510,7 @@ async function finalizeRunRepo(
     try {
       await appRepo.abandonRun(handle, progress.status || 'unknown')
     } catch (err) {
-      log(progress, 'warn', `Failed to abandon run worktree: ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Failed to abandon run worktree`, String(err instanceof Error ? err.message : String(err)))
     }
     // A failed/canceled run's tests live only in the database — the run
     // branch was just abandoned, not merged. Reconcile them onto main so
@@ -4501,7 +4523,7 @@ async function finalizeRunRepo(
         log(progress, 'debug', `Synced tests to main after ${progress.status} run (sha ${sha?.slice(0, 8)})`)
       }
     } catch (err) {
-      log(progress, 'warn', `Failed to sync tests to main: ${err instanceof Error ? err.message : String(err)}`)
+      log(progress, 'debug', `Failed to sync tests to main`, String(err instanceof Error ? err.message : String(err)))
     }
   }
   onProgress(progress)
@@ -4518,7 +4540,9 @@ async function runSuiteMode(
   const { request, progress } = runningTest
 
   progress.phase = 'preparing'
-  log(progress, 'info', `Loading ${request.testCaseIds!.length} test cases from library...`)
+  const sayLine: RunLog = (level, message, ...rest) =>
+    log(progress, level, message, ...rest)
+  logRunLine(sayLine, 'info', { stage: 'setup', result: 'started', said: [`loading ${count(request.testCaseIds!.length, 'test')} to run`] })
   progress.progress = 10
   onProgress(progress)
 
@@ -4527,17 +4551,17 @@ async function runSuiteMode(
     scripts = await testScriptRepo.findByIds(request.testCaseIds!)
   }
   if (scripts.length === 0) {
-    log(progress, 'warn', 'No test scripts found for the given IDs')
+    logRunLine(sayLine, 'warn', { stage: 'setup', result: 'failed', said: ['none of the tests asked for has a written script', 'write them with Create Tests first'] })
     return { scriptCount: 0, scriptIdByName: new Map(), scriptIdByKey: new Map(), testCaseIds: [] }
   }
 
-  log(progress, 'info', `Writing ${scripts.length} test scripts...`)
+  log(progress, 'debug', `Writing ${scripts.length} test scripts...`)
   progress.progress = 25
   onProgress(progress)
 
   const result = await writeScriptsToDisk(scripts, runDir, request, browserConfig)
   if (result.unreadPrerequisiteCutOffs) {
-    log(progress, 'warn', unreadPrerequisiteMessage(result.unreadPrerequisiteCutOffs))
+    logRunLine(sayLine, 'warn', unreadPrerequisiteParts(result.unreadPrerequisiteCutOffs, 'run'))
   }
 
   progress.progress = 50
@@ -4573,7 +4597,7 @@ async function recordPrerequisiteSkips(
 ): Promise<void> {
   try {
     if (notRun.length > 0 && !projectListRead) {
-      log(progress, 'warn', `Couldn't read which tests depend on which for this run, so ${notRun.length} test(s) that didn't run are left without a reason.`)
+      logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', { stage: 'run', result: 'skipped', said: [`${count(notRun.length, 'test')} didn't run, and the reason couldn't be read`, 'run them again'] })
     }
     for (const s of skippedByPrerequisite(notRun)) {
       if (hasCopyOutcome(progress.results, s, s.copy, s.setupStep)) continue
@@ -4581,10 +4605,10 @@ async function recordPrerequisiteSkips(
       // Stamped like every other result, so a test expected to clean up
       // keeps that on record though it never ran.
       recordResult(progress.results, cleanups.stamp({ ...test, id: uuid(), runId, status: 'skipped', steps: [], duration: 0, error: reason }))
-      log(progress, 'warn', `↷ ${s.name}: ${s.reason}`)
+      logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', testSkippedParts('run', s.name, s.reason))
     }
   } catch (err) {
-    log(progress, 'warn', `Could not record the tests a failed prerequisite skipped: ${err instanceof Error ? err.message : String(err)}`)
+    log(progress, 'debug', `Could not record the tests a failed prerequisite skipped`, String(err instanceof Error ? err.message : String(err)))
   }
 }
 

@@ -403,7 +403,7 @@ export async function judgeHintActionability(
     systemPrompt: string
     /** Who pays for the judge's call: the run's organization. */
     billing: CallBilling
-    log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+    log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
     /** The run's usage sink — forwarded to `callLlm` so the
      * actionability judge's spend is accounted in `RunMetrics`. */
     usageSink?: import('@server/infrastructure/llm/usageSink.js').LlmUsageSink
@@ -441,8 +441,9 @@ export async function judgeHintActionability(
     return toolCall.args as ActionabilityVerdict
   } catch (err) {
     opts.log?.(
-      'warn',
-      `Actionability gate: judge LLM call failed (${err instanceof Error ? err.message : String(err)}); accepting hint`,
+      'debug',
+      'Actionability gate: judge LLM call failed; accepting hint',
+      err instanceof Error ? err.message : String(err),
     )
     return { actionable: true, surprising: true }
   }

@@ -115,7 +115,7 @@ export async function persistLintFixesToDb(
   applicationId: string,
   variantId: string,
   runId: string,
-  logFn: (level: 'info' | 'warn' | 'error', msg: string) => void,
+  logFn: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
 ): Promise<number> {
   if (modifiedFiles.length === 0) return 0
 
@@ -146,24 +146,24 @@ export async function persistLintFixesToDb(
         runId,
       )
       if (ok) persisted++
-      else logFn('warn', `Linter persist: header said testCaseId=${testCaseId} but no matching TestScript`)
+      else logFn('debug', `Linter persist: header said testCaseId=${testCaseId} but no matching TestScript`)
       continue
     }
 
     const nameMatch = code.match(/test\s*\(\s*['"`]([^'"`\n]+)['"`]/)
     if (!nameMatch) {
-      logFn('warn', `Linter persist: no provenance header AND no parseable test name in ${path.relative(process.cwd(), filePath)}`)
+      logFn('debug', `Linter persist: no provenance header AND no parseable test name in ${path.relative(process.cwd(), filePath)}`)
       continue
     }
     const testName = nameMatch[1]
     const index = await ensureNameIndex()
     const candidates = index.get(testName)
     if (!candidates || candidates.length === 0) {
-      logFn('warn', `Linter persist (fallback): no TestScript matched name "${testName}"`)
+      logFn('debug', `Linter persist (fallback): no TestScript matched name "${testName}"`)
       continue
     }
     if (candidates.length > 1) {
-      logFn('warn', `Linter persist (fallback): ${candidates.length} TestScripts share name "${testName}" — skipping`)
+      logFn('debug', `Linter persist (fallback): ${candidates.length} TestScripts share name "${testName}" — skipping`)
       continue
     }
     if (await testScriptRepo.applyLinterScriptCode({ _id: candidates[0] }, code, runId)) persisted++

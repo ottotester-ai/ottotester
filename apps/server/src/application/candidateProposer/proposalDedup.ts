@@ -69,7 +69,7 @@ export interface DedupeProposalBatchInput {
    * `matchPendingInSource`), and the result says which of them the source
    * still contains. Omit for a batch with no source re-read behind it. */
   source?: CandidateSourceKey
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
 }
 
 /** What the source check learned about the kept in-use suggestions. The
@@ -248,7 +248,7 @@ export async function matchPendingInSource(input: {
   semanticEnabled: boolean
   threshold: number
   adjudicate?: DedupAdjudicator
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
 }): Promise<{
   matchedIndices: Set<number>
   seenIds: string[]

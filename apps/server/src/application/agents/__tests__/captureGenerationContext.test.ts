@@ -180,6 +180,7 @@ describe('captureGenerationContext', () => {
     expect(log).toHaveBeenCalledWith(
       'debug',
       expect.stringContaining('inputRows plan write skipped'),
+      expect.any(String),
     )
   })
 

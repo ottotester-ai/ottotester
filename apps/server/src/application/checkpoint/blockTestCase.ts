@@ -22,10 +22,11 @@
 import { testCaseRepo } from '@server/domain/testCases/index.js'
 import type { BlockedKind } from '@server/db/models/TestCase.js'
 import type { CheckpointService } from './types.js'
+import { logRunLine, type RunLog } from '@server/application/pipeline/runLogLines.js'
 
 export interface BlockTestCaseDeps {
   checkpoint: CheckpointService
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: RunLog
   runId: string
   workspaceId: string
   applicationId: string
@@ -54,7 +55,7 @@ export function createBlockTestCase(deps: BlockTestCaseDeps) {
     reason: string,
     kind: BlockedKind,
   ): Promise<void> {
-    deps.log('error', `Preflight: skipping "${name}" — ${reason}`)
+    logRunLine(deps.log, 'warn', { stage: deps.phase === 'generating' ? 'write' : 'run', result: 'skipped', test: name, said: [reason.trim().replace(/\.$/, '')] })
     await deps.checkpoint.checkpoint({
       runId: deps.runId,
       workspaceId: deps.workspaceId,
@@ -82,7 +83,7 @@ export function createBlockTestCase(deps: BlockTestCaseDeps) {
       else await testCaseRepo.markBlocked(id, reason, kind)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)
-      deps.log('warn', `Failed to mark "${name}" blocked: ${msg}`)
+      deps.log('debug', `Failed to mark "${name}" blocked`, String(msg))
     }
     deps.onBlocked?.({ name, reason })
   }

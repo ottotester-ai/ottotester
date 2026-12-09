@@ -31,6 +31,7 @@ import type { HealAuditRecord } from './healRunner.js'
 import type { TestRunRequest } from '@server/types/index.js'
 import type { IAgentModelDefaults } from '@server/db/models/AppSettings.js'
 import type { LlmUsageSink } from '@server/infrastructure/llm/usageSink.js'
+import { logRunLine, reviewSkippedParts } from './runLogLines.js'
 
 /** Identity / scope fields both auditor stages stamp on their rows. */
 export interface HealAuditingCtx {
@@ -68,7 +69,7 @@ export interface RunHealAuditorsOptions {
    * judge uses to grade upstream-cause vs downstream-symptom. Omitted by
    * test callers → the neighborhood is not loaded. */
   runDir?: string
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
 }
 
 /**
@@ -124,7 +125,8 @@ export async function runHealAuditors(
       { log, request, runType, orgAgentModels, usageSink, ...(runDir !== undefined ? { runDir } : {}) },
     )
   } catch (err) {
-    log('warn', `[healAuditing] auditHealerBatch threw unexpectedly: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `[healAuditing] auditHealerBatch threw unexpectedly`, String(err instanceof Error ? err.message : String(err)))
+    logRunLine(log, 'warn', reviewSkippedParts('heal-quality', { kind: 'unexpected' }))
   }
 
   // Runs AFTER `auditHealerBatch` — see the module header for why the
@@ -143,6 +145,7 @@ export async function runHealAuditors(
       { log, request, orgAgentModels, usageSink },
     )
   } catch (err) {
-    log('warn', `[healAuditing] auditHintAdoptionBatch threw unexpectedly: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `[healAuditing] auditHintAdoptionBatch threw unexpectedly`, String(err instanceof Error ? err.message : String(err)))
+    logRunLine(log, 'warn', reviewSkippedParts('hint-adoption', { kind: 'unexpected' }))
   }
 }

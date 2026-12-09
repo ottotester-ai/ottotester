@@ -133,7 +133,7 @@ export interface ExtractionContext {
    * intent get suppressed. */
   agentPromptText?: string
   /** Optional logger threaded through for per-call diagnostics. */
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   /** Optional Langfuse trace id — the pipeline run id by convention.
    * Threaded into the extractor's `callLlm` invocation so the
    * resulting generation nests under the run trace alongside the
@@ -368,7 +368,7 @@ async function runExtractionLlmCall(args: {
   /** Resolved model + temperature for the extractor. Threaded
    * through from `ExtractionContext.config`. */
   config: ResolvedAgentConfig
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void
   traceId?: string
   /** Optional failure-screenshot attachments — when non-empty
    * the wrapper sends the user prompt as a multimodal `ModelMessage[]`
@@ -396,7 +396,7 @@ async function runExtractionLlmCall(args: {
       toolChoice: { toolName: 'done' },
       agent: agentLabel,
       // So a supplier fix that acts on this call says so in the run log.
-      ...(args.log ? { log: (message: string) => args.log!('info', message) } : {}),
+      ...(args.log ? { log: (message: string) => args.log!('debug', message) } : {}),
       // Attach the extractor's generation under the run trace.
       // Parentage WITHIN the trace (nesting under the caller's
       // `agent:extractor` span) is derived automatically from the
@@ -600,7 +600,7 @@ export async function extractFromFailures(
     return { candidates: onlyCatalog.candidates }
   }
 
-  context.log?.('info', `Hint extractor: analyzing ${llmInput.length} failure(s) (${candidates.length} pattern-matched)`)
+  context.log?.('debug', `Hint extractor: analyzing ${llmInput.length} failure(s) (${candidates.length} pattern-matched)`)
 
   // Fetch the top-K existing hints relevant to this
   // failure batch BEFORE building the user prompt, so the analyzer
@@ -699,7 +699,7 @@ export async function extractFromFailures(
   )
   if (context.imageInputSupported === false && screenshotFailures.length > 0) {
     context.log?.(
-      'info',
+      'debug',
       `Hint extractor: skipped ${screenshotFailures.length} failure screenshot(s) — the configured extractor model can't read images`,
     )
   }
@@ -944,7 +944,7 @@ async function finalizeCandidates(args: {
 
   if (retry && gate.rejections.length > 0 && trimmed.length > 0) {
     context.log?.(
-      'info',
+      'debug',
       `Hint extractor: ${gate.rejections.length}/${trimmed.length} candidate(s) failed actionability gate; retrying once with feedback`,
     )
     const second = await retry(gate.rejections)
@@ -991,7 +991,7 @@ export async function extractFromHeals(
   if (verified.length === 0) return { candidates: [] }
 
   const planCount = verified.filter(h => h.plan && h.plan.items.length > 0).length
-  context.log?.('info',
+  context.log?.('debug',
     `Hint extractor: analyzing ${verified.length} successful heal(s)` +
     (planCount > 0 ? ` (${planCount} with healer-published plan)` : ''),
   )
@@ -1128,12 +1128,12 @@ export async function extractFromGenerationPlans(
   const observationCount = eligible.reduce((n, a) => n + (a.observations?.length ?? 0), 0)
   if (observationCount > 0) {
     context.log?.(
-      'info',
+      'debug',
       `Hint extractor: weighing ${observationCount} generator observation(s) across ${eligible.length} test(s)`,
     )
   }
 
-  context.log?.('info', `Hint extractor: analyzing ${eligible.length} generation plan(s)`)
+  context.log?.('debug', `Hint extractor: analyzing ${eligible.length} generation plan(s)`)
 
   // Same `getActive` + span-stamp dance as `extractFromFailures`.
   // Different prompt name — this body lives at

@@ -165,7 +165,7 @@ describe('read_test_mailbox', () => {
   it('logs only whether an email was found, never its subject, text or links', async () => {
     mail.findEmail.mockResolvedValue(email('7:1', { code: '482913' }))
     await handleReadTestMailbox({ to: 'casey+a1@acme.test' }, ctx())
-    expect(logged.join(' ')).toContain('found an email to casey+a1@acme.test')
+    expect(logged.join(' ')).toContain('read_test_mailbox: found the email')
     expect(logged.join(' ')).not.toMatch(/Reset your password|reset here|SECRET|482913/)
   })
 

@@ -217,7 +217,7 @@ describe('the planner phase with the shared step checks', () => {
       .mockResolvedValueOnce(done(planOf(good('Fills the form')), 'done-2'))
     await runPlannerPhase(context(), mcpClient)
     expect(toolReply('done-1')).toContain("These tests name a testDataSetId that isn't one of the picked Test Data Sets")
-    expect(logs).toContain("Sent the plan back (1 of 2): names a Test Data Set that wasn't picked.")
+    expect(logs).toContain("plan · retried · sent the plan back, try 1 of 2 · names a Test Data Set that wasn't picked")
   })
 
   it('takes a mixed plan after two refusals of different kinds, and leaves out by place only the tests that still fail', async () => {
@@ -253,7 +253,7 @@ describe('the planner phase with the shared step checks', () => {
     // The kept test's inherited whole-page check is saved as it is.
     const keptRow = saved.find(s => s.name === 'Kept search') as { mcpSteps: Array<{ expect: Array<{ text?: string }> }> }
     expect(JSON.stringify(keptRow.mcpSteps)).toContain('The page body is visible')
-    expect(logs.some(l => l.startsWith('Left 2 test(s) out of the plan that still failed a check after 2 refusal(s):'))).toBe(true)
+    expect(logs.some(l => l.startsWith('plan · not-written · left 2 tests out of the plan that still failed a check after 2 tries · '))).toBe(true)
   })
 
   it('gives no exemption to a `keepsAllChecks` the model sends', async () => {
@@ -401,7 +401,7 @@ describe('the planner phase with a step that expects the opposite of its propose
       .mockResolvedValueOnce(done(planOf(good('Searches employees')), 'done-2'))
     await runPlannerPhase(context({ picked: ['cand-9'] }), mcpClient)
     expect(toolReply('done-1')).toContain(`step 1 expects "${check}", but its proposed test says "${outcome}"`)
-    expect(logs).toContain('Sent the plan back (1 of 2): a check expects the opposite of its proposed test.')
+    expect(logs).toContain('plan · retried · sent the plan back, try 1 of 2 · a check expects the opposite of its proposed test')
   })
 
   it.each([

@@ -52,7 +52,7 @@ const RRF_K = 60
 const LEXICAL_OVERFETCH = 4
 
 export interface HybridHintRetrieverOptions {
-  log?: (level: 'info' | 'warn' | 'error', message: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', message: string, details?: string) => void
 }
 
 export class HybridHintRetriever implements HintRetriever {

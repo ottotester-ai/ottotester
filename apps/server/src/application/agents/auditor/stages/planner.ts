@@ -59,6 +59,7 @@ import type { ArtifactTokenUsage } from '@server/db/biModels/tokenUsage.js'
 import { recordAgentExecution } from '@server/application/bi/agentExecutionHelpers.js'
 import { trace as otelTrace } from '@opentelemetry/api'
 import type { ApplicationContextInputs } from '@server/application/agents/prompts/applicationContext.js'
+import { countSaid, logRunLine, reviewScoresNotSavedParts } from '@server/application/pipeline/runLogLines.js'
 
 // ── PQI weights + composite ───────────────────────────────────────
 
@@ -453,7 +454,7 @@ export interface AuditPlannerBatchInput {
 }
 
 export interface AuditPlannerBatchOptions {
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** The run's `TokenTracker` as a usage sink — threaded
    * into the judge call so the plan-quality audit's LLM spend lands in
    * `RunMetrics`. Omitted by test callers → judge spend unaccounted. */
@@ -551,7 +552,7 @@ export async function auditPlannerBatch(
 ): Promise<void> {
   const log = options?.log
   if (!parseAuditorEnabled(process.env.AUDITOR_ENABLED)) {
-    log?.('info', '[auditor:planner] disabled (AUDITOR_ENABLED)')
+    log?.('debug', '[auditor:planner] disabled (AUDITOR_ENABLED)')
     return
   }
 
@@ -563,7 +564,7 @@ export async function auditPlannerBatch(
   const temperature = auditorConfig.temperature ?? 0.0
 
   const testCount = (input.plan.suites ?? []).reduce((a, s) => a + (s.tests?.length ?? 0), 0)
-  log?.('info', `[auditor:planner] auditing plan with ${testCount} test(s) using ${model}`)
+  log?.('debug', `[auditor:planner] auditing plan with ${testCount} test(s) using ${model}`)
 
   // (Schema-version stamp is folded into the final postScores batch
   // in `flattenResultToDimensions` so we avoid a redundant network
@@ -651,7 +652,7 @@ export async function auditPlannerBatch(
     // claim a judgment the judge never made.
     const planWideObjective = planWideObjectiveOf(judged)
     if (planWideObjective) {
-      log?.('warn', `[auditor:planner] the plan-review instructions in use (${prompt.name}, version ${prompt.version}) scored the objective once for the whole plan; saved as an older-shape review. Copy the current default's per-test wording into them on the prompt screen.`)
+      if (log) logRunLine(log, 'warn', { stage: 'review', result: 'done', said: [`the plan review's instructions (${prompt.name}, version ${prompt.version}) scored the objective once for the whole plan, so it was saved in the older shape`, "copy the current default's per-test wording into them on the prompt screen"] })
       judged.tests = judged.tests.map(t => ({ ...t, objectiveCompletion: planWideObjective.score }))
     }
     // Scores that can't be read are never saved as a false 0. They are
@@ -661,9 +662,9 @@ export async function auditPlannerBatch(
     // be built from nothing.
     const readableTests = judged.tests.filter(t => hasReadableScores(t, PLAN_TEST_SCORE_FIELDS))
     if (readableTests.length < judged.tests.length) {
-      log?.('warn', `[auditor:planner] dropped ${judged.tests.length - readableTests.length} test review(s) with an unreadable score`)
+      if (log) logRunLine(log, 'warn', { stage: 'review', result: 'skipped', said: [`${countSaid(judged.tests.length - readableTests.length, 'test review')} had a score that couldn't be read, so ${judged.tests.length - readableTests.length === 1 ? 'it was' : 'they were'} left out`] })
       if (readableTests.length === 0) {
-        log?.('warn', '[auditor:planner] skipped 1 plan review with no readable test scores')
+        if (log) logRunLine(log, 'warn', { stage: 'review', result: 'skipped', said: ["the plan review was left out: none of its test scores could be read"] })
         return
       }
       judged.tests = readableTests
@@ -675,7 +676,7 @@ export async function auditPlannerBatch(
     if (disagreements.flaggedButModelCatches.length > 0 || disagreements.modelMissesButNotFlagged.length > 0) {
       // Names, so a new empty wording can be found from the log. The saved
       // row and the trace keep only the counts, like the other flags.
-      log?.('info', `[auditor:planner] pre-scan and judge disagree. Flagged, but the judge says a check catches the fault: ${JSON.stringify(disagreements.flaggedButModelCatches)}. The judge says nothing catches the fault, but not flagged: ${JSON.stringify(disagreements.modelMissesButNotFlagged)}`)
+      log?.('debug', `[auditor:planner] pre-scan and judge disagree: ${disagreements.flaggedButModelCatches.length} flagged that the judge says a check catches, ${disagreements.modelMissesButNotFlagged.length} the judge says nothing catches that weren't flagged`)
     }
 
     // Write the auditor's AgentExecution row AFTER the judge call so
@@ -728,7 +729,7 @@ export async function auditPlannerBatch(
         await getMetricsRepository().listModelPricing(),
       )
     } catch (err) {
-      log?.('warn', `[auditor:planner] could not read model pricing; plan will be audited without a cost: ${err instanceof Error ? err.message : String(err)}`)
+      log?.('debug', `[auditor:planner] could not read model pricing; plan will be audited without a cost`, String(err instanceof Error ? err.message : String(err)))
     }
 
     // BI dual-write (mirrors the generator-stage pattern in
@@ -806,9 +807,10 @@ export async function auditPlannerBatch(
       // surfaces at error level so alerting on backend error rates
       // catches sustained Mongo-write failures.
       log?.(
-        'error',
+        'debug',
         `[auditor:planner] RunPlanScore Mongo write failed for run ${ctx.runId} (canonical sink dropped, tracing tool copy still sent): ${writeErrorName(err)}`,
       )
+      if (log) logRunLine(log, 'error', reviewScoresNotSavedParts('plan-quality'))
       // Also emit a distinct observability signal so a dropped
       // canonical write is visible in dashboards, not only in the run log.
       recordCanonicalWriteFailure('planner', ctx.runId, err)
@@ -820,7 +822,7 @@ export async function auditPlannerBatch(
     // Defense-in-depth: runJudge + postScores already swallow their
     // own errors. Anything that escapes them shouldn't propagate.
     const msg = err instanceof Error ? err.message : String(err)
-    log?.('warn', `[auditor:planner] unexpected failure: ${msg}`)
+    log?.('debug', `[auditor:planner] unexpected failure`, String(msg))
   }
 }
 

@@ -51,7 +51,7 @@ describe('runJudge — defensive re-validation', () => {
 
     // Returned anyway — downstream guards degrade gracefully, not skipped.
     expect(result).toEqual({ label: 'x' })
-    const warn = logs.find(l => l.level === 'warn' && l.msg.includes('failed schema validation'))
+    const warn = logs.find(l => l.level === 'debug' && l.msg.includes('failed schema validation'))
     expect(warn).toBeDefined()
     expect(warn?.msg).toContain('score')
   })
@@ -85,14 +85,14 @@ describe('runJudge — values sent as text, and answers with nothing usable', ()
     hoisted.callLlmMock.mockResolvedValue(answer(args))
     const logs: Array<{ level: string; msg: string }> = []
     const result = await runJudge(listReq(), (level, msg) => logs.push({ level, msg }))
-    return { result, logs, warns: logs.filter(l => l.level === 'warn') }
+    return { result, logs, warns: logs.filter(l => l.level === 'warn'), debugs: logs.filter(l => l.level === 'debug') }
   }
 
   it('reads a list sent as JSON text and passes the answer', async () => {
     const { result, warns, logs } = await run({ tests: JSON.stringify([{ testName: 'a', score: 3 }]) })
     expect(result).toEqual({ tests: [{ testName: 'a', score: 3 }] })
     expect(warns).toEqual([])
-    expect(logs.some(l => l.level === 'info' && l.msg.includes('tests'))).toBe(true)
+    expect(logs.some(l => l.level === 'debug' && l.msg.includes('tests'))).toBe(true)
     expect(hoisted.callLlmMock).toHaveBeenCalledTimes(1)
   })
 
@@ -110,18 +110,20 @@ describe('runJudge — values sent as text, and answers with nothing usable', ()
   })
 
   it.each(['', '   ', 'three', '2.5'])('does not read %j as a number, and returns the answer with a warning', async text => {
-    const { result, warns } = await run({ tests: [{ testName: 'a', score: text }] })
+    const { result, warns, debugs } = await run({ tests: [{ testName: 'a', score: text }] })
     expect(result).toEqual({ tests: [{ testName: 'a', score: text }] })
-    expect(warns).toHaveLength(1)
-    expect(warns[0]!.msg).toContain('failed schema validation')
-    expect(warns[0]!.msg).toContain('tests.0.score (text)')
+    expect(warns).toEqual([])
+    expect(debugs).toHaveLength(1)
+    expect(debugs[0]!.msg).toContain('failed schema validation')
+    expect(debugs[0]!.msg).toContain('tests.0.score (text)')
   })
 
   it('keeps "7" as text, because 7 fails the 0 to 4 check', async () => {
-    const { result, warns } = await run({ tests: [{ testName: 'a', score: '7' }] })
+    const { result, warns, debugs } = await run({ tests: [{ testName: 'a', score: '7' }] })
     expect(result).toEqual({ tests: [{ testName: 'a', score: '7' }] })
-    expect(warns).toHaveLength(1)
-    expect(warns[0]!.msg).toContain('tests.0.score (text)')
+    expect(warns).toEqual([])
+    expect(debugs).toHaveLength(1)
+    expect(debugs[0]!.msg).toContain('tests.0.score (text)')
   })
 
   it('keeps a valid read next to one that went back to text', async () => {
@@ -146,20 +148,24 @@ describe('runJudge — values sent as text, and answers with nothing usable', ()
     ['null', null, 'null'],
     ['missing', undefined, 'missing'],
   ])('returns null when tests is %s, with one warning naming the grader, model, field and kind', async (_label, tests, kind) => {
-    const { result, warns } = await run(tests === undefined ? {} : { tests })
+    const { result, warns, debugs } = await run(tests === undefined ? {} : { tests })
     expect(result).toBeNull()
-    expect(warns).toHaveLength(1)
-    expect(warns[0]!.msg).toContain('agent:auditor:gen-quality')
-    expect(warns[0]!.msg).toContain('ottocloud:anthropic/claude-haiku-5-5')
-    expect(warns[0]!.msg).toContain(`tests (${kind})`)
+    // The review didn't run, and the tester reads that in fixed words.
+    expect(warns.map(w => w.msg)).toEqual([expect.stringMatching(/^review · skipped · the script review didn't run: its AI model sent no usable answer/)])
+    expect(debugs).toHaveLength(1)
+    expect(debugs[0]!.msg).toContain('agent:auditor:gen-quality')
+    expect(debugs[0]!.msg).toContain('ottocloud:anthropic/claude-haiku-5-5')
+    expect(debugs[0]!.msg).toContain(`tests (${kind})`)
     expect(hoisted.callLlmMock).toHaveBeenCalledTimes(1)
   })
 
   it.each([['text', 'x'], ['a list', [1]], ['null', null]])('returns null when the whole answer is %s', async (_label, args) => {
-    const { result, warns } = await run(args)
+    const { result, warns, debugs } = await run(args)
     expect(result).toBeNull()
-    expect(warns).toHaveLength(1)
-    expect(warns[0]!.msg).toContain('(root)')
+    // The review didn't run, and the tester reads that in fixed words.
+    expect(warns.map(w => w.msg)).toEqual([expect.stringMatching(/^review · skipped · the script review didn't run: its AI model sent no usable answer/)])
+    expect(debugs).toHaveLength(1)
+    expect(debugs[0]!.msg).toContain('(root)')
   })
 
   // The heal grader's shape: a required top-level group next to plain scores.
@@ -174,7 +180,7 @@ describe('runJudge — values sent as text, and answers with nothing usable', ()
     const logs: Array<{ level: string; msg: string }> = []
     const result = await runJudge({ ...req(), schema: grouped }, (level, msg) => logs.push({ level, msg }))
     expect(result).toBeNull()
-    expect(logs.filter(l => l.level === 'warn').map(l => l.msg).join()).toContain(`evidence (${kind})`)
+    expect(logs.filter(l => l.level === 'debug').map(l => l.msg).join()).toContain(`evidence (${kind})`)
   })
 
   it('returns the answer when a field inside a top-level group has the wrong type', async () => {
@@ -183,7 +189,7 @@ describe('runJudge — values sent as text, and answers with nothing usable', ()
     const logs: Array<{ level: string; msg: string }> = []
     const result = await runJudge({ ...req(), schema: grouped }, (level, msg) => logs.push({ level, msg }))
     expect(result).toEqual({ evidence: { note: 5 }, score: 2 })
-    expect(logs.find(l => l.level === 'warn')?.msg).toContain('evidence.note (number)')
+    expect(logs.find(l => l.level === 'debug')?.msg).toContain('evidence.note (number)')
   })
 
   it('returns the answer when a list below the top level has the wrong type', async () => {
@@ -192,16 +198,17 @@ describe('runJudge — values sent as text, and answers with nothing usable', ()
     const logs: Array<{ level: string; msg: string }> = []
     const result = await runJudge({ ...req(), schema: nested }, (level, msg) => logs.push({ level, msg }))
     expect(result).toEqual({ tests: [{ steps: { a: 1 } }] })
-    expect(logs.find(l => l.level === 'warn')?.msg).toContain('tests.0.steps (group)')
+    expect(logs.find(l => l.level === 'debug')?.msg).toContain('tests.0.steps (group)')
   })
 
   it('never puts a value in the warning, and stops it at 500 characters', async () => {
     const quote = 'Confidential: Acme customer record'
     const tests = Array.from({ length: 80 }, (_, i) => ({ testName: `t${i}`, score: quote }))
-    const { warns } = await run({ tests })
-    expect(warns).toHaveLength(1)
-    expect(warns[0]!.msg).not.toContain('Acme')
-    expect(warns[0]!.msg.length).toBeLessThanOrEqual(500)
+    const { warns, debugs } = await run({ tests })
+    expect(warns).toEqual([])
+    expect(debugs).toHaveLength(1)
+    expect(debugs[0]!.msg).not.toContain('Acme')
+    expect(debugs[0]!.msg.length).toBeLessThanOrEqual(500)
   })
 
   it('does not change the tool call object it was handed', async () => {

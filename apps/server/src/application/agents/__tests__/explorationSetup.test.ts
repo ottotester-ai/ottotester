@@ -110,8 +110,10 @@ describe('setUpForExploration', () => {
     expect(hoisted.seedSeen).toContain("await page.goto('/pim/viewEmployeeList');")
     expect(fs.existsSync(path.join(runDir, file))).toBe(false)
     expect(hoisted.close).not.toHaveBeenCalled()
-    // Logs name tests and keys, never a value.
-    expect(logs.join('\n')).toContain('employeeFirstName')
+    // Logs name tests and count the values, never a key or a value.
+    expect(logs.join('\n')).toContain('setup · done · test: Terminate an')
+    expect(logs.join('\n')).toMatch(/it explores with 1 value its prerequisite tests made/)
+    expect(logs.join('\n')).not.toContain('employeeFirstName')
     expect(logs.join('\n')).not.toContain('AutoTest-x1')
   })
 

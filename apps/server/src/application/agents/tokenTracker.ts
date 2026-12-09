@@ -665,10 +665,10 @@ export class TokenTracker {
    */
   summarize(
     pricingRows: readonly IModelPricing[] = [],
-    log?: (level: 'warn', message: string) => void,
+    log?: (level: 'debug', message: string) => void,
   ): TokenSummary {
     const warn = (msg: string): void => {
-      if (log) log('warn', msg)
+      if (log) log('debug', msg)
       else console.warn(msg)
     }
     // The pricing function warns once per model per call to it. A run

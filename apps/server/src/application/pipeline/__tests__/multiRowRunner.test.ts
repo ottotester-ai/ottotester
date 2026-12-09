@@ -132,9 +132,13 @@ describe('runMultiRowExecution — all-rows env pinning', () => {
     expect(hoisted.runPlaywright.mock.calls.map(c => (c[0] as { extraEnv: Record<string, string> }).extraEnv.OTTOTESTER_DATA_ROW_INDEX)).toEqual(['2'])
     expect(progress.results).toEqual([expect.objectContaining({ name: 'My Test [row 2]', status: 'failed', error: ROW_NOT_SET_UP_REASON })])
     expect(progress.summary).toMatchObject({ total: 1, failed: 1 })
-    expect(ctx.log).toHaveBeenCalledWith('error', expect.stringContaining('data row 2'))
-    // The row that never ran still starts and ends, its failure counted.
     const said = (ctx.log as ReturnType<typeof vi.fn>).mock.calls.map(c => c[1])
+    const errors = (ctx.log as ReturnType<typeof vi.fn>).mock.calls.filter(c => c[0] === 'error').map(c => c[1])
+    expect(errors).toEqual(["run · error · couldn't work out who data row 2 signs in as, so it didn't run"])
+    expect(said).toContain("run · failed · test: My Test [row 2] · OttoTester couldn't set this data row up, so this test didn't run for it")
+    // The raw error stays off the tester's lines.
+    expect((ctx.log as ReturnType<typeof vi.fn>).mock.calls.filter(c => c[0] !== 'debug').map(c => c[1]).join('\n')).not.toContain('database unreachable')
+    // The row that never ran still starts and ends, its failure counted.
     expect(said).toContain('run · started · running 1 test on data row 2 of 3')
     expect(said).toContain('run · done · data row 2 of 3 · 1 test: 0 passed, 1 failed, 0 skipped')
     // No report to open for a row that never ran.
@@ -472,7 +476,7 @@ describe('runMultiRowExecution — two rows with the same label', () => {
 })
 
 describe('runMultiRowExecution — the line for a test that failed', () => {
-  it('names the plan step that failed and why, in fixed words, under its ✗ line', async () => {
+  it('names the plan step that failed and why, in fixed words', async () => {
     hoisted.findByTestCaseIds.mockResolvedValue([{ testCaseId: 'tc-1', name: 'My Test', scriptCode: '//spec' }])
     hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', name: 'My Test', file: 'tests/my.spec.ts', mcpSteps: [{ perform: 'Open the page' }, { perform: 'Click Save' }] }])
     hoisted.resolveRowLabels.mockResolvedValue([undefined, undefined])
@@ -485,10 +489,10 @@ describe('runMultiRowExecution — the line for a test that failed', () => {
     await runMultiRowExecution(makeCtx({ log }))
 
     const lines = log.mock.calls.map(c => c[1] as string)
-    const at = lines.findIndex(l => l.startsWith('✗ My Test [row 2]'))
-    expect(lines[at + 1]).toBe("run · failed · test: My Test [row 2] · step 2: Click Save · a check didn't hold · compare what step 2 checks with what the app shows")
+    const at = lines.findIndex(l => l.startsWith('run · failed · test: My Test [row 2]'))
+    expect(lines[at]).toBe("run · failed · test: My Test [row 2] · step 2: Click Save · a check didn't hold · compare what step 2 checks with what the app shows")
     expect(lines.join('\n')).not.toContain('s3cret')
     // With its words, as data, after the other arguments.
-    expect(log.mock.calls[at + 1]![5]).toEqual({ stage: 'run', result: 'failed', test: 'My Test [row 2]', stepNumber: 2, stepWords: 'Click Save' })
+    expect(log.mock.calls[at]![5]).toEqual({ stage: 'run', result: 'failed', test: 'My Test [row 2]', stepNumber: 2, stepWords: 'Click Save' })
   })
 })

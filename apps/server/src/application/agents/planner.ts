@@ -2,7 +2,7 @@
  * Planner agent — discovers pages and creates test cases via MCP browser.
  * Input: MCP client + app context. Output: persisted test cases.
  */
-import { logRunLine, planDoneParts, planEndedEarlyParts, planStartedParts } from '@server/application/pipeline/runLogLines.js'
+import { countSaid, logRunLine, planDoneParts, planEndedEarlyParts, planStartedParts, type RunLog } from '@server/application/pipeline/runLogLines.js'
 import { AgentRunner, BrowserStepTooSlowError, type AgentResult, type LogLevel } from './agentRunner.js'
 import { trimMcpCatalog } from './mcp/catalogTrimmer.js'
 import { stampPromptOnSpan } from './prompts/promptComposer.js'
@@ -286,7 +286,7 @@ export function plannerPlanUnreadableFailure(): PlanningFailedError {
  */
 function withoutPrerequisiteLabels(
   cases: ShreddedTestCase[],
-  log: (level: 'warn', msg: string) => void,
+  log: RunLog,
 ): ShreddedTestCase[] {
   const unlabelled: string[] = []
   const setupSteps: string[] = []
@@ -324,7 +324,7 @@ function withoutPrerequisiteLabels(
     changes.push(`the data setup ${setupSteps.length === 1 ? 'step' : 'steps'} ${names(setupSteps)} ${setupSteps.length === 1 ? 'was' : 'were'} left out`)
   }
   if (changes.length > 0) {
-    log('warn', `Prerequisite tests are off for this template, so ${changes.join(', and ')} before saving. Each test sets up the data it needs in its own steps.`)
+    logRunLine(log, 'warn', { stage: 'plan', result: 'done', said: [`prerequisite tests are off for this template, so ${changes.join(', and ')} before saving`, 'each test sets up the data it needs in its own steps'] })
   }
   return kept
 }
@@ -650,7 +650,7 @@ export async function runPlannerPhase(
     : []
   const existingNames = existingCases.map(tc => tc.name)
   if (existingNames.length > 0) {
-    log('info', `Found ${existingNames.length} existing test cases to avoid duplicating`)
+    log('debug', `Found ${existingNames.length} existing test cases to avoid duplicating`)
   }
 
   // Run-history detection. Existing tests flagged
@@ -670,7 +670,7 @@ export async function runPlannerPhase(
       flaggedAt: tc.wasConsumedFlaggedAt ? new Date(tc.wasConsumedFlaggedAt).toISOString() : undefined,
     }))
   if (consumedPreconditionCases.length > 0) {
-    log('info',
+    log('debug',
       `Run-history signal: ${consumedPreconditionCases.length} test case(s) previously flagged ` +
       `as consumed-precondition by the healer — surfacing as re-plan candidates.`,
     )
@@ -722,22 +722,22 @@ export async function runPlannerPhase(
     // picked Set's first row gives the main path's answer. '' clears a
     // picked Set an earlier plan of the same test saved.
     if (tc.plannedDataFields?.some((f) => f.opensWhen)) {
-      if (tc.chosenDataSetId) log('warn', `"${tc.name}" is planned for one answer of a form, so it gets its own Set rather than the picked one.`)
+      if (tc.chosenDataSetId) logRunLine(log, 'warn', { stage: 'plan', result: 'done', test: tc.name, said: ['it is planned for one answer of a form, so it gets its own Test Data Set rather than the picked one'] })
       return ''
     }
     if (!tc.chosenDataSetId) return undefined
     if (pickedTestDataSetIds.has(tc.chosenDataSetId)) return tc.chosenDataSetId
-    log('warn', `"${tc.name}" named a Test Data Set that wasn't picked for this run, so OttoTester makes a Set for it instead.`)
+    logRunLine(log, 'warn', { stage: 'plan', result: 'done', test: tc.name, said: ["it named a Test Data Set that wasn't picked for this run, so OttoTester makes a Set for it instead"] })
     return undefined
   }
   const pickedSetsShown = pickedSetsForPrompt(pickedTestDataSets, maxPlannerTestDataColumns())
   for (const s of pickedSetsShown) {
     if (s.hiddenColumns.length > 0) {
-      log('info', `Test Data Set "${s.name}": ${s.hiddenColumns.length} of its ${s.columnCount} columns aren't shown to the planner (the limit is ${maxPlannerTestDataColumns()}): ${s.hiddenColumns.join(', ')}`)
+      logRunLine(log, 'info', { stage: 'plan', result: 'skipped', said: [`Test Data Set "${s.name}": ${s.hiddenColumns.length} of its ${s.columnCount} columns aren't shown to the planner, whose limit is ${maxPlannerTestDataColumns()}`] })
     }
     // A Set made from a form schema: the answers planned as extra tests,
     // and each one left out, with why, so coverage is never claimed for it.
-    for (const line of formPathLogLines(s, maxFormPathTests())) log('info', line)
+    for (const line of formPathLogLines(s, maxFormPathTests())) logRunLine(log, 'info', { stage: 'plan', result: 'done', said: [line.trim().replace(/\.$/, '')] })
   }
   const existingFixtures = await getFixturePlans(variantId)
   // Every saved test or setup step with a Provides label, with the labels
@@ -852,22 +852,23 @@ export async function runPlannerPhase(
   for (const id of pickedIds) {
     const candidate = pickById.get(id)
     if (!candidate) {
-      log('warn', `Picked candidate ${id} not found — skipping`)
+      log('debug', `Picked candidate ${id} not found — skipping`)
       continue
     }
     // Tenancy defense by id FIRST — `findManyByIds` loads by raw id, so a
     // crafted request could name a candidate from another workspace/app.
     // Reject before reading or logging any of its content.
     if (candidate.workspaceId !== ctx.workspaceId) {
-      log('warn', `Picked candidate ${id} belongs to a different workspace — skipping`)
+      log('debug', `Picked candidate ${id} belongs to a different workspace — skipping`)
       continue
     }
     if (candidate.applicationId !== request.applicationId) {
-      log('warn', `Picked candidate ${id} belongs to a different application — skipping`)
+      log('debug', `Picked candidate ${id} belongs to a different application — skipping`)
       continue
     }
     if (!candidate.active) {
-      log('warn', `Picked candidate "${candidate.name}" (${id}) is archived — skipping`)
+      log('debug', `Picked candidate ${id} is archived`)
+      logRunLine(log, 'warn', { stage: 'plan', result: 'skipped', test: candidate.name, said: ['this pick is archived, so it was left out', 'take it off the run'] })
       continue
     }
     // The variant may already have a test for this candidate. Dedup
@@ -878,10 +879,7 @@ export async function runPlannerPhase(
     // guard what the planner invents on its own, which this never sees.
     const covered = await findExistingCoverage(candidate, existingCases, runDedupJudge)
     if (covered) {
-      log('info',
-        `Skipping "${candidate.name}" — this variant already has a test for it ` +
-        `("${covered.name}"${covered.detail}). Nothing to plan for this one.`,
-      )
+      logRunLine(log, 'info', { stage: 'plan', result: 'skipped', test: candidate.name, said: [`this app already has a test for it, "${covered.name}"${covered.detail}`, 'nothing to plan for it'] })
       continue
     }
     validPicks.push(candidate)
@@ -966,7 +964,7 @@ export async function runPlannerPhase(
   const fromKeptChecksPick = (name: string): boolean =>
     keptChecksPickIds.size > 0 && keptChecksPickIds.has(pickIdByName.get(normalizeName(name)) ?? '')
   if (validPicks.length > 0) {
-    log('info',
+    log('debug',
       `Seeding the planner with ${validPicks.length} selected candidate test(s) — ` +
       `the planner will plan and live-verify each (not copy them).`,
     )
@@ -984,12 +982,7 @@ export async function runPlannerPhase(
     aiInstructions: request.aiInstructions,
     additionalInstructions: request.additionalInstructions,
   })) {
-    log('info',
-      `Nothing left to plan — none of the tests you selected could be used ` +
-      `(see the notes above for each one), and there were no other ` +
-      `instructions to work from. Run the tests you already have, or pick ` +
-      `ones that aren't there yet.`,
-    )
+    logRunLine(log, 'info', { stage: 'plan', result: 'skipped', said: ['none of the tests you picked could be used, and there were no other instructions to work from', "run the tests you already have, or pick ones that aren't there yet"] })
     return { testCases: [], variantId }
   }
 
@@ -1001,7 +994,7 @@ export async function runPlannerPhase(
   try {
     testMailboxAddress = (await getMailbox(ctx.workspaceId))?.address ?? null
   } catch (err) {
-    log('warn', `Couldn't look up the workspace's test mailbox: ${err instanceof Error ? err.name : 'error'}`)
+    log('debug', `Couldn't look up the workspace's test mailbox: ${err instanceof Error ? err.name : 'error'}`)
   }
   const userPrompt = buildPlannerUserPrompt({
     ...(testMailboxAddress !== undefined ? { testMailboxAddress } : {}),
@@ -1056,7 +1049,7 @@ export async function runPlannerPhase(
 
   const plannerBudget = await resolvePlannerBudget(ctx.orgId, clampedMaxTestCases, planPrerequisiteTests)
   const maxPlannerIterations = plannerBudget.steps
-  log('info', describePlannerBudget(plannerBudget))
+  log('debug', describePlannerBudget(plannerBudget))
 
   // Capability gate, before the AgentRunner is constructed and so
   // before the first billable call. Returns the same empty shape the planner's
@@ -1067,13 +1060,7 @@ export async function runPlannerPhase(
     // Structured model arg mirrors the `— using` line below, so the
     // activity-log row for a SKIPPED phase still carries the model that
     // caused the skip — that is the field an operator filters on.
-    log(
-      'error',
-      capabilityBlockedMessage('planner', plannerGate.modelSpec),
-      undefined,
-      undefined,
-      plannerGate.modelSpec,
-    )
+    logRunLine(log, 'error', { stage: 'plan', result: 'skipped', said: [capabilityBlockedMessage('planner', plannerGate.modelSpec).trim().replace(/\.$/, '')] })
     return { testCases: [], variantId }
   }
 
@@ -1083,10 +1070,10 @@ export async function runPlannerPhase(
   // Pass the model as the structured 5th arg so the persisted row
   // carries `modelSpec` (not just text), enabling future model-chip
   // rendering and direct queries.
-  log('info', `Planner — using ${plannerConfig.model}`, undefined, undefined, plannerConfig.model)
+  log('debug', `Planner — using ${plannerConfig.model}`, undefined, undefined, plannerConfig.model)
 
   if (plannerGate.outcome === 'allowed-by-override') {
-    log('info', capabilityOverrideInUseMessage('planner', plannerGate.modelSpec))
+    log('debug', capabilityOverrideInUseMessage('planner', plannerGate.modelSpec))
   }
 
   // Accumulate a replayable login per role from the planner's
@@ -1114,7 +1101,7 @@ export async function runPlannerPhase(
   const recordLoginRefused = (role: string, refusalText: string): void => {
     if (loginRefusal.first) return
     loginRefusal.first = { role: role.trim() || role, refusalText }
-    log('error', `The app refused the saved login for role "${loginRefusal.first.role}". Stopping planning.`)
+    logRunLine(log, 'error', { stage: 'plan', result: 'refused', said: [`the app refused the saved sign-in for ${loginRefusal.first.role}`, 'planning stopped'] })
   }
 
   // The planner found a setup or error page in place of the app. Stops the
@@ -1198,7 +1185,7 @@ export async function runPlannerPhase(
           const said = unkept.length > 0
             ? `${unkept.length} test(s) don't check what the team's own test checks, in ${unkept.reduce((n, p) => n + p.problems.length, 0)} place(s)`
             : planCheckKindsSaid(checked.kinds)
-          log('info', `Sent the plan back (${refusals.used} of ${refusals.max}): ${said}.`)
+          logRunLine(log, 'info', { stage: 'plan', result: 'retried', said: [`sent the plan back, try ${refusals.used} of ${refusals.max}`, said] })
           // The refusal quotes the plan's checks: the model reads it, and
           // no log the runner writes does, wherever it turns up again.
           planner.doNotLog(refusal)
@@ -1251,7 +1238,7 @@ export async function runPlannerPhase(
     ...(loginWallObserver
       ? { toolPreconditions: loginWallObserver.buildToolPreconditions() }
       : {}),
-    log: (level, msg, details) => log(level, msg, details),
+    log: (level, msg, ...rest) => log(level, msg, ...rest),
     // A refused login, or a report that the app isn't there, stops the loop
     // through the same check a cancel uses; each is turned into the run's
     // failure below.
@@ -1313,7 +1300,7 @@ export async function runPlannerPhase(
   if (unavailable) throw unavailable
 
   if (!result.success) {
-    log('error', `Planner failed: ${result.error || result.stopReason}`)
+    log('debug', `Planner failed: ${result.error || result.stopReason}`)
     // The AI supplier refused or never answered the planning call, a
     // browser action ran past its limit, or the planner ran out of steps.
     // Ending with an empty plan here made the run finish as "completed"
@@ -1339,7 +1326,7 @@ export async function runPlannerPhase(
 
   const parsedPlan = parsePlanFromToolResult(result.message || '{}')
   if (!parsedPlan) {
-    log('warn', 'Could not parse plan from planner output')
+    log('debug', 'Could not parse plan from planner output')
     // On its last step the loop takes plain text as a finished answer
     // rather than nudging for `done`, so a planner out of steps usually
     // lands here, not on `max_iterations`. Either way it ran out of steps,
@@ -1406,10 +1393,10 @@ export async function runPlannerPhase(
   const checked = { kinds: [...kinds] as PlanCheckKind[] }
   if (keptOpposites) {
     // Count only: the checks are the team's own, and their words the customer's.
-    log('info', `Kept ${keptOpposites} check(s) of tests made from a team's own as the team wrote them, though they expect the opposite of their proposed test`)
+    log('debug', `Kept ${keptOpposites} check(s) of tests made from a team's own as the team wrote them, though they expect the opposite of their proposed test`)
   }
   if (checkedOut.length > 0) {
-    log('warn', `Left ${checkedOut.length} test(s) out of the plan that still failed a check after ${refusals.used} refusal(s): ${planCheckKindsSaid(checked.kinds)}.`)
+    logRunLine(log, 'warn', { stage: 'plan', result: 'not-written', said: [`left ${countSaid(checkedOut.length, 'test')} out of the plan that still failed a check after ${countSaid(refusals.used, 'try', 'tries')}`, planCheckKindsSaid(checked.kinds)] })
   }
   const playwrightPlan: PlaywrightPlan = {
     ...filled.plan,
@@ -1457,12 +1444,12 @@ export async function runPlannerPhase(
   for (const { name, pickId, reason, steps, shown } of notSaved) {
     // The reason only: the steps quote the test's checks, which are the
     // customer's words. The person reads them where they are recorded.
-    log('warn', `Didn't save "${name}". ${reason}${steps.length > 0 ? ` (${steps.length} problem(s))` : ''}`)
+    logRunLine(log, 'warn', { stage: 'plan', result: 'not-written', test: name, said: [reason.trim().replace(/\.$/, ''), ...(steps.length > 0 ? [countSaid(steps.length, 'problem')] : [])] })
     if (!pickId) continue
     try {
       await candidateTestRepo.recordWriteProblem(pickId, { reason, steps: shown, runId: ctx.runId })
     } catch (err) {
-      log('warn', `Failed to record why "${name}" was not saved: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Failed to record why "${name}" was not saved`, String(err instanceof Error ? err.message : String(err)))
     }
   }
   // Capture the raw plan + the fixture-roles context so the
@@ -1504,7 +1491,7 @@ export async function runPlannerPhase(
   const plannedCases = planPrerequisiteTests ? shredResult.testCases : withoutPrerequisiteLabels(shredResult.testCases, log)
   const roleInferred = shredResult.testCases.filter(tc => tc.role && !((playwrightPlan.suites || []).some(s => (s.tests || []).some(t => t.name === tc.name && (t as any).role))))
   if (roleInferred.length > 0) {
-    log('info', `Auto-inferred role on ${roleInferred.length} test case(s): ${roleInferred.map(tc => `"${tc.name}" → ${tc.role}`).join(', ')}`)
+    log('debug', `Auto-inferred role on ${roleInferred.length} test case(s): ${roleInferred.map(tc => `"${tc.name}" → ${tc.role}`).join(', ')}`)
   }
   // The planner left these untagged and more than one configured
   // role could apply, so the shredder refused to guess (it used to take
@@ -1512,11 +1499,7 @@ export async function runPlannerPhase(
   // with no signal). Name each test and its candidates so the operator can
   // say which one — the test is still created, just without a sign-in.
   for (const amb of shredResult.ambiguousRoles) {
-    log('warn',
-      `Test "${amb.testName}" doesn't say which sign-in to use, and this app has more than one ` +
-      `(${amb.candidates.join(', ')}). It was left without a sign-in rather than guessing — ` +
-      `name the one it needs in the test's instructions, then run again.`,
-    )
+    logRunLine(log, 'warn', { stage: 'plan', result: 'skipped', test: amb.testName, said: [`it doesn't say which sign-in to use, and this app has more than one (${amb.candidates.join(', ')}), so it was left without one`, "name the one it needs in the test's instructions, then run again"] })
   }
 
   const planDoc = await planRepo.ensure(ctx.workspaceId, request.applicationId, variantId, ctx.runId)
@@ -1546,11 +1529,7 @@ export async function runPlannerPhase(
   const { toDispatch: nameDedupedCases, duplicates: droppedDuplicates } =
     partitionPlannerOutputForDispatch(plannedCases, existingRegularNames)
   if (droppedDuplicates.length > 0) {
-    log('warn',
-      `Dropped ${droppedDuplicates.length} planner-emitted case(s) matching existing names: ` +
-      `${droppedDuplicates.map(d => `"${d.name}"`).join(', ')}. ` +
-      `Existing cases preserved. (Planner should have skipped these per the prompt's existing-cases directive.)`,
-    )
+    for (const d of droppedDuplicates) logRunLine(log, 'warn', { stage: 'plan', result: 'skipped', test: d.name, said: ['a saved test already has this name, so the saved one is kept'] })
   }
   // A dropped repeat can still carry something new: a Provides label the
   // saved test lacks, which is how the planner turns an older test into a
@@ -1573,14 +1552,14 @@ export async function runPlannerPhase(
         runId: ctx.runId,
       })
     } catch (err) {
-      log('warn', `Failed to record why "${dup.name}" was not saved: ${err instanceof Error ? err.message : String(err)}`)
+      log('debug', `Failed to record why "${dup.name}" was not saved`, String(err instanceof Error ? err.message : String(err)))
     }
   }
   for (const dup of droppedDuplicates) {
     if (!dup.stateId || !isValidStateId(dup.stateId)) continue
     const saved = existingCases.find(tc => tc.name === dup.name && tc.type !== 'fixture')
     if (saved && await testCaseRepo.addStateIdIfAbsent(saved._id, dup.stateId)) {
-      log('info', `"${saved.name}" now provides "${dup.stateId}" to the tests that require it.`)
+      log('debug', `"${saved.name}" now provides "${dup.stateId}" to the tests that require it.`)
     }
   }
 
@@ -1624,7 +1603,7 @@ export async function runPlannerPhase(
       log,
     })
     if (counters.escalated > 0 || suppressed.length > 0) {
-      log('info',
+      log('debug',
         `Semantic dedup: escalated ${counters.escalated} to judge · ` +
         `suppressed ${counters.suppressed} · rescued ${counters.rescued} · judge failures ${counters.judgeFailures}. ` +
         (suppressed.length > 0
@@ -1666,7 +1645,7 @@ export async function runPlannerPhase(
   // ── Pass 1: auth fixtures ──
   for (const testCase of authFixtureCases) {
     if (!testCase.role) {
-      log('warn', `Fixture "${testCase.name}" has no role — skipping (fixtures must declare a role for dependency wiring)`)
+      log('debug', `Fixture "${testCase.name}" has no role — skipping (fixtures must declare a role for dependency wiring)`)
       continue
     }
     const persisted = await testCaseRepo.upsertFixturePlanByRole({
@@ -1701,7 +1680,7 @@ export async function runPlannerPhase(
   for (const [role, walk] of signInWalksByRole) {
     const attached = await testCaseRepo.setSignInWalkByRole(variantId, role, walk)
     if (!attached) {
-      log('warn', `Captured a sign-in walk for role '${role}' but found no fixture plan to attach it to.`)
+      log('debug', `Captured a sign-in walk for role '${role}' but found no fixture plan to attach it to.`)
     }
   }
 
@@ -1731,7 +1710,7 @@ export async function runPlannerPhase(
       // state-fixture rows have been written yet — the regular
       // tests below the cycle check also haven't run, so the
       // plan rejection is whole.
-      log('error', cycleReport.message)
+      logRunLine(log, 'error', { stage: 'plan', result: 'failed', said: [cycleReport.message.trim().replace(/\.$/, '')] })
       throw new Error(cycleReport.message)
     }
 
@@ -1797,11 +1776,10 @@ export async function runPlannerPhase(
           if (existing) {
             deps.push(existing._id)
           } else {
-            log('warn',
+            logRunLine(log, 'warn', { stage: 'plan', result: 'skipped', test: testCase.name, said: [`it needs "${req}", which no test provides, so that need was dropped`, 'plan again so a test provides it'] })
+            log('debug',
               `State fixture "${testCase.name}" (stateId=${testCase.stateId}) ` +
-              `references unknown stateRequires '${req}' — dropping. ` +
-              `The planner should propose the dependency fixture in the same plan, ` +
-              `or the operator must author it manually.`,
+              `references unknown stateRequires '${req}' — dropping.`,
             )
           }
         }
@@ -1871,11 +1849,7 @@ export async function runPlannerPhase(
         // is still worth persisting, and the role may become resolvable on
         // a later run. The lookup is case-insensitive, so this
         // never fires for a mere spelling/case difference.
-        log('warn',
-          `Test "${testCase.name}" is tagged role '${testCase.role}' but no sign-in fixture ` +
-          `exists for that role on this variant — no sign-in was wired, so it would run signed ` +
-          `out. The generator preflight will flag it before it runs.`,
-        )
+        logRunLine(log, 'warn', { stage: 'plan', result: 'error', test: testCase.name, said: [`it signs in as ${testCase.role}, but this app has no sign-in step for that role, so it would run signed out`, 'add a sign-in for that role in Test Data'] })
       }
     }
     // stateRequires → provider _ids. Resolve from the in-flight plan
@@ -1903,9 +1877,9 @@ export async function runPlannerPhase(
           // Read by people, so it names the test that provides the state.
           const provider = providerNameByStateId.get(req)
             ?? (savedProvider?.type === 'fixture' ? `the setup step "${savedProvider.name}"` : `the prerequisite test "${savedProvider?.name}"`)
-          log('info',
+          log('debug',
             `"${testCase.name}" requires "${req}", which ${provider} provides ` +
-            `(found from ${prov.source}, ${prov.confidence} confidence): ${prov.rationale}`,
+            `(found from ${prov.source}, ${prov.confidence} confidence)`,
           )
         }
       } else {
@@ -1996,7 +1970,7 @@ export async function runPlannerPhase(
       const reason = `This test requires ${unresolved.map(r => `"${r}"`).join(', ')}, but no test provides ${unresolved.length === 1 ? 'it' : 'them'}. Plan again so a test provides ${unresolved.length === 1 ? 'it' : 'them'}.`
       await testCaseRepo.markBlocked(persisted._id, reason, 'generation')
       Object.assign(persisted, { status: 'blocked', blockedReason: reason, blockedKind: 'generation' })
-      log('warn', `Test "${testCase.name}": ${reason}`)
+      logRunLine(log, 'warn', { stage: 'plan', result: 'not-written', test: testCase.name, said: [reason.trim().replace(/\.$/, '')] })
     }
     persistedCases.push(persisted)
 
@@ -2028,7 +2002,7 @@ export async function runPlannerPhase(
       }
       if (ids.length > 0) {
         await testCaseRepo.addDependencies(saved._id, ids)
-        log('info', `"${saved.name}" now requires ${requires.map(r => `"${r}"`).join(', ')}.`)
+        log('debug', `"${saved.name}" now requires ${requires.map(r => `"${r}"`).join(', ')}.`)
       }
     }
     // Own copies sent with a repeat are written over the saved test's, as
@@ -2037,7 +2011,7 @@ export async function runPlannerPhase(
     const copies = requiredOwnCopies(dup.ownCopies, [...kept.requires, ...linked])
     if (copies.length > 0 && !saved.stateId) {
       await testCaseRepo.setOwnCopies(saved._id, copies)
-      log('info', `"${saved.name}" now runs its own copy of ${copies.map(c => `"${c.stateId}"`).join(', ')}.`)
+      log('debug', `"${saved.name}" now runs its own copy of ${copies.map(c => `"${c.stateId}"`).join(', ')}.`)
     }
   }
 
@@ -2050,10 +2024,10 @@ export async function runPlannerPhase(
   try {
     const restored = await testCaseRepo.relinkDeletedPrerequisites(variantId)
     if (restored.relinked.length > 0) {
-      log('info', `Linked ${restored.relinked.length} test(s) whose prerequisite test was deleted to the test that now takes its place; ${restored.unblocked.length} can run again.`)
+      logRunLine(log, 'info', { stage: 'plan', result: 'done', said: [`linked ${countSaid(restored.relinked.length, 'test')} whose prerequisite test was deleted to the test that now takes its place`, `${restored.unblocked.length} can run again`] })
     }
   } catch (err) {
-    log('warn', `Could not link the tests whose prerequisite test was deleted: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not link the tests whose prerequisite test was deleted`, String(err instanceof Error ? err.message : String(err)))
   }
 
   // Clear `wasConsumed` markers on tests the
@@ -2080,12 +2054,12 @@ export async function runPlannerPhase(
           await testCaseRepo.clearWasConsumed(replanned._id)
           clearedCount++
         } catch (e) {
-          log('warn', `Planner: failed to clear wasConsumed on "${flagged.name}" (${(e as Error).message}) — marker will surface again on next plan`)
+          log('debug', `Planner: failed to clear wasConsumed on "${flagged.name}" — marker will surface again on next plan`, String((e as Error).message))
         }
       }
     }
     if (clearedCount > 0) {
-      log('info',
+      log('debug',
         `Run-history remediation: cleared wasConsumed on ${clearedCount} of ${consumedPreconditionCases.length} ` +
         `re-planned test case(s). Markers that remain (${consumedPreconditionCases.length - clearedCount}) ` +
         `belong to tests the planner did NOT re-emit this round — they'll surface again on the next plan.`,
@@ -2096,7 +2070,7 @@ export async function runPlannerPhase(
   const fixturesPersisted = fixtureCases.length
   const linkedDeps = persistedCases.filter(tc => tc.type !== 'fixture' && (tc.dependencies?.length ?? 0) > 0).length
   if (fixturesPersisted > 0 || linkedDeps > 0) {
-    log('info', `Fixtures upserted: ${fixturesPersisted}; regular tests linked to fixtures: ${linkedDeps}`)
+    log('debug', `Fixtures upserted: ${fixturesPersisted}; regular tests linked to fixtures: ${linkedDeps}`)
   }
 
   if (shredResult.overview) {
@@ -2128,13 +2102,7 @@ export async function runPlannerPhase(
       c => !producedPickIds.has(c._id) && !producedNames.has(c.name.trim().toLowerCase()),
     )
     if (droppedPicks.length > 0) {
-      log('warn',
-        `The planner produced no test for ${droppedPicks.length} selected candidate(s): ` +
-        `${droppedPicks.map(c => `"${c.name}"`).join(', ')}. ` +
-        `These picks were NOT created — the planner couldn't plan or verify them live ` +
-        `(unreachable flow, deduped against an existing test, or no matching UI). ` +
-        `They are not silently copied from their doc steps.`,
-      )
+      for (const c of droppedPicks) logRunLine(log, 'warn', { stage: 'plan', result: 'not-written', test: c.name, said: ["the planner made no test for this pick, so it wasn't created", "it couldn't plan or check it in the app: the page wasn't there, a saved test already covers it, or the app has no such screen"] })
     }
   }
 

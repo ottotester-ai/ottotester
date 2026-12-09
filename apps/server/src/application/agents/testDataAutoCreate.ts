@@ -95,6 +95,7 @@ import {
 } from '@server/db/models/plannedDataField.js'
 import { generateSampleFile } from '@server/application/mcp/tools/sampleFile.js'
 import type { VirusScanner } from '@server/infrastructure/virusScanning/index.js'
+import { countSaid, logRunLine, type RunLog, type RunLogParts } from '@server/application/pipeline/runLogLines.js'
 
 /** The creator stamp on a Set OttoTester made for a test. The generator
  * passes it as `createdBy` for every auto-created Set; a Set a person made,
@@ -167,7 +168,10 @@ export interface AutoCreateInput {
   applicationId?: string
   /** Optional logger. Defaults to a no-op so unit-tested call sites
    * don't need to pass one. */
-  log?: (level: 'info' | 'debug' | 'error', msg: string) => void
+  log?: RunLog
+  /** The stage the test is in, for its lines: writing, by default, or a
+   * repair. */
+  stage?: 'write' | 'repair'
 }
 
 /** Hard cap on total rows one provision seeds into a Set — the
@@ -367,20 +371,20 @@ async function seedFileCells(params: {
   rowId: string
   fileColumnNames: string[]
   actorUserId: string
-  log: (level: 'info' | 'debug' | 'error', msg: string) => void
+  log: RunLog
 }): Promise<void> {
   // orgId scopes the file store key + the per-org dedup. One lookup
   // for the whole row — every column shares the same owning org.
   const workspace = await getWorkspaceByIdActive(params.workspaceId)
   if (!workspace) {
-    params.log('error', `Skipping file-cell seed for set ${params.setId}: workspace not found`)
+    params.log('debug', `Skipping file-cell seed for set ${params.setId}: workspace not found`)
     return
   }
   for (const columnName of params.fileColumnNames) {
     try {
       const resolved = await resolveColumnId(params.workspaceId, params.setId, columnName)
       if (!resolved) {
-        params.log('error', `File-cell seed skipped: column "${columnName}" not found in set ${params.setId}`)
+        params.log('debug', `File-cell seed skipped: column "${columnName}" not found in set ${params.setId}`)
         continue
       }
       const sample = await generateSampleFile('png')
@@ -401,7 +405,7 @@ async function seedFileCells(params: {
         // an operator can tell a scanner outage (transient — retry later)
         // from a content rejection (the sample itself was refused).
         const stage = uploaded.kind === 'rejected' ? ` (${uploaded.stage})` : ''
-        params.log('error', `File-cell seed could not upload for column "${columnName}" in set ${params.setId} — ${uploaded.kind}${stage}: ${uploaded.detail}`)
+        params.log('debug', `File-cell seed could not upload for column "${columnName}" in set ${params.setId} — ${uploaded.kind}${stage}: ${uploaded.detail}`)
         continue
       }
       const written = await setFileCell(
@@ -418,13 +422,13 @@ async function seedFileCells(params: {
         if (written.reason === 'not-found') {
           await discardFilesIfSetDeleted(params.workspaceId, workspace.orgId, params.setId)
         }
-        params.log('error', `File-cell seed write failed for column "${columnName}" in set ${params.setId}: ${written.reason}`)
+        params.log('debug', `File-cell seed write failed for column "${columnName}" in set ${params.setId}`, String(written.reason))
         continue
       }
-      params.log('info', `Seeded a sample file into column "${columnName}" of set ${params.setId}`)
+      params.log('debug', `Seeded a sample file into column "${columnName}" of set ${params.setId}`)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
-      params.log('error', `File-cell seed failed for column "${columnName}" in set ${params.setId}: ${message}`)
+      params.log('debug', `File-cell seed failed for column "${columnName}" in set ${params.setId}`, String(message))
     }
   }
 }
@@ -461,7 +465,10 @@ export async function addMissingColumns(opts: {
   mapped: Readonly<Record<string, string>>
   needsReview: boolean
   actorUserId?: string
-  log: (level: 'info' | 'debug' | 'error', msg: string) => void
+  log: RunLog
+  /** The test and its stage, for a line about a column it can't have. */
+  test?: string
+  stage?: 'write' | 'repair'
 }): Promise<{ mappings: Record<string, string>; added: string[] }> {
   const mappings: Record<string, string> = {}
   const added: string[] = []
@@ -480,7 +487,7 @@ export async function addMissingColumns(opts: {
     // would have nothing to upload. The generator blocks such a test before
     // exploring; this keeps the column out if one gets here anyway.
     if (f.kind === 'file') {
-      opts.log('error', `The Test Data Set has no file column ${JSON.stringify(f.column)}; add one with a file in each row.`)
+      logRunLine(opts.log, 'warn', { stage: opts.stage ?? 'write', result: 'error', ...(opts.test ? { test: opts.test } : {}), said: [`its Test Data Set has no file column "${f.column}"`, 'add one with a file in each row'] })
       continue
     }
     const result = await addColumn(
@@ -500,7 +507,7 @@ export async function addMissingColumns(opts: {
       names.add(f.column)
       if (result.ok) added.push(f.column)
     } else {
-      opts.log('error', `Couldn't add the column ${JSON.stringify(f.column)} to the Test Data Set: ${result.reason}`)
+      opts.log('debug', `Couldn't add the column ${JSON.stringify(f.column)} to the Test Data Set`, String(result.reason))
     }
   }
   return { mappings, added }
@@ -521,6 +528,15 @@ function fieldsForPickedSet(planned: readonly IPlannedDataField[]): FieldForColu
 
 /** The run-log lines naming the Set a test reads and each field's column,
  * a column just added marked so. No values. */
+/** What a test linked to a picked Set says: the Set, how many of its
+ * fields read its columns, and the columns added to it. */
+function pickedSetSaid(setName: string, mappings: Record<string, string>, added: readonly string[]): string[] {
+  return [
+    `reads the Test Data Set "${setName}", with ${countSaid(Object.keys(mappings).length, 'field')} mapped to its columns`,
+    ...(added.length > 0 ? [`added ${countSaid(added.length, 'column')}: ${added.join(', ')}`, 'please confirm them'] : []),
+  ]
+}
+
 function pickedSetLog(testName: string, setName: string, mappings: Record<string, string>, added: readonly string[]): string {
   const lines = Object.entries(mappings).map(
     ([field, column]) => `  ${field} → ${column}${added.includes(column) ? ' (added, please confirm)' : ''}`,
@@ -537,7 +553,10 @@ function pickedSetLog(testName: string, setName: string, mappings: Record<string
 export async function autoCreateOrDiffTestData(
   input: AutoCreateInput,
 ): Promise<AutoCreateOutcome> {
-  const log = input.log ?? (() => undefined)
+  const log: RunLog = input.log ?? (() => undefined)
+  // A line a tester reads about this test, in the stage it's in.
+  const say = (level: 'info' | 'warn', result: RunLogParts['result'], said: string[]): void =>
+    logRunLine(log, level, { stage: input.stage ?? 'write', result, test: input.testCaseName, said })
 
   try {
     // The fields that get a column. One whose value a prerequisite test
@@ -555,7 +574,8 @@ export async function autoCreateOrDiffTestData(
       const detail =
         `The planner named a data field "${bad.key}", which isn't a usable name. ` +
         `Every data field needs a meaningful name (like "organizationName") — re-plan this test so each one is named.`
-      log('error', `Test Data auto-create failed for script ${input.scriptId}: ${detail}`)
+      log('debug', `Test Data auto-create failed for script ${input.scriptId}: an unnameable data field`)
+      say('warn', 'error', ["the planner named a data field that isn't a usable name", 're-plan this test so each data field has a meaningful name'])
       return { kind: 'failed', reason: 'unnameable-field', detail }
     }
     // key → column name; planner value → seed (the hint table fills a
@@ -646,6 +666,7 @@ export async function autoCreateOrDiffTestData(
       // Please confirm. The link's existing mapping is kept as it is.
       if (set && input.chosenSet && set._id === input.chosenSet._id) {
         const { mappings, added } = await addMissingColumns({
+          test: input.testCaseName, stage: input.stage,
           workspaceId: input.workspaceId,
           set,
           fields: fieldsForPickedSet(planned),
@@ -660,7 +681,8 @@ export async function autoCreateOrDiffTestData(
           previousFieldNames = Object.keys(merged)
           fieldMappings = merged
           if (added.length > 0) set = await findTestDataSetById(input.workspaceId, set._id)
-          log('info', pickedSetLog(input.testCaseName, set?.name ?? input.chosenSet.name, merged, added))
+          log('debug', pickedSetLog(input.testCaseName, set?.name ?? input.chosenSet.name, merged, added))
+          say('info', 'done', pickedSetSaid(set?.name ?? input.chosenSet.name, merged, added))
         }
       } else if (set && acceptsGeneratedRows(set)) {
         // The test's own Set, one OttoTester made: a planned field it has no
@@ -671,6 +693,7 @@ export async function autoCreateOrDiffTestData(
         // left to the report: each row needs its own file. A person's Set
         // keeps the report too.
         const { mappings, added } = await addMissingColumns({
+          test: input.testCaseName, stage: input.stage,
           workspaceId: input.workspaceId,
           set,
           fields: planned
@@ -694,11 +717,11 @@ export async function autoCreateOrDiffTestData(
             previousFieldNames = Object.keys(merged)
             fieldMappings = merged
           } else {
-            log('error', `Could not map the new Test Data fields for test "${input.testCaseName}": ${updated.reason}`)
+            log('debug', `Could not map the new Test Data fields for test "${input.testCaseName}"`, String(updated.reason))
           }
           if (added.length > 0) {
             set = (await findTestDataSetById(input.workspaceId, set._id)) ?? set
-            log('info', `Added ${added.length} Test Data column(s) to the Test Data Set for "${input.testCaseName}": ${added.join(', ')}`)
+            say('info', 'done', [`added ${countSaid(added.length, 'column')} to its Test Data Set: ${added.join(', ')}`, 'please confirm them'])
           }
         }
       }
@@ -717,10 +740,10 @@ export async function autoCreateOrDiffTestData(
       // Only the rows are skipped. The link refresh above and the field-change
       // report below still run, so the tester still hears about new fields.
       if (set && classesByField.size > 0 && !acceptsGeneratedRows(set)) {
+        say('info', 'skipped', [`no input variation rows were added: it reads the Test Data Set "${set.name}", which a person made`, 'OttoTester adds variation rows only to Sets it made itself'])
         log(
-          'info',
-          `Input variations skipped for test "${input.testCaseName}": it reads the Test Data Set "${set.name}", ` +
-            `which a person made. OttoTester adds variation rows only to Sets it made itself.`,
+          'debug',
+          `Input variations skipped for test "${input.testCaseName}".`,
         )
       } else if (set && classesByField.size > 0) {
         const ordered = buildInputVariationRows(flatFields, classesByField)
@@ -735,7 +758,7 @@ export async function autoCreateOrDiffTestData(
         if (toAppend.length > 0) {
           const appendRes = await appendRowsBulk(input.workspaceId, set._id, toAppend, input.createdBy)
           if (appendRes.ok) {
-            log('info', `Input variations: appended ${toAppend.length} new class row(s) on regeneration for set ${set._id}`)
+            log('debug', `Input variations: appended ${toAppend.length} new class row(s) on regeneration for set ${set._id}`)
             const fileColumnNames = flatFields.filter((f) => f.kind === 'file').map((f) => f.name)
             for (const rowId of fileColumnNames.length > 0 ? appendRes.rowIds : []) {
               await seedFileCells({
@@ -748,12 +771,12 @@ export async function autoCreateOrDiffTestData(
               })
             }
           } else {
-            log('error', `Input variations: append failed on regeneration for set ${set._id}: ${appendRes.reason}`)
+            log('debug', `Input variations: append failed on regeneration for set ${set._id}`, String(appendRes.reason))
           }
         }
         const droppedA = fresh.length - toAppend.length
         if (droppedA > 0) {
-          log('info', `Input variations: row cap ${maxTestDataRowsPerSet()} reached on regeneration; ${droppedA} new class row(s) not appended to set ${set._id}`)
+          log('debug', `Input variations: row cap ${maxTestDataRowsPerSet()} reached on regeneration; ${droppedA} new class row(s) not appended to set ${set._id}`)
         }
       }
 
@@ -772,7 +795,7 @@ export async function autoCreateOrDiffTestData(
       }
       const blocking = diff.entries.filter((e) => e.severity === 'blocking').length
       log(
-        'info',
+        'debug',
         `Regeneration produced ${diff.entries.length} pending Test Data change(s) ` +
           `(${blocking} blocking) for binding ${existing._id}`,
       )
@@ -791,7 +814,7 @@ export async function autoCreateOrDiffTestData(
     )
     if (script?.bindingDeletedAt) {
       log(
-        'info',
+        'debug',
         `Skipping auto-create for script ${input.scriptId} — operator previously deleted the binding`,
       )
       return { kind: 'skipped', reason: 'operator-deleted' }
@@ -804,6 +827,7 @@ export async function autoCreateOrDiffTestData(
     if (input.chosenSet) {
       const set = input.chosenSet
       const { mappings, added } = await addMissingColumns({
+          test: input.testCaseName, stage: input.stage,
         workspaceId: input.workspaceId,
         set,
         fields: fieldsForPickedSet(planned),
@@ -820,10 +844,12 @@ export async function autoCreateOrDiffTestData(
         consumption: 'reusable',
       })
       if (!linked.ok) {
-        log('error', `Couldn't link "${input.testCaseName}" to the Test Data Set "${set.name}": ${linked.reason}`)
+        log('debug', `Couldn't link "${input.testCaseName}" to the Test Data Set`, String(linked.reason))
+        say('warn', 'error', [`couldn't link it to the Test Data Set "${set.name}"`, 'link it by hand on the test'])
         return { kind: 'skipped', reason: 'no-fields' }
       }
-      log('info', pickedSetLog(input.testCaseName, set.name, mappings, added))
+      log('debug', pickedSetLog(input.testCaseName, set.name, mappings, added))
+      say('info', 'done', pickedSetSaid(set.name, mappings, added))
       return { kind: 'linked-picked', setId: set._id, bindingId: linked.binding._id, added }
     }
 
@@ -850,7 +876,7 @@ export async function autoCreateOrDiffTestData(
     // flag between the planner and this branch (a silent no-op otherwise).
     const freshColumnNames = columns.filter((c) => c.freshPerRun).map((c) => c.name)
     if (freshColumnNames.length > 0) {
-      log('info', `Auto-create: ${freshColumnNames.length} column(s) set to new-value-each-run: ${freshColumnNames.join(', ')}`)
+      log('debug', `Auto-create: ${freshColumnNames.length} column(s) set to new-value-each-run: ${freshColumnNames.join(', ')}`)
     }
     const setName = input.testCaseName?.trim() || 'Test Data'
     const set = await createTestDataSet({
@@ -874,13 +900,13 @@ export async function autoCreateOrDiffTestData(
     const droppedRows = orderedRows.slice(rowCap)
     if (droppedRows.length > 0) {
       log(
-        'info',
+        'debug',
         `Input variations: row cap ${rowCap} reached for set ${set._id}; dropped ${droppedRows.length} lower-priority class row(s): ${droppedRows.map((r) => r.variationKey).join(', ')}`,
       )
     }
     const rowResult = await appendRowsBulk(input.workspaceId, set._id, seededRows, input.createdBy)
     if (!rowResult.ok) {
-      log('error', `Auto-create seed row failed for set ${set._id}: ${rowResult.reason}`)
+      log('debug', `Auto-create seed row failed for set ${set._id}`, String(rowResult.reason))
       return { kind: 'skipped', reason: 'no-fields' }
     }
 
@@ -918,16 +944,15 @@ export async function autoCreateOrDiffTestData(
       // the Set we created above is harmless and the operator can
       // re-use it if they re-bind later.
       log(
-        'error',
-        `Auto-create binding failed for script ${input.scriptId}: ${bindingResult.reason}`,
+        'debug',
+        `Auto-create binding failed for script ${input.scriptId}`,
+      String(bindingResult.reason),
       )
       return { kind: 'skipped', reason: 'no-fields' }
     }
 
-    log(
-      'info',
-      `Auto-created Test Data Set "${setName}" (${set._id}) + binding for script ${input.scriptId}`,
-    )
+    log('debug', `Auto-created Test Data Set ${set._id} + binding for script ${input.scriptId}`)
+    say('info', 'done', [`made the Test Data Set "${setName}" for it`])
     return {
       kind: 'created',
       setId: set._id,
@@ -936,7 +961,7 @@ export async function autoCreateOrDiffTestData(
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
-    log('error', `Test Data auto-create/diff failed for script ${input.scriptId}: ${message}`)
+    log('debug', `Test Data auto-create/diff failed for script ${input.scriptId}`, String(message))
     return { kind: 'skipped', reason: 'no-fields' }
   }
 }

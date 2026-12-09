@@ -116,8 +116,8 @@ describe('writePrerequisiteCleanupSpecs, with links in the run folder', () => {
     fs.writeFileSync(path.join(elsewhere, 'create.spec.ts'), script)
     fs.symlinkSync(elsewhere, path.join(runDir, 'tests/admin'))
     const logged: string[] = []
-    expect(writePrerequisiteCleanupSpecs(runDir, [{ name: 'Create an employee', file: 'tests/admin/create.spec.ts' }] as never, m => logged.push(m))).toEqual([])
+    expect(writePrerequisiteCleanupSpecs(runDir, [{ name: 'Create an employee', file: 'tests/admin/create.spec.ts' }] as never, (level, m) => logged.push(`${level} ${m}`))).toEqual([])
     expect(fs.readdirSync(elsewhere)).toEqual(['create.spec.ts'])
-    expect(logged).toEqual([expect.stringContaining("isn't in this run's folder")])
+    expect(logged).toEqual(["warn run · error · test: Create an employee · couldn't remove what it made: its script isn't in this run's folder · if it's still in the app, delete it by hand"])
   })
 })

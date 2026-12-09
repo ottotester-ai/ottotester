@@ -427,9 +427,12 @@ describe('the planner phase with prerequisite tests', () => {
       }),
     ), 'done-1'))
 
-    await runPlannerPhase(plannerContext({ runDir, maxTestCases: 1, aiInstructions: 'x', log: (_l, m) => { logs.push(m) } }), mcpClient)
+    await runPlannerPhase(plannerContext({ runDir, maxTestCases: 1, aiInstructions: 'x', log: (l, m) => { logs.push(`${l}: ${m}`) } }), mcpClient)
 
-    expect(logs).toContain('"Terminate an employee" requires "employee:active", which the prerequisite test "Create an active employee" provides (found from heuristic, high confidence): Terminating needs an active employee.')
+    // A link between tests is an internal: debug. The AI's rationale is
+    // on no line.
+    expect(logs).toContain('debug: "Terminate an employee" requires "employee:active", which the prerequisite test "Create an active employee" provides (found from heuristic, high confidence)')
+    expect(logs.join('\n')).not.toContain('Terminating needs an active employee')
     expect(logs.join('\n')).not.toContain('state fixture')
   })
 
@@ -481,8 +484,8 @@ describe('the planner phase with "Automatically plan prerequisite tests" cleared
     expect(repo.findFixturePlanByRole).not.toHaveBeenCalled()
     expect(repo.markBlocked).not.toHaveBeenCalled()
     expect(warnings).toContain(
-      'Prerequisite tests are off for this template, so the Provides and Requires labels, any own copies, and any values handed on between tests, were taken off "Create an employee", "Terminate an employee", '
-        + 'and the data setup step "Seed a pending leave request" was left out before saving. Each test sets up the data it needs in its own steps.',
+      'plan · done · prerequisite tests are off for this template, so the Provides and Requires labels, any own copies, and any values handed on between tests, were taken off "Create an employee", "Terminate an employee", '
+        + 'and the data setup step "Seed a pending leave request" was left out before saving · each test sets up the data it needs in its own steps',
     )
   })
 

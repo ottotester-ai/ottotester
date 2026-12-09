@@ -22,6 +22,7 @@ import { auditGeneratorHintAdoptionBatch } from '@server/application/agents/audi
 import type { TestRunRequest } from '@server/types/index.js'
 import type { IAgentModelDefaults } from '@server/db/models/AppSettings.js'
 import type { LlmUsageSink } from '@server/infrastructure/llm/usageSink.js'
+import { logRunLine, reviewSkippedParts } from './runLogLines.js'
 
 /** Identity / scope fields the auditor stage stamps on its work. */
 export interface GeneratorAuditingCtx {
@@ -44,7 +45,7 @@ export interface RunGeneratorAuditorsOptions {
   orgAgentModels?: IAgentModelDefaults
   /** Run's `TokenTracker` as a usage sink — judge spend → RunMetrics. */
   usageSink?: LlmUsageSink
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
 }
 
 /**
@@ -67,6 +68,7 @@ export async function runGeneratorAuditors(
       log,
     })
   } catch (err) {
-    log('warn', `[generatorAuditing] auditGeneratorHintAdoptionBatch threw unexpectedly: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `[generatorAuditing] auditGeneratorHintAdoptionBatch threw unexpectedly`, String(err instanceof Error ? err.message : String(err)))
+    logRunLine(log, 'warn', reviewSkippedParts('generator-hint-adoption', { kind: 'unexpected' }))
   }
 }

@@ -38,6 +38,7 @@ export const AGENT_EXECUTION_SCHEMA_VERSION = 1
  * quirks across our esbuild / tsx / vitest stack; `createRequire`
  * is the lowest-friction path and the module is loaded once. */
 import { createRequire } from 'node:module'
+import { logRunLine, type RunLog, type RunLogParts, type RunLogStage } from '@server/application/pipeline/runLogLines.js'
 const requireFromHere = createRequire(import.meta.url)
 function readPlaywrightMcpVersion(): string {
   try {
@@ -207,7 +208,7 @@ export async function recordAgentExecution(args: {
    * catalog hash alongside the allowlist. Omit for the auditor (no
    * MCP). When omitted, the hash uses an empty mcpServerVersion. */
   mcpServerVersion?: string
-  log?: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log?: RunLog
 }): Promise<IAgentExecution | null> {
   const { ctx, agent, stage, payload, mcpServerVersion, log } = args
   const input: AgentExecutionInput = {
@@ -267,8 +268,25 @@ export async function recordAgentExecution(args: {
   try {
     return await getMetricsRepository().writeAgentExecution(input)
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    log?.('warn', `[agentExecution] write failed for (${ctx.runId}, ${agent}${stage ? `:${stage}` : ''}): ${msg}`)
+    // The tester reads a fixed line; the database's own words go to the
+    // run's server-only debug file, as a debug row's details always do.
+    if (log) {
+      log('debug', `[agentExecution] write failed for ${agent}${stage ? `:${stage}` : ''}`, err instanceof Error ? err.message : String(err))
+      logRunLine(log, 'warn', executionNotSavedParts(agent))
+    }
     return null
+  }
+}
+
+/** The stage an agent's work is in, for the line saying its record
+ * wasn't saved. */
+const STAGE_OF_AGENT: Partial<Record<AgentName, RunLogStage>> = { planner: 'plan', generator: 'write', healer: 'repair', auditor: 'review' }
+
+/** The line for an agent's record that couldn't be saved: the run's
+ * results are unchanged, but Reports won't count this work. */
+export function executionNotSavedParts(agent: AgentName): RunLogParts {
+  return {
+    stage: STAGE_OF_AGENT[agent] ?? 'finish', result: 'error',
+    said: [`the record of this run's ${agent} work couldn't be saved, so Reports won't count its cost or steps`, "the run's results are unchanged"],
   }
 }

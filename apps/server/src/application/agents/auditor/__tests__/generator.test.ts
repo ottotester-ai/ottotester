@@ -219,7 +219,12 @@ describe('auditGeneratorBatch — an answer with unreadable scores', () => {
     // The trace carries the same five scores and TQI as the saved row.
     const traced = Object.fromEntries(hoisted.recordScoreMock.mock.calls.map(c => c[0]).map((c: { name: string; value: number }) => [c.name.split('.').pop(), c.value]))
     expect(traced).toMatchObject({ behaviorCorrectness: 0, assertionQuality: 3, flakeResistance: 4, locatorStrategy: 3, maintainability: 2, tqi: rows[0]!.tqi })
-    expect(log).toHaveBeenCalledWith('warn', '[auditor:generator] skipped 1 script review(s) with an unreadable score')
+    expect(log).toHaveBeenCalledWith(
+      'warn',
+      "review · skipped · 1 script review had a score that couldn't be read, so it was left out",
+      undefined, undefined, undefined,
+      { stage: 'review', result: 'skipped' },
+    )
   })
 
   it('saves nothing when no test in the answer can be read', async () => {
@@ -484,16 +489,16 @@ describe('auditGeneratorBatch — resilience', () => {
       ...llmReturns(sampleAuditResult),
       toolCalls: [{ toolName: 'submitAudit', args: { tests: { 0: sampleAuditResult.tests[0] } } }],
     })
-    const warns: string[] = []
+    const lines: Array<{ level: string; msg: string }> = []
     await auditGeneratorBatch(
       { runId: 'run-1', workspaceId: 'ws-test', orgId: 'org-test' },
       [sampleScript],
-      { log: (level, msg) => { if (level === 'warn') warns.push(msg) } },
+      { log: (level, msg) => { lines.push({ level, msg }) } },
     )
 
     expect(hoisted.writeRunScoresMock).not.toHaveBeenCalled()
-    expect(warns.some(m => m.includes('unexpected failure'))).toBe(false)
-    expect(warns.filter(m => m.includes('judge output unusable'))).toHaveLength(1)
+    expect(lines.some(l => l.msg.includes('unexpected failure'))).toBe(false)
+    expect(lines.filter(l => l.level === 'debug' && l.msg.includes('judge output unusable'))).toHaveLength(1)
     expect(hoisted.callLlmMock).toHaveBeenCalledTimes(1)
   })
 
@@ -519,13 +524,13 @@ describe('auditGeneratorBatch — resilience', () => {
     await auditGeneratorBatch(
       { runId: 'run-1', workspaceId: 'ws-test', orgId: 'org-test' },
       [sampleScript],
-      { log: (level, msg) => { if (level === 'error') errors.push(msg) } },
+      { log: (level, msg) => { if (level === 'debug') errors.push(msg) } },
     )
 
     // The fetch was attempted (and failed).
     expect(spy).toHaveBeenCalledTimes(1)
-    // The error was logged at error level (loud signal for operator
-    // alerting on backend error rates).
+    // The error was logged on a debug line: the raw error message is
+    // internal and stays off the tester's run log.
     expect(errors.some(m => m.includes('prompt fetch failed'))).toBe(true)
     expect(errors.some(m => m.includes('active pointer is broken'))).toBe(true)
     // The audit STILL ran: callLlm fired with the fallback body, and

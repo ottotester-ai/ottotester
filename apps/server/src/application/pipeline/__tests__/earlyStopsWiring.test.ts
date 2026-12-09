@@ -53,8 +53,8 @@ describe('learning that fails', () => {
     expect(orchestrator).toMatch(/const learningFailed = failureResult\.failedWith \?\? healResult\.failedWith\s*if \(learningFailed !== undefined\) \{\s*logLearningSkipped\(progress, learningFailed, failureResult\.candidates\.length \+ healResult\.candidates\.length > 0\)/)
     expect(orchestrator).toMatch(/logLearningSkipped\(progress, extractErr\)/)
     expect(orchestrator).not.toMatch(/Hint extraction failed: \$\{/)
-    // Three where learning runs, one where its model is looked up.
-    expect(generator.match(/logRunLineOnce\([^\n]*learningSkippedParts\(skippedWhyOf\(/g)).toHaveLength(4)
+    // Four where learning runs, one where its model is looked up.
+    expect(generator.match(/logRunLineOnce\([^\n]*learningSkippedParts\(skippedWhyOf\(/g)).toHaveLength(5)
     // Its model is looked up once per learning step, never stopping writing.
     expect(generator.match(/learningConfigOrSkip\(\(\) => resolveAgentConfig\('extractor'/g)).toHaveLength(2)
     // Partial when the call still left hints, at the two that read a result.

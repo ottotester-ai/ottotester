@@ -78,6 +78,7 @@ import {
   type BufferedAction,
 } from './signInNavigationCapture.js'
 import type { RecordedSignInStep, RecordedSignInNavigation } from '@server/types/index.js'
+import { pathOnly } from '@server/application/pipeline/runLogLines.js'
 
 /** Bumped when the recorded-navigation shape changes, so an older recording
  * can be ignored rather than misread by a newer replay. */
@@ -89,7 +90,7 @@ export interface LoginWallObserverArgs {
   variantId: string
   runId: string
   runDir: string
-  log: (level: 'info' | 'warn' | 'error', msg: string) => void
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void
   /** Pre-fetched catalog to match against. When omitted it's lazily
    * fetched once on the first navigation and memoized for the run. Tests
    * pass it directly so the SystemFixture query never fires. */
@@ -346,8 +347,8 @@ export function createLoginWallObserver(args: LoginWallObserverArgs): LoginWallO
       if (fresh.length === 0) return
       for (const r of fresh) announcedReplayRoles.add(r)
       log(
-        'info',
-        `Saved sign-in match: '${resolvedUrl}' matches a saved login for role(s): ${fresh.join(', ')}. ` +
+        'debug',
+        `Saved sign-in match: '${pathOnly(resolvedUrl)}' matches a saved login for role(s): ${fresh.join(', ')}. ` +
           `Planner will be told to replay rather than re-walk the form.`,
       )
       return { fact: buildReplayFact(fresh) }
@@ -473,19 +474,19 @@ export function createLoginWallObserver(args: LoginWallObserverArgs): LoginWallO
         try {
           await testCaseRepo.setSignInNavigationByRole(variantId, role, navigation)
         } catch (err) {
-          log('warn', `Could not save the recorded sign-in path for role '${role}': ${err instanceof Error ? err.message : String(err)}`)
+          log('debug', `Could not save the recorded sign-in path for role '${role}'`, String(err instanceof Error ? err.message : String(err)))
         }
       }
       log(
-        'info',
+        'debug',
         `Recorded how sign-in was reached for role(s) ${rolesCoveredHere.join(', ')}: `
-          + `${captured.steps.length} step(s) from ${captured.startUrl}.`,
+          + `${captured.steps.length} step(s) from ${pathOnly(captured.startUrl)}.`,
       )
     }
 
     log(
-      'info',
-      `Login-wall match: '${match.fixtureKey}' covers '${resolvedUrl}' (pattern '${match.matchedPattern}'). ` +
+      'debug',
+      `Login-wall match: '${match.fixtureKey}' covers '${pathOnly(resolvedUrl)}' (pattern '${match.matchedPattern}'). ` +
         `Curated sign-in helper installed for role(s): ${rolesCoveredHere.join(', ')}` +
         (newlyInstalledRoles.length > 0
           ? ` (newly materialized: ${newlyInstalledRoles.join(', ')}).`

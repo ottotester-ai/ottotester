@@ -246,7 +246,7 @@ export async function runMcpHealer(
 
   const unresolvable = failures.filter(f => !f.file || !fs.existsSync(path.join(runDir, f.file)))
   if (unresolvable.length > 0) {
-    log('error',
+    log('debug',
       `Healer cannot resolve ${unresolvable.length}/${failures.length} script path(s) — this is a bug, please report: ` +
       unresolvable.map(f => f.file || '(empty)').join(', ')
     )
@@ -287,13 +287,7 @@ export async function runMcpHealer(
     // Structured model arg mirrors the `— using` line below, so the
     // activity-log row for a SKIPPED phase still carries the model that
     // caused the skip — that is the field an operator filters on.
-    log(
-      'error',
-      capabilityBlockedMessage('healer', healerGate.modelSpec),
-      undefined,
-      undefined,
-      healerGate.modelSpec,
-    )
+    logRunLine(log, 'error', { stage: 'repair', result: 'skipped', said: [capabilityBlockedMessage('healer', healerGate.modelSpec).trim().replace(/\.$/, '')] })
     // Return an empty result rather than throwing: the heal phase not running
     // is not a run failure, and the failing tests stay failed with their own
     // reasons intact.
@@ -306,10 +300,10 @@ export async function runMcpHealer(
   // Pass the model as the structured 5th arg so the persisted row
   // carries `modelSpec` (not just text), enabling future model-chip
   // rendering and direct queries.
-  log('info', `Healer — using ${healerConfig.model}`, undefined, undefined, healerConfig.model)
+  log('debug', `Healer — using ${healerConfig.model}`, undefined, undefined, healerConfig.model)
 
   if (healerGate.outcome === 'allowed-by-override') {
-    log('info', capabilityOverrideInUseMessage('healer', healerGate.modelSpec))
+    log('debug', capabilityOverrideInUseMessage('healer', healerGate.modelSpec))
   }
 
   const attempts: HealAttempt[] = []
@@ -339,12 +333,12 @@ export async function runMcpHealer(
       try {
         scriptPath = specPathIn(runDir, failure.file, failure.testName)
       } catch {
-        log('warn', `Script not found: ${failure.file}`)
+        log('debug', `Script not found: ${failure.file}`)
         continue
       }
       const runCopy = readSpecAt(runDir, scriptPath)
       if (runCopy === null) {
-        log('warn', `Script not found: ${failure.file}`)
+        log('debug', `Script not found: ${failure.file}`)
         continue
       }
 
@@ -355,7 +349,7 @@ export async function runMcpHealer(
       // back, with the pause the variant has now.
       const scriptCode = removeRunOnlyCode(runCopy)
       if (scriptCode !== runCopy) writeSpecAt(runDir, scriptPath, scriptCode)
-      log('info', `Healing: ${failure.testName}`)
+      logRunLine(log, 'info', { stage: 'repair', result: 'started', test: failure.testName, said: ['repairing it'] })
       // What the live run card names. Counted within this fix round's
       // failures; the next round starts again at 1.
       progress.currentTest = {
@@ -372,10 +366,10 @@ export async function runMcpHealer(
       // before the model, like used-up data below, but it makes no edit
       // and marks nothing: the fix is writing the prerequisite test again.
       const failingTestCaseId = extractTestCaseIdFromHeader(scriptCode)
-      const valueMissing = await findPrerequisiteValueMissing(failure.error, failingTestCaseId, m => log('warn', m))
+      const valueMissing = await findPrerequisiteValueMissing(failure.error, failingTestCaseId, m => log('debug', m))
       if (valueMissing) {
         const reason = prerequisiteValueMissingReason(valueMissing, failure.testName)
-        log('info', reason)
+        logRunLine(log, 'info', { stage: 'repair', result: 'skipped', test: failure.testName, said: [reason.trim().replace(/\.$/, '')] })
         attempts.push({
           file: failure.file,
           testName: failure.testName,
@@ -414,7 +408,7 @@ export async function runMcpHealer(
         intent: failure.plan?.intent,
       })
       if (fastPath.classification === 'precondition-consumed') {
-        log('info',
+        log('debug',
           `Healer: "${failure.testName}" failed because its setup was used up by an earlier run ` +
           `(${fastPath.signalAMatch}, ${fastPath.signalBMatch}). No AI fix tried.`,
         )
@@ -533,7 +527,7 @@ export async function runMcpHealer(
       const hints = retrieval?.hints ?? []
       if (retrieval) {
         const { provenance } = retrieval
-        log('info', `Hint retrieval provenance: mode=${provenance.mode}${
+        log('debug', `Hint retrieval provenance: mode=${provenance.mode}${
           provenance.retrieverKind ? ` retriever=${provenance.retrieverKind}` : ''
         } kRequested=${provenance.kRequested} kReturned=${provenance.kReturned}${
           provenance.efficacyRerankEnabled !== undefined
@@ -669,7 +663,7 @@ export async function runMcpHealer(
           if (testCaseRow && variantId) {
             // Its "explores with" line is about writing a test, not a heal.
             chosenSet = await loadChosenSetForTest(ctx.workspaceId, variantId, testCaseRow,
-              (level, msg) => { if (level !== 'info') log(level, msg) }).catch(() => null)
+              (level, msg, ...rest) => { if (level !== 'info') log(level, msg, ...rest) }, 'repair').catch(() => null)
           }
           const credentials = variantId ? await getCredentials(variantId).catch(() => []) : []
           secretValues = [
@@ -791,7 +785,7 @@ export async function runMcpHealer(
           }
           return `Unknown tool: ${name}`
         },
-        log: (level, msg, details) => log(level, msg, details),
+        log: (level, msg, ...rest) => log(level, msg, ...rest),
         isCancelled: ctx.isCancelled,
         logLevel: (request.logLevel as LogLevel) || undefined,
         maxIterations: healerMaxIterations,
@@ -914,7 +908,7 @@ export async function runMcpHealer(
                     writeSpecAt(runDir, scriptPath, rewritten.code)
                     // Bounded: transform names and counts only — never a
                     // selector, a value, or page text (decision 5).
-                    log('info', `Rewrote healed ${failure.file}: ${JSON.stringify(rewritten.stats)}`)
+                    log('debug', `Rewrote healed ${failure.file}: ${JSON.stringify(rewritten.stats)}`)
                   }
                   attempt.postHealCode = rewritten.code
                   // A retry after a type error works on the script this pass
@@ -955,10 +949,10 @@ export async function runMcpHealer(
                 attempt.declineReason = doneResult.reason
               }
             } catch {
-              log('warn', `Healer returned invalid result for ${failure.file}`)
+              log('debug', `Healer returned invalid result for ${failure.file}`)
             }
           } else {
-            log('warn', `Healer failed for ${failure.testName}: ${healerStopWords(result, healerMaxIterations)}`)
+            logRunLine(log, 'warn', { stage: 'repair', result: 'error', test: failure.testName, said: [healerStopWords(result, healerMaxIterations).trim().replace(/\.$/, '')] })
           }
 
           // No fix claimed (declined, errored, or unparseable result) —
@@ -988,7 +982,7 @@ export async function runMcpHealer(
               })
               // The model reads the script's lines; no log does.
               healer.doNotLog(refusal)
-              log('warn', `Sent the heal of ${failure.file} back (${checkRefusals.used} of ${checkRefusals.max}): ${lost.length} check(s) taken away or loosened`)
+              log('debug', `Sent the heal of ${failure.file} back (${checkRefusals.used} of ${checkRefusals.max}): ${lost.length} check(s) taken away or loosened`)
               typecheckAddendum = `\n\n${refusal}`
               // Not a type-check attempt: give the pass back.
               healAttempt--
@@ -999,13 +993,13 @@ export async function runMcpHealer(
             attempt.changesDescription = undefined
             attempt.declineReason = 'heal-dropped-check'
             attempt.addedDataFields = undefined
-            log('warn', `Heal of ${failure.file} still took away or loosened ${lost.length} check(s) after ${checkRefusals.max} refusal(s); restored the previous script and left the test unhealed`)
+            log('debug', `Heal of ${failure.file} still took away or loosened ${lost.length} check(s) after ${checkRefusals.max} refusal(s); restored the previous script and left the test unhealed`)
             break
           }
 
           const diagnosticsBlock = formatTypeCheckDiagnostics(failure.file, typeCheck.diagnostics)
           if (healAttempt < typecheckBudget) {
-            log('warn',
+            log('debug',
               `Heal of ${failure.file} failed typecheck with ${typeCheck.diagnostics.length} error(s) ` +
               `(attempt ${healAttempt}/${typecheckBudget}); retrying with diagnostics:\n${diagnosticsBlock}`)
             // Only the FORMATTED diagnostics reach the prompt — never raw
@@ -1028,7 +1022,7 @@ export async function runMcpHealer(
           attempt.changesDescription = undefined
           attempt.declineReason = 'heal-failed-typecheck'
           attempt.addedDataFields = undefined
-          log('warn',
+          log('debug',
             `Heal of ${failure.file} still failed typecheck after ${typecheckBudget} attempt(s); ` +
             `restored the previous script and left the test unhealed:\n${diagnosticsBlock}`)
           break
@@ -1110,22 +1104,19 @@ export const USED_UP_SETUP_DIAGNOSIS =
 async function markUsedUpSetup(
   scriptCode: string,
   testName: string,
-  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string) => void,
+  log: (level: 'info' | 'warn' | 'error' | 'debug', msg: string, details?: string) => void,
 ): Promise<boolean> {
   const testCaseId = extractTestCaseIdFromHeader(scriptCode)
   if (!testCaseId) {
-    log('warn',
-      `Healer found "${testName}" used up its setup but could not tell which saved test it is, so it isn't marked. ` +
-      `Its next plan won't know to make its data new each run; re-plan it by hand.`,
-    )
+    logRunLine(log, 'warn', { stage: 'repair', result: 'error', test: testName, said: ["it used up its setup, but OttoTester couldn't tell which saved test it is, so it isn't marked", 're-plan it by hand so it makes its data new each run'] })
     return false
   }
   try {
     if (await testCaseRepo.markWasConsumed(testCaseId, USED_UP_SETUP_DIAGNOSIS)) return true
-    log('warn', `Healer found "${testName}" used up its setup, but its saved test no longer exists, so it isn't marked.`)
+    logRunLine(log, 'warn', { stage: 'repair', result: 'error', test: testName, said: ["it used up its setup, but its saved test no longer exists, so it isn't marked"] })
     return false
   } catch (e) {
-    log('warn', `Healer couldn't mark "${testName}" as having used up its setup: ${(e as Error).message}`)
+    log('debug', `Healer couldn't mark "${testName}" as having used up its setup`, String((e as Error).message))
     return false
   }
 }
@@ -1148,9 +1139,9 @@ export function restoreScript(
   try {
     if (readSpecAt(runDir, scriptPath) === original) return
     writeSpecAt(runDir, scriptPath, original)
-    log('info', `Put back ${file} as it was before the heal, since ${reason}.`)
+    log('debug', `Put back ${file} as it was before the heal, since ${reason}.`)
   } catch (err) {
-    log('warn', `Could not put back ${file} after the heal: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not put back ${file} after the heal`, String(err instanceof Error ? err.message : String(err)))
   }
 }
 
@@ -1175,7 +1166,7 @@ async function addHealedFieldColumns(params: {
   try {
     const script = await testScriptRepo.findByTestCaseId(params.testCaseId)
     if (!script) {
-      params.log('warn', `Could not add Test Data columns for "${params.testCaseName}": its saved script wasn't found`)
+      params.log('debug', `Could not add Test Data columns for "${params.testCaseName}": its saved script wasn't found`)
       return
     }
     await autoCreateOrDiffTestData({
@@ -1188,10 +1179,11 @@ async function addHealedFieldColumns(params: {
       ...(params.variantId ? { variantId: params.variantId } : {}),
       applicationId: params.applicationId,
       createdBy: SYSTEM_SET_CREATOR,
-      log: (level, msg) => params.log(level, msg),
+      log: params.log,
+      stage: 'repair',
     })
   } catch (err: unknown) {
-    params.log('warn', `Could not add Test Data columns for "${params.testCaseName}": ${err instanceof Error ? err.message : String(err)}`)
+    params.log('debug', `Could not add Test Data columns for "${params.testCaseName}"`, String(err instanceof Error ? err.message : String(err)))
   }
 }
 
@@ -1211,7 +1203,7 @@ async function loadPrerequisites(
     if (chain.length === 0) return undefined
     return orderByLinks(chain, linksFromRows(rows)).map(row => ({ name: row.name, label: row.stateId! }))
   } catch (err) {
-    log('warn', `Could not load the prerequisite tests for test case ${testCaseId}: ${err instanceof Error ? err.message : String(err)}`)
+    log('debug', `Could not load the prerequisite tests for test case ${testCaseId}`, String(err instanceof Error ? err.message : String(err)))
     return undefined
   }
 }

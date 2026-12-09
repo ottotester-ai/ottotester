@@ -383,9 +383,9 @@ describe('fetchHintsForAgent — dual mode', () => {
     // Every line fetchHintsForAgent emits is tagged `'rag'` —
     // the wrapper forwards `(level, msg, undefined, 'rag')`.
     expect(log).toHaveBeenCalledWith(
-      'warn',
+      'debug',
+      expect.any(String),
       expect.stringContaining('rate limited'),
-      undefined,
       'rag',
     )
   })
@@ -466,9 +466,9 @@ describe('fetchHintsForAgent — injectedCount bump', () => {
     // The warn line is tagged `'rag'` like every other line
     // fetchHintsForAgent emits — the wrapper forwards the override.
     expect(log).toHaveBeenCalledWith(
-      'warn',
+      'debug',
       expect.stringContaining('injectedCount'),
-      undefined,
+      expect.any(String),
       'rag',
     )
   })
@@ -499,7 +499,7 @@ describe('fetchHintsForAgent — RAG retrieval visibility', () => {
     // The success line is tagged `'rag'` (4th arg) and names both the
     // count and the agent phase the hints were injected into.
     expect(log).toHaveBeenCalledWith(
-      'info',
+      'debug',
       'Retrieved 2 hints from memory, injected into the generator prompt',
       undefined,
       'rag',
@@ -521,7 +521,7 @@ describe('fetchHintsForAgent — RAG retrieval visibility', () => {
     })
 
     expect(log).toHaveBeenCalledWith(
-      'info',
+      'debug',
       'Retrieved 1 hint from memory, injected into the healer prompt',
       undefined,
       'rag',

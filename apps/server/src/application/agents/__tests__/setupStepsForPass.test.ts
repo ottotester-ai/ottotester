@@ -47,7 +47,7 @@ describe('withLinkedSignInSteps', () => {
     // The cap counts tests only and keeps the steps a kept test links to.
     const kept = capTestsKeepingDependencies(list, 1, vi.fn())
     expect(kept.map(tc => tc._id)).toEqual(['tc-1', 'fx-1'])
-    expect(log).toHaveBeenCalledWith('info', 'Also writing 1 sign-in step(s) the tests in this pass need')
+    expect(log).toHaveBeenCalledWith('debug', 'Also writing 1 sign-in step(s) the tests in this pass need')
   })
 
   it('reads a repaired test again, so its new link is the one followed', async () => {
@@ -57,7 +57,7 @@ describe('withLinkedSignInSteps', () => {
     const list = await withLinkedSignInSteps('variant-1', [stale as never], new Set(), log)
     expect(list.map(tc => tc._id)).toEqual(['tc-1', 'fx-1'])
     expect(list[0]!.dependencies).toEqual(['fx-1'])
-    expect(log).toHaveBeenCalledWith('info', 'Re-linked 1 test(s) to the current sign-in step for their role')
+    expect(log).toHaveBeenCalledWith('debug', 'Re-linked 1 test(s) to the current sign-in step for their role')
   })
 
   it('adds no sign-in step that already has a script, and no state step', async () => {

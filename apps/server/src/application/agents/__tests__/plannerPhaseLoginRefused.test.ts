@@ -111,7 +111,9 @@ describe('the planning phase when the app refuses the saved login', () => {
     expect(calls.generateText).toHaveBeenCalledTimes(1)
     expect(calls.fillLoginStep).toHaveBeenCalledTimes(1)
     expect(browserCalls).not.toContain('browser_click')
-    expect(logs).toContain('The app refused the saved login for role "admin". Stopping planning.')
+    expect(logs).toContain('plan · refused · the app refused the saved sign-in for admin · planning stopped')
+    // The page's own words are on the run's reason, never on a line.
+    expect(logs.join('\n')).not.toContain('Invalid email or password')
   })
 
   it('goes on as before when the sign-in fails for another reason', async () => {
