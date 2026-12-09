@@ -220,14 +220,9 @@ describe("the repair lines' words", () => {
 
     const lines = withWords.filter(l => l.message.startsWith('repair · '))
     expect(lines.map(l => l.words?.result)).toEqual(expect.arrayContaining(['retried', 'repaired', 'failed', 'not-repaired', 'done']))
-    // The words match the text, plus the link to the test a line is about.
-    for (const { words, message } of lines) {
-      const { testRef, ...fromText } = words ?? ({} as RunLogWords)
-      expect(fromText).toEqual(runLogWordsOfOldLine(message))
-      if (words?.test) expect(testRef).toEqual({ kind: 'test', id: `tc-${words.test}` })
-      else expect(testRef).toBeUndefined()
-    }
-    expect(lines.find(l => l.words?.result === 'not-repaired')?.words).toEqual({ stage: 'repair', result: 'not-repaired', test: 'B', stepNumber: 2, stepWords: 'Click Search', testRef: { kind: 'test', id: 'tc-B' } })
+    // The words match the text, and nothing more: no link to the test.
+    for (const { words, message } of lines) expect(words).toEqual(runLogWordsOfOldLine(message))
+    expect(lines.find(l => l.words?.result === 'not-repaired')?.words).toEqual({ stage: 'repair', result: 'not-repaired', test: 'B', stepNumber: 2, stepWords: 'Click Search' })
   })
 
   it("pass on the healer's own line's words to the run log", async () => {

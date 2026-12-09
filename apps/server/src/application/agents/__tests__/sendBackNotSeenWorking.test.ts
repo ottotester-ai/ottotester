@@ -147,25 +147,14 @@ describe("the step a sent-back reason names", () => {
       'write · not-written · test: Finds a stopword · step 2: Open the first result and read the highlighted… · kept its saved script and marked the test blocked · check step 2 in the app, then run again',
     ])
   })
-  it("links the lines to the test itself when the proposed test can't be read, and to nothing once the test is removed", async () => {
-    repo.findById.mockImplementation(async () => { throw new Error('down') })
-    const kept = vi.fn()
-    await sendBackNotSeenWorking({ testCase, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE }), hadScript: true, scriptPath: specFile(), runId: 'run-1', log: kept })
-    expect(kept.mock.calls.map(c => (c[5] as { testRef?: unknown }).testRef)).toEqual([{ kind: 'test', id: 'tc-1' }, { kind: 'test', id: 'tc-1' }])
-    const removed = vi.fn()
-    await sendBackNotSeenWorking({ testCase: { ...(testCase as object), candidateTestId: undefined } as never, notSeen: item({ step: 4 }), hadScript: false, scriptPath: specFile(), runId: 'run-1', log: removed })
-    expect(removed.mock.calls.map(c => (c[5] as { testRef?: unknown }).testRef)).toEqual([undefined, undefined])
-  })
-
   it('logs each line with its words as data, after its other arguments', async () => {
     const log = vi.fn()
     await sendBackNotSeenWorking({ testCase, notSeen: item({ step: 4, outcomeNotes: REPAIR_NOTE }), hadScript: true, scriptPath: specFile(), runId: 'run-1', log })
     const step = { stepNumber: 2, stepWords: 'Open the first result and read the highlighted…' }
-    // Its steps are the proposed test's, so the lines link to it.
-    const testRef = { kind: 'proposed', id: 'cand-1' }
+    // The test and its step by name, with no link to either.
     expect(log.mock.calls.map(c => c[5])).toEqual([
-      { stage: 'write', result: 'not-seen', test: 'Finds a stopword', ...step, testRef },
-      { stage: 'write', result: 'not-written', test: 'Finds a stopword', ...step, testRef },
+      { stage: 'write', result: 'not-seen', test: 'Finds a stopword', ...step },
+      { stage: 'write', result: 'not-written', test: 'Finds a stopword', ...step },
     ])
   })
 

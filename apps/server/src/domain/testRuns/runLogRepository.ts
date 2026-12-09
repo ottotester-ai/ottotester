@@ -110,7 +110,9 @@ export class TestRunLogRepository {
 
   async getByRun(runId: string, opts: GetByRunOptions = {}): Promise<TestRunLogRow[]> {
     const { offset = 0, limit = 500, level } = opts
-    const rows = await TestRunLog.find(byRun(runId, level)).sort({ sequence: 1 }).skip(offset).limit(limit).lean<TestRunLogRow[]>()
+    // An older line's link to its test isn't read: a log line names its test
+    // as plain text.
+    const rows = await TestRunLog.find(byRun(runId, level), { 'words.testRef': 0 }).sort({ sequence: 1 }).skip(offset).limit(limit).lean<TestRunLogRow[]>()
     return rows.map(row => withWords(withoutReasoning(row)))
   }
 
