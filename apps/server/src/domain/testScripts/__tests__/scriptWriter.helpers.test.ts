@@ -59,6 +59,7 @@ vi.mock('@server/application/fixtures/runtime.js', () => ({
   SHARED_SET_HELPER_SOURCE: '// SHARED_SET_SENTINEL readData',
   FIXTURE_OUTPUT_HELPER_SOURCE: '// FIXTURE_OUTPUT_SENTINEL writeFixtureOutput',
   NUMBER_HELPER_SOURCE: '// NUMBER_SENTINEL readNumber',
+  SORT_HELPER_SOURCE: '// SORT_SENTINEL expectSorted',
   CLEANUP_HELPER_SOURCE: '// CLEANUP_SENTINEL cleanUpAfterTest',
   DOWNLOAD_HELPER_SOURCE: '// DOWNLOAD_SENTINEL readZip',
   MAIL_HELPER_SOURCE: '// MAIL_SENTINEL waitForEmail',
@@ -108,6 +109,7 @@ describe('writeScriptsToDisk — emits the runtime helper companion files', () =
     // The number-check helpers ride the same seam: a replayed spec with a
     // number check imports './numbers' and fails to load without it.
     expect(fs.readFileSync(path.join(runDir, 'tests', 'numbers.ts'), 'utf-8')).toContain('NUMBER_SENTINEL')
+    expect(fs.readFileSync(path.join(runDir, 'tests', 'sorting.ts'), 'utf-8')).toContain('SORT_SENTINEL')
     // So does the cleanup helper: a replayed spec that removes what it
     // created imports './cleanup'.
     expect(fs.readFileSync(path.join(runDir, 'tests', 'cleanup.ts'), 'utf-8')).toContain('CLEANUP_SENTINEL')

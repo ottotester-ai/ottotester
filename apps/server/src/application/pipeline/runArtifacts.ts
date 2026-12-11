@@ -38,7 +38,7 @@ import { normalizeRole } from '@server/db/normalizeRole.js'
 import { callRanges, cleanupHookRange, nextPrev, skipNonCode, skipString, testBodyRanges } from '@server/application/scriptProcessing/specScanner.js'
 import * as suiteRepo from '@server/domain/testSuites/suiteRepository.js'
 import { getFixturePlans, materializeFixtureSpecs, setupStepFile } from '@server/application/fixtures/service.js'
-import { SHARED_SET_HELPER_SOURCE, FIXTURE_OUTPUT_HELPER_SOURCE, NUMBER_HELPER_SOURCE, CLEANUP_HELPER_SOURCE, DOWNLOAD_HELPER_SOURCE, MAIL_HELPER_SOURCE, APP_URL_HELPER_SOURCE, getStorageStatePath } from '@server/application/fixtures/runtime.js'
+import { SHARED_SET_HELPER_SOURCE, FIXTURE_OUTPUT_HELPER_SOURCE, NUMBER_HELPER_SOURCE, SORT_HELPER_SOURCE, CLEANUP_HELPER_SOURCE, DOWNLOAD_HELPER_SOURCE, MAIL_HELPER_SOURCE, APP_URL_HELPER_SOURCE, getStorageStatePath } from '@server/application/fixtures/runtime.js'
 import { runAppAddress } from '@server/domain/testCases/appAddress.js'
 import { computeImportPath, ensureHelperImports } from '@server/application/scriptProcessing/ensureHelperImports.js'
 import { generateDefaultSeed } from '@server/application/scriptProcessing/seedGenerator.js'
@@ -1334,6 +1334,8 @@ export async function writeScriptsToDisk(
   fs.writeFileSync(path.join(runDir, 'tests', 'fixture-output.ts'), FIXTURE_OUTPUT_HELPER_SOURCE)
   fs.writeFileSync(path.join(runDir, 'tests', 'cleanup.ts'), CLEANUP_HELPER_SOURCE)
   fs.writeFileSync(path.join(runDir, 'tests', 'numbers.ts'), NUMBER_HELPER_SOURCE)
+  // Imports from numbers.ts, so it is written with it.
+  fs.writeFileSync(path.join(runDir, 'tests', 'sorting.ts'), SORT_HELPER_SOURCE)
   fs.writeFileSync(path.join(runDir, 'tests', 'app.ts'), APP_URL_HELPER_SOURCE)
   // Every spec imports this one: the executor adds its download watcher.
   fs.writeFileSync(path.join(runDir, 'tests', 'downloads.ts'), DOWNLOAD_HELPER_SOURCE)

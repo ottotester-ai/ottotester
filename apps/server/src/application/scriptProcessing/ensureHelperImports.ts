@@ -24,7 +24,8 @@
  * The same holds for every helper file the orchestrator writes beside
  * the specs, so the fixer walks a list of them: `tests/shared-set.ts`,
  * `tests/numbers.ts` for the plan's number checks (`readNumber`,
- * `savedNumbers`, `expectNumber`), `tests/downloads.ts` for opening a
+ * `savedNumbers`, `expectNumber`), `tests/sorting.ts` for a sort check
+ * (`expectSorted`), `tests/downloads.ts` for opening a
  * downloaded zip or PDF (`readZip`, `readPdfText`), and `tests/mail.ts`
  * for reading an email (`waitForEmail`). Each file gets the same steps
  * below.
@@ -42,7 +43,8 @@
  * `callMarker` is the substring whose presence in the spec implies
  * the helper is used (typically `<name>(`). The `identifier` is the
  * named export the import must include. `async` marks one that returns a
- * promise, which a script must wait for (`findUnawaitedCode`). */
+ * promise, which a script must wait for (`findUnawaitedCode`). `check` marks
+ * one that is a check in its own right, as an `expect` is (`CHECK_HELPERS`). */
 const SHARED_SET_HELPERS = [
   // The unified data-read helper. Generated specs read
   // both typed-in and checked values through this one call; the import
@@ -60,7 +62,12 @@ const SHARED_SET_HELPERS = [
 const NUMBER_HELPERS = [
   { identifier: 'readNumber', callMarker: 'readNumber(', async: true },
   { identifier: 'savedNumbers', callMarker: 'savedNumbers(' },
-  { identifier: 'expectNumber', callMarker: 'expectNumber(', async: true },
+  { identifier: 'expectNumber', callMarker: 'expectNumber(', async: true, check: true },
+] as const
+
+/** The sort check in `tests/sorting.ts` (`SORT_HELPER_SOURCE`). */
+const SORT_HELPERS = [
+  { identifier: 'expectSorted', callMarker: 'expectSorted(', async: true, check: true },
 ] as const
 
 /** The download readers in `tests/downloads.ts` (`DOWNLOAD_HELPER_SOURCE`).
@@ -103,15 +110,24 @@ const APP_HELPERS = [
 
 /** Every helper file written beside the specs, and the helpers in it.
  * `module` is the file name under `tests/`, without the extension. */
-const HELPER_MODULES: ReadonlyArray<{ module: string; helpers: ReadonlyArray<{ identifier: string; callMarker: string; async?: true }> }> = [
+const HELPER_MODULES: ReadonlyArray<{ module: string; helpers: ReadonlyArray<{ identifier: string; callMarker: string; async?: true; check?: true }> }> = [
   { module: 'app', helpers: APP_HELPERS },
   { module: 'shared-set', helpers: SHARED_SET_HELPERS },
   { module: 'numbers', helpers: NUMBER_HELPERS },
+  { module: 'sorting', helpers: SORT_HELPERS },
   { module: 'downloads', helpers: DOWNLOAD_HELPERS },
   { module: 'mail', helpers: MAIL_HELPERS },
   { module: 'fixture-output', helpers: HAND_ON_HELPERS },
   { module: 'cleanup', helpers: CLEANUP_HELPERS },
 ]
+
+/** The helpers that are checks in their own right, called by name rather
+ * than through `expect`: a spec whose only check is one of them has a check,
+ * and a heal that drops one has dropped a check. The one list every check
+ * counter reads (`countExpects`, `testsWithoutChecks`, `teamScriptChecks`),
+ * so a new checking helper is counted everywhere by marking it here.
+ * `expectUrl` is not in it: it counts by what it compares. */
+export const CHECK_HELPERS: ReadonlySet<string> = new Set(HELPER_MODULES.flatMap(m => m.helpers.filter(h => h.check).map(h => h.identifier)))
 
 /** The helpers that return a promise. */
 export const ASYNC_HELPERS: ReadonlySet<string> = new Set(HELPER_MODULES.flatMap(m => m.helpers.filter(h => h.async).map(h => h.identifier)))

@@ -20,6 +20,7 @@ import {
 import ts from 'typescript'
 import { dataValuesOf, scriptCheckFaults, teamScriptChecks, type KeptTest } from './keptChecks.js'
 import { expectNames, isExpect } from './parsedCode.js'
+import { CHECK_HELPERS } from './ensureHelperImports.js'
 import { isSkipCall, parseSpec, testBodies } from './testDeclarations.js'
 import { checkScript, scriptCheckContextOf, scriptFindingSays, scriptFindingsSaid, scriptOutcomeFindings, type ScriptCheckContext } from './outputChecks.js'
 import { describeUnawaitedCode, findUnawaitedCode } from './unawaitedCode.js'
@@ -57,9 +58,12 @@ export function countActionVerbs(code: string): number {
   return total
 }
 
-/** How many checks a spec makes: each `expect(...)` call, each
- * `expectNumber(...)` call from the `tests/numbers.ts` helper, which is a
- * check in its own right (a plan's number comparison), and each thing an
+/** A call of `expect` (`.soft` and `.poll` too) or of a checking helper. */
+const CHECK_CALL = new RegExp(`\\b(?:expect(?:\\.soft|\\.poll)?|${[...CHECK_HELPERS].join('|')})\\s*\\(`, 'g')
+
+/** How many checks a spec makes: each `expect(...)` call, each call of a
+ * helper that is a check in its own right (`CHECK_HELPERS`: `expectNumber`
+ * for a plan's number comparison, `expectSorted` for an order), and each thing an
  * `expectUrl(...)` call from `tests/app.ts` compares. Shared by the
  * generator's coverage gate and the healer's "did the fix remove checks"
  * guards, so a test whose only check compares numbers passes the first,
@@ -71,7 +75,7 @@ export function countActionVerbs(code: string): number {
 export function countExpects(code: string): number {
   // `expect.soft` and `expect.poll` too: a soft check still fails the test,
   // at its end, and a polled one when it never holds.
-  const calls = (code.match(/\b(?:expect(?:\.soft|\.poll)?|expectNumber)\s*\(/g) || []).length
+  const calls = (code.match(CHECK_CALL) || []).length
   return calls + callRanges(code, 'expectUrl').reduce((n, call) => n + countUrlComparisons(code, call), 0)
 }
 
@@ -603,7 +607,7 @@ export function validateTestFileCoverage(filePath: string, opts: { expects?: boo
  * another test. Every test is read, by its place in the source, a test
  * whose title isn't a plain string among them (`testBodies`). The check
  * calls are the ones `countExpects` counts: `expect` by any of its names,
- * `.soft` and `.poll` included, `expectNumber` and `expectUrl`. Pure.
+ * `.soft` and `.poll` included, the `CHECK_HELPERS` and `expectUrl`. Pure.
  */
 export function testsWithoutChecks(code: string): string[] {
   const sf = parseSpec(code)
@@ -617,7 +621,7 @@ export function testsWithoutChecks(code: string): string[] {
   }
   const isCheck = (n: ts.Node): boolean => ts.isCallExpression(n)
     && (isExpect(n, names)
-      || (ts.isIdentifier(n.expression) && n.expression.text === 'expectNumber')
+      || (ts.isIdentifier(n.expression) && CHECK_HELPERS.has(n.expression.text))
       || (ts.isIdentifier(n.expression) && n.expression.text === 'expectUrl' && comparesUrl(n)))
   const holdsCheck = (n: ts.Node): boolean => isCheck(n) || (ts.forEachChild(n, holdsCheck) ?? false)
   return testBodies(sf).filter(t => !holdsCheck(t.body)).map(t => (t.title !== undefined
