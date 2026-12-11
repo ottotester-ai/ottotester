@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest'
 
 import ts from 'typescript'
-import { scanAntiPatterns, isWholePageLocator } from '@server/application/scriptProcessing/antiPatterns.js'
+import { findAntiPatterns, scanAntiPatterns, isWholePageLocator } from '@server/application/scriptProcessing/antiPatterns.js'
 
 describe('scanAntiPatterns — emptyAssertion', () => {
   it('matches bare `await expect(X)` with no matcher chained', () => {
@@ -453,7 +453,30 @@ test('t', async ({ page }) => {
     'await expect.poll(async () => isOrdered(await readKeys(page)), { message: `rows: ${await readKeys(page)}` }).toBe(true)',
     // A yes-or-no matcher on something other than true or false.
     'expect(isOrdered(await readKeys(page))).toBe(3)',
+    // A message that may come from a spread can't be read, so it may say
+    // what it saw.
+    'const details = { message: `rows: ${rows}` }\n  await expect.poll(async () => isOrdered(await readKeys(page)), { ...details, timeout: 1000 }).toBe(true)',
   ])('leaves %s alone', (line) => {
     expect(found(line)).toBe(0)
+  })
+
+  /** Whether each yes-or-no match is proven: sure to print only true or false. */
+  const proven = (line: string) => findAntiPatterns(`const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)
+function hasRows(n: number): boolean { if (n < 0) throw new Error('no'); return n > 0 }
+function maybe(n: number) { if (n > 0) return true; return n }
+async function readKeys(page: any): Promise<string[]> { return page.getByRole('cell').allInnerTexts() }
+test('t', async ({ page }) => {
+  ${line}
+})`).filter(m => m.id === 'yesNoCheck').map(m => m.proven)
+
+  it('proves a function that answers true or false on every path', () => {
+    expect(proven('expect(isOrdered(await readKeys(page))).toBe(true)')).toEqual([true])
+    expect(proven('expect(hasRows(3)).toBeTruthy()')).toEqual([true])
+  })
+
+  it("doesn't prove a function that may return something else, whose value a failure would print", () => {
+    // Playwright prints the list it received when it isn't false.
+    expect(proven('expect(await readKeys(page)).toEqual(false)')).toEqual([false])
+    expect(proven('expect(maybe(3)).toBe(true)')).toEqual([false])
   })
 })

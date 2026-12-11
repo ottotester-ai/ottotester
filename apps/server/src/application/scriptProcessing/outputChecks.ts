@@ -541,6 +541,8 @@ export function checkScript(code: string, opts: { team?: Partial<Record<AntiPatt
     // of the team's checks, which are in the test.
     let decision = test === undefined ? 'record' : check.decision
     if (decision === 'stop' && match.id === 'signInPageCheck') decision = signInPageDecision(match, test!, opts.context ?? {})
+    // A yes-or-no check stops only when it is sure to say nothing more.
+    if (decision === 'stop' && match.id === 'yesNoCheck' && !match.proven) decision = 'record'
     if (decision === 'stop' && check.requestedExempt && inRequestedStep(match, opts.context ?? {})) decision = 'record'
     if (decision === 'stop' && check.inheritedExempt && (left[match.id] ?? 0) > 0) {
       left[match.id]! -= 1

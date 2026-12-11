@@ -231,6 +231,11 @@ describe('a yes-or-no check around the script\'s own function', () => {
     expect(checkScript(code).map(f => [f.id, f.test, f.decision])).toEqual([['yesNoCheck', 'A', 'stop']])
   })
 
+  it('is only recorded when its function may return more than true or false', () => {
+    const rows = `async function readRows(page: any): Promise<string[]> { return page.getByRole('row').allInnerTexts() }\n${test('A', 'expect(await readRows(page)).toEqual(false)')}`
+    expect(checkScript(rows).map(f => [f.id, f.decision])).toEqual([['yesNoCheck', 'record']])
+  })
+
   it('is only recorded in a test made from a team\'s own that already had it', () => {
     expect(checkScript(code, { team: { yesNoCheck: 1 } }).map(f => f.decision)).toEqual(['record'])
   })

@@ -65,7 +65,7 @@
 import ts from 'typescript'
 import { WHOLE_PAGE_SELECTORS } from '@server/domain/testPlans/checks/stepChecks.js'
 import { hasAnyAlternative, patternTokens } from './urlChecks.js'
-import { asFunction, expectNames, foundByOf, isExpect, isSwallowed, matcherOf, namesIn, standsFor, unwrap, type Names, type Value } from './parsedCode.js'
+import { asFunction, expectNames, type OwnFunction, foundByOf, isExpect, isSwallowed, matcherOf, namesIn, standsFor, unwrap, type Names, type Value } from './parsedCode.js'
 
 /** The script content checks, by name. */
 export type AntiPatternId = 'emptyAssertion' | 'urlRegexOr' | 'silentSkipGuard' | 'wholePageVisible' | 'cantFail' | 'caughtCheck' | 'signInPageCheck' | 'yesNoCheck'
@@ -161,6 +161,10 @@ export interface AntiPatternMatch extends AntiPatternLocation {
    * `test.step` it is in, as written, which `checkScript` matches to a plan
    * step. Absent outside any step, or under a title that isn't plain text. */
   stepTitle?: string
+  /** For a yes-or-no check: true when the function it calls returns true or
+   * false on every path, so the failure is sure to print only that. Only a
+   * proven one stops an agent (`checkScript`); the rest are recorded. */
+  proven?: boolean
 }
 
 /** How to read a piece of code. `anyCallIsOwn` is for a team's saved
@@ -280,7 +284,8 @@ export function findAntiPatterns(scriptCode: string, opts: FindOptions = {}): An
         const subject = node.arguments[0]
         if (cantFail(subject, m, names)) matches.push(found('cantFail', m.whole))
         if (isSwallowed(m.whole)) matches.push(found('caughtCheck', m.whole))
-        if (yesNoCheck(node, m, names, opts.anyCallIsOwn ?? false)) matches.push(found('yesNoCheck', m.whole))
+        const yesNo = yesNoCheck(node, m, names, opts.anyCallIsOwn ?? false)
+        if (yesNo) matches.push({ ...found('yesNoCheck', m.whole), proven: yesNo === 'proven' })
         if (subject && !m.not && SIGN_IN_MATCHERS.has(m.matcher)
           && foundByOf(subject, sourceFile, names, new Map()).foundBy.some(isSignInText)) {
           const stepTitle = stepTitleOf(node)
@@ -550,18 +555,64 @@ function checkedValues(call: ts.CallExpression): ts.Expression[] {
   return out
 }
 
-/** Whether a value is a call of one of the script's own functions, with
- * `await` and `!` taken off and a `const` followed to what it holds. */
-function isOwnCall(e: ts.Expression, names: Names, anyCallIsOwn: boolean): boolean {
+/** What a value calls, when it is a call of one of the script's own
+ * functions, with `await` and `!` taken off and a `const` followed to what
+ * it holds: the function, or 'unknown' for a call counted as own without
+ * its declaration (`anyCallIsOwn`). Undefined otherwise. */
+function ownCallOf(e: ts.Expression, names: Names, anyCallIsOwn: boolean): OwnFunction | 'unknown' | undefined {
   let at = standsFor(e, names)
   for (let i = 0; i < 8; i++) {
     if (ts.isAwaitExpression(at)) at = standsFor(at.expression, names)
     else if (ts.isPrefixUnaryExpression(at) && at.operator === ts.SyntaxKind.ExclamationToken) at = standsFor(at.operand, names)
     else break
   }
-  if (!ts.isCallExpression(at)) return false
+  if (!ts.isCallExpression(at)) return undefined
   const callee = unwrap(at.expression)
-  return ts.isIdentifier(callee) && (anyCallIsOwn || names.functionOf(callee) !== undefined)
+  if (!ts.isIdentifier(callee)) return undefined
+  return names.functionOf(callee) ?? (anyCallIsOwn ? 'unknown' : undefined)
+}
+
+const COMPARISONS = new Set([
+  ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.LessThanToken, ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken, ts.SyntaxKind.InstanceOfKeyword, ts.SyntaxKind.InKeyword,
+])
+
+/** Methods that always answer true or false. */
+const YES_NO_METHODS = new Set(['every', 'some', 'includes', 'startsWith', 'endsWith', 'test', 'has'])
+
+/** Whether an expression is surely true or false: a literal, a comparison,
+ * a "not", an "and" or "or" of such, or a call of a method that always
+ * answers yes or no. */
+function isYesNoValue(e: ts.Expression): boolean {
+  let at = unwrap(e)
+  if (ts.isAwaitExpression(at)) at = unwrap(at.expression)
+  if (at.kind === ts.SyntaxKind.TrueKeyword || at.kind === ts.SyntaxKind.FalseKeyword) return true
+  if (ts.isPrefixUnaryExpression(at)) return at.operator === ts.SyntaxKind.ExclamationToken
+  if (ts.isBinaryExpression(at)) {
+    const op = at.operatorToken.kind
+    if (COMPARISONS.has(op)) return true
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken) return isYesNoValue(at.left) && isYesNoValue(at.right)
+    return false
+  }
+  return ts.isCallExpression(at) && ts.isPropertyAccessExpression(at.expression) && YES_NO_METHODS.has(at.expression.name.text)
+}
+
+/** Whether a function returns true or false on every path: its body, or
+ * each of its own returns, with the body ending in a return or a throw. */
+function returnsYesNo(fn: OwnFunction): boolean {
+  if (!fn.body) return false
+  if (!ts.isBlock(fn.body)) return isYesNoValue(fn.body)
+  const last = fn.body.statements[fn.body.statements.length - 1]
+  if (!last || !(ts.isReturnStatement(last) || ts.isThrowStatement(last))) return false
+  const returns: ts.ReturnStatement[] = []
+  const walk = (n: ts.Node): void => {
+    if (ts.isFunctionLike(n)) return
+    if (ts.isReturnStatement(n)) returns.push(n)
+    ts.forEachChild(n, walk)
+  }
+  ts.forEachChild(fn.body, walk)
+  return returns.length > 0 && returns.every(r => r.expression !== undefined && isYesNoValue(r.expression))
 }
 
 /** Whether the check's message can say what it saw: one built from values
@@ -575,7 +626,8 @@ function mayNameWhatItSaw(call: ts.CallExpression, names: Names): boolean {
     const settings = standsFor(said, names)
     if (!ts.isObjectLiteralExpression(settings)) return true
     const message = settings.properties.find(p => p.name && !ts.isComputedPropertyName(p.name) && p.name.text === 'message')
-    if (!message) return false
+    // A spread ({ ...details }) may hold a message this can't read.
+    if (!message) return settings.properties.some(p => ts.isSpreadAssignment(p))
     if (!ts.isPropertyAssignment(message)) return true
     said = message.initializer
   }
@@ -585,17 +637,22 @@ function mayNameWhatItSaw(call: ts.CallExpression, names: Names): boolean {
 
 /**
  * Whether an `expect` is a yes-or-no check around the script's own
- * function that can't say what it saw, in the proven case only: a yes-or-no
- * matcher, a value that is a call of a function the script declares itself,
- * and no message built from what it read. Playwright's own reads
- * (`isVisible()`), our helpers (`expectSorted`) and a team's imported
- * functions are not the script's own, so they are left alone: the stop
- * must never catch a check it can't prove says nothing.
+ * function that can't say what it saw: a yes-or-no matcher, a value that is
+ * a call of a function the script declares itself, and no message built
+ * from what it read. Playwright's own reads (`isVisible()`), our helpers
+ * (`expectSorted`) and a team's imported functions are not the script's
+ * own, so they are left alone.
+ *
+ * 'proven' when that function returns true or false on every path, so the
+ * failure is sure to print only that; only then does it stop an agent.
+ * Otherwise 'uncertain', recorded only: `expect(readRows()).toEqual(false)`
+ * prints the rows it received when they aren't `false`.
  */
-function yesNoCheck(call: ts.CallExpression, m: { matcher: string; args: readonly ts.Expression[] }, names: Names, anyCallIsOwn: boolean): boolean {
-  if (!isYesNoMatcher(m)) return false
-  if (!checkedValues(call).some(v => isOwnCall(v, names, anyCallIsOwn))) return false
-  return !mayNameWhatItSaw(call, names)
+function yesNoCheck(call: ts.CallExpression, m: { matcher: string; args: readonly ts.Expression[] }, names: Names, anyCallIsOwn: boolean): 'proven' | 'uncertain' | undefined {
+  if (!isYesNoMatcher(m)) return undefined
+  const own = checkedValues(call).map(v => ownCallOf(v, names, anyCallIsOwn)).filter(f => f !== undefined)
+  if (own.length === 0 || mayNameWhatItSaw(call, names)) return undefined
+  return own.some(f => f !== 'unknown' && returnsYesNo(f)) ? 'proven' : 'uncertain'
 }
 
 // ── signInPageCheck ─────────────────────────────────────────────────
