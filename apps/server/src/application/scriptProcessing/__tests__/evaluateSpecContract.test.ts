@@ -288,6 +288,27 @@ ${body}
     expect(!added.ok && added.error).toMatch(/script-check: line \d+: .+ has its failure caught/)
   })
 
+  // A team's yes-or-no check around their own function is saved as the
+  // `expect(...)` alone, without the function. It still counts as the
+  // team's, so it is kept, not refused. One the writer adds is refused.
+  it("keeps the team's yes-or-no check, read from their code without its function, and refuses one the writer adds", () => {
+    const helper = 'const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)'
+    const teamCode = `${helper}\ntest('search', async ({ page }) => {\n  expect(isOrdered(await page.getByRole('cell').allInnerTexts())).toBe(true)\n})`
+    const [read] = checksIn(teamCode)
+    expect(read!.code).not.toContain('const isOrdered')
+    const t = keptTestOfSaved({
+      name: 'T',
+      mcpSteps: [{ expect: [{ kind: 'freeform', text: 'Rows in order' }] }],
+      sourceChecks: [{ words: 'Rows in order', code: read!.code, ...(read!.runs ? { runs: read!.runs } : {}), ...(read!.swallowed ? { swallowed: true } : {}) }],
+    })
+    expect(teamScriptChecks(t)).toEqual({ yesNoCheck: 1 })
+    const yesNo = "expect(isOrdered(await page.getByRole('cell').allInnerTexts())).toBe(true)"
+    expect(verdict(spec(check('Rows in order', yesNo), helper), t)).toEqual({ ok: true })
+    const added = verdict(spec(`${check('Rows in order', yesNo)}\n  expect(isOrdered(await page.getByRole('row').allInnerTexts())).toBe(true)`, helper), t)
+    expect(added.ok).toBe(false)
+    expect(!added.ok && added.error).toMatch(/script-check: line \d+: .+ only says yes or no/)
+  })
+
   // A kept test saved before the swallowed mark existed can't say whether
   // its check was caught. One that may not always run counts as the team's
   // caught check, so the team's check is kept, not refused.

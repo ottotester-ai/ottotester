@@ -163,9 +163,18 @@ export interface AntiPatternMatch extends AntiPatternLocation {
   stepTitle?: string
 }
 
+/** How to read a piece of code. `anyCallIsOwn` is for a team's saved
+ * check, which keeps the `expect(...)` alone: the function it calls was
+ * declared in the team's script, beside it, and was not saved. So any
+ * function called by name counts as the team's own, and a yes-or-no check
+ * around one is counted as theirs (`teamScriptChecks`). */
+export interface FindOptions {
+  anyCallIsOwn?: boolean
+}
+
 /** Every match in a script, in source order. What `scanAntiPatterns`
  * groups by pattern. Never throws, for the same reason. */
-export function findAntiPatterns(scriptCode: string): AntiPatternMatch[] {
+export function findAntiPatterns(scriptCode: string, opts: FindOptions = {}): AntiPatternMatch[] {
   const sourceFile = ts.createSourceFile(
     'spec.ts',
     scriptCode,
@@ -271,7 +280,7 @@ export function findAntiPatterns(scriptCode: string): AntiPatternMatch[] {
         const subject = node.arguments[0]
         if (cantFail(subject, m, names)) matches.push(found('cantFail', m.whole))
         if (isSwallowed(m.whole)) matches.push(found('caughtCheck', m.whole))
-        if (yesNoCheck(node, m, names)) matches.push(found('yesNoCheck', m.whole))
+        if (yesNoCheck(node, m, names, opts.anyCallIsOwn ?? false)) matches.push(found('yesNoCheck', m.whole))
         if (subject && !m.not && SIGN_IN_MATCHERS.has(m.matcher)
           && foundByOf(subject, sourceFile, names, new Map()).foundBy.some(isSignInText)) {
           const stepTitle = stepTitleOf(node)
@@ -543,7 +552,7 @@ function checkedValues(call: ts.CallExpression): ts.Expression[] {
 
 /** Whether a value is a call of one of the script's own functions, with
  * `await` and `!` taken off and a `const` followed to what it holds. */
-function isOwnCall(e: ts.Expression, names: Names): boolean {
+function isOwnCall(e: ts.Expression, names: Names, anyCallIsOwn: boolean): boolean {
   let at = standsFor(e, names)
   for (let i = 0; i < 8; i++) {
     if (ts.isAwaitExpression(at)) at = standsFor(at.expression, names)
@@ -552,7 +561,7 @@ function isOwnCall(e: ts.Expression, names: Names): boolean {
   }
   if (!ts.isCallExpression(at)) return false
   const callee = unwrap(at.expression)
-  return ts.isIdentifier(callee) && names.functionOf(callee) !== undefined
+  return ts.isIdentifier(callee) && (anyCallIsOwn || names.functionOf(callee) !== undefined)
 }
 
 /** Whether the check's message can say what it saw: one built from values
@@ -583,9 +592,9 @@ function mayNameWhatItSaw(call: ts.CallExpression, names: Names): boolean {
  * functions are not the script's own, so they are left alone: the stop
  * must never catch a check it can't prove says nothing.
  */
-function yesNoCheck(call: ts.CallExpression, m: { matcher: string; args: readonly ts.Expression[] }, names: Names): boolean {
+function yesNoCheck(call: ts.CallExpression, m: { matcher: string; args: readonly ts.Expression[] }, names: Names, anyCallIsOwn: boolean): boolean {
   if (!isYesNoMatcher(m)) return false
-  if (!checkedValues(call).some(v => isOwnCall(v, names))) return false
+  if (!checkedValues(call).some(v => isOwnCall(v, names, anyCallIsOwn))) return false
   return !mayNameWhatItSaw(call, names)
 }
 
