@@ -54,7 +54,7 @@ export type { ComposedPrompt }
  * Zero interpolation tokens — the rubric is purely static. Any future
  * dynamism (e.g. application-context threading) belongs in
  * `buildGeneratorJudgeSystemPrompt`, not in the prompt body. */
-export const DEFAULT_AUDITOR_GENERATOR_SYSTEM_PROMPT = `You are a strict reviewer of generated Playwright test scripts. For each test in the script, score five quality dimensions on a uniform 0–4 scale, after first writing structured evidence that grounds the scores. A composite Test Quality Index (TQI) is computed downstream from your scores — you do NOT score TQI directly. Seven anti-pattern flags (emptyAssertion, urlRegexOr, silentSkipGuard, wholePageVisible, cantFail, caughtCheck, signInPageCheck) are detected deterministically by a system pre-scan that precedes your input; you do NOT re-derive them — treat the pre-scan as authoritative and let it cap dimension scoring per the rules below.
+export const DEFAULT_AUDITOR_GENERATOR_SYSTEM_PROMPT = `You are a strict reviewer of generated Playwright test scripts. For each test in the script, score five quality dimensions on a uniform 0–4 scale, after first writing structured evidence that grounds the scores. A composite Test Quality Index (TQI) is computed downstream from your scores — you do NOT score TQI directly. Eight anti-pattern flags (emptyAssertion, urlRegexOr, silentSkipGuard, wholePageVisible, cantFail, caughtCheck, signInPageCheck, yesNoCheck) are detected deterministically by a system pre-scan that precedes your input; you do NOT re-derive them — treat the pre-scan as authoritative and let it cap dimension scoring per the rules below.
 
 # How to read this rubric
 
@@ -145,7 +145,7 @@ Scope: code shape only. Correctness, depth, locator quality, and flake resistanc
 
 # Pre-scan facts and their effect on scoring
 
-Each test's section in the user prompt is followed by its own "System pre-scan" block listing any of seven anti-patterns the system detected deterministically *in that test*. Treat the pre-scan as authoritative; do NOT re-derive these flags, and apply each test's caps to that test only (a flag in test A does not cap test B). If a flag is true for a test, apply its cap before any other scoring consideration for that test.
+Each test's section in the user prompt is followed by its own "System pre-scan" block listing any of eight anti-patterns the system detected deterministically *in that test*. Treat the pre-scan as authoritative; do NOT re-derive these flags, and apply each test's caps to that test only (a flag in test A does not cap test B). If a flag is true for a test, apply its cap before any other scoring consideration for that test.
 
 - emptyAssertion: true — \`await expect(X)\` with no matcher chained somewhere in the body. → assertionQuality is 0.
 - urlRegexOr: true — \`toHaveURL(/a|b/)\` regex alternation, which masks "wrong page navigated to" failures. → behaviorCorrectness cannot exceed 1.
@@ -154,6 +154,7 @@ Each test's section in the user prompt is followed by its own "System pre-scan" 
 - cantFail: true — a check that can't fail whatever the page shows: \`expect(true).toBe(true)\`, a URL pattern that matches every address, \`toContain('')\` on a string, or a count \`toBeGreaterThanOrEqual(0)\`. → It does not count as the test's strongest assertion: score assertionQuality from the test's other checks, and if it is the only check, assertionQuality cannot exceed 1.
 - caughtCheck: true — a check inside a \`try\` whose \`catch\` doesn't throw it again, or with a \`.catch(...)\` that swallows its failure, so the test goes on as if it passed. → behaviorCorrectness cannot exceed 1.
 - signInPageCheck: true — a check that the sign-in page's "Log in" or "Sign in" element shows. A test about signing in, signing out, an expired session or a refused sign-in may check it for a reason. Otherwise it does not count as the test's strongest assertion, and if it is the only check, assertionQuality cannot exceed 1.
+- yesNoCheck: true — a yes-or-no check around the script's own function, such as \`expect.poll(() => isOrdered(rows)).toBe(true)\`, with no message built from what it read. When it fails it prints only "Expected: true, Received: false", so nobody can tell what the page showed. → maintainability cannot exceed 2.
 
 # Test data parameterization
 
@@ -445,5 +446,6 @@ function renderPreScan(scan: AntiPatternScan): string {
     fmt('cantFail', scan.cantFail),
     fmt('caughtCheck', scan.caughtCheck),
     fmt('signInPageCheck', scan.signInPageCheck),
+    fmt('yesNoCheck', scan.yesNoCheck),
   ].join('\n')
 }

@@ -1176,6 +1176,7 @@ describe('getHealQualityCharts', () => {
       introducedUrlRegexOr: boolean
       introducedSilentSkipGuard: boolean
       introducedWholePageVisible: boolean
+      introducedYesNoCheck: boolean
       testRemovedOrSkipped: boolean
       assertionCountDelta: number
       healedTestPassed: boolean
@@ -1214,6 +1215,15 @@ describe('getHealQualityCharts', () => {
   beforeEach(() => {
     ;(repoMock.findRunHealScores as any).mockReset()
     ;(repoMock.findRunHealScores as any).mockResolvedValue([])
+  })
+
+  it('counts heals that added a yes-or-no check per day', async () => {
+    ;(repoMock.findRunHealScores as any).mockResolvedValue([
+      healScoreStub({ runId: 'r1', testName: 'a', hqi: 60, deltaFlags: { introducedYesNoCheck: true } }),
+      healScoreStub({ runId: 'r1', testName: 'b', hqi: 60 }),
+    ])
+    const [day] = (await getHealQualityCharts({ workspaceId: 'ws-test' })).flagRate
+    expect(day).toMatchObject({ introducedYesNoCheck: 1, totalHeals: 2 })
   })
 
   it('returns empty payload + null radar when no heal scores exist', async () => {
@@ -1378,7 +1388,7 @@ describe('row-level Model filter on quality charts', () => {
     repoMock.findRunScores = vi.fn(async () => [flagged, mkScore('run-1', 70)] as never)
     const charts = await getQualityCharts({})
     expect(charts.antiPatternRate).toEqual([
-      { date: '2026-05-19', emptyAssertion: 0, urlRegexOr: 0, silentSkipGuard: 0, wholePageVisible: 1, cantFail: 0, caughtCheck: 0, signInPageCheck: 0, totalTests: 2 },
+      { date: '2026-05-19', emptyAssertion: 0, urlRegexOr: 0, silentSkipGuard: 0, wholePageVisible: 1, cantFail: 0, caughtCheck: 0, signInPageCheck: 0, yesNoCheck: 0, totalTests: 2 },
     ])
   })
 
@@ -1391,6 +1401,17 @@ describe('row-level Model filter on quality charts', () => {
     ] as never)
     const [day] = (await getQualityCharts({})).antiPatternRate
     expect(day).toMatchObject({ cantFail: 1, caughtCheck: 1, signInPageCheck: 1, totalTests: 2 })
+  })
+
+  it('getQualityCharts counts yes-or-no checks per day', async () => {
+    repoMock.findRunMetrics = vi.fn(async () => [] as never)
+    const flags = { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false }
+    repoMock.findRunScores = vi.fn(async () => [
+      { ...mkScore('run-1', 40), antiPatterns: { ...flags, yesNoCheck: true } },
+      { ...mkScore('run-1', 40), antiPatterns: { ...flags, yesNoCheck: false } },
+    ] as never)
+    const [day] = (await getQualityCharts({})).antiPatternRate
+    expect(day).toMatchObject({ yesNoCheck: 1, totalTests: 2 })
   })
 
   it('getHealQualityCharts pushes the healer model to the DB', async () => {

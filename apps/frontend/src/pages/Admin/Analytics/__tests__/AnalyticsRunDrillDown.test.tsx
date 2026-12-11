@@ -371,6 +371,14 @@ describe('RunDrillDownContent — per-test flags', () => {
     expect(screen.getByText('sign-in page check')).toBeInTheDocument()
     expect(screen.queryByText('whole page visible')).toBeNull()
   })
+
+  it('shows a yes-or-no check in plain words', async () => {
+    mockRunDrillDown.mockResolvedValue(basePayload({
+      scores: [{ testName: 'PIM list', dimension: 'tqi', value: 40 }, { testName: 'PIM list', dimension: 'yesNoCheck', value: 1 }],
+    }))
+    renderPage()
+    expect(await screen.findByText('yes-or-no check')).toBeInTheDocument()
+  })
 })
 
 describe('RunDrillDownContent — retrieved hints', () => {

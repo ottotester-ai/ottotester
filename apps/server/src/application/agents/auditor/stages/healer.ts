@@ -398,6 +398,7 @@ export function flattenResultToDimensions(
   scores.push({ name: `${base}.introducedCantFail`, value: flags.introducedCantFail ? 1 : 0 })
   scores.push({ name: `${base}.introducedCaughtCheck`, value: flags.introducedCaughtCheck ? 1 : 0 })
   scores.push({ name: `${base}.introducedSignInPageCheck`, value: flags.introducedSignInPageCheck ? 1 : 0 })
+  scores.push({ name: `${base}.introducedYesNoCheck`, value: flags.introducedYesNoCheck ? 1 : 0 })
   scores.push({ name: `${base}.testRemovedOrSkipped`, value: flags.testRemovedOrSkipped ? 1 : 0 })
   scores.push({ name: `${base}.assertionCountDelta`, value: flags.assertionCountDelta })
   scores.push({ name: `${base}.healedTestPassed`, value: flags.healedTestPassed ? 1 : 0 })

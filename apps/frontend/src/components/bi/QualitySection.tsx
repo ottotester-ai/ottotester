@@ -73,7 +73,7 @@ export function QualitySection({ filter }: Props) {
       flagRate: {
         title: 'Anti-pattern flag rate',
         tooltip:
-          "Daily count of tests in the window that triggered each anti-pattern (empty assertion, URL regex OR, silent skip guard, whole page visible, a check that can't fail, a failure caught, a sign-in page check). A high count suggests a prompt regression or an app pattern that's tripping the deterministic detector.",
+          "Daily count of tests in the window that triggered each anti-pattern (empty assertion, URL regex OR, silent skip guard, whole page visible, a check that can't fail, a failure caught, a sign-in page check, a yes-or-no check). A high count suggests a prompt regression or an app pattern that's tripping the deterministic detector.",
         yAxisName: 'flagged tests',
         points: data => data.antiPatternRate,
         series: [
@@ -84,6 +84,7 @@ export function QualitySection({ filter }: Props) {
           { name: "Check that can't fail", key: 'cantFail' },
           { name: 'Failure caught', key: 'caughtCheck' },
           { name: 'Sign-in page check', key: 'signInPageCheck' },
+          { name: 'Yes-or-no check', key: 'yesNoCheck' },
         ],
         emptyMessage: 'No flagged tests in this window.',
       },

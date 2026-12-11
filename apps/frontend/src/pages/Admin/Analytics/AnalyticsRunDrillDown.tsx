@@ -460,7 +460,7 @@ const ROW = 'hover:bg-transparent'
  * stay as-stored. */
 function PerTestScoresTable({ scores }: { scores: RunDrillDownPayload['scores'] }) {
   const DIMENSIONS = ['tqi', 'behaviorCorrectness', 'assertionQuality', 'flakeResistance', 'locatorStrategy', 'maintainability'] as const
-  const FLAGS = ['emptyAssertion', 'urlRegexOr', 'silentSkipGuard', 'wholePageVisible', 'cantFail', 'caughtCheck', 'signInPageCheck'] as const
+  const FLAGS = ['emptyAssertion', 'urlRegexOr', 'silentSkipGuard', 'wholePageVisible', 'cantFail', 'caughtCheck', 'signInPageCheck', 'yesNoCheck'] as const
   // Plain words for the newer flags, the same labels the quality report and
   // its CSV use. The older three keep the names they already show.
   const FLAG_LABEL: Partial<Record<typeof FLAGS[number], string>> = {
@@ -468,6 +468,7 @@ function PerTestScoresTable({ scores }: { scores: RunDrillDownPayload['scores'] 
     cantFail: "check that can't fail",
     caughtCheck: 'failure caught',
     signInPageCheck: 'sign-in page check',
+    yesNoCheck: 'yes-or-no check',
   }
 
   const byTest = new Map<string, Record<string, number>>()

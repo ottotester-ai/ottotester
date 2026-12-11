@@ -799,6 +799,7 @@ export interface AntiPatternRatePoint {
   cantFail: number
   caughtCheck: number
   signInPageCheck: number
+  yesNoCheck: number
   /** Total tests scored that day — denominator for "X% had flag Y". */
   totalTests: number
 }
@@ -926,10 +927,10 @@ export async function getQualityCharts(filter: DashboardFilter): Promise<Quality
   }
 
   // Anti-pattern rate per UTC day.
-  const apByDay = new Map<string, { e: number; u: number; s: number; w: number; c: number; k: number; i: number; total: number }>()
+  const apByDay = new Map<string, { e: number; u: number; s: number; w: number; c: number; k: number; i: number; y: number; total: number }>()
   for (const s of scores) {
     const day = new Date(s.createdAt).toISOString().slice(0, 10)
-    const row = apByDay.get(day) ?? { e: 0, u: 0, s: 0, w: 0, c: 0, k: 0, i: 0, total: 0 }
+    const row = apByDay.get(day) ?? { e: 0, u: 0, s: 0, w: 0, c: 0, k: 0, i: 0, y: 0, total: 0 }
     row.total++
     if (s.antiPatterns.emptyAssertion) row.e++
     if (s.antiPatterns.urlRegexOr) row.u++
@@ -938,6 +939,7 @@ export async function getQualityCharts(filter: DashboardFilter): Promise<Quality
     if (s.antiPatterns.cantFail) row.c++
     if (s.antiPatterns.caughtCheck) row.k++
     if (s.antiPatterns.signInPageCheck) row.i++
+    if (s.antiPatterns.yesNoCheck) row.y++
     apByDay.set(day, row)
   }
   const antiPatternRate: AntiPatternRatePoint[] = []
@@ -951,6 +953,7 @@ export async function getQualityCharts(filter: DashboardFilter): Promise<Quality
       cantFail: r.c,
       caughtCheck: r.k,
       signInPageCheck: r.i,
+      yesNoCheck: r.y,
       totalTests: r.total,
     })
   }
@@ -1302,6 +1305,7 @@ export interface HqiDeltaFlagRatePoint {
   introducedCantFail: number
   introducedCaughtCheck: number
   introducedSignInPageCheck: number
+  introducedYesNoCheck: number
   testRemovedOrSkipped: number
   /** Derived flag — sum of `!healedTestPassed` over the day's
    * heals. Naming the chart-payload field as a flag (not a negated
@@ -1404,6 +1408,7 @@ export async function getHealQualityCharts(filter: DashboardFilter): Promise<Hea
     introducedCantFail: number
     introducedCaughtCheck: number
     introducedSignInPageCheck: number
+    introducedYesNoCheck: number
     testRemovedOrSkipped: number
     healedTestReRunFailed: number
     totalHeals: number
@@ -1418,6 +1423,7 @@ export async function getHealQualityCharts(filter: DashboardFilter): Promise<Hea
       introducedCantFail: 0,
       introducedCaughtCheck: 0,
       introducedSignInPageCheck: 0,
+      introducedYesNoCheck: 0,
       testRemovedOrSkipped: 0,
       healedTestReRunFailed: 0,
       totalHeals: 0,
@@ -1432,6 +1438,7 @@ export async function getHealQualityCharts(filter: DashboardFilter): Promise<Hea
       if (f.introducedCantFail) row.introducedCantFail++
       if (f.introducedCaughtCheck) row.introducedCaughtCheck++
       if (f.introducedSignInPageCheck) row.introducedSignInPageCheck++
+      if (f.introducedYesNoCheck) row.introducedYesNoCheck++
       if (f.testRemovedOrSkipped) row.testRemovedOrSkipped++
       if (!f.healedTestPassed) row.healedTestReRunFailed++
     }

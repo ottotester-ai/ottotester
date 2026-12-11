@@ -64,7 +64,7 @@ describe.skipIf(!mongoReachable)('a score row saved without the whole-page flag'
     const repo = getMetricsRepository()
 
     const [byRun] = await repo.findRunScoresByRunId(RUN_ID)
-    expect(byRun.antiPatterns).toEqual({ emptyAssertion: false, urlRegexOr: true, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false })
+    expect(byRun.antiPatterns).toEqual({ emptyAssertion: false, urlRegexOr: true, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false })
     const [byFilter] = await repo.findRunScores({ workspaceId: 'ws-old' })
     expect(byFilter.antiPatterns.wholePageVisible).toBe(false)
 
@@ -145,7 +145,7 @@ describe.skipIf(!mongoReachable)('the flags for a check that cannot fail, a caug
       createdAt,
     })
     const [row] = await getMetricsRepository().findRunScores({ workspaceId: 'ws-whole-page-era' })
-    expect(row.antiPatterns).toEqual({ emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: true, cantFail: false, caughtCheck: false, signInPageCheck: false })
+    expect(row.antiPatterns).toEqual({ emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: true, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false })
   })
 
   it('are written and read back through the repository, and reach the report and its CSV', async () => {
@@ -169,5 +169,78 @@ describe.skipIf(!mongoReachable)('the flags for a check that cannot fail, a caug
     expect(at("Flag: check that can't fail")).toBe('true')
     expect(at('Flag: failure caught')).toBe('true')
     expect(at('Flag: sign-in page check')).toBe('true')
+  })
+})
+
+describe.skipIf(!mongoReachable)('the flag for a yes-or-no check', () => {
+  const evidence = {
+    actionPerformed: 'a', strongestAssertion: 'b', behaviorEvidence: 'c',
+    flakeEvidence: 'd', locatorEvidence: 'e', maintainabilityEvidence: 'f',
+  }
+
+  it('reads as false on a row saved before it, through the repository and the Test quality report', async () => {
+    // Stored the way rows were before the flag: the seven others, no eighth.
+    await getRunScoreModel().collection.insertOne({
+      _id: 'pre-yes-no-score' as never,
+      runId: RUN_ID,
+      workspaceId: 'ws-pre-yes-no',
+      testName: 'Pre yes-or-no test',
+      evidence,
+      behaviorCorrectness: 3, assertionQuality: 3, flakeResistance: 3, locatorStrategy: 3, maintainability: 3,
+      tqi: 60,
+      antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: true, caughtCheck: false, signInPageCheck: false },
+      schemaVersion: 2,
+      createdAt,
+    })
+    const [row] = await getMetricsRepository().findRunScores({ workspaceId: 'ws-pre-yes-no' })
+    expect(row.antiPatterns).toMatchObject({ cantFail: true, yesNoCheck: false })
+    const report = await getTestQualityReport({ workspaceId: 'ws-pre-yes-no' })
+    expect(report.rows.find(r => r.runId === RUN_ID)?.antiPatterns.yesNoCheck).toBe(false)
+    // The stored row itself is untouched: no migration.
+    const stored = await getRunScoreModel().collection.findOne({ _id: 'pre-yes-no-score' as never })
+    expect(stored?.antiPatterns).not.toHaveProperty('yesNoCheck')
+  })
+
+  it('reads the heal flag as false on a heal saved before it, through the repository and the Heal quality report', async () => {
+    await getRunHealScoreModel().collection.insertOne({
+      _id: 'pre-yes-no-heal' as never,
+      runId: RUN_ID,
+      workspaceId: 'ws-pre-yes-no',
+      testName: 'Pre yes-or-no heal',
+      evidence: { failureContext: 'a', repairEvidence: 'b', intentEvidence: 'c', oracleEvidence: 'd', patchEvidence: 'e' },
+      intentPreservation: 3, repairCorrectness: 3, oraclePreservation: 3, patchMinimality: 3,
+      hqi: 60,
+      deltaFlags: {
+        introducedEmptyAssertion: false, introducedUrlRegexOr: false, introducedSilentSkipGuard: false,
+        introducedWholePageVisible: false, introducedCantFail: false, introducedCaughtCheck: false, introducedSignInPageCheck: true,
+        testRemovedOrSkipped: false, assertionCountDelta: 0, healedTestPassed: true,
+      },
+      schemaVersion: 2,
+      createdAt,
+    })
+    const [heal] = await getMetricsRepository().findRunHealScores({ workspaceId: 'ws-pre-yes-no' })
+    expect(heal.deltaFlags).toMatchObject({ introducedSignInPageCheck: true, introducedYesNoCheck: false })
+    const report = await getHealQualityReport({ workspaceId: 'ws-pre-yes-no' })
+    expect(report.rows.find(r => r.runId === RUN_ID)?.deltaFlags.introducedYesNoCheck).toBe(false)
+  })
+
+  it('is written and read back as true, and reaches the report and its CSV', async () => {
+    await getMetricsRepository().writeRunScore({
+      runId: RUN_ID,
+      workspaceId: 'ws-yes-no',
+      testName: 'Yes-or-no test',
+      evidence,
+      behaviorCorrectness: 3, assertionQuality: 3, flakeResistance: 3, locatorStrategy: 3, maintainability: 2,
+      tqi: 55,
+      antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: true },
+      schemaVersion: 2,
+    } as never)
+    const [row] = await getMetricsRepository().findRunScores({ workspaceId: 'ws-yes-no' })
+    expect(row.antiPatterns.yesNoCheck).toBe(true)
+    const report = await getTestQualityReport({ workspaceId: 'ws-yes-no' })
+    const reported = report.rows.find(r => r.runId === RUN_ID)!
+    expect(reported.antiPatterns.yesNoCheck).toBe(true)
+    const [header, line] = testQualityReportToCsv([reported], 'scores').split('\r\n')
+    expect(line!.split(',')[header!.split(',').indexOf('Flag: yes-or-no check')]).toBe('true')
   })
 })

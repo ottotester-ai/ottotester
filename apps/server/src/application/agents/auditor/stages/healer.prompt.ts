@@ -208,7 +208,7 @@ Each scored dimension has one dedicated evidence field; score each dimension on 
 
 # Pre-scan facts and their effect on scoring
 
-The user prompt's \`## System pre-scan\` section lists the deterministic delta facts. The seven \`introduced*\` flags report anti-patterns present in the healed script but absent in the original — i.e. the heal ADDED them. Treat the pre-scan as authoritative; do NOT re-derive these flags. Apply the caps below before any other scoring consideration. One fact — \`upstreamEdit\` — is a HEURISTIC and caps nothing; it is called out separately at the end.
+The user prompt's \`## System pre-scan\` section lists the deterministic delta facts. The eight \`introduced*\` flags report anti-patterns present in the healed script but absent in the original — i.e. the heal ADDED them. Treat the pre-scan as authoritative; do NOT re-derive these flags. Apply the caps below before any other scoring consideration. One fact — \`upstreamEdit\` — is a HEURISTIC and caps nothing; it is called out separately at the end.
 
 - \`testRemovedOrSkipped: true\` — the test was deleted, \`test.skip\`-ed, or \`test.fixme\`-ed. → \`oraclePreservation\` = 0.
 - \`introducedEmptyAssertion: true\` — the heal added an \`await expect(X)\` with no matcher chained. → \`oraclePreservation\` = 0.
@@ -217,6 +217,7 @@ The user prompt's \`## System pre-scan\` section lists the deterministic delta f
 - \`introducedCantFail: true\` — the heal added a check that can't fail, such as \`expect(true).toBe(true)\` or \`toHaveURL(/.*/)\`. If it stands in for a check the heal removed or weakened, \`oraclePreservation\` cannot exceed 1.
 - \`introducedCaughtCheck: true\` — the heal added a check whose failure is caught and not thrown again, so the test goes on as if it passed. → \`oraclePreservation\` cannot exceed 1.
 - \`introducedSignInPageCheck: true\` — the heal added a check that the sign-in page's "Log in" or "Sign in" element shows. If it stands in for a check on the page the test is about, \`oraclePreservation\` cannot exceed 1.
+- \`introducedYesNoCheck: true\` — the heal added a yes-or-no check around the script's own function, such as \`expect(isOrdered(rows)).toBe(true)\`, with no message built from what it read. A failure then prints only "Expected: true, Received: false". If it stands in for a check that compared the values, \`oraclePreservation\` cannot exceed 2.
 - \`introducedUrlRegexOr: true\` — the heal added a \`toHaveURL(/a|b/)\` regex alternation, which masks "wrong page" failures. → \`intentPreservation\` cannot exceed 1.
 - \`assertionCountDelta\` — \`expect(...)\` count in the healed source minus the original. A negative value means the heal dropped assertions; weigh it heavily in \`oraclePreservation\`.
 - \`healedTestPassed\` — the deterministic re-execution result. If false, \`repairCorrectness\` is 0.
@@ -440,6 +441,7 @@ function renderPreScan(flags: RunHealScoreDeltaFlags): string {
     `- introducedCantFail: ${flags.introducedCantFail}`,
     `- introducedCaughtCheck: ${flags.introducedCaughtCheck}`,
     `- introducedSignInPageCheck: ${flags.introducedSignInPageCheck}`,
+    `- introducedYesNoCheck: ${flags.introducedYesNoCheck}`,
     `- testRemovedOrSkipped: ${flags.testRemovedOrSkipped}`,
     `- assertionCountDelta: ${flags.assertionCountDelta}`,
     `- healedTestPassed: ${flags.healedTestPassed}`,

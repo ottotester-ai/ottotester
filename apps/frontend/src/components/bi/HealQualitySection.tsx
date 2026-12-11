@@ -89,6 +89,7 @@ export function HealQualitySection({ filter }: Props) {
           { name: "Check that can't fail", key: 'introducedCantFail' },
           { name: 'Failure caught', key: 'introducedCaughtCheck' },
           { name: 'Sign-in page check', key: 'introducedSignInPageCheck' },
+          { name: 'Yes-or-no check', key: 'introducedYesNoCheck' },
           { name: 'Removed/skipped', key: 'testRemovedOrSkipped' },
           { name: 'Re-run failed', key: 'healedTestReRunFailed' },
         ],

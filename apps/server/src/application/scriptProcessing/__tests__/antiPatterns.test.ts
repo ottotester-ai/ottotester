@@ -408,3 +408,52 @@ describe('emptyAssertion is unchanged by the whole-page check', () => {
     expect(scan.wholePageVisible.matched).toBe(whole)
   })
 })
+
+describe('scanAntiPatterns — yesNoCheck', () => {
+  // A script with a function of its own that answers yes or no, and one
+  // that is imported, as the helpers and a team's own utilities are.
+  const found = (line: string) => {
+    const scan = scanAntiPatterns(`import { expectSorted } from './sorting'
+import { rowsMatch } from '../utils/rows'
+const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)
+async function readKeys(page: any): Promise<string[]> { return page.getByRole('cell').allInnerTexts() }
+test('t', async ({ page }) => {
+  const rows = page.getByRole('row')
+  ${line}
+})`)
+    return scan.yesNoCheck.locations.length
+  }
+
+  it.each([
+    'await expect.poll(async () => isOrdered(await readKeys(page))).toBe(true)',
+    'await expect.poll(async () => { const keys = await readKeys(page); return isOrdered(keys) }).toBe(true)',
+    'expect(isOrdered(await readKeys(page))).toBe(true)',
+    'expect(!isOrdered(await readKeys(page))).toBe(false)',
+    'expect(isOrdered(await readKeys(page))).toBeTruthy()',
+    'expect(isOrdered(await readKeys(page))).toEqual(true)',
+    'const ok = isOrdered(await readKeys(page))\n  expect(ok).toBe(true)',
+    "expect(isOrdered(await readKeys(page)), 'the rows are in date order').toBe(true)",
+    "await expect.poll(async () => isOrdered(await readKeys(page)), { message: 'sorted by date' }).toBe(true)",
+  ])('finds %s', (line) => {
+    expect(found(line)).toBe(1)
+  })
+
+  it.each([
+    // A whole-value comparison prints both values when it fails.
+    'await expect.poll(() => readKeys(page)).toEqual([...expected])',
+    "expect(await readKeys(page)).toEqual(['a', 'b'])",
+    // Our sort helper, and Playwright's own reads, are not the script's own.
+    "await expectSorted(rows.locator('td:nth-child(2)'), { by: 'date', direction: 'descending' })",
+    'expect(await rows.first().isVisible()).toBe(true)',
+    // A team's imported function: not proven to say nothing.
+    'expect(rowsMatch(await readKeys(page))).toBe(true)',
+    // A message built from what it read says what it saw.
+    'const keys = await readKeys(page)\n  expect(isOrdered(keys), `rows in date order: ${keys.join(", ")}`).toBe(true)',
+    'const keys = await readKeys(page)\n  expect(isOrdered(keys), "rows: " + keys.join(", ")).toBe(true)',
+    'await expect.poll(async () => isOrdered(await readKeys(page)), { message: `rows: ${await readKeys(page)}` }).toBe(true)',
+    // A yes-or-no matcher on something other than true or false.
+    'expect(isOrdered(await readKeys(page))).toBe(3)',
+  ])('leaves %s alone', (line) => {
+    expect(found(line)).toBe(0)
+  })
+})

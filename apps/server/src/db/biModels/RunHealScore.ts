@@ -93,6 +93,10 @@ export interface RunHealScoreDeltaFlags {
   introducedCantFail: boolean
   introducedCaughtCheck: boolean
   introducedSignInPageCheck: boolean
+  /** The heal added a yes-or-no check around the script's own function
+   * that can't say what it saw. Added later still; read missing as false
+   * the same way. */
+  introducedYesNoCheck: boolean
   testRemovedOrSkipped: boolean
   assertionCountDelta: number
   healedTestPassed: boolean
@@ -331,6 +335,7 @@ const DeltaFlagsSchema = new Schema<RunHealScoreDeltaFlags>(
     introducedCantFail: { type: Boolean, required: true, default: false },
     introducedCaughtCheck: { type: Boolean, required: true, default: false },
     introducedSignInPageCheck: { type: Boolean, required: true, default: false },
+    introducedYesNoCheck: { type: Boolean, required: true, default: false },
     testRemovedOrSkipped: { type: Boolean, required: true, default: false },
     assertionCountDelta: { type: Number, required: true, default: 0 },
     healedTestPassed: { type: Boolean, required: true, default: false },

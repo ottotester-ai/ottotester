@@ -41,6 +41,7 @@ function HealFlags({ row }: { row: HealQualityReportRow }) {
     deltaFlags.introducedCantFail && "introduced check that can't fail",
     deltaFlags.introducedCaughtCheck && 'introduced failure caught',
     deltaFlags.introducedSignInPageCheck && 'introduced sign-in page check',
+    deltaFlags.introducedYesNoCheck && 'introduced yes-or-no check',
     deltaFlags.testRemovedOrSkipped && 'removed/skipped',
     !deltaFlags.healedTestPassed && 'reRunFailed',
   ].filter((f): f is string => !!f)
@@ -194,6 +195,7 @@ export function HealQualityReport({ filter }: { filter: BiFilter }) {
           Number(r.deltaFlags.introducedCantFail) +
           Number(r.deltaFlags.introducedCaughtCheck) +
           Number(r.deltaFlags.introducedSignInPageCheck) +
+          Number(r.deltaFlags.introducedYesNoCheck) +
           Number(r.deltaFlags.testRemovedOrSkipped) +
           Number(!r.deltaFlags.healedTestPassed),
         header: 'Flags',

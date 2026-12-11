@@ -7,7 +7,7 @@
  * against the healer's final output and reports what the heal
  * INTRODUCED.
  *
- * Seven deterministic facts, all on the `RunHealScoreDeltaFlags` shape the
+ * Eight deterministic facts, all on the `RunHealScoreDeltaFlags` shape the
  * slice-1 `RunHealScore` model already persists:
  *
  *   - `introducedEmptyAssertion`   ┐  the script content checks
@@ -16,7 +16,8 @@
  *   - `introducedWholePageVisible` │  iff some test holds more of the
  *   - `introducedCantFail`         │
  *   - `introducedCaughtCheck`      │
- *   - `introducedSignInPageCheck`  ┘
+ *   - `introducedSignInPageCheck`  │
+ *   - `introducedYesNoCheck`       ┘
  *                                     pattern in the healed source than
  *                                     in the original, matched test by
  *                                     test (or the code outside any test
@@ -139,6 +140,7 @@ export function scanHealDelta(input: HealerPreScanInput): RunHealScoreDeltaFlags
   const introducedCantFail = added.has('cantFail')
   const introducedCaughtCheck = added.has('caughtCheck')
   const introducedSignInPageCheck = added.has('signInPageCheck')
+  const introducedYesNoCheck = added.has('yesNoCheck')
 
   // The test is removed/skipped iff it was a live `test('<name>', ...)`
   // in the original but is gone — or now `test.skip` / `test.fixme` —
@@ -184,6 +186,7 @@ export function scanHealDelta(input: HealerPreScanInput): RunHealScoreDeltaFlags
     introducedCantFail,
     introducedCaughtCheck,
     introducedSignInPageCheck,
+    introducedYesNoCheck,
     testRemovedOrSkipped,
     assertionCountDelta,
     healedTestPassed: input.healedTestPassed,

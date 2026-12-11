@@ -216,6 +216,7 @@ describe('buildGeneratorJudgeUserPrompt — template golden snapshot', () => {
           cantFail: { matched: false, locations: [] },
           caughtCheck: { matched: false, locations: [] },
           signInPageCheck: { matched: false, locations: [] },
+          yesNoCheck: { matched: false, locations: [] },
         }],
         ['b', {
           emptyAssertion: { matched: false, locations: [] },
@@ -225,6 +226,7 @@ describe('buildGeneratorJudgeUserPrompt — template golden snapshot', () => {
           cantFail: { matched: false, locations: [] },
           caughtCheck: { matched: false, locations: [] },
           signInPageCheck: { matched: false, locations: [] },
+          yesNoCheck: { matched: false, locations: [] },
         }],
       ]),
     })
@@ -256,6 +258,7 @@ describe('buildGeneratorJudgeUserPrompt — template golden snapshot', () => {
         cantFail: { matched: false, locations: [] },
         caughtCheck: { matched: false, locations: [] },
         signInPageCheck: { matched: false, locations: [] },
+        yesNoCheck: { matched: false, locations: [] },
       },
     })
     expect(out).toContain('## System pre-scan')
@@ -307,6 +310,7 @@ describe('buildGeneratorJudgeUserPrompt — template golden snapshot', () => {
           cantFail: { matched: false, locations: [] },
           caughtCheck: { matched: false, locations: [] },
           signInPageCheck: { matched: false, locations: [] },
+          yesNoCheck: { matched: false, locations: [] },
         }],
       ]),
     })

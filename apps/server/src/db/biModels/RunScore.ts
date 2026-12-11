@@ -62,6 +62,10 @@ export interface RunScoreAntiPatterns {
   cantFail: boolean
   caughtCheck: boolean
   signInPageCheck: boolean
+  /** A yes-or-no check around the script's own function that can't say
+   * what it saw (`yesNoCheck`). Added later still; read missing as false
+   * the same way. */
+  yesNoCheck: boolean
 }
 
 export interface IRunScore extends Document<string> {
@@ -202,6 +206,7 @@ const AntiPatternsSchema = new Schema<RunScoreAntiPatterns>(
     cantFail: { type: Boolean, required: true, default: false },
     caughtCheck: { type: Boolean, required: true, default: false },
     signInPageCheck: { type: Boolean, required: true, default: false },
+    yesNoCheck: { type: Boolean, required: true, default: false },
   },
   { _id: false },
 )

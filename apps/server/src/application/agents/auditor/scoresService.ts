@@ -39,7 +39,7 @@
  *     weighted formula (30/30/20/10/10).
  *   - `emptyAssertion` / `urlRegexOr` / `silentSkipGuard` /
  *     `wholePageVisible` / `cantFail` / `caughtCheck` /
- *     `signInPageCheck` 0..1 — anti-
+ *     `signInPageCheck` / `yesNoCheck` 0..1 — anti-
  *     pattern flags, server-detected by `scriptProcessing/antiPatterns.ts`.
  *
  * No backward-compat shim for the older (v1) dimension set: old
@@ -216,6 +216,7 @@ function runScoreToScoreEntries(score: IRunScore): ScoreEntry[] {
     { testName: score.testName, dimension: 'cantFail', value: score.antiPatterns.cantFail ? 1 : 0 },
     { testName: score.testName, dimension: 'caughtCheck', value: score.antiPatterns.caughtCheck ? 1 : 0 },
     { testName: score.testName, dimension: 'signInPageCheck', value: score.antiPatterns.signInPageCheck ? 1 : 0 },
+    { testName: score.testName, dimension: 'yesNoCheck', value: score.antiPatterns.yesNoCheck ? 1 : 0 },
   ]
   return entries
 }

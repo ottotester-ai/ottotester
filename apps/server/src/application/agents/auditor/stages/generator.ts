@@ -218,6 +218,7 @@ export function flattenResultToDimensions(
     scores.push({ name: `${base}.cantFail`, value: scan.cantFail.matched ? 1 : 0 })
     scores.push({ name: `${base}.caughtCheck`, value: scan.caughtCheck.matched ? 1 : 0 })
     scores.push({ name: `${base}.signInPageCheck`, value: scan.signInPageCheck.matched ? 1 : 0 })
+    scores.push({ name: `${base}.yesNoCheck`, value: scan.yesNoCheck.matched ? 1 : 0 })
   })
   return scores
 }
@@ -230,6 +231,7 @@ const EMPTY_SCAN: AntiPatternScan = {
   cantFail: { matched: false, locations: [] },
   caughtCheck: { matched: false, locations: [] },
   signInPageCheck: { matched: false, locations: [] },
+  yesNoCheck: { matched: false, locations: [] },
 }
 
 /** Subset of `ITestScript` fields the auditor actually reads. Declared
@@ -641,6 +643,7 @@ export async function auditGeneratorBatch(
             cantFail: scan.cantFail.matched,
             caughtCheck: scan.caughtCheck.matched,
             signInPageCheck: scan.signInPageCheck.matched,
+            yesNoCheck: scan.yesNoCheck.matched,
           },
           // Copy the generator's model attribution from the
           // TestScript onto each runScore so the BI surface can answer

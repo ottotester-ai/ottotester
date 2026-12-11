@@ -151,6 +151,20 @@ test('sorts by date', async ({ page }) => {
     expect(evaluateSpecContract(writeSpec(spec))).toEqual({ ok: true })
   })
 
+  it('refuses a spec whose check only says yes or no, and says how to fix it', () => {
+    const spec = `
+import { test, expect } from '@playwright/test'
+const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)
+test('sorts by date', async ({ page }) => {
+  await page.goto('/')
+  await expect.poll(async () => isOrdered(await page.getByRole('cell').allInnerTexts())).toBe(true)
+})
+`
+    const out = evaluateSpecContract(writeSpec(spec))
+    expect(out.ok).toBe(false)
+    expect(JSON.stringify(out)).toContain('only says yes or no, so a failure prints \\"Expected: true, Received: false\\". Compare the values themselves, use expectSorted for an order')
+  })
+
   it('still refuses a spec that only reads numbers and never compares them', () => {
     const spec = `
 test('reads only', async ({ page }) => {

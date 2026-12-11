@@ -41,7 +41,7 @@ function testRow(over: Partial<TestQualityReportRow> = {}): TestQualityReportRow
     flakeResistance: 4,
     locatorStrategy: 3,
     maintainability: 4,
-    antiPatterns: { emptyAssertion: false, urlRegexOr: true, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false },
+    antiPatterns: { emptyAssertion: false, urlRegexOr: true, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false },
     evidence: {
       actionPerformed: 'clicks add to cart',
       strongestAssertion: "expect(x).toHaveText('1')",
@@ -125,7 +125,7 @@ function healRow(over: Partial<HealQualityReportRow> = {}): HealQualityReportRow
       introducedWholePageVisible: false,
       introducedCantFail: false,
       introducedCaughtCheck: false,
-      introducedSignInPageCheck: false,
+      introducedSignInPageCheck: false, introducedYesNoCheck: false,
       testRemovedOrSkipped: false,
       assertionCountDelta: -1,
       healedTestPassed: true,
@@ -157,7 +157,7 @@ describe('testQualityReportToCsv', () => {
   })
 
   it('puts the whole-page flag right after the other flags, with its value', () => {
-    const row = testRow({ antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: true, cantFail: false, caughtCheck: false, signInPageCheck: false } })
+    const row = testRow({ antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: true, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false } })
     const [header, line] = testQualityReportToCsv([row], 'scores').trimEnd().split('\r\n').map(l => l.split(','))
     const at = header.indexOf('Flag: whole page visible')
     expect(header[at - 1]).toBe('Flag: silent skip guard')
@@ -166,7 +166,7 @@ describe('testQualityReportToCsv', () => {
   })
 
   it('puts the three newer flags after the whole-page flag, with their values', () => {
-    const row = testRow({ antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: true, caughtCheck: false, signInPageCheck: true } })
+    const row = testRow({ antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: true, caughtCheck: false, signInPageCheck: true, yesNoCheck: false } })
     const [header, line] = testQualityReportToCsv([row], 'scores').trimEnd().split('\r\n').map(l => l.split(','))
     const at = header.indexOf('Flag: whole page visible')
     expect(header.slice(at + 1, at + 4)).toEqual(["Flag: check that can't fail", 'Flag: failure caught', 'Flag: sign-in page check'])
@@ -513,5 +513,24 @@ describe('candidateQualityReportToCsv — a pass whose scores could not be read'
       expect(cellsOf(r, 'full')("Refiner's reason")).toBe('needs the file system')
       expect(candidateQualityReportToCsv([r], 'scores')).not.toContain("Refiner's reason")
     })
+  })
+})
+
+describe('the yes-or-no check flag in the CSV exports', () => {
+  it('puts the yes-or-no check flag after the sign-in page flag, with its value', () => {
+    const row = testRow({ antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: true } })
+    const [header, line] = testQualityReportToCsv([row], 'scores').trimEnd().split('\r\n').map(l => l.split(','))
+    const at = header.indexOf('Flag: sign-in page check')
+    expect(header[at + 1]).toBe('Flag: yes-or-no check')
+    expect(line[at + 1]).toBe('true')
+  })
+
+  it('puts the introduced yes-or-no check flag after the introduced sign-in page flag, with its value', () => {
+    const row = healRow()
+    row.deltaFlags.introducedYesNoCheck = true
+    const [header, line] = healQualityReportToCsv([row], 'scores').trimEnd().split('\r\n').map(l => l.split(','))
+    const at = header.indexOf('Flag: introduced sign-in page check')
+    expect(header[at + 1]).toBe('Flag: introduced yes-or-no check')
+    expect(line[at + 1]).toBe('true')
   })
 })
