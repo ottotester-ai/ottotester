@@ -74,6 +74,10 @@ describe('numbersIn', () => {
     expect(helper.numbersIn('1,234 results')).toEqual([1234])
   })
 
+  it('reads the minus sign \u2212 as a minus', () => {
+    expect(helper.numbersIn('Balance: \u2212500')).toEqual([-500])
+  })
+
   it('reads a range as two numbers, not a negative one', () => {
     expect(helper.numbersIn('Showing 1-25 of 1,234')).toEqual([1, 25, 1234])
   })

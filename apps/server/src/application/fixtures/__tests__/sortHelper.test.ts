@@ -222,6 +222,32 @@ describe('the fuller sort check (criteria 7 to 11)', () => {
     expect(helper.orderProblem(['($500)', '$0', '1.2K', '$3M'], { by: 'number', ...asc })).toBeUndefined()
   })
 
+  it('reads a bracket after the currency sign, or after a minus, as negative', () => {
+    expect(helper.numberValue('$(500)')).toEqual({ value: -500 })
+    expect(helper.numberValue('$ (500.00)')).toEqual({ value: -500 })
+    expect(helper.numberValue('-($500)')).toEqual({ value: -500 })
+    // Read as +500, a wrong order would pass.
+    expect(helper.orderProblem(['$100', '$(500)'], { by: 'number', ...asc })).toMatch(/^Rows 1 and 2/)
+  })
+
+  it('reads the minus sign − as a minus', () => {
+    expect(helper.numberValue('−500')).toEqual({ value: -500 })
+    expect(helper.numberValue('−$1,250')).toEqual({ value: -1250 })
+  })
+
+  it('reads a size letter only when attached to the digits', () => {
+    expect(helper.numberValue('3M')).toEqual({ value: 3_000_000 })
+    expect(helper.numberValue('$1.2K')).toEqual({ value: 1200 })
+    expect(helper.numberValue('3 m')).toEqual({ problem: 'shows "3 m", which is not one number' })
+    expect(helper.numberValue('500 USD')).toEqual({ value: 500 })
+  })
+
+  it('reads the browser\'s date and time, with its comma, month or day first', () => {
+    expect(helper.dateValue('7/10/2026, 2:05 PM')).toBe(helper.dateValue('Jul 10, 2026 2:05 PM'))
+    expect(helper.dateValue('10/07/2026, 14:05:00', true)).toBe(helper.dateValue('Jul 10, 2026 2:05 PM'))
+    expect(helper.orderProblem(['7/10/2026, 2:05 PM', '7/10/2026, 9:00 AM'], { by: 'date', direction: 'descending' })).toBeUndefined()
+  })
+
   it('fails a range unless a key is given', () => {
     expect(helper.orderProblem(['$5,000 – $10,000', '$20,000'], { by: 'number', ...asc })).toBe(
       'Row 1 shows "$5,000 – $10,000", a range, so the check cannot tell which value the app sorts on: give it a key.',

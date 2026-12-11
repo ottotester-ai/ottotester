@@ -2129,10 +2129,11 @@ export async function showStep(title: string, failure?: unknown): Promise<void> 
 /** Every number written in a piece of text, in order. "1,234" is one
  * number and a decimal part is kept. A minus sign counts only when no
  * letter or digit is right before it, so "1-25" is 1 and 25, not -25,
- * and digits inside a word ("v2", "A10") are not read. */
+ * and digits inside a word ("v2", "A10") are not read. The minus sign
+ * "\\u2212" some apps print counts as a minus too. */
 export function numbersIn(text: string): number[] {
-  const found = text.match(/(?<![\\w.])-?\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|(?<![\\w.])-?\\d+(?:\\.\\d+)?/g) ?? []
-  return found.map(n => Number(n.replace(/,/g, '')))
+  const found = text.match(/(?<![\\w.])[-\\u2212]?\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|(?<![\\w.])[-\\u2212]?\\d+(?:\\.\\d+)?/g) ?? []
+  return found.map(n => Number(n.replace(/,/g, '').replace('\\u2212', '-')))
 }
 
 /** How many elements the target matches, without a table's header rows.
@@ -2395,18 +2396,25 @@ export function isBlank(text: string, blankValues: string[] = DEFAULT_BLANK_VALU
 
 /** An amount read as a number, or a plain message saying why it can't be. */
 export function numberValue(text: string, decimalComma = false): { value: number } | { problem: string } {
-  let t = text.trim()
-  // "($500)" is how accounts write a negative amount.
-  const bracketed = /^\\(.*\\)$/.test(t)
-  if (bracketed) t = t.slice(1, -1)
-  t = t.replace(/[$\\u20ac\\u00a3\\u00a5]/g, '')
+  // Currency signs go first, so a bracket after one ("$(500)") is still seen.
+  let t = text.replace(/[$\\u20ac\\u00a3\\u00a5]/g, '').trim()
+  // "($500)" is how accounts write a negative amount; "-($500)" too.
+  const bracket = t.match(/^[-\\u2212]?\\s*\\(\\s*(.*?)\\s*\\)$/)
+  const bracketed = bracket !== null
+  if (bracket) t = bracket[1]
+  // A size letter after a space is a unit ("3 m" is metres), not a size,
+  // so the cell is not read rather than read a million times too big.
+  if (/\\d\\s+[kmb]\\b/i.test(t)) {
+    return { problem: 'shows ' + quoted(text) + ', which is not one number' }
+  }
   if (decimalComma) t = t.replace(/\\./g, '').replace(/,/g, '.')
   const numbers = numbersIn(t)
   if (numbers.length === 2 && /\\d\\s*(?:[-\\u2013\\u2014]|to)\\s*-?\\d/i.test(t)) {
     return { problem: 'shows ' + quoted(text) + ', a range, so the check cannot tell which value the app sorts on: give it a key' }
   }
   if (numbers.length !== 1) return { problem: 'shows ' + quoted(text) + ', which is not one number' }
-  const scale = t.match(/\\d\\s*([kmb])\\b/i)?.[1]?.toLowerCase()
+  // A size letter only when it is attached to the digits: "3M", "$1.2K".
+  const scale = t.match(/\\d([kmb])\\b/i)?.[1]?.toLowerCase()
   const n = numbers[0] * (scale === 'k' ? 1e3 : scale === 'm' ? 1e6 : scale === 'b' ? 1e9 : 1)
   return { value: bracketed ? -Math.abs(n) : n }
 }
@@ -2458,7 +2466,8 @@ export function dateValue(text: string, dayFirst = false): number | undefined {
     // written first. "1920 Jan 3": a longer first number is the year.
     if (a.length <= 2) { day = Number(a); year = Number(b) } else { year = Number(a); day = Number(b) }
   } else {
-    const parts = dateText.match(/^\\s*(\\d{1,4})[\\/.](\\d{1,2})[\\/.](\\d{1,4})\\s*$/)
+    // A comma may be left where the time was: "7/10/2026, 2:05 PM".
+    const parts = dateText.match(/^\\s*(\\d{1,4})[\\/.](\\d{1,2})[\\/.](\\d{1,4})[\\s,]*$/)
     if (!parts) return undefined
     if (parts[1].length > 2) {
       year = Number(parts[1]); month = Number(parts[2]); day = Number(parts[3])
