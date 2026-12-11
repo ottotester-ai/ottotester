@@ -2351,6 +2351,11 @@ export interface SortOptions {
   blanks?: 'first' | 'last'
   /** A date such as 3/4/2026 is month first unless this is set. */
   dayFirst?: boolean
+  /** How text is ordered: 'plain' (the default) letter by letter, or
+   * 'natural', with the numbers in it read as numbers, so "Item 2" comes
+   * before "Item 10". Either way capitals and accents are ignored. One
+   * order for the whole column, so a column sorted neither way fails. */
+  text?: 'plain' | 'natural'
   /** How long to keep reading, in milliseconds. 5 seconds unless given. */
   timeout?: number
 }
@@ -2378,6 +2383,19 @@ function timeOf(text: string): number {
  * text is not a date this check can read. The year is kept as written, so
  * year 202 stays 202 and never turns into 1902. */
 export function dateValue(text: string, dayFirst = false): number | undefined {
+  // A timestamp with its own offset ("Z" or "+02:00") names a point in time,
+  // so it is moved to UTC first: 10:00+02:00 comes before 09:00Z. Only a
+  // four-digit year has an offset in practice, which leaves dates such as
+  // year 202 to the reading below, unchanged.
+  const stamped = text.match(/^\\s*(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?\\s*(Z|[+-]\\d{2}:?\\d{2})\\s*$/i)
+  if (stamped) {
+    const offset = stamped[7].toUpperCase() === 'Z' ? 0
+      : (stamped[7][0] === '-' ? -1 : 1) * (Number(stamped[7].slice(1, 3)) * 60 + Number(stamped[7].slice(-2)))
+    const utc = new Date(Date.UTC(Number(stamped[1]), Number(stamped[2]) - 1, Number(stamped[3]),
+      Number(stamped[4]), Number(stamped[5]), Number(stamped[6] ?? 0)) - offset * 60000)
+    return ((utc.getUTCFullYear() * 12 + utc.getUTCMonth()) * 31 + (utc.getUTCDate() - 1)) * 86400
+      + utc.getUTCHours() * 3600 + utc.getUTCMinutes() * 60 + utc.getUTCSeconds()
+  }
   let year: number
   let month: number
   let day: number
@@ -2416,31 +2434,35 @@ function valueOf(text: string, by: SortBy, dayFirst: boolean): { value: number |
   if (by === 'text') return { value: text.trim() }
   if (by === 'number') {
     const numbers = numbersIn(text.replace(/[$\\u20ac\\u00a3\\u00a5]/g, ''))
-    if (numbers.length !== 1) return { problem: 'shows "' + text.trim() + '", which is not one number' }
+    if (numbers.length !== 1) return { problem: 'shows ' + quoted(text) + ', which is not one number' }
     return { value: numbers[0] }
   }
   const date = dateValue(text, dayFirst)
-  if (date === undefined) return { problem: 'shows "' + text.trim() + '", which is not a date this check can read' }
+  if (date === undefined) return { problem: 'shows ' + quoted(text) + ', which is not a date this check can read' }
   return { value: date }
 }
 
-/** Whether a may come before b. Text is in order when it is in order either
- * letter by letter or with its numbers read as numbers ("Item 2" before
- * "Item 10"), since apps sort text both ways; capitals are ignored. */
-function inOrder(a: number | string, b: number | string, direction: SortDirection): boolean {
-  const [first, second] = direction === 'ascending' ? [a, b] : [b, a]
+/** Whether a may come before b. Text uses the one order the check asks
+ * for, the same for every pair, so a column can't pass by being sorted one
+ * way here and another way there. */
+function inOrder(a: number | string, b: number | string, opts: SortOptions): boolean {
+  const [first, second] = opts.direction === 'ascending' ? [a, b] : [b, a]
   if (typeof first === 'number' && typeof second === 'number') return first <= second
-  const x = String(first)
-  const y = String(second)
-  return x.localeCompare(y, undefined, { sensitivity: 'base' }) <= 0
-    || x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true }) <= 0
+  return String(first).localeCompare(String(second), undefined, { sensitivity: 'base', numeric: opts.text === 'natural' }) <= 0
+}
+
+/** A cell quoted for a message, cut short when long, so one huge cell
+ * can't flood the error. */
+function quoted(text: string): string {
+  const t = text.trim()
+  return '"' + (t.length > 80 ? t.slice(0, 80) + '\\u2026' : t) + '"'
 }
 
 /** What is wrong with the order of these cells, in plain words, or
  * undefined when they are in order. Rows are counted from 1, in the order
  * the cells were found. */
 export function orderProblem(cells: string[], opts: SortOptions): string | undefined {
-  const sort = opts.direction + ' ' + opts.by + ' order'
+  const sort = opts.direction + ' ' + (opts.by === 'text' && opts.text === 'natural' ? 'natural text' : opts.by) + ' order'
   const filled = cells.map((text, i) => ({ text, row: i + 1 })).filter(c => !isBlank(c.text))
   if (filled.length < 2) {
     return 'Found ' + filled.length + ' filled cell' + (filled.length === 1 ? '' : 's') + ' to check, so there is no order to check. A sort check needs at least two.'
@@ -2465,8 +2487,8 @@ export function orderProblem(cells: string[], opts: SortOptions): string | undef
   for (let i = 1; i < values.length; i++) {
     const a = values[i - 1]
     const b = values[i]
-    if (!inOrder(a.value, b.value, opts.direction)) {
-      return 'Rows ' + a.row + ' and ' + b.row + ' are out of ' + sort + ': "' + a.text + '" comes before "' + b.text + '". Values read: ' + listed(cells)
+    if (!inOrder(a.value, b.value, opts)) {
+      return 'Rows ' + a.row + ' and ' + b.row + ' are out of ' + sort + ': ' + quoted(a.text) + ' comes before ' + quoted(b.text) + '. Values read: ' + listed(cells)
     }
   }
   return undefined
@@ -2474,7 +2496,7 @@ export function orderProblem(cells: string[], opts: SortOptions): string | undef
 
 /** The cells as a short quoted list for a message. */
 function listed(cells: string[]): string {
-  const shown = cells.slice(0, 30).map(c => '"' + c.trim() + '"').join(', ')
+  const shown = cells.slice(0, 30).map(quoted).join(', ')
   return cells.length > 30 ? shown + ', and ' + (cells.length - 30) + ' more' : shown
 }
 
@@ -2505,8 +2527,12 @@ export async function expectSorted(cells: Locator, opts: SortOptions): Promise<v
       await showStep('Sort check passed: ' + count + ' cells in ' + opts.direction + ' ' + opts.by + ' order')
       return
     }
+    // One deadline for the whole check: the wait before a new read never
+    // runs past it, and no read starts once it has passed.
+    const left = deadline - Date.now()
+    if (left <= 0) break
+    await new Promise(resolve => setTimeout(resolve, Math.min(250, left)))
     if (Date.now() >= deadline) break
-    await new Promise(resolve => setTimeout(resolve, 250))
   }
   const message = problem ?? readError ?? 'The cells could not be read.'
   const failure = new Error(message)

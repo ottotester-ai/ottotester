@@ -39,7 +39,7 @@ vi.mock('@playwright/test', () => ({
 const here = path.dirname(fileURLToPath(import.meta.url))
 const generatedDir = path.join(here, '__generated_sort_helper')
 
-type Options = { by: 'date' | 'number' | 'text'; direction: 'ascending' | 'descending'; blanks?: 'first' | 'last'; dayFirst?: boolean; timeout?: number }
+type Options = { by: 'date' | 'number' | 'text'; direction: 'ascending' | 'descending'; blanks?: 'first' | 'last'; dayFirst?: boolean; text?: 'plain' | 'natural'; timeout?: number }
 let helper: {
   isBlank(text: string): boolean
   dateValue(text: string, dayFirst?: boolean): number | undefined
@@ -95,6 +95,17 @@ describe('dateValue', () => {
     expect(helper.dateValue('2026-03-04T14:05:00Z')).toBe(helper.dateValue('Mar 4, 2026 2:05 PM'))
   })
 
+  it('reads a timestamp with its own offset as a point in time', () => {
+    // 10:00 at +02:00 is 08:00 UTC, before 09:00 UTC.
+    expect(helper.dateValue('2026-03-04T10:00+02:00')!).toBeLessThan(helper.dateValue('2026-03-04T09:00:00Z')!)
+    expect(helper.dateValue('2026-03-04T05:30:00-05:00')).toBe(helper.dateValue('2026-03-04T10:30:00Z'))
+    expect(helper.dateValue('2026-03-04T23:30-01:00')).toBe(helper.dateValue('2026-03-05T00:30Z'))
+    expect(helper.orderProblem(['2026-03-04T10:00+02:00', '2026-03-04T09:00:00Z'], { by: 'date', direction: 'ascending' })).toBeUndefined()
+    expect(helper.orderProblem(['2026-03-04T09:00:00Z', '2026-03-04T10:00+02:00'], { by: 'date', direction: 'ascending' })).toMatch(/^Rows 1 and 2/)
+    // A year-202 date keeps its own reading.
+    expect(helper.dateValue('Mar 1, 202')!).toBeLessThan(helper.dateValue('2026-03-04T09:00:00Z')!)
+  })
+
   it('reads nothing that is not a date', () => {
     expect(helper.dateValue('Lamp')).toBeUndefined()
     expect(helper.dateValue('13/40/2026')).toBeUndefined()
@@ -117,11 +128,30 @@ describe('orderProblem', () => {
     expect(helper.orderProblem(['$10.00', '$9.50'], { by: 'number', direction: 'ascending' })).toMatch(/^Rows 1 and 2 are out of ascending number order/)
   })
 
-  it('orders text ignoring capitals, letter by letter or with its numbers read as numbers', () => {
+  it('orders text letter by letter unless asked for natural order, ignoring capitals and accents', () => {
     expect(helper.orderProblem(['apple', 'Banana', 'cherry'], { by: 'text', direction: 'ascending' })).toBeUndefined()
-    expect(helper.orderProblem(['Item 2', 'Item 10'], { by: 'text', direction: 'ascending' })).toBeUndefined()
-    expect(helper.orderProblem(['Item 10', 'Item 2'], { by: 'text', direction: 'ascending' })).toBeUndefined()
+    expect(helper.orderProblem(['Éclair', 'eel'], { by: 'text', direction: 'ascending' })).toBeUndefined()
     expect(helper.orderProblem(['cherry', 'apple'], { by: 'text', direction: 'ascending' })).toMatch(/^Rows 1 and 2/)
+    // Plain: "Item 10" comes before "Item 2", letter by letter.
+    expect(helper.orderProblem(['Item 10', 'Item 2'], { by: 'text', direction: 'ascending' })).toBeUndefined()
+    expect(helper.orderProblem(['Item 2', 'Item 10'], { by: 'text', direction: 'ascending' })).toMatch(/^Rows 1 and 2 are out of ascending text order/)
+    // Natural: its numbers read as numbers.
+    expect(helper.orderProblem(['Item 2', 'Item 10'], { by: 'text', direction: 'ascending', text: 'natural' })).toBeUndefined()
+    expect(helper.orderProblem(['Item 10', 'Item 2'], { by: 'text', direction: 'ascending', text: 'natural' })).toMatch(/^Rows 1 and 2 are out of ascending natural text order/)
+  })
+
+  it('fails a column sorted neither way, with one order for every pair', () => {
+    // Each pair alone is in order one way or the other; the column is not.
+    const cells = ['Item 2', 'Item 10', 'Item 2']
+    expect(helper.orderProblem(cells, { by: 'text', direction: 'ascending' })).toMatch(/^Rows 1 and 2/)
+    expect(helper.orderProblem(cells, { by: 'text', direction: 'ascending', text: 'natural' })).toMatch(/^Rows 2 and 3/)
+  })
+
+  it('cuts a long cell short in the message', () => {
+    const long = 'x'.repeat(500)
+    const problem = helper.orderProblem([long, 'a'], { by: 'text', direction: 'ascending' })!
+    expect(problem).toContain('"' + 'x'.repeat(80) + '\u2026"')
+    expect(problem).not.toContain('x'.repeat(81))
   })
 
   it('keeps blank cells at the end asked for, or at either end when none is asked for', () => {
@@ -173,6 +203,14 @@ describe('expectSorted', () => {
       throw new Error('Timed out reading the cells to check their order.')
     } }
     await expect(helper.expectSorted(cells, { by: 'text', direction: 'ascending', timeout: 400 })).rejects.toThrow('Rows 1 and 2 are out of ascending text order')
+  })
+
+  it('never reads again past a short timeout, and reports the last bad order', async () => {
+    // Sorted only on the second read, which would come 250ms in.
+    const cells = cellsShowing(['b', 'a'], ['a', 'b'])
+    const started = Date.now()
+    await expect(helper.expectSorted(cells, { by: 'text', direction: 'ascending', timeout: 50 })).rejects.toThrow('Rows 1 and 2 are out of ascending text order')
+    expect(Date.now() - started).toBeLessThan(200)
   })
 
   it('reports a read that keeps failing with its own message', async () => {
