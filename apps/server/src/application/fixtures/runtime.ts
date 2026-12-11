@@ -2115,7 +2115,7 @@ function shown(n: number): string {
 /** Add a step titled with what happened, failed when failure is given.
  * Outside a Playwright test (the helper's own unit tests) there is no
  * step list, so it does nothing. */
-async function showStep(title: string, failure?: unknown): Promise<void> {
+export async function showStep(title: string, failure?: unknown): Promise<void> {
   try {
     test.info()
   } catch {
@@ -2129,10 +2129,11 @@ async function showStep(title: string, failure?: unknown): Promise<void> {
 /** Every number written in a piece of text, in order. "1,234" is one
  * number and a decimal part is kept. A minus sign counts only when no
  * letter or digit is right before it, so "1-25" is 1 and 25, not -25,
- * and digits inside a word ("v2", "A10") are not read. */
+ * and digits inside a word ("v2", "A10") are not read. The minus sign
+ * "\\u2212" some apps print counts as a minus too. */
 export function numbersIn(text: string): number[] {
-  const found = text.match(/(?<![\\w.])-?\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|(?<![\\w.])-?\\d+(?:\\.\\d+)?/g) ?? []
-  return found.map(n => Number(n.replace(/,/g, '')))
+  const found = text.match(/(?<![\\w.])[-\\u2212]?\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|(?<![\\w.])[-\\u2212]?\\d+(?:\\.\\d+)?/g) ?? []
+  return found.map(n => Number(n.replace(/,/g, '').replace('\\u2212', '-')))
 }
 
 /** How many elements the target matches, without a table's header rows.
@@ -2290,8 +2291,9 @@ export async function expectNumber(
   throw failure
 }
 
-/** Settle with the reading, or fail with the message once the time is up. */
-async function withinTime<T>(reading: Promise<T>, ms: number, message: string): Promise<T> {
+/** Settle with the reading, or fail with the message once the time is up.
+ * Exported for the sort check in sorting.ts, as showStep and numbersIn are. */
+export async function withinTime<T>(reading: Promise<T>, ms: number, message: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   // A reading that fails after the time is up has nobody waiting on it;
   // without this it surfaces as an unhandled rejection in the run.
@@ -2304,6 +2306,296 @@ async function withinTime<T>(reading: Promise<T>, ms: number, message: string): 
   } finally {
     clearTimeout(timer)
   }
+}
+`
+
+/** Source for the `sorting.ts` helper emitted beside generated specs:
+ * `expectSorted`, the one way a generated test checks that a column is in
+ * order.
+ *
+ * Why shared code and not code the generator writes each time: a test that
+ * sorts the cells itself sorts them as text, so "10" comes before "9" and
+ * "Mar 1, 202" lands anywhere. And a test that checks the order with its own
+ * function that answers true or false fails with only
+ * "Expected: true, Received: false", which tells neither a tester nor the
+ * repair agent which rows were wrong. This helper reads dates, amounts and
+ * blank cells as what they are, reads the page again until the order holds,
+ * and when it never does, names the two rows out of order and their values.
+ *
+ * Amounts are read by `numbersIn` and steps are added by `showStep`, both
+ * from `tests/numbers.ts`, so one number is read one way in every check.
+ *
+ * Lives at `tests/sorting.ts` in the run directory, written by the same two
+ * writers as `tests/numbers.ts`; `ensureHelperImports` adds the import of
+ * `expectSorted`. Not `order.ts`: that sits beside a team's own files, and
+ * "order" is a common page name in a shop's tests. No backticks or template
+ * holes inside: this whole source is itself a template literal. */
+export const SORT_HELPER_SOURCE = `/**
+ * Auto-generated sort-check runtime helper. DO NOT EDIT.
+ *
+ * expectSorted checks that the cells a locator finds are in order, reading
+ * each as a date, a number or text. It reads again while the page settles,
+ * and a failure names the two rows out of order, with their cells' text.
+ *
+ * It checks only the cells it is given, usually the rows on the page it
+ * shows. Equal values next to each other always pass. What it reads:
+ *  - dates: "Jul 10, 2026", "2026-07-10", either with a time, and a
+ *    timestamp with its own offset ("Z", "+02:00"). "07/10/2026" is month
+ *    first unless dayFirst is set. A year under 1000 is a real year. A cell
+ *    it can't read as a date fails the check and is named; it is never taken
+ *    for a blank. Relative dates such as "2 days ago" are not read.
+ *  - numbers: "$1,250,000", "($500)" as -500, "1.2K", "$3M". A range such
+ *    as "$5,000 - $10,000" fails unless a key picks the value. "1.250,00"
+ *    only with decimalComma.
+ *  - text: capitals and accents are ignored; symbols count as written.
+ *  - key: any other cell, turned into the value the app sorts on.
+ */
+import type { Locator } from '@playwright/test'
+import { numbersIn, showStep, withinTime } from './numbers'
+
+export type SortBy = 'date' | 'number' | 'text'
+export type SortDirection = 'ascending' | 'descending'
+
+export interface SortOptions {
+  /** How to read each cell. 'number' reads amounts too ("$1,234.50"). */
+  by: SortBy
+  direction: SortDirection
+  /** Where empty cells must be. Left out, they may be at either end, all
+   * together, but never between filled cells. */
+  blanks?: 'first' | 'last'
+  /** A date such as 3/4/2026 is month first unless this is set. */
+  dayFirst?: boolean
+  /** How text is ordered: 'plain' (the default) letter by letter, or
+   * 'natural', with the numbers in it read as numbers, so "Item 2" comes
+   * before "Item 10". Either way capitals and accents are ignored. One
+   * order for the whole column, so a column sorted neither way fails. */
+  text?: 'plain' | 'natural'
+  /** The cells that count as blank, compared ignoring capitals and spaces
+   * at either end. "", "TBD", "--", "\\u2014" and "N/A" unless given. */
+  blankValues?: string[]
+  /** Read "1.250,00" as 1250: a dot between thousands, a comma before the
+   * decimals. */
+  decimalComma?: boolean
+  /** Turns a filled cell's text into the value the app sorts on, for a cell
+   * the other options can't read (a range, a code). Numbers compare as
+   * numbers and text as text; by then only names the order in a message. */
+  key?: (cellText: string) => number | string
+  /** How long to keep reading, in milliseconds. 5 seconds unless given. */
+  timeout?: number
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+export const DEFAULT_BLANK_VALUES = ['', 'TBD', '--', '\\u2014', 'N/A']
+
+/** A cell that shows one of the blank values. */
+export function isBlank(text: string, blankValues: string[] = DEFAULT_BLANK_VALUES): boolean {
+  const t = text.trim().toLowerCase()
+  return blankValues.some(b => b.trim().toLowerCase() === t)
+}
+
+/** An amount read as a number, or a plain message saying why it can't be. */
+export function numberValue(text: string, decimalComma = false): { value: number } | { problem: string } {
+  // Currency signs go first, so a bracket after one ("$(500)") is still seen.
+  let t = text.replace(/[$\\u20ac\\u00a3\\u00a5]/g, '').trim()
+  // "($500)" is how accounts write a negative amount; "-($500)" too.
+  const bracket = t.match(/^[-\\u2212]?\\s*\\(\\s*(.*?)\\s*\\)$/)
+  const bracketed = bracket !== null
+  if (bracket) t = bracket[1]
+  // A size letter after a space is a unit ("3 m" is metres), not a size,
+  // so the cell is not read rather than read a million times too big.
+  if (/\\d\\s+[kmb]\\b/i.test(t)) {
+    return { problem: 'shows ' + quoted(text) + ', which is not one number' }
+  }
+  if (decimalComma) t = t.replace(/\\./g, '').replace(/,/g, '.')
+  const numbers = numbersIn(t)
+  if (numbers.length === 2 && /\\d\\s*(?:[-\\u2013\\u2014]|to)\\s*-?\\d/i.test(t)) {
+    return { problem: 'shows ' + quoted(text) + ', a range, so the check cannot tell which value the app sorts on: give it a key' }
+  }
+  if (numbers.length !== 1) return { problem: 'shows ' + quoted(text) + ', which is not one number' }
+  // A size letter only when it is attached to the digits: "3M", "$1.2K".
+  const scale = t.match(/\\d([kmb])\\b/i)?.[1]?.toLowerCase()
+  const n = numbers[0] * (scale === 'k' ? 1e3 : scale === 'm' ? 1e6 : scale === 'b' ? 1e9 : 1)
+  return { value: bracketed ? -Math.abs(n) : n }
+}
+
+/** Seconds into the day from a time such as "14:05", "2:05 PM" or
+ * "14:05:30", or 0 when the text shows none. */
+function timeOf(text: string): number {
+  const t = text.match(/(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*([ap])?\\.?m?\\.?/i)
+  if (!t) return 0
+  let hours = Number(t[1]) % 24
+  const half = t[4]?.toLowerCase()
+  if (half === 'p' && hours < 12) hours += 12
+  if (half === 'a' && hours === 12) hours = 0
+  return hours * 3600 + Number(t[2]) * 60 + Number(t[3] ?? 0)
+}
+
+/** A date read as a number that sorts in time order, or undefined when the
+ * text is not a date this check can read. The year is kept as written, so
+ * year 202 stays 202 and never turns into 1902. */
+export function dateValue(text: string, dayFirst = false): number | undefined {
+  // A timestamp with its own offset ("Z" or "+02:00") names a point in time,
+  // so it is moved to UTC first: 10:00+02:00 comes before 09:00Z. Only a
+  // four-digit year has an offset in practice, which leaves dates such as
+  // year 202 to the reading below, unchanged.
+  const stamped = text.match(/^\\s*(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?\\s*(Z|[+-]\\d{2}:?\\d{2})\\s*$/i)
+  if (stamped) {
+    const offset = stamped[7].toUpperCase() === 'Z' ? 0
+      : (stamped[7][0] === '-' ? -1 : 1) * (Number(stamped[7].slice(1, 3)) * 60 + Number(stamped[7].slice(-2)))
+    const utc = new Date(Date.UTC(Number(stamped[1]), Number(stamped[2]) - 1, Number(stamped[3]),
+      Number(stamped[4]), Number(stamped[5]), Number(stamped[6] ?? 0)) - offset * 60000)
+    return ((utc.getUTCFullYear() * 12 + utc.getUTCMonth()) * 31 + (utc.getUTCDate() - 1)) * 86400
+      + utc.getUTCHours() * 3600 + utc.getUTCMinutes() * 60 + utc.getUTCSeconds()
+  }
+  let year: number
+  let month: number
+  let day: number
+  // The time is taken out first, so its numbers aren't read as the date's.
+  const dateText = text.replace(/\\d{1,2}:\\d{2}(?::\\d{2})?\\s*([ap]\\.?m\\.?)?/i, ' ')
+  const iso = dateText.match(/^\\s*(\\d{1,4})-(\\d{1,2})-(\\d{1,2})(?![\\d])/)
+  const named = dateText.toLowerCase().match(/\\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?/)
+  if (iso) {
+    year = Number(iso[1]); month = Number(iso[2]); day = Number(iso[3])
+  } else if (named) {
+    month = MONTHS.indexOf(named[1]) + 1
+    const parts = (dateText.match(/\\d+/g) ?? [])
+    if (parts.length !== 2) return undefined
+    const [a, b] = parts
+    // "Jan 3, 1920" or "3 Jan 1920": the day has two digits at most and is
+    // written first. "1920 Jan 3": a longer first number is the year.
+    if (a.length <= 2) { day = Number(a); year = Number(b) } else { year = Number(a); day = Number(b) }
+  } else {
+    // A comma may be left where the time was: "7/10/2026, 2:05 PM".
+    const parts = dateText.match(/^\\s*(\\d{1,4})[\\/.](\\d{1,2})[\\/.](\\d{1,4})[\\s,]*$/)
+    if (!parts) return undefined
+    if (parts[1].length > 2) {
+      year = Number(parts[1]); month = Number(parts[2]); day = Number(parts[3])
+    } else {
+      year = Number(parts[3])
+      month = Number(dayFirst ? parts[2] : parts[1])
+      day = Number(dayFirst ? parts[1] : parts[2])
+    }
+  }
+  if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return undefined
+  return ((year * 12 + (month - 1)) * 31 + (day - 1)) * 86400 + timeOf(text)
+}
+
+/** A cell's value for the sort, or a plain message saying why it can't be
+ * read. Currency signs are dropped, so "-$5.00" is -5. */
+function valueOf(text: string, opts: SortOptions): { value: number | string } | { problem: string } {
+  if (opts.key) {
+    try {
+      return { value: opts.key(text) }
+    } catch (err) {
+      return { problem: 'shows ' + quoted(text) + ', which the key could not read: ' + (err instanceof Error ? err.message : String(err)) }
+    }
+  }
+  if (opts.by === 'text') return { value: text.trim() }
+  if (opts.by === 'number') return numberValue(text, opts.decimalComma)
+  const date = dateValue(text, opts.dayFirst)
+  if (date === undefined) return { problem: 'shows ' + quoted(text) + ', which is not a date this check can read' }
+  return { value: date }
+}
+
+/** Whether a may come before b. Text uses the one order the check asks
+ * for, the same for every pair, so a column can't pass by being sorted one
+ * way here and another way there. */
+function inOrder(a: number | string, b: number | string, opts: SortOptions): boolean {
+  const [first, second] = opts.direction === 'ascending' ? [a, b] : [b, a]
+  if (typeof first === 'number' && typeof second === 'number') return first <= second
+  return String(first).localeCompare(String(second), undefined, { sensitivity: 'base', numeric: opts.text === 'natural' }) <= 0
+}
+
+/** A cell quoted for a message, cut short when long, so one huge cell
+ * can't flood the error. */
+function quoted(text: string): string {
+  const t = text.trim()
+  return '"' + (t.length > 80 ? t.slice(0, 80) + '\\u2026' : t) + '"'
+}
+
+/** What is wrong with the order of these cells, in plain words, or
+ * undefined when they are in order. Rows are counted from 1, in the order
+ * the cells were found. */
+export function orderProblem(cells: string[], opts: SortOptions): string | undefined {
+  const sort = opts.direction + ' ' + (opts.by === 'text' && opts.text === 'natural' ? 'natural text' : opts.by) + ' order'
+  const blankValues = opts.blankValues ?? DEFAULT_BLANK_VALUES
+  const filled = cells.map((text, i) => ({ text, row: i + 1 })).filter(c => !isBlank(c.text, blankValues))
+  if (filled.length < 2) {
+    return 'Found ' + filled.length + ' filled cell' + (filled.length === 1 ? '' : 's') + ' to check, so there is no order to check. A sort check needs at least two.'
+  }
+  // Blank cells: all at the start, or all at the end.
+  const blankRows = cells.map((text, i) => (isBlank(text, blankValues) ? i + 1 : 0)).filter(r => r > 0)
+  if (blankRows.length > 0) {
+    const atStart = blankRows.every((r, i) => r === i + 1)
+    const atEnd = blankRows.every((r, i) => r === cells.length - blankRows.length + i + 1)
+    const allowed = opts.blanks === 'first' ? atStart : opts.blanks === 'last' ? atEnd : atStart || atEnd
+    if (!allowed) {
+      const where = opts.blanks ? 'blank cells should come ' + opts.blanks : 'blank cells should all be at one end'
+      return 'Row ' + blankRows[0] + ' is blank, but ' + where + '. Values read: ' + listed(cells)
+    }
+  }
+  const values: Array<{ value: number | string; text: string; row: number }> = []
+  for (const c of filled) {
+    const v = valueOf(c.text, opts)
+    if ('problem' in v) return 'Row ' + c.row + ' ' + v.problem + '.'
+    values.push({ value: v.value, text: c.text.trim(), row: c.row })
+  }
+  for (let i = 1; i < values.length; i++) {
+    const a = values[i - 1]
+    const b = values[i]
+    if (!inOrder(a.value, b.value, opts)) {
+      return 'Rows ' + a.row + ' and ' + b.row + ' are out of ' + sort + ': ' + quoted(a.text) + ' comes before ' + quoted(b.text) + '. Values read: ' + listed(cells)
+    }
+  }
+  return undefined
+}
+
+/** The cells as a short quoted list for a message. */
+function listed(cells: string[]): string {
+  const shown = cells.slice(0, 30).map(quoted).join(', ')
+  return cells.length > 30 ? shown + ', and ' + (cells.length - 30) + ' more' : shown
+}
+
+/** Check that the cells a locator finds are in order. Reads them again
+ * until they are, or the time runs out, so a page that sorts after a
+ * moment is not judged too early. Fails naming the two rows out of order
+ * and the values read. Either way it ends with one step saying so. */
+export async function expectSorted(cells: Locator, opts: SortOptions): Promise<void> {
+  const deadline = Date.now() + (opts.timeout ?? 5000)
+  // What the last read that worked found wrong, and why the last read
+  // failed. A read cut off at the deadline must not hide the rows found
+  // out of order before it, so the order's problem is the one reported.
+  let problem: string | undefined
+  let readError: string | undefined
+  for (;;) {
+    let count: number | undefined
+    try {
+      const texts = await withinTime(cells.allInnerTexts(), deadline - Date.now(), 'Timed out reading the cells to check their order.')
+      readError = undefined
+      problem = orderProblem(texts, opts)
+      if (problem === undefined) count = texts.length
+    } catch (err) {
+      readError = err instanceof Error ? err.message : String(err)
+    }
+    if (count !== undefined) {
+      // Outside the try, so trouble adding the step is never taken for a
+      // failed reading and retried.
+      await showStep('Sort check passed: ' + count + ' cells in ' + opts.direction + ' ' + opts.by + ' order')
+      return
+    }
+    // One deadline for the whole check: the wait before a new read never
+    // runs past it, and no read starts once it has passed.
+    const left = deadline - Date.now()
+    if (left <= 0) break
+    await new Promise(resolve => setTimeout(resolve, Math.min(250, left)))
+    if (Date.now() >= deadline) break
+  }
+  const message = problem ?? readError ?? 'The cells could not be read.'
+  const failure = new Error(message)
+  const title = message.length > 200 ? message.slice(0, 200) + '\\u2026' : message
+  await showStep('Sort check failed: ' + title, failure)
+  throw failure
 }
 `
 

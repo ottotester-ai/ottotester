@@ -86,7 +86,7 @@ import { extractFromFailures, extractFromHeals, groupBySourceTest, HintRuntimeTr
 import { dropRateLimitedFailures } from '@server/application/analyzer/signalExtraction/index.js'
 import type { AgentContext } from '@server/application/agents/types.js'
 import { secretValuesOfPickedSets } from '@server/application/agents/pickedTestDataSets.js'
-import { composeCredentialEnv, applyFixtureLoginUrls, applySignInRoutePlans, applySignInRefs, TOTP_HELPER_SOURCE, FIXTURE_OUTPUT_HELPER_SOURCE, SHARED_SET_HELPER_SOURCE, NUMBER_HELPER_SOURCE, CLEANUP_HELPER_SOURCE, DOWNLOAD_HELPER_SOURCE, MAIL_HELPER_SOURCE, DOWNLOAD_CHECK_LIMIT_ENV, downloadCheckLimitBytes, APP_URL_ENV, APP_URL_HELPER_SOURCE } from '@server/application/fixtures/runtime.js'
+import { composeCredentialEnv, applyFixtureLoginUrls, applySignInRoutePlans, applySignInRefs, TOTP_HELPER_SOURCE, FIXTURE_OUTPUT_HELPER_SOURCE, SHARED_SET_HELPER_SOURCE, NUMBER_HELPER_SOURCE, SORT_HELPER_SOURCE, CLEANUP_HELPER_SOURCE, DOWNLOAD_HELPER_SOURCE, MAIL_HELPER_SOURCE, DOWNLOAD_CHECK_LIMIT_ENV, downloadCheckLimitBytes, APP_URL_ENV, APP_URL_HELPER_SOURCE } from '@server/application/fixtures/runtime.js'
 import type { RunAddresses } from '@server/application/fixtures/runtime.js'
 import { runAppAddress } from '@server/domain/testCases/appAddress.js'
 import { findSignInBlocksForTests, getFixturePlans, materializeFixtureSpecs } from '@server/application/fixtures/service.js'
@@ -1743,6 +1743,9 @@ async function executeTestRun(
       // `expectNumber` from this file for the plan's number checks.
       // Always emitted, for the same reason as shared-set.ts above.
       fs.writeFileSync(path.join(runDir, 'tests', 'numbers.ts'), NUMBER_HELPER_SOURCE)
+      // Sort-check helper: specs import `expectSorted` from this file. It
+      // imports from numbers.ts, so it is always written with it.
+      fs.writeFileSync(path.join(runDir, 'tests', 'sorting.ts'), SORT_HELPER_SOURCE)
       // App address helper: a saved test opens a page of the app as
       // `appUrl('/login')`, under the address this run opens.
       fs.writeFileSync(path.join(runDir, 'tests', 'app.ts'), APP_URL_HELPER_SOURCE)

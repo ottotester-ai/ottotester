@@ -137,6 +137,20 @@ test('or widens results', async ({ page }) => {
     expect(evaluateSpecContract(writeSpec(spec))).toEqual({ ok: true })
   })
 
+  it('accepts a spec whose only check is a sort check', () => {
+    // `expectSorted` (tests/sorting.ts) is a check in its own right, as
+    // `expectNumber` is.
+    const spec = `
+import { test } from '@playwright/test'
+test('sorts by date', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Posted' }).click()
+  await expectSorted(page.getByRole('row').locator('td:nth-child(2)'), { by: 'date', direction: 'descending' })
+})
+`
+    expect(evaluateSpecContract(writeSpec(spec))).toEqual({ ok: true })
+  })
+
   it('still refuses a spec that only reads numbers and never compares them', () => {
     const spec = `
 test('reads only', async ({ page }) => {

@@ -45,6 +45,7 @@ import { withAwait } from './unawaitedCode.js'
 import { planNotSavedMessage } from './outputChecks.js'
 import { urlPartsOf } from './urlChecks.js'
 import { isSkipCall } from './testDeclarations.js'
+import { CHECK_HELPERS } from './ensureHelperImports.js'
 import { findAntiPatterns, type AntiPatternId } from './antiPatterns.js'
 import { isWholePageTarget } from '@server/domain/testPlans/checks/stepChecks.js'
 
@@ -1018,7 +1019,7 @@ export function scriptChecksIn(script: string, { data = new Map(), cleanup = fal
       // `expect(async () => ...).toPass()` only runs what is inside it again.
       const again = m?.matcher === 'toPass' && !m.not && n.arguments.some(a => holdsCheck(a, from))
       if (m && !again) put(from, read(from, m.whole, n.arguments[0], { ...m, soft: isSoft(n, from.names) }))
-      else if (helper === 'expectNumber') put(from, read(from, n, n.arguments[0], { matcher: helper, not: false, args: n.arguments.slice(1) }))
+      else if (CHECK_HELPERS.has(helper)) put(from, read(from, n, n.arguments[0], { matcher: helper, not: false, args: n.arguments.slice(1) }))
       else if (helper === 'expectUrl') put(from, surely(from, urlAssertion(n, sf, from.names, data)))
       else if (!m) {
         const c = n.expression

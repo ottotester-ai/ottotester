@@ -211,6 +211,19 @@ describe('shared Playwright code rules — prompt parity', () => {
     ]) expectRule(block, name)
   })
 
+  it('tells both agents to check a sort with expectSorted, and every check to say what it saw', async () => {
+    const generator = await buildGeneratorSystemPrompt(undefined, 'Chromium')
+    const healer = await buildHealerSystemPrompt()
+    for (const body of [generator.body, healer.body]) {
+      // The old example sorted the cells as text, wrong for dates and amounts.
+      expect(body).not.toContain('[...rows].sort()')
+      expect(body.match(/\*\*Check a sort with `expectSorted`/g)).toHaveLength(1)
+      expect(body).toMatch(/await expectSorted\(page\.getByRole\('row'\)\.locator\('td:nth-child\(3\)'\), \{ by: 'date', direction: 'descending' \}\)/)
+      expectRule(body, 'Check a sort with expectSorted')
+      expectRule(body, 'Every check you build yourself says what it saw')
+    }
+  })
+
   it('tells both agents to check a downloaded zip or PDF with the helpers, never a library of their own', async () => {
     const generator = await buildGeneratorSystemPrompt(undefined, 'Chromium')
     const healer = await buildHealerSystemPrompt()

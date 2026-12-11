@@ -61,7 +61,7 @@ vi.mock('@server/application/fixtures/service.js', () => ({
   setupStepFile: (step: { file?: string }) => step.file ?? 'tests/_fixtures/default.spec.ts',
 }))
 vi.mock('@server/application/fixtures/runtime.js', () => ({
-  SHARED_SET_HELPER_SOURCE: '//', FIXTURE_OUTPUT_HELPER_SOURCE: '//', NUMBER_HELPER_SOURCE: '//', CLEANUP_HELPER_SOURCE: '//', DOWNLOAD_HELPER_SOURCE: '//', MAIL_HELPER_SOURCE: '//', APP_URL_HELPER_SOURCE: '//',
+  SHARED_SET_HELPER_SOURCE: '//', FIXTURE_OUTPUT_HELPER_SOURCE: '//', NUMBER_HELPER_SOURCE: '//', SORT_HELPER_SOURCE: '//', CLEANUP_HELPER_SOURCE: '//', DOWNLOAD_HELPER_SOURCE: '//', MAIL_HELPER_SOURCE: '//', APP_URL_HELPER_SOURCE: '//',
 }))
 
 const { writeScriptsToDisk, writeRunStepConfig, withPrerequisiteScripts, writePrerequisiteScripts, readRunChains, findDeletedPrerequisiteBlocks, SuiteNotRunnableError, ReservedSpecFileError, MISSING_PREREQUISITE_MESSAGE, isPrerequisiteStandIn } = await import('@server/application/pipeline/runArtifacts.js')

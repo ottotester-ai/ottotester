@@ -91,6 +91,8 @@ export const PLAYWRIGHT_CODE_RULES_KEYS: SharedBlockKeys = {
     { name: 'Read the role off the snapshot line', keyPhrases: ['Never assume `textbox`'] },
     { name: 'Locator vocabulary', keyPhrases: ['you cannot recover a tag name from a role'] },
     { name: 'Stateful comparisons and locator discipline', keyPhrases: ['capture, act, capture, compare', 'the assertion oracle must be falsifiable'] },
+    { name: 'Check a sort with expectSorted', keyPhrases: ['never check an order with a function of your own that returns true or false'] },
+    { name: 'Every check you build yourself says what it saw', keyPhrases: ['If a check must be yes or no, give it a message that includes the values it read'] },
     { name: 'Test Fixtures', keyPhrases: ['`tmpPath` ❌'] },
     { name: 'Checking a downloaded zip or PDF', keyPhrases: ['Never import a zip or PDF library yourself'] },
     { name: 'Reading an email the app sends', keyPhrases: ["Never print the email's text, links or code", '"new value each run" field whose value is the test mailbox\'s address'] },

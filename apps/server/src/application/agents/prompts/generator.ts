@@ -497,7 +497,7 @@ await expectNumber(() => readNumber(page.getByRole('row'), 'elements'), 'equals'
 - Use the plan's name exactly as written.
 - Save only once the page shows the result of the step's action (the new results have loaded), so the saved number is the new one, not the one from before. A comparison reads again until it holds; a save reads once.
 - Point \`readNumber\` at the element that holds the number, found in your snapshot. If that element shows more than one number ("Showing 1-25 of 1,234"), pass \`{ pick: 'last' }\` or \`{ pick: 'first' }\` for the one the plan means; otherwise the helper fails rather than guess.
-- Never parse numbers yourself, never compare them with \`expect(...)\` directly, and never drop a save or a comparison when distilling a step's checks: each one is its own line. A comparison is the whole point of its test.
+- Never parse numbers yourself, never compare a number with a saved or planned one through \`expect(...)\` (use \`expectNumber\`), and never drop a save or a comparison when distilling a step's checks: each one is its own line. A comparison is the whole point of its test.
 
 # Steps that read an email
 
