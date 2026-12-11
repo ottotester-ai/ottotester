@@ -173,7 +173,7 @@ describe('fetchScoresForRun (Mongo-canonical)', () => {
         actionPerformed: '', strongestAssertion: '', behaviorEvidence: '',
         flakeEvidence: '', locatorEvidence: '', maintainabilityEvidence: '',
       },
-      antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false },
+      antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false },
       ...partial,
     } as unknown as IRunScore
   }
@@ -196,8 +196,8 @@ describe('fetchScoresForRun (Mongo-canonical)', () => {
     const res = await fetchScoresForRun('run-abc', { repo: stubRepo(rows) })
     expect(res.summary.testCount).toBe(2)
     expect(res.summary.tqi).toBe(70)
-    // 13 entries per row: tqi + 5 dimensions + 7 anti-pattern flags.
-    expect(res.scores.length).toBe(26)
+    // 14 entries per row: tqi + 5 dimensions + 8 anti-pattern flags.
+    expect(res.scores.length).toBe(28)
   })
 
   it('surfaces summary.schemaVersion from the first row', async () => {
@@ -220,7 +220,7 @@ describe('fetchScoresForRun (Mongo-canonical)', () => {
       row({
         testName: 't1', tqi: 50,
         behaviorCorrectness: 1, assertionQuality: 0, flakeResistance: 4, locatorStrategy: 4, maintainability: 3,
-        antiPatterns: { emptyAssertion: true, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false },
+        antiPatterns: { emptyAssertion: true, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false },
       }),
     ]
     const res = await fetchScoresForRun('run-flagged', { repo: stubRepo(rows) })
@@ -228,5 +228,12 @@ describe('fetchScoresForRun (Mongo-canonical)', () => {
     expect(flags).toHaveLength(3)
     expect(flags.find(f => f.dimension === 'emptyAssertion')?.value).toBe(1)
     expect(flags.find(f => f.dimension === 'urlRegexOr')?.value).toBe(0)
+  })
+
+  it('emits the yes-or-no check flag as a 0/1 score', async () => {
+    const flagged = row({ testName: 't1', tqi: 50, behaviorCorrectness: 3, assertionQuality: 3, flakeResistance: 3, locatorStrategy: 3, maintainability: 2 })
+    ;(flagged as unknown as { antiPatterns: Record<string, boolean> }).antiPatterns.yesNoCheck = true
+    const res = await fetchScoresForRun('run-yes-no', { repo: stubRepo([flagged]) })
+    expect(res.scores.find(s => s.dimension === 'yesNoCheck')?.value).toBe(1)
   })
 })

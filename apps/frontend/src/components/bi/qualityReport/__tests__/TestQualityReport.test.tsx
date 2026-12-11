@@ -45,7 +45,7 @@ function testRow(antiPatterns: Partial<TestQualityReportRow['antiPatterns']> = {
     flakeResistance: 3,
     locatorStrategy: 2,
     maintainability: 3,
-    antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, ...antiPatterns },
+    antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false, ...antiPatterns },
     evidence: {
       actionPerformed: 'opens checkout', strongestAssertion: "expect(page.locator('body')).toBeVisible()",
       behaviorEvidence: 'b', flakeEvidence: 'f', locatorEvidence: 'l', maintainabilityEvidence: 'm',
@@ -87,6 +87,13 @@ describe('TestQualityReport flags', () => {
     expect(screen.getByText("check that can't fail")).toBeInTheDocument()
     expect(screen.getByText('failure caught')).toBeInTheDocument()
     expect(screen.getByText('sign-in page check')).toBeInTheDocument()
+  })
+
+  it('shows a yes-or-no check in plain words, and counts it', async () => {
+    testQualityReportMock.mockResolvedValue(report([testRow({ yesNoCheck: true })]))
+    renderReport()
+    await screen.findByText('Checkout page opens')
+    expect(screen.getByText('yes-or-no check')).toBeInTheDocument()
   })
 
   it('shows none when no flag fired', async () => {

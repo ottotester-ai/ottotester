@@ -85,7 +85,7 @@ const cleanFlags: RunHealScoreDeltaFlags = {
   introducedWholePageVisible: false,
   introducedCantFail: false,
   introducedCaughtCheck: false,
-  introducedSignInPageCheck: false,
+  introducedSignInPageCheck: false, introducedYesNoCheck: false,
   testRemovedOrSkipped: false,
   assertionCountDelta: 0,
   healedTestPassed: true,
@@ -436,7 +436,7 @@ describe('flattenHealerResultToDimensions — score names + counts', () => {
       introducedWholePageVisible: true,
       introducedCantFail: false,
       introducedCaughtCheck: false,
-      introducedSignInPageCheck: false,
+      introducedSignInPageCheck: false, introducedYesNoCheck: false,
       testRemovedOrSkipped: false,
       assertionCountDelta: -3,
       healedTestPassed: false,
@@ -447,6 +447,7 @@ describe('flattenHealerResultToDimensions — score names + counts', () => {
     expect(get('introducedUrlRegexOr')).toBe(0)
     expect(get('introducedSilentSkipGuard')).toBe(1)
     expect(get('introducedWholePageVisible')).toBe(1)
+    expect(get('introducedYesNoCheck')).toBe(0)
     expect(get('assertionCountDelta')).toBe(-3)
     expect(get('healedTestPassed')).toBe(0)
   })

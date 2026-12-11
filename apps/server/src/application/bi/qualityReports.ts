@@ -136,6 +136,7 @@ export interface TestQualityReportRow {
     cantFail: boolean
     caughtCheck: boolean
     signInPageCheck: boolean
+    yesNoCheck: boolean
   }
   evidence: TestQualityEvidence
   efficiency: RowEfficiency
@@ -243,6 +244,7 @@ export interface HealQualityReportRow {
     introducedCantFail: boolean
     introducedCaughtCheck: boolean
     introducedSignInPageCheck: boolean
+    introducedYesNoCheck: boolean
     testRemovedOrSkipped: boolean
     assertionCountDelta: number
     healedTestPassed: boolean
@@ -503,6 +505,7 @@ export async function getTestQualityReport(
         cantFail: s.antiPatterns.cantFail,
         caughtCheck: s.antiPatterns.caughtCheck,
         signInPageCheck: s.antiPatterns.signInPageCheck,
+        yesNoCheck: s.antiPatterns.yesNoCheck,
       },
       evidence: {
         actionPerformed: s.evidence.actionPerformed,
@@ -570,6 +573,7 @@ export async function getHealQualityReport(
         introducedCantFail: s.deltaFlags.introducedCantFail,
         introducedCaughtCheck: s.deltaFlags.introducedCaughtCheck,
         introducedSignInPageCheck: s.deltaFlags.introducedSignInPageCheck,
+        introducedYesNoCheck: s.deltaFlags.introducedYesNoCheck,
         testRemovedOrSkipped: s.deltaFlags.testRemovedOrSkipped,
         assertionCountDelta: s.deltaFlags.assertionCountDelta,
         healedTestPassed: s.deltaFlags.healedTestPassed,

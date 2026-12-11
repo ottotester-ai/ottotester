@@ -99,6 +99,7 @@ test('user can transfer funds', async ({ page }) => {
   it.each([
     ['introducedCantFail', 'await expect(true).toBe(true);'],
     ['introducedCaughtCheck', "try { await expect(page.getByTestId('balance')).toHaveText('$900.00') } catch {}"],
+    ['introducedYesNoCheck', "const shows = async (t: string) => (await page.getByTestId('balance').innerText()) === t; expect(await shows('$900.00')).toBe(true);"],
   ] as const)('flags %s when the heal adds one', (flag, line) => {
     const healed = `import { test, expect } from '@playwright/test';
 test('user can transfer funds', async ({ page }) => {

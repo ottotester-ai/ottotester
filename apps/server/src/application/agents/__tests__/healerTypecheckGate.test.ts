@@ -1712,6 +1712,7 @@ describe('an edit that adds a check that proves nothing: one that can\'t fail, a
     ['cantFail', 'await expect(true).toBe(true)', "- a check that can't fail: 1 more in one test than before"],
     ['caughtCheck', "try { await expect(page.getByText('Saved')).toBeVisible() } catch {}", '- a check whose failure is caught: 1 more in one test than before'],
     ['signInPageCheck', "await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible()", '- a check on the sign-in page, not the page under test: 1 more in one test than before'],
+    ['yesNoCheck', "const listed = async () => (await page.getByRole('row').count()) > 0; expect(await listed()).toBe(true)", "- a yes-or-no check that can't say what it saw: 1 more in one test than before"],
   ]
   const STEP = 'the employee list shows'
   // Two tests, each with one step titled as the plan step.

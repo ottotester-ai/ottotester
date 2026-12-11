@@ -53,7 +53,7 @@ function fullInput(overrides: Partial<RunHealScoreInput> = {}): RunHealScoreInpu
       introducedWholePageVisible: false,
       introducedCantFail: false,
       introducedCaughtCheck: false,
-      introducedSignInPageCheck: false,
+      introducedSignInPageCheck: false, introducedYesNoCheck: false,
       testRemovedOrSkipped: false,
       assertionCountDelta: 0,
       healedTestPassed: true,
@@ -190,9 +190,9 @@ describe('flag defaults on lean score reads', () => {
   it('reads a run score saved without wholePageVisible as false, and keeps a stored value', () => {
     const old = { antiPatterns: { emptyAssertion: true, urlRegexOr: false, silentSkipGuard: false } } as unknown as IRunScore
     expect(withRunScoreFlagDefaults(old).antiPatterns).toEqual({
-      emptyAssertion: true, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false,
+      emptyAssertion: true, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false,
     })
-    const current = { antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: true, cantFail: false, caughtCheck: false, signInPageCheck: false } } as unknown as IRunScore
+    const current = { antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: true, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false } } as unknown as IRunScore
     expect(withRunScoreFlagDefaults(current)).toBe(current)
   })
 

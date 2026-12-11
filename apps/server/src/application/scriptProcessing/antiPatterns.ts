@@ -39,6 +39,13 @@
  *   - `caughtCheck`      — a check whose failure is swallowed
  *                          (`isSwallowed`), so the test goes on as if it
  *                          passed.
+ *   - `yesNoCheck`       — a yes-or-no check around the script's own
+ *                          function, `expect(isOrdered(rows)).toBe(true)` or
+ *                          the same in `expect.poll`, with no message built
+ *                          from what it read. When it fails it prints only
+ *                          "Expected: true, Received: false", which tells
+ *                          neither a tester nor the repair agent what was
+ *                          wrong. Proven cases only (`yesNoCheck`).
  *   - `signInPageCheck`  — a check that the sign-in page's "Log in" or
  *                          "Sign in" element shows. Whether it stops is
  *                          decided with the test's context (`checkScript`):
@@ -58,10 +65,10 @@
 import ts from 'typescript'
 import { WHOLE_PAGE_SELECTORS } from '@server/domain/testPlans/checks/stepChecks.js'
 import { hasAnyAlternative, patternTokens } from './urlChecks.js'
-import { expectNames, foundByOf, isExpect, isSwallowed, matcherOf, namesIn, standsFor, unwrap, type Names, type Value } from './parsedCode.js'
+import { asFunction, expectNames, type OwnFunction, foundByOf, isExpect, isSwallowed, matcherOf, namesIn, standsFor, unwrap, type Names, type Value } from './parsedCode.js'
 
 /** The script content checks, by name. */
-export type AntiPatternId = 'emptyAssertion' | 'urlRegexOr' | 'silentSkipGuard' | 'wholePageVisible' | 'cantFail' | 'caughtCheck' | 'signInPageCheck'
+export type AntiPatternId = 'emptyAssertion' | 'urlRegexOr' | 'silentSkipGuard' | 'wholePageVisible' | 'cantFail' | 'caughtCheck' | 'signInPageCheck' | 'yesNoCheck'
 
 export interface ScriptCheck {
   /** `stop` sends the script or edit back; `record` only counts it. */
@@ -90,6 +97,9 @@ export const SCRIPT_CHECKS: Readonly<Record<AntiPatternId, ScriptCheck>> = {
   // Stops only in the narrow case `checkScript` decides with the test's
   // context. Anything else it finds is recorded.
   signInPageCheck: { decision: 'stop', inheritedExempt: true, requestedExempt: false, reason: 'a check on the sign-in page, not the page under test' },
+  // The fix is always at hand: compare the values, use `expectSorted` for
+  // an order, or give the check a message with what it read.
+  yesNoCheck: { decision: 'stop', inheritedExempt: true, requestedExempt: false, reason: "a yes-or-no check that can't say what it saw" },
 }
 
 export const ANTI_PATTERN_IDS = Object.keys(SCRIPT_CHECKS) as AntiPatternId[]
@@ -114,6 +124,7 @@ export interface AntiPatternScan {
   cantFail: AntiPatternResult
   caughtCheck: AntiPatternResult
   signInPageCheck: AntiPatternResult
+  yesNoCheck: AntiPatternResult
 }
 
 /**
@@ -150,11 +161,24 @@ export interface AntiPatternMatch extends AntiPatternLocation {
    * `test.step` it is in, as written, which `checkScript` matches to a plan
    * step. Absent outside any step, or under a title that isn't plain text. */
   stepTitle?: string
+  /** For a yes-or-no check: true when the function it calls returns true or
+   * false on every path, so the failure is sure to print only that. Only a
+   * proven one stops an agent (`checkScript`); the rest are recorded. */
+  proven?: boolean
+}
+
+/** How to read a piece of code. `anyCallIsOwn` is for a team's saved
+ * check, which keeps the `expect(...)` alone: the function it calls was
+ * declared in the team's script, beside it, and was not saved. So any
+ * function called by name counts as the team's own, and a yes-or-no check
+ * around one is counted as theirs (`teamScriptChecks`). */
+export interface FindOptions {
+  anyCallIsOwn?: boolean
 }
 
 /** Every match in a script, in source order. What `scanAntiPatterns`
  * groups by pattern. Never throws, for the same reason. */
-export function findAntiPatterns(scriptCode: string): AntiPatternMatch[] {
+export function findAntiPatterns(scriptCode: string, opts: FindOptions = {}): AntiPatternMatch[] {
   const sourceFile = ts.createSourceFile(
     'spec.ts',
     scriptCode,
@@ -260,6 +284,8 @@ export function findAntiPatterns(scriptCode: string): AntiPatternMatch[] {
         const subject = node.arguments[0]
         if (cantFail(subject, m, names)) matches.push(found('cantFail', m.whole))
         if (isSwallowed(m.whole)) matches.push(found('caughtCheck', m.whole))
+        const yesNo = yesNoCheck(node, m, names, opts.anyCallIsOwn ?? false)
+        if (yesNo) matches.push({ ...found('yesNoCheck', m.whole), proven: yesNo === 'proven' })
         if (subject && !m.not && SIGN_IN_MATCHERS.has(m.matcher)
           && foundByOf(subject, sourceFile, names, new Map()).foundBy.some(isSignInText)) {
           const stepTitle = stepTitleOf(node)
@@ -493,6 +519,140 @@ function cantFail(subject: ts.Expression | undefined, m: { matcher: string; not:
     return zero?.value === 0 && callNamed(read, n => n === 'count') && (read as ts.CallExpression).arguments.length === 0
   }
   return false
+}
+
+// ── yesNoCheck ──────────────────────────────────────────────────────
+
+/** A matcher that only says yes or no: `toBeTruthy()`, `toBeFalsy()`, or
+ * `toBe`, `toEqual` or `toStrictEqual` with `true` or `false`. A matcher
+ * that compares whole values (`toEqual(list)`, `toBe('text')`) prints both
+ * when it fails, so it says what it saw. */
+function isYesNoMatcher(m: { matcher: string; args: readonly ts.Expression[] }): boolean {
+  if (m.matcher === 'toBeTruthy' || m.matcher === 'toBeFalsy') return m.args.length === 0
+  if (!['toBe', 'toEqual', 'toStrictEqual'].includes(m.matcher)) return false
+  return typeof literalOf(m.args[0])?.value === 'boolean'
+}
+
+const isPoll = (call: ts.CallExpression): boolean =>
+  ts.isPropertyAccessExpression(call.expression) && call.expression.name.text === 'poll'
+
+/** What an `expect` checks: its value, or what `expect.poll`'s function
+ * returns. A function with a body gives each of its own `return`s. */
+function checkedValues(call: ts.CallExpression): ts.Expression[] {
+  const subject = call.arguments[0]
+  if (!subject) return []
+  if (!isPoll(call)) return [subject]
+  const fn = asFunction(subject)
+  if (!fn?.body) return []
+  if (!ts.isBlock(fn.body)) return [fn.body]
+  const out: ts.Expression[] = []
+  const walk = (n: ts.Node): void => {
+    if (ts.isFunctionLike(n)) return
+    if (ts.isReturnStatement(n) && n.expression) out.push(n.expression)
+    ts.forEachChild(n, walk)
+  }
+  ts.forEachChild(fn.body, walk)
+  return out
+}
+
+/** What a value calls, when it is a call of one of the script's own
+ * functions, with `await` and `!` taken off and a `const` followed to what
+ * it holds: the function, or 'unknown' for a call counted as own without
+ * its declaration (`anyCallIsOwn`). Undefined otherwise. */
+function ownCallOf(e: ts.Expression, names: Names, anyCallIsOwn: boolean): OwnFunction | 'unknown' | undefined {
+  let at = standsFor(e, names)
+  for (let i = 0; i < 8; i++) {
+    if (ts.isAwaitExpression(at)) at = standsFor(at.expression, names)
+    else if (ts.isPrefixUnaryExpression(at) && at.operator === ts.SyntaxKind.ExclamationToken) at = standsFor(at.operand, names)
+    else break
+  }
+  if (!ts.isCallExpression(at)) return undefined
+  const callee = unwrap(at.expression)
+  if (!ts.isIdentifier(callee)) return undefined
+  return names.functionOf(callee) ?? (anyCallIsOwn ? 'unknown' : undefined)
+}
+
+const COMPARISONS = new Set([
+  ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.LessThanToken, ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken, ts.SyntaxKind.InstanceOfKeyword, ts.SyntaxKind.InKeyword,
+])
+
+/** Methods that always answer true or false. */
+const YES_NO_METHODS = new Set(['every', 'some', 'includes', 'startsWith', 'endsWith', 'test', 'has'])
+
+/** Whether an expression is surely true or false: a literal, a comparison,
+ * a "not", an "and" or "or" of such, or a call of a method that always
+ * answers yes or no. */
+function isYesNoValue(e: ts.Expression): boolean {
+  let at = unwrap(e)
+  if (ts.isAwaitExpression(at)) at = unwrap(at.expression)
+  if (at.kind === ts.SyntaxKind.TrueKeyword || at.kind === ts.SyntaxKind.FalseKeyword) return true
+  if (ts.isPrefixUnaryExpression(at)) return at.operator === ts.SyntaxKind.ExclamationToken
+  if (ts.isBinaryExpression(at)) {
+    const op = at.operatorToken.kind
+    if (COMPARISONS.has(op)) return true
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken) return isYesNoValue(at.left) && isYesNoValue(at.right)
+    return false
+  }
+  return ts.isCallExpression(at) && ts.isPropertyAccessExpression(at.expression) && YES_NO_METHODS.has(at.expression.name.text)
+}
+
+/** Whether a function returns true or false on every path: its body, or
+ * each of its own returns, with the body ending in a return or a throw. */
+function returnsYesNo(fn: OwnFunction): boolean {
+  if (!fn.body) return false
+  if (!ts.isBlock(fn.body)) return isYesNoValue(fn.body)
+  const last = fn.body.statements[fn.body.statements.length - 1]
+  if (!last || !(ts.isReturnStatement(last) || ts.isThrowStatement(last))) return false
+  const returns: ts.ReturnStatement[] = []
+  const walk = (n: ts.Node): void => {
+    if (ts.isFunctionLike(n)) return
+    if (ts.isReturnStatement(n)) returns.push(n)
+    ts.forEachChild(n, walk)
+  }
+  ts.forEachChild(fn.body, walk)
+  return returns.length > 0 && returns.every(r => r.expression !== undefined && isYesNoValue(r.expression))
+}
+
+/** Whether the check's message can say what it saw: one built from values
+ * (a template with `${...}`, a `+` join, a call), or one that can't
+ * be read. Only a fixed text, or none, is sure to say nothing. For
+ * `expect.poll` the message is the `message` in its settings. */
+function mayNameWhatItSaw(call: ts.CallExpression, names: Names): boolean {
+  let said = call.arguments[1]
+  if (!said) return false
+  if (isPoll(call)) {
+    const settings = standsFor(said, names)
+    if (!ts.isObjectLiteralExpression(settings)) return true
+    const message = settings.properties.find(p => p.name && !ts.isComputedPropertyName(p.name) && p.name.text === 'message')
+    // A spread ({ ...details }) may hold a message this can't read.
+    if (!message) return settings.properties.some(p => ts.isSpreadAssignment(p))
+    if (!ts.isPropertyAssignment(message)) return true
+    said = message.initializer
+  }
+  const at = standsFor(said, names)
+  return !(ts.isStringLiteral(at) || ts.isNoSubstitutionTemplateLiteral(at))
+}
+
+/**
+ * Whether an `expect` is a yes-or-no check around the script's own
+ * function that can't say what it saw: a yes-or-no matcher, a value that is
+ * a call of a function the script declares itself, and no message built
+ * from what it read. Playwright's own reads (`isVisible()`), our helpers
+ * (`expectSorted`) and a team's imported functions are not the script's
+ * own, so they are left alone.
+ *
+ * 'proven' when that function returns true or false on every path, so the
+ * failure is sure to print only that; only then does it stop an agent.
+ * Otherwise 'uncertain', recorded only: `expect(readRows()).toEqual(false)`
+ * prints the rows it received when they aren't `false`.
+ */
+function yesNoCheck(call: ts.CallExpression, m: { matcher: string; args: readonly ts.Expression[] }, names: Names, anyCallIsOwn: boolean): 'proven' | 'uncertain' | undefined {
+  if (!isYesNoMatcher(m)) return undefined
+  const own = checkedValues(call).map(v => ownCallOf(v, names, anyCallIsOwn)).filter(f => f !== undefined)
+  if (own.length === 0 || mayNameWhatItSaw(call, names)) return undefined
+  return own.some(f => f !== 'unknown' && returnsYesNo(f)) ? 'proven' : 'uncertain'
 }
 
 // ── signInPageCheck ─────────────────────────────────────────────────

@@ -541,6 +541,8 @@ export function checkScript(code: string, opts: { team?: Partial<Record<AntiPatt
     // of the team's checks, which are in the test.
     let decision = test === undefined ? 'record' : check.decision
     if (decision === 'stop' && match.id === 'signInPageCheck') decision = signInPageDecision(match, test!, opts.context ?? {})
+    // A yes-or-no check stops only when it is sure to say nothing more.
+    if (decision === 'stop' && match.id === 'yesNoCheck' && !match.proven) decision = 'record'
     if (decision === 'stop' && check.requestedExempt && inRequestedStep(match, opts.context ?? {})) decision = 'record'
     if (decision === 'stop' && check.inheritedExempt && (left[match.id] ?? 0) > 0) {
       left[match.id]! -= 1
@@ -569,6 +571,8 @@ export function scriptFindingSays(f: AntiPatternMatch): string {
       return `${where} has its failure caught, so the test goes on as if it passed. Let the check fail the test`
     case 'signInPageCheck':
       return `${where} checks the sign-in page, not the page this test is about. Check something on the page the step leads to`
+    case 'yesNoCheck':
+      return `${where} only says yes or no, so a failure prints "Expected: true, Received: false". Compare the values themselves, use expectSorted for an order, or give the check a message with the values it read`
   }
 }
 

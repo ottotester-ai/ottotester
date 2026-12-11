@@ -52,7 +52,7 @@ function written(runId: string, testCaseId: string, testName: string, score: num
     evidence: { actionPerformed: 'a', strongestAssertion: 'b', behaviorEvidence: `scored ${score}`, flakeEvidence: 'd', locatorEvidence: 'e', maintainabilityEvidence: 'f' },
     behaviorCorrectness: score, assertionQuality: 3, flakeResistance: 3, locatorStrategy: 3, maintainability: 3,
     tqi: 60,
-    antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false },
+    antiPatterns: { emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: false, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false },
     schemaVersion: 2,
   }
 }
@@ -64,7 +64,7 @@ function repair(runId: string, testCaseId: string, score: number, fp: string, te
     intentPreservation: 3, repairCorrectness: 3, oraclePreservation: score, patchMinimality: 3,
     hqi: 60,
     deltaFlags: {
-      introducedEmptyAssertion: false, introducedUrlRegexOr: false, introducedSilentSkipGuard: false, introducedWholePageVisible: false, introducedCantFail: false, introducedCaughtCheck: false, introducedSignInPageCheck: false,
+      introducedEmptyAssertion: false, introducedUrlRegexOr: false, introducedSilentSkipGuard: false, introducedWholePageVisible: false, introducedCantFail: false, introducedCaughtCheck: false, introducedSignInPageCheck: false, introducedYesNoCheck: false,
       testRemovedOrSkipped: false, assertionCountDelta: 0, healedTestPassed: true,
     },
     schemaVersion: 3,

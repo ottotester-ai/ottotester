@@ -131,6 +131,7 @@ const cleanScan = {
   cantFail: { matched: false, locations: [] },
   caughtCheck: { matched: false, locations: [] },
   signInPageCheck: { matched: false, locations: [] },
+  yesNoCheck: { matched: false, locations: [] },
 }
 
 /** Helper that builds a `Map<testName, scan>` with the same `cleanScan`
@@ -240,9 +241,9 @@ describe('auditGeneratorBatch — happy path', () => {
     hoisted.callLlmMock.mockResolvedValueOnce(llmReturns(sampleAuditResult))
     await auditGeneratorBatch({ runId: 'run-xyz', workspaceId: 'ws-test', orgId: 'org-test' }, [sampleScript])
 
-    // Per test: 5 dimensions + 7 anti-pattern flags + 1 tqi = 13.
+    // Per test: 5 dimensions + 8 anti-pattern flags + 1 tqi = 14.
     // Plus one run-scoped `auditor.schemaVersion` stamp at batch start.
-    expect(hoisted.recordScoreMock).toHaveBeenCalledTimes(14)
+    expect(hoisted.recordScoreMock).toHaveBeenCalledTimes(15)
 
     // Every score posts under the run id.
     for (const call of hoisted.recordScoreMock.mock.calls) {
@@ -331,11 +332,27 @@ describe('auditGeneratorBatch — happy path', () => {
     await auditGeneratorBatch({ runId: 'run-1', workspaceId: 'ws-test', orgId: 'org-test' }, [holdsEach])
 
     const inputs = hoisted.writeRunScoresMock.mock.calls[0][0] as Array<{ antiPatterns: Record<string, boolean> }>
-    expect(inputs[0].antiPatterns).toMatchObject({ cantFail: true, caughtCheck: true, signInPageCheck: true })
+    expect(inputs[0].antiPatterns).toMatchObject({ cantFail: true, caughtCheck: true, signInPageCheck: true, yesNoCheck: false })
     const posted = hoisted.recordScoreMock.mock.calls.map((c: any[]) => c[0])
     for (const flag of ['cantFail', 'caughtCheck', 'signInPageCheck']) {
       expect(posted.find((s: any) => s.name.endsWith(`.${flag}`))?.value).toBe(1)
     }
+  })
+
+  it('saves yesNoCheck, and posts its score, for a script whose check only says yes or no', async () => {
+    hoisted.callLlmMock.mockResolvedValueOnce(llmReturns(sampleAuditResult))
+    const yesNo: AuditableScript = {
+      ...sampleScript,
+      scriptCode: sampleScript.scriptCode.replace(
+        "await expect(page.getByTestId('balance')).toHaveText('$900.00')",
+        "const shows = async (t: string) => (await page.getByTestId('balance').innerText()) === t\n  expect(await shows('$900.00')).toBe(true)",
+      ),
+    }
+    await auditGeneratorBatch({ runId: 'run-1', workspaceId: 'ws-test', orgId: 'org-test' }, [yesNo])
+    const inputs = hoisted.writeRunScoresMock.mock.calls[0][0] as Array<{ antiPatterns: Record<string, boolean> }>
+    expect(inputs[0].antiPatterns.yesNoCheck).toBe(true)
+    const posted = hoisted.recordScoreMock.mock.calls.map((c: any[]) => c[0])
+    expect(posted.find((s: any) => s.name.endsWith('.yesNoCheck'))?.value).toBe(1)
   })
 
   it('saves wholePageVisible, and posts its score, for a script whose check is the page body being visible', async () => {
@@ -352,7 +369,7 @@ describe('auditGeneratorBatch — happy path', () => {
 
     const inputs = hoisted.writeRunScoresMock.mock.calls[0][0] as Array<{ antiPatterns: Record<string, boolean> }>
     expect(inputs[0].antiPatterns).toEqual({
-      emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: true, cantFail: false, caughtCheck: false, signInPageCheck: false,
+      emptyAssertion: false, urlRegexOr: false, silentSkipGuard: false, wholePageVisible: true, cantFail: false, caughtCheck: false, signInPageCheck: false, yesNoCheck: false,
     })
     const posted = hoisted.recordScoreMock.mock.calls.map((c: any[]) => c[0])
     expect(posted.find((s: any) => s.name.endsWith('.wholePageVisible'))?.value).toBe(1)
@@ -460,7 +477,7 @@ describe('auditGeneratorBatch — resilience', () => {
     // 1 schemaVersion stamp at batch start, 0 from the failed script,
     // 10 from the successful one (5 dims + 4 flags + 1 tqi). The stamp
     // fires unconditionally per audit run, before the per-script loop.
-    expect(hoisted.recordScoreMock).toHaveBeenCalledTimes(14)
+    expect(hoisted.recordScoreMock).toHaveBeenCalledTimes(15)
   })
 
   it('saves the grade when the grader sends its list of tests as JSON text, with a score as text inside', async () => {
@@ -540,7 +557,7 @@ describe('auditGeneratorBatch — resilience', () => {
     expect(withoutUntrustedRule(callOpts.systemPrompt)).toBe(promptModule.DEFAULT_AUDITOR_GENERATOR_SYSTEM_PROMPT)
     // 1 schemaVersion stamp + 10 per-script scores = 11. The throw did
     // not interrupt the batch.
-    expect(hoisted.recordScoreMock).toHaveBeenCalledTimes(14)
+    expect(hoisted.recordScoreMock).toHaveBeenCalledTimes(15)
 
     spy.mockRestore()
   })
@@ -582,7 +599,7 @@ describe('auditGeneratorBatch — resilience', () => {
 })
 
 describe('flattenResultToDimensions — shape contract', () => {
-  it('emits 13 scores per audited test (5 dims + 7 flags + 1 tqi)', () => {
+  it('emits 14 scores per audited test (5 dims + 8 flags + 1 tqi)', () => {
     const result: AuditResult = {
       tests: [
         {
@@ -606,7 +623,7 @@ describe('flattenResultToDimensions — shape contract', () => {
       ],
     }
     const scores = flattenResultToDimensions(result, cleanScansFor('A', 'B'))
-    expect(scores).toHaveLength(26)
+    expect(scores).toHaveLength(28)
     // TQI scores carry the flattened evidence on their comment.
     const tqiScores = scores.filter(s => s.name.endsWith('.tqi'))
     expect(tqiScores).toHaveLength(2)
@@ -655,6 +672,7 @@ describe('flattenResultToDimensions — shape contract', () => {
         cantFail: { matched: false, locations: [] },
         caughtCheck: { matched: false, locations: [] },
         signInPageCheck: { matched: false, locations: [] },
+        yesNoCheck: { matched: false, locations: [] },
       }],
       ['B', cleanScan],
     ])
@@ -691,6 +709,7 @@ describe('flattenResultToDimensions — shape contract', () => {
       cantFail: { matched: false, locations: [] },
       caughtCheck: { matched: false, locations: [] },
       signInPageCheck: { matched: false, locations: [] },
+      yesNoCheck: { matched: false, locations: [] },
     }
     const scores = flattenResultToDimensions(result, new Map(), fallback)
     expect(scores.find(s => s.name.endsWith('.emptyAssertion'))?.value).toBe(1)

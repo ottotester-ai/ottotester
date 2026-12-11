@@ -2587,9 +2587,9 @@ export function withRunHealScoreFlagDefaults(row: IRunHealScore): IRunHealScore 
 
 /** The script flags added after the first three, each of which an older
  * row may lack. */
-const LATER_SCRIPT_FLAGS = ['wholePageVisible', 'cantFail', 'caughtCheck', 'signInPageCheck'] as const
+const LATER_SCRIPT_FLAGS = ['wholePageVisible', 'cantFail', 'caughtCheck', 'signInPageCheck', 'yesNoCheck'] as const
 /** The heal flags added after the first three. */
-const LATER_HEAL_FLAGS = ['introducedWholePageVisible', 'introducedCantFail', 'introducedCaughtCheck', 'introducedSignInPageCheck'] as const
+const LATER_HEAL_FLAGS = ['introducedWholePageVisible', 'introducedCantFail', 'introducedCaughtCheck', 'introducedSignInPageCheck', 'introducedYesNoCheck'] as const
 
 /** The flags with each missing one read as false; the same object when
  * none is missing. */

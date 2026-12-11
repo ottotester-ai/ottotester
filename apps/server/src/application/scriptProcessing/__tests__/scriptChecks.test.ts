@@ -222,3 +222,21 @@ describe('fixProblemsMessage', () => {
       .toBe('The edit was not made. Leave it out, then make the edit again.')
   })
 })
+
+describe('a yes-or-no check around the script\'s own function', () => {
+  const YES_NO = 'await expect.poll(async () => isOrdered(await page.getByRole(\'cell\').allInnerTexts())).toBe(true)'
+  const code = `const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)\n${test('A', YES_NO)}`
+
+  it('stops the script, as a check that can\'t fail does', () => {
+    expect(checkScript(code).map(f => [f.id, f.test, f.decision])).toEqual([['yesNoCheck', 'A', 'stop']])
+  })
+
+  it('is only recorded when its function may return more than true or false', () => {
+    const rows = `async function readRows(page: any): Promise<string[]> { return page.getByRole('row').allInnerTexts() }\n${test('A', 'expect(await readRows(page)).toEqual(false)')}`
+    expect(checkScript(rows).map(f => [f.id, f.decision])).toEqual([['yesNoCheck', 'record']])
+  })
+
+  it('is only recorded in a test made from a team\'s own that already had it', () => {
+    expect(checkScript(code, { team: { yesNoCheck: 1 } }).map(f => f.decision)).toEqual(['record'])
+  })
+})

@@ -1218,7 +1218,9 @@ export function teamScriptChecks(kept: Pick<KeptTest, 'checks'>): Partial<Record
   const add = (id: AntiPatternId) => { counts[id] = (counts[id] ?? 0) + 1 }
   for (const check of checkStepsOf(kept)) {
     if (check.code !== undefined) {
-      for (const m of findAntiPatterns(check.code)) add(m.id)
+      // The saved check is its `expect(...)` alone, without the team's own
+      // functions beside it, so a call by name counts as theirs.
+      for (const m of findAntiPatterns(check.code, { anyCallIsOwn: true })) add(m.id)
       if (check.swallowed ?? check.runs !== 'always') add('caughtCheck')
     } else if (check.clause.kind === 'visible' && check.clause.value && isWholePageTarget(check.clause.target)) add('wholePageVisible')
   }

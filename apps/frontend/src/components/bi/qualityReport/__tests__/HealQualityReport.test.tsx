@@ -63,6 +63,7 @@ function healRow(over: Partial<HealQualityReportRow> = {}): HealQualityReportRow
       introducedCantFail: false,
       introducedCaughtCheck: false,
       introducedSignInPageCheck: false,
+      introducedYesNoCheck: false,
       testRemovedOrSkipped: false,
       assertionCountDelta: -1,
       healedTestPassed: true,
@@ -139,6 +140,13 @@ describe('HealQualityReport', () => {
     expect(screen.getByText("introduced check that can't fail")).toBeInTheDocument()
     expect(screen.getByText('introduced failure caught')).toBeInTheDocument()
     expect(screen.getByText('introduced sign-in page check')).toBeInTheDocument()
+  })
+
+  it('shows an added yes-or-no check in plain words', async () => {
+    healQualityReportMock.mockResolvedValue(report([healRow({ deltaFlags: { ...healRow().deltaFlags, introducedYesNoCheck: true } })]))
+    renderReport()
+    await screen.findByText('Checkout adds item')
+    expect(screen.getByText('introduced yes-or-no check')).toBeInTheDocument()
   })
 
   it('shows a reRunFailed flag when the healed test did not pass', async () => {

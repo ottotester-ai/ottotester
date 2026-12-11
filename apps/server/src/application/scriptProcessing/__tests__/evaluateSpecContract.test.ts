@@ -151,6 +151,20 @@ test('sorts by date', async ({ page }) => {
     expect(evaluateSpecContract(writeSpec(spec))).toEqual({ ok: true })
   })
 
+  it('refuses a spec whose check only says yes or no, and says how to fix it', () => {
+    const spec = `
+import { test, expect } from '@playwright/test'
+const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)
+test('sorts by date', async ({ page }) => {
+  await page.goto('/')
+  await expect.poll(async () => isOrdered(await page.getByRole('cell').allInnerTexts())).toBe(true)
+})
+`
+    const out = evaluateSpecContract(writeSpec(spec))
+    expect(out.ok).toBe(false)
+    expect(JSON.stringify(out)).toContain('only says yes or no, so a failure prints \\"Expected: true, Received: false\\". Compare the values themselves, use expectSorted for an order')
+  })
+
   it('still refuses a spec that only reads numbers and never compares them', () => {
     const spec = `
 test('reads only', async ({ page }) => {
@@ -272,6 +286,27 @@ ${body}
     const added = verdict(spec(`${check('Saved shows', caught)}\n  try { await expect(page.getByLabel('Search')).toHaveValue(data.searchKeyword) } catch {}`), t)
     expect(added.ok).toBe(false)
     expect(!added.ok && added.error).toMatch(/script-check: line \d+: .+ has its failure caught/)
+  })
+
+  // A team's yes-or-no check around their own function is saved as the
+  // `expect(...)` alone, without the function. It still counts as the
+  // team's, so it is kept, not refused. One the writer adds is refused.
+  it("keeps the team's yes-or-no check, read from their code without its function, and refuses one the writer adds", () => {
+    const helper = 'const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)'
+    const teamCode = `${helper}\ntest('search', async ({ page }) => {\n  expect(isOrdered(await page.getByRole('cell').allInnerTexts())).toBe(true)\n})`
+    const [read] = checksIn(teamCode)
+    expect(read!.code).not.toContain('const isOrdered')
+    const t = keptTestOfSaved({
+      name: 'T',
+      mcpSteps: [{ expect: [{ kind: 'freeform', text: 'Rows in order' }] }],
+      sourceChecks: [{ words: 'Rows in order', code: read!.code, ...(read!.runs ? { runs: read!.runs } : {}), ...(read!.swallowed ? { swallowed: true } : {}) }],
+    })
+    expect(teamScriptChecks(t)).toEqual({ yesNoCheck: 1 })
+    const yesNo = "expect(isOrdered(await page.getByRole('cell').allInnerTexts())).toBe(true)"
+    expect(verdict(spec(check('Rows in order', yesNo), helper), t)).toEqual({ ok: true })
+    const added = verdict(spec(`${check('Rows in order', yesNo)}\n  expect(isOrdered(await page.getByRole('row').allInnerTexts())).toBe(true)`, helper), t)
+    expect(added.ok).toBe(false)
+    expect(!added.ok && added.error).toMatch(/script-check: line \d+: .+ only says yes or no/)
   })
 
   // A kept test saved before the swallowed mark existed can't say whether

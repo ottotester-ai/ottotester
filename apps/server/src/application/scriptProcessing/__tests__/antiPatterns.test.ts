@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest'
 
 import ts from 'typescript'
-import { scanAntiPatterns, isWholePageLocator } from '@server/application/scriptProcessing/antiPatterns.js'
+import { findAntiPatterns, scanAntiPatterns, isWholePageLocator } from '@server/application/scriptProcessing/antiPatterns.js'
 
 describe('scanAntiPatterns — emptyAssertion', () => {
   it('matches bare `await expect(X)` with no matcher chained', () => {
@@ -406,5 +406,77 @@ describe('emptyAssertion is unchanged by the whole-page check', () => {
     const scan = scanAntiPatterns(`test('t', async ({ page }) => {\n  ${line}\n})`)
     expect(scan.emptyAssertion.matched).toBe(empty)
     expect(scan.wholePageVisible.matched).toBe(whole)
+  })
+})
+
+describe('scanAntiPatterns — yesNoCheck', () => {
+  // A script with a function of its own that answers yes or no, and one
+  // that is imported, as the helpers and a team's own utilities are.
+  const found = (line: string) => {
+    const scan = scanAntiPatterns(`import { expectSorted } from './sorting'
+import { rowsMatch } from '../utils/rows'
+const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)
+async function readKeys(page: any): Promise<string[]> { return page.getByRole('cell').allInnerTexts() }
+test('t', async ({ page }) => {
+  const rows = page.getByRole('row')
+  ${line}
+})`)
+    return scan.yesNoCheck.locations.length
+  }
+
+  it.each([
+    'await expect.poll(async () => isOrdered(await readKeys(page))).toBe(true)',
+    'await expect.poll(async () => { const keys = await readKeys(page); return isOrdered(keys) }).toBe(true)',
+    'expect(isOrdered(await readKeys(page))).toBe(true)',
+    'expect(!isOrdered(await readKeys(page))).toBe(false)',
+    'expect(isOrdered(await readKeys(page))).toBeTruthy()',
+    'expect(isOrdered(await readKeys(page))).toEqual(true)',
+    'const ok = isOrdered(await readKeys(page))\n  expect(ok).toBe(true)',
+    "expect(isOrdered(await readKeys(page)), 'the rows are in date order').toBe(true)",
+    "await expect.poll(async () => isOrdered(await readKeys(page)), { message: 'sorted by date' }).toBe(true)",
+  ])('finds %s', (line) => {
+    expect(found(line)).toBe(1)
+  })
+
+  it.each([
+    // A whole-value comparison prints both values when it fails.
+    'await expect.poll(() => readKeys(page)).toEqual([...expected])',
+    "expect(await readKeys(page)).toEqual(['a', 'b'])",
+    // Our sort helper, and Playwright's own reads, are not the script's own.
+    "await expectSorted(rows.locator('td:nth-child(2)'), { by: 'date', direction: 'descending' })",
+    'expect(await rows.first().isVisible()).toBe(true)',
+    // A team's imported function: not proven to say nothing.
+    'expect(rowsMatch(await readKeys(page))).toBe(true)',
+    // A message built from what it read says what it saw.
+    'const keys = await readKeys(page)\n  expect(isOrdered(keys), `rows in date order: ${keys.join(", ")}`).toBe(true)',
+    'const keys = await readKeys(page)\n  expect(isOrdered(keys), "rows: " + keys.join(", ")).toBe(true)',
+    'await expect.poll(async () => isOrdered(await readKeys(page)), { message: `rows: ${await readKeys(page)}` }).toBe(true)',
+    // A yes-or-no matcher on something other than true or false.
+    'expect(isOrdered(await readKeys(page))).toBe(3)',
+    // A message that may come from a spread can't be read, so it may say
+    // what it saw.
+    'const details = { message: `rows: ${rows}` }\n  await expect.poll(async () => isOrdered(await readKeys(page)), { ...details, timeout: 1000 }).toBe(true)',
+  ])('leaves %s alone', (line) => {
+    expect(found(line)).toBe(0)
+  })
+
+  /** Whether each yes-or-no match is proven: sure to print only true or false. */
+  const proven = (line: string) => findAntiPatterns(`const isOrdered = (values: string[]) => values.every((v, i) => i === 0 || values[i - 1]! <= v)
+function hasRows(n: number): boolean { if (n < 0) throw new Error('no'); return n > 0 }
+function maybe(n: number) { if (n > 0) return true; return n }
+async function readKeys(page: any): Promise<string[]> { return page.getByRole('cell').allInnerTexts() }
+test('t', async ({ page }) => {
+  ${line}
+})`).filter(m => m.id === 'yesNoCheck').map(m => m.proven)
+
+  it('proves a function that answers true or false on every path', () => {
+    expect(proven('expect(isOrdered(await readKeys(page))).toBe(true)')).toEqual([true])
+    expect(proven('expect(hasRows(3)).toBeTruthy()')).toEqual([true])
+  })
+
+  it("doesn't prove a function that may return something else, whose value a failure would print", () => {
+    // Playwright prints the list it received when it isn't false.
+    expect(proven('expect(await readKeys(page)).toEqual(false)')).toEqual([false])
+    expect(proven('expect(maybe(3)).toBe(true)')).toEqual([false])
   })
 })

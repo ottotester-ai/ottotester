@@ -6306,6 +6306,7 @@ export interface AntiPatternRatePoint {
   cantFail: number
   caughtCheck: number
   signInPageCheck: number
+  yesNoCheck: number
   totalTests: number
 }
 
@@ -6411,6 +6412,7 @@ export interface HqiDeltaFlagRatePoint {
   introducedCantFail: number
   introducedCaughtCheck: number
   introducedSignInPageCheck: number
+  introducedYesNoCheck: number
   testRemovedOrSkipped: number
   /** Derived flag — count of heals on this day whose re-run
    * failed (`!deltaFlags.healedTestPassed`). */
@@ -6636,6 +6638,7 @@ export interface TestQualityReportRow {
     cantFail: boolean
     caughtCheck: boolean
     signInPageCheck: boolean
+    yesNoCheck: boolean
   }
   evidence: {
     actionPerformed: string
@@ -6707,6 +6710,7 @@ export interface HealQualityReportRow {
     introducedCantFail: boolean
     introducedCaughtCheck: boolean
     introducedSignInPageCheck: boolean
+    introducedYesNoCheck: boolean
     testRemovedOrSkipped: boolean
     assertionCountDelta: number
     healedTestPassed: boolean

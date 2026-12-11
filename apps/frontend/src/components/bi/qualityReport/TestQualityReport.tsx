@@ -35,6 +35,7 @@ function TestFlags({ row }: { row: TestQualityReportRow }) {
     row.antiPatterns.cantFail && "check that can't fail",
     row.antiPatterns.caughtCheck && 'failure caught',
     row.antiPatterns.signInPageCheck && 'sign-in page check',
+    row.antiPatterns.yesNoCheck && 'yes-or-no check',
   ].filter((f): f is string => !!f)
   if (flags.length === 0) {
     return <span className="text-[10px] text-muted-foreground">none</span>
@@ -180,7 +181,8 @@ export function TestQualityReport({ filter }: { filter: BiFilter }) {
           Number(r.antiPatterns.wholePageVisible) +
           Number(r.antiPatterns.cantFail) +
           Number(r.antiPatterns.caughtCheck) +
-          Number(r.antiPatterns.signInPageCheck),
+          Number(r.antiPatterns.signInPageCheck) +
+          Number(r.antiPatterns.yesNoCheck),
         header: 'Flags',
         cell: ({ row }) => <TestFlags row={row.original} />,
       },
