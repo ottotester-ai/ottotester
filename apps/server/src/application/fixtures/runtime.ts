@@ -2334,7 +2334,20 @@ export const SORT_HELPER_SOURCE = `/**
  *
  * expectSorted checks that the cells a locator finds are in order, reading
  * each as a date, a number or text. It reads again while the page settles,
- * and a failure names the two rows out of order.
+ * and a failure names the two rows out of order, with their cells' text.
+ *
+ * It checks only the cells it is given, usually the rows on the page it
+ * shows. Equal values next to each other always pass. What it reads:
+ *  - dates: "Jul 10, 2026", "2026-07-10", either with a time, and a
+ *    timestamp with its own offset ("Z", "+02:00"). "07/10/2026" is month
+ *    first unless dayFirst is set. A year under 1000 is a real year. A cell
+ *    it can't read as a date fails the check and is named; it is never taken
+ *    for a blank. Relative dates such as "2 days ago" are not read.
+ *  - numbers: "$1,250,000", "($500)" as -500, "1.2K", "$3M". A range such
+ *    as "$5,000 - $10,000" fails unless a key picks the value. "1.250,00"
+ *    only with decimalComma.
+ *  - text: capitals and accents are ignored; symbols count as written.
+ *  - key: any other cell, turned into the value the app sorts on.
  */
 import type { Locator } from '@playwright/test'
 import { numbersIn, showStep, withinTime } from './numbers'
@@ -2356,15 +2369,46 @@ export interface SortOptions {
    * before "Item 10". Either way capitals and accents are ignored. One
    * order for the whole column, so a column sorted neither way fails. */
   text?: 'plain' | 'natural'
+  /** The cells that count as blank, compared ignoring capitals and spaces
+   * at either end. "", "TBD", "--", "\\u2014" and "N/A" unless given. */
+  blankValues?: string[]
+  /** Read "1.250,00" as 1250: a dot between thousands, a comma before the
+   * decimals. */
+  decimalComma?: boolean
+  /** Turns a filled cell's text into the value the app sorts on, for a cell
+   * the other options can't read (a range, a code). Numbers compare as
+   * numbers and text as text; by then only names the order in a message. */
+  key?: (cellText: string) => number | string
   /** How long to keep reading, in milliseconds. 5 seconds unless given. */
   timeout?: number
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
-/** A cell that shows nothing, or only a dash. */
-export function isBlank(text: string): boolean {
-  return /^[\\s\\-\\u2013\\u2014]*$/.test(text)
+export const DEFAULT_BLANK_VALUES = ['', 'TBD', '--', '\\u2014', 'N/A']
+
+/** A cell that shows one of the blank values. */
+export function isBlank(text: string, blankValues: string[] = DEFAULT_BLANK_VALUES): boolean {
+  const t = text.trim().toLowerCase()
+  return blankValues.some(b => b.trim().toLowerCase() === t)
+}
+
+/** An amount read as a number, or a plain message saying why it can't be. */
+export function numberValue(text: string, decimalComma = false): { value: number } | { problem: string } {
+  let t = text.trim()
+  // "($500)" is how accounts write a negative amount.
+  const bracketed = /^\\(.*\\)$/.test(t)
+  if (bracketed) t = t.slice(1, -1)
+  t = t.replace(/[$\\u20ac\\u00a3\\u00a5]/g, '')
+  if (decimalComma) t = t.replace(/\\./g, '').replace(/,/g, '.')
+  const numbers = numbersIn(t)
+  if (numbers.length === 2 && /\\d\\s*(?:[-\\u2013\\u2014]|to)\\s*-?\\d/i.test(t)) {
+    return { problem: 'shows ' + quoted(text) + ', a range, so the check cannot tell which value the app sorts on: give it a key' }
+  }
+  if (numbers.length !== 1) return { problem: 'shows ' + quoted(text) + ', which is not one number' }
+  const scale = t.match(/\\d\\s*([kmb])\\b/i)?.[1]?.toLowerCase()
+  const n = numbers[0] * (scale === 'k' ? 1e3 : scale === 'm' ? 1e6 : scale === 'b' ? 1e9 : 1)
+  return { value: bracketed ? -Math.abs(n) : n }
 }
 
 /** Seconds into the day from a time such as "14:05", "2:05 PM" or
@@ -2430,14 +2474,17 @@ export function dateValue(text: string, dayFirst = false): number | undefined {
 
 /** A cell's value for the sort, or a plain message saying why it can't be
  * read. Currency signs are dropped, so "-$5.00" is -5. */
-function valueOf(text: string, by: SortBy, dayFirst: boolean): { value: number | string } | { problem: string } {
-  if (by === 'text') return { value: text.trim() }
-  if (by === 'number') {
-    const numbers = numbersIn(text.replace(/[$\\u20ac\\u00a3\\u00a5]/g, ''))
-    if (numbers.length !== 1) return { problem: 'shows ' + quoted(text) + ', which is not one number' }
-    return { value: numbers[0] }
+function valueOf(text: string, opts: SortOptions): { value: number | string } | { problem: string } {
+  if (opts.key) {
+    try {
+      return { value: opts.key(text) }
+    } catch (err) {
+      return { problem: 'shows ' + quoted(text) + ', which the key could not read: ' + (err instanceof Error ? err.message : String(err)) }
+    }
   }
-  const date = dateValue(text, dayFirst)
+  if (opts.by === 'text') return { value: text.trim() }
+  if (opts.by === 'number') return numberValue(text, opts.decimalComma)
+  const date = dateValue(text, opts.dayFirst)
   if (date === undefined) return { problem: 'shows ' + quoted(text) + ', which is not a date this check can read' }
   return { value: date }
 }
@@ -2463,12 +2510,13 @@ function quoted(text: string): string {
  * the cells were found. */
 export function orderProblem(cells: string[], opts: SortOptions): string | undefined {
   const sort = opts.direction + ' ' + (opts.by === 'text' && opts.text === 'natural' ? 'natural text' : opts.by) + ' order'
-  const filled = cells.map((text, i) => ({ text, row: i + 1 })).filter(c => !isBlank(c.text))
+  const blankValues = opts.blankValues ?? DEFAULT_BLANK_VALUES
+  const filled = cells.map((text, i) => ({ text, row: i + 1 })).filter(c => !isBlank(c.text, blankValues))
   if (filled.length < 2) {
     return 'Found ' + filled.length + ' filled cell' + (filled.length === 1 ? '' : 's') + ' to check, so there is no order to check. A sort check needs at least two.'
   }
   // Blank cells: all at the start, or all at the end.
-  const blankRows = cells.map((text, i) => (isBlank(text) ? i + 1 : 0)).filter(r => r > 0)
+  const blankRows = cells.map((text, i) => (isBlank(text, blankValues) ? i + 1 : 0)).filter(r => r > 0)
   if (blankRows.length > 0) {
     const atStart = blankRows.every((r, i) => r === i + 1)
     const atEnd = blankRows.every((r, i) => r === cells.length - blankRows.length + i + 1)
@@ -2480,7 +2528,7 @@ export function orderProblem(cells: string[], opts: SortOptions): string | undef
   }
   const values: Array<{ value: number | string; text: string; row: number }> = []
   for (const c of filled) {
-    const v = valueOf(c.text, opts.by, opts.dayFirst ?? false)
+    const v = valueOf(c.text, opts)
     if ('problem' in v) return 'Row ' + c.row + ' ' + v.problem + '.'
     values.push({ value: v.value, text: c.text.trim(), row: c.row })
   }

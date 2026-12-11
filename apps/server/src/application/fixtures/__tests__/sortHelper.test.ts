@@ -39,9 +39,10 @@ vi.mock('@playwright/test', () => ({
 const here = path.dirname(fileURLToPath(import.meta.url))
 const generatedDir = path.join(here, '__generated_sort_helper')
 
-type Options = { by: 'date' | 'number' | 'text'; direction: 'ascending' | 'descending'; blanks?: 'first' | 'last'; dayFirst?: boolean; text?: 'plain' | 'natural'; timeout?: number }
+type Options = { by: 'date' | 'number' | 'text'; direction: 'ascending' | 'descending'; blanks?: 'first' | 'last'; dayFirst?: boolean; text?: 'plain' | 'natural'; blankValues?: string[]; decimalComma?: boolean; key?: (cellText: string) => number | string; timeout?: number }
 let helper: {
-  isBlank(text: string): boolean
+  isBlank(text: string, blankValues?: string[]): boolean
+  numberValue(text: string, decimalComma?: boolean): { value: number } | { problem: string }
   dateValue(text: string, dayFirst?: boolean): number | undefined
   orderProblem(cells: string[], opts: Options): string | undefined
   expectSorted(cells: unknown, opts: Options): Promise<void>
@@ -172,6 +173,83 @@ describe('orderProblem', () => {
   it('refuses a list too short to have an order', () => {
     expect(helper.orderProblem([], { by: 'text', direction: 'ascending' })).toMatch(/^Found 0 filled cells to check/)
     expect(helper.orderProblem(['a', ''], { by: 'text', direction: 'ascending' })).toMatch(/^Found 1 filled cell to check/)
+  })
+})
+
+describe('the fuller sort check (criteria 7 to 11)', () => {
+  const asc = { direction: 'ascending' } as const
+
+  it('fails on a date cell it cannot read, naming it, and never takes it for a blank (criterion 7)', () => {
+    expect(helper.orderProblem(['Jul 10, 2026', 'soon', 'Jul 12, 2026'], { by: 'date', ...asc })).toBe(
+      'Row 2 shows "soon", which is not a date this check can read.',
+    )
+    expect(helper.orderProblem(['Jul 10, 2026', '2 days ago'], { by: 'date', ...asc })).toMatch(/^Row 2 shows "2 days ago", which is not a date/)
+  })
+
+  it('passes equal values next to each other, for every kind (criterion 8)', () => {
+    expect(helper.orderProblem(['Jul 10, 2026', '2026-07-10', 'Jul 11, 2026'], { by: 'date', ...asc })).toBeUndefined()
+    expect(helper.orderProblem(['$5', '5.00', '$6'], { by: 'number', ...asc })).toBeUndefined()
+    expect(helper.orderProblem(['Apple', 'apple', 'Banana'], { by: 'text', ...asc })).toBeUndefined()
+  })
+
+  it('orders by what a key gives (criterion 9)', () => {
+    // A range, ordered by its upper end.
+    const upper = (cell: string) => Number(cell.split('–')[1]!.replace(/[^\d]/g, ''))
+    const ranges = ['$1,000 – $2,000', '$5,000 – $10,000']
+    expect(helper.orderProblem(ranges, { by: 'number', ...asc, key: upper })).toBeUndefined()
+    expect(helper.orderProblem([...ranges].reverse(), { by: 'number', ...asc, key: upper })).toMatch(/^Rows 1 and 2 are out of ascending number order/)
+    expect(helper.orderProblem(['b', 'a'], { by: 'text', ...asc, key: () => { throw new Error('no code here') } })).toBe(
+      'Row 1 shows "b", which the key could not read: no code here.',
+    )
+  })
+
+  it('puts "Item 2" before "Item 10" only in natural order (criterion 10)', () => {
+    expect(helper.orderProblem(['Item 2', 'Item 10'], { by: 'text', ...asc, text: 'natural' })).toBeUndefined()
+    expect(helper.orderProblem(['Item 2', 'Item 10'], { by: 'text', ...asc })).toMatch(/^Rows 1 and 2/)
+  })
+
+  it('quotes the two cells as shown in a failure (criterion 11)', () => {
+    expect(helper.orderProblem(['$1.2K', '($500)'], { by: 'number', ...asc })).toBe(
+      'Rows 1 and 2 are out of ascending number order: "$1.2K" comes before "($500)". Values read: "$1.2K", "($500)"',
+    )
+  })
+
+  it('reads a bracketed amount as negative, and K, M and B amounts at their size', () => {
+    expect(helper.numberValue('($500)')).toEqual({ value: -500 })
+    expect(helper.numberValue('1.2K')).toEqual({ value: 1200 })
+    expect(helper.numberValue('$3M')).toEqual({ value: 3_000_000 })
+    expect(helper.numberValue('$1,250,000')).toEqual({ value: 1_250_000 })
+    expect(helper.orderProblem(['($500)', '$0', '1.2K', '$3M'], { by: 'number', ...asc })).toBeUndefined()
+  })
+
+  it('fails a range unless a key is given', () => {
+    expect(helper.orderProblem(['$5,000 – $10,000', '$20,000'], { by: 'number', ...asc })).toBe(
+      'Row 1 shows "$5,000 – $10,000", a range, so the check cannot tell which value the app sorts on: give it a key.',
+    )
+    expect(helper.numberValue('5 to 10')).toMatchObject({ problem: expect.stringContaining('a range') })
+  })
+
+  it('reads "1.250,00" only when told the decimal comma', () => {
+    expect(helper.numberValue('1.250,00', true)).toEqual({ value: 1250 })
+    expect(helper.numberValue('€ 2.000,50', true)).toEqual({ value: 2000.5 })
+    expect(helper.orderProblem(['999,99', '1.250,00'], { by: 'number', ...asc, decimalComma: true })).toBeUndefined()
+    // Without it, the comma is read as a thousands mark.
+    expect(helper.numberValue('1,250')).toEqual({ value: 1250 })
+  })
+
+  it('takes the default blank words, or the ones given, and keeps them at the end asked for', () => {
+    for (const b of ['', 'TBD', '--', '—', 'N/A', ' n/a ']) expect(helper.isBlank(b)).toBe(true)
+    expect(helper.isBlank('-')).toBe(false)
+    expect(helper.orderProblem(['$1', '$2', 'TBD', 'N/A'], { by: 'number', ...asc, blanks: 'last' })).toBeUndefined()
+    expect(helper.orderProblem(['$1', 'Pending', '$2'], { by: 'number', ...asc, blankValues: ['Pending'] })).toMatch(/^Row 2 is blank, but blank cells should all be at one end/)
+    expect(helper.orderProblem(['Pending', '$1', '$2'], { by: 'number', ...asc, blankValues: ['Pending'], blanks: 'first' })).toBeUndefined()
+  })
+
+  it('compares leading symbols as written, stripping nothing', () => {
+    // "#2" and "2" are different cells: the symbol counts.
+    const plain = helper.orderProblem(['#2', '1'], { by: 'text', ...asc })
+    const flipped = helper.orderProblem(['1', '#2'], { by: 'text', ...asc })
+    expect([plain, flipped].filter(p => p === undefined)).toHaveLength(1)
   })
 })
 
