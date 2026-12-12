@@ -128,3 +128,11 @@ describe('toCiSummary', () => {
     expect('costCents' in sum).toBe(false)
   })
 })
+
+describe("toCiSummary — why the run stopped", () => {
+  it("gives the run's saved reason, as its page does, and leaves it out for a run that ran normally", () => {
+    const reason = "Couldn't run the tests — a test file didn't compile or load.\n\ntests/login.spec.ts:5\nSyntaxError: Unexpected token"
+    expect(toCiSummary(makeRun({ status: 'failed', errorReason: reason } as Partial<ITestRun>)).errorReason).toBe(reason)
+    expect('errorReason' in toCiSummary(makeRun())).toBe(false)
+  })
+})

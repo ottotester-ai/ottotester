@@ -107,11 +107,15 @@ describe("the run's forwarders to log()", () => {
 })
 
 describe("the run's lines for test files that didn't compile", () => {
-  it('reads them from the results file, logs each on its own line, and masks the saved reason', () => {
+  it("reads every pass's report, logs each file once, and masks the saved reason", () => {
+    // The run step's report, whatever the counts say.
+    expect(orchestrator).toContain('const runStepLoadErrors = scriptCount > 0 ? parseLoadErrorsFromResultsJson(runDir) : []')
+    // A later row's, as its pass ends, said at once.
+    expect(orchestrator).toContain('onLoadErrors: errors => { sayLoadErrors(errors); onProgress(progress) },')
     const block = orchestrator.slice(orchestrator.indexOf('const loadFailure = classifyLoadFailure({'))
-    // Read whatever the counts say: not only when fewer results came back.
-    expect(block).toMatch(/loadErrors: scriptCount > 0 \? parseLoadErrorsFromResultsJson\(runDir\) : \[\]/)
-    expect(block).toContain('for (const loadError of loadFailure.loadErrors) logRunLine(sayLine, \'error\', loadErrorParts(loadError))')
+    // Each file once, in the reason and in the log.
+    expect(block).toContain('loadErrors: [...loadErrorsFound, ...runStepLoadErrors.filter(e => !loadErrorKeys.has(loadErrorKey(e)))],')
+    expect(block).toContain('sayLoadErrors(runStepLoadErrors)')
     expect(block).toContain('const errorReason = maskForRunLog(loadFailure.operatorMessage, runningTest)')
   })
 

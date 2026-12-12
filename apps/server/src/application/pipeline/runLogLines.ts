@@ -28,6 +28,7 @@ import { ModelUnavailableError } from '@server/application/modelVerification/ava
 import { LlmGateTimeoutError, supplierErrorText } from '@server/infrastructure/llm/index.js'
 import { maskKeyShapes } from '@server/infrastructure/crypto/sanitizeBearers.js'
 import { CUT_MARKER, wasCut } from '@server/infrastructure/cutText.js'
+import { maskActiveSecrets } from '@server/infrastructure/observability/redaction.js'
 import { stripAnsi } from './ansi.js'
 import { MAX_ERROR_MESSAGE_BYTES } from '@server/infrastructure/playwright/resultsReporter.js'
 import { ExtractorNoAnswerError } from '@server/domain/hints/index.js'
@@ -105,7 +106,9 @@ export const LINE_TEXT_LIMIT = MAX_ERROR_MESSAGE_BYTES
  */
 export function errorText(text: string | undefined | null, fullTextInRunFiles: boolean): string | undefined {
   if (!text) return undefined
-  let body = maskKeyShapes(stripAnsi(text)).replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '')
+  // Masked before it is cut (the run's secrets, then key shapes), so a cut
+  // never leaves the start of a secret showing.
+  let body = maskKeyShapes(maskActiveSecrets(stripAnsi(text))).replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '')
   let cut = false
   if (wasCut(body)) {
     body = body.slice(0, -CUT_MARKER.length).trimEnd()
@@ -132,11 +135,22 @@ export function supplierSaid(err: unknown): string | undefined {
 }
 
 /**
- * `text` with the server's own folders taken out of every path in it, so
- * a path reads from the run's folder (`tests/login.spec.ts:12`) and the
- * server's layout stays private. The run's folder goes first, since it can
- * sit inside the server's working folder. A folder of one character (`/`)
- * is never trimmed. Pure: `maskForRunLog` calls it on every line.
+ * `text` with the server's folders taken out of its paths, so a path reads
+ * from the run's folder (`tests/login.spec.ts:12`) and the server's layout
+ * stays private. Pure: `maskForRunLog` calls it on every line.
+ *
+ * Two steps:
+ *   1. The run's folder and the server's working folder are cut from the
+ *      front of any path, everywhere in the text. The run's folder goes
+ *      first, since it can sit inside the working folder. A folder of one
+ *      character (`/`) is never cut.
+ *   2. Any other absolute path left in the error text under a line, which
+ *      starts on the line after the line's words, is cut to its file name,
+ *      such as a browser under `/ms-playwright`. A path is one of at least
+ *      two parts that ends in a file name with an extension, or one of at
+ *      least three parts. Only the error text is touched: a line's own
+ *      words can hold a page's path a tester wrote, such as `/loans/2`,
+ *      and that must read as written.
  */
 export function trimServerPaths(text: string, runDir: string | undefined, serverDir: string = process.cwd()): string {
   if (!text) return text
@@ -150,7 +164,25 @@ export function trimServerPaths(text: string, runDir: string | undefined, server
       if (out.includes(prefix)) out = out.split(prefix).join('')
     }
   }
-  return out
+  const breakAt = out.indexOf('\n')
+  if (breakAt === -1) return out
+  return out.slice(0, breakAt + 1) + toFileNames(out.slice(breakAt + 1))
+}
+
+/** An absolute path, Unix or Windows, standing on its own: at the start of
+ * a line or after a space, a quote, a bracket or `=`, never inside an
+ * address (`https://host/a/b.js`, where a letter comes before it). */
+const ABSOLUTE_PATH = /(^|[\s"'`(\[=])((?:\/[\w.@+~-]+){2,}|[A-Za-z]:\\(?:[^\\\s"'`:]+\\)*[^\\\s"'`:]+)/gm
+
+/** Every absolute path in `text` cut to its file name (`trimServerPaths`). */
+function toFileNames(text: string): string {
+  return text.replace(ABSOLUTE_PATH, (whole, before: string, full: string) => {
+    const parts = full.split(/[\\/]/).filter(Boolean)
+    const name = parts[parts.length - 1] ?? ''
+    const isWindows = /^[A-Za-z]:/.test(full)
+    const looksLikeFile = /\.[A-Za-z0-9]{1,8}$/.test(name) || parts.length >= 3 || isWindows
+    return looksLikeFile ? `${before}${name}` : whole
+  })
 }
 
 /* ── A line's words as data ─────────────────────────────────────────── */

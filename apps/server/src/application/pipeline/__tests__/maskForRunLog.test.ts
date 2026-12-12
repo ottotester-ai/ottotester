@@ -95,3 +95,49 @@ describe("each kind of line that quotes someone else's words", () => {
     expect(reason).toContain('tests/login.spec.ts:12\n')
   })
 })
+
+describe('a secret where a cut falls', () => {
+  // Joined at run time, so the secret scan never sees a value shaped like one.
+  const SECRET = ['Shelf', 'Key', 'not', 'real'].join('-')
+
+  it('is masked before any cut, so no start of it shows: the log, the streamed test error and the supplier text', async () => {
+    const { registerActiveBearers } = await import('@server/infrastructure/observability/redaction.js')
+    const { errorText, LINE_TEXT_LIMIT } = await import('../runLogLines.js')
+    const { streamedResultToTestResult } = await import('@server/infrastructure/playwright/executor.js')
+    const { supplierErrorText } = await import('@server/infrastructure/llm/index.js')
+    const dispose = registerActiveBearers([SECRET])
+    try {
+      // The secret starts four characters before each limit.
+      const across = (limit: number) => `${'x'.repeat(limit - 4)}${SECRET}${'y'.repeat(50)}`
+      const start = SECRET.slice(0, 4)
+
+      const shown = errorText(across(LINE_TEXT_LIMIT), false)!
+      expect(shown.endsWith('… (cut)')).toBe(true)
+      expect(shown).not.toContain(start)
+
+      const streamed = streamedResultToTestResult({ title: 'T', status: 'failed', duration: 1, error: across(LINE_TEXT_LIMIT) } as never, 'run-1', '/no/run')
+      expect(streamed.error).not.toContain(start)
+
+      expect(supplierErrorText(new Error(across(2_000)))).not.toContain(start)
+    } finally {
+      dispose()
+    }
+  })
+})
+
+describe("paths outside the run's and the server's folders", () => {
+  it('are cut to their file name in the error text, and left as written in the line\'s words', async () => {
+    const { trimServerPaths } = await import('../runLogLines.js')
+    const line = "run · failed · test: Open /loans/2/edit · it stopped with an error\n" +
+      "Error: browserType.launch: Executable doesn't exist at /ms-playwright/chromium-1255/chrome-linux/chrome\n" +
+      '    at /usr/lib/node_modules/x/index.js:12:5\n' +
+      '    at C:\\builds\\agent\\x.js:3\n' +
+      'Expected URL "/loans" and page "https://app.test/a/b.js"'
+    expect(trimServerPaths(line, '/srv/runs/r1', '/app')).toBe(
+      "run · failed · test: Open /loans/2/edit · it stopped with an error\n" +
+      "Error: browserType.launch: Executable doesn't exist at chrome\n" +
+      '    at index.js:12:5\n' +
+      '    at x.js:3\n' +
+      'Expected URL "/loans" and page "https://app.test/a/b.js"')
+  })
+})

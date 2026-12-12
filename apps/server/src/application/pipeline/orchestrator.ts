@@ -110,6 +110,7 @@ import { context as otelContext, trace as otelTrace } from '@opentelemetry/api'
 
 // Pipeline step modules
 import { parseFailuresFromResultsJson, parseLoadErrorsFromResultsJson, testKeyOf } from './resultParser.js'
+import type { LoadError } from './runLogLines.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
@@ -1464,6 +1465,23 @@ async function executeTestRun(
     // and surface it loudly instead of a silent "0 tests, completed".
     let executeResult: PlaywrightRunResult | null = null
     let scriptCount = 0
+    // What Playwright said didn't compile or load, from every pass's report:
+    // the run step's, read when the run ends, and each later data row's,
+    // read as its pass ends. Each is logged once, when it is first found
+    // (`sayLoadErrors`), and all of them count when the run's end decides
+    // whether tests failed to load.
+    const loadErrorsFound: LoadError[] = []
+    const loadErrorKeys = new Set<string>()
+    const loadErrorKey = (e: LoadError) => `${e.file ?? ''}\u0000${e.line ?? ''}\u0000${e.message}`
+    const sayLoadErrors = (errors: readonly LoadError[]) => {
+      for (const loadError of errors) {
+        const key = loadErrorKey(loadError)
+        if (loadErrorKeys.has(key)) continue
+        loadErrorKeys.add(key)
+        loadErrorsFound.push(loadError)
+        logRunLine(sayLine, 'error', loadErrorParts(loadError))
+      }
+    }
     // The test cases whose scripts this run will EXECUTE. Populated
     // on the paths that skip generation (resume selects a subset of the
     // variant's scripts; suite/replay names its ids on the request), so the
@@ -3564,6 +3582,8 @@ async function executeTestRun(
           onProgress,
           onRowPassFinished: dataRowIndex => computeRunIssues(undefined, dataRowIndex),
           setupLines,
+          // A later row's file that didn't compile, said as its pass ends.
+          onLoadErrors: errors => { sayLoadErrors(errors); onProgress(progress) },
           log: (level, msg, details, agent, modelSpec, words) => { log(progress, level, msg, details, agent, modelSpec, words); onProgress(progress) },
         })
         // Each row's report, for the row picker on Detailed test results.
@@ -3929,13 +3949,16 @@ async function executeTestRun(
     // captured `executeResult` is best-effort enrichment (it covers the main
     // execute pass; a multi-row/healer re-run isn't captured) — the classifier
     // tolerates it being null or from an earlier pass.
+    // The run step's own report, read whatever the counts say: a run of
+    // several data rows can collect more results than scripts while one
+    // file never compiled. Later rows' errors were found as they ran.
+    const runStepLoadErrors = scriptCount > 0 ? parseLoadErrorsFromResultsJson(runDir) : []
     const loadFailure = classifyLoadFailure({
       prepared: scriptCount,
       collected: progress.results.length,
       result: executeResult,
-      // Whatever the counts say: a run of several data rows can collect
-      // more results than scripts while one file never compiled.
-      loadErrors: scriptCount > 0 ? parseLoadErrorsFromResultsJson(runDir) : [],
+      // Each file once, though every pass that ran it reported it.
+      loadErrors: [...loadErrorsFound, ...runStepLoadErrors.filter(e => !loadErrorKeys.has(loadErrorKey(e)))],
     })
 
     progress.status = loadFailure ? 'failed' : 'completed'
@@ -3954,7 +3977,8 @@ async function executeTestRun(
       // a reporting failure must never change the run outcome.
       log(progress, 'debug', `Run could not execute its tests — ${loadFailure.logDetail}`)
       logRunLine(sayLine, 'error', { stage: 'run', result: 'error', said: [loadFailure.headline.trim().replace(/\.$/, '')] })
-      for (const loadError of loadFailure.loadErrors) logRunLine(sayLine, 'error', loadErrorParts(loadError))
+      // Each file that didn't compile, once: a later row's is already said.
+      sayLoadErrors(runStepLoadErrors)
       // Persist directly on the run (top-level field; the caller's terminal
       // `summary` write doesn't touch it) so it survives across every
       // run-dispatch path — same approach as the `ranPhases` and count stamps.
