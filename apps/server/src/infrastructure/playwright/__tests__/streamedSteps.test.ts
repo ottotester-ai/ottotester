@@ -14,7 +14,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { STREAMING_REPORTER_CODE } from '@server/infrastructure/playwright/index.js'
-import { ensureNodeModulesLink, streamedStepToTestStep, type StreamedStep } from '@server/infrastructure/playwright/executor.js'
+import { ensureNodeModulesLink, STEP_FAILED_WITHOUT_MESSAGE, streamedStepToTestStep, type StreamedStep } from '@server/infrastructure/playwright/executor.js'
 import { MAX_ERROR_MESSAGE_BYTES } from '@server/infrastructure/playwright/resultsReporter.js'
 import { registerActiveBearers } from '@server/infrastructure/observability/redaction.js'
 
@@ -38,6 +38,18 @@ test('Sort loans', async () => {
 
 test('No steps at all', async () => {
   expect(1).toBe(1)
+})
+
+test('Throws without a message', async () => {
+  await test.step('Throw a string', async () => {
+    throw 'boom'
+  })
+})
+
+test('Throws an empty message', async () => {
+  await test.step('Throw an empty error', async () => {
+    throw new Error('')
+  })
 })
 `
 
@@ -66,11 +78,18 @@ async function streamedSteps(): Promise<StreamedStep[]> {
 describe("a test's steps, as the streaming reporter sends them", () => {
   it('writes one line per top-level test.step, none for a hook or a step inside a step, and none for a test without steps', async () => {
     const steps = await streamedSteps()
-    expect(steps.map((s) => [s.testTitle, s.title, typeof s.error])).toEqual([
-      ['Sort loans', 'Open the loans page', 'undefined'],
-      ['Sort loans', 'Click Search', 'string'],
+    expect(steps.map((s) => [s.testTitle, s.title, s.failed])).toEqual([
+      ['Sort loans', 'Open the loans page', false],
+      ['Sort loans', 'Click Search', true],
+      ['Throws without a message', 'Throw a string', true],
+      ['Throws an empty message', 'Throw an empty error', true],
     ])
     expect(steps[1]!.error).toContain('Returned')
+    // A failed step whose error says nothing still reads as failed.
+    const thrown = steps.map((s) => streamedStepToTestStep(s, '/no/run'))
+    expect(thrown.slice(2).map((s) => s.passed)).toEqual([false, false])
+    expect(thrown[2]!.error).toBeTruthy()
+    expect(thrown[3]!.error).toBeTruthy()
     expect(steps.every((s) => s.file?.endsWith('loans.spec.ts'))).toBe(true)
   }, 60_000)
 })
@@ -90,5 +109,13 @@ describe('a streamed step, as the run reads it', () => {
       dispose()
     }
     expect(streamedStepToTestStep({ testTitle: 'T', title: 'Open', duration: 5 }, '/no/run')).toEqual({ testTitle: 'T', title: 'Open', passed: true, durationMs: 5 })
+  })
+
+  it('takes the reporter\'s own outcome, with fixed words when a failed step\'s error said nothing', () => {
+    expect(streamedStepToTestStep({ testTitle: 'T', title: 'S', failed: true }, '/no/run')).toMatchObject({ passed: false, error: STEP_FAILED_WITHOUT_MESSAGE })
+    expect(streamedStepToTestStep({ testTitle: 'T', title: 'S', failed: true, error: '' }, '/no/run')).toMatchObject({ passed: false, error: STEP_FAILED_WITHOUT_MESSAGE })
+    expect(streamedStepToTestStep({ testTitle: 'T', title: 'S', failed: false }, '/no/run').passed).toBe(true)
+    // An older reporter sends only the error.
+    expect(streamedStepToTestStep({ testTitle: 'T', title: 'S', error: 'Error: x' }, '/no/run').passed).toBe(false)
   })
 })

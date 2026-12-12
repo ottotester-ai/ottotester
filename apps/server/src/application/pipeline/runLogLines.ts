@@ -349,7 +349,12 @@ export function runCanceledParts(): RunLogParts {
 export function lineStepOf(failedStep: string | undefined, planSteps: readonly PlanStepWords[] | undefined): LineStep | undefined {
   if (!failedStep?.trim()) return undefined
   if (!planSteps || planSteps.length === 0) return 'no-plan'
-  return planStepOfTitle(planSteps, failedStep) ?? 'not-in-plan'
+  const planned = planStepOfTitle(planSteps, failedStep)
+  // Masked once, here, right after matching: a line's text and its saved
+  // step words both cut these words to fit (`stepSaid`, `runLogWordsFor`),
+  // and a cut before masking could leave part of a secret showing. Plan
+  // words get the exact-match masking only, as ADR 0048 says.
+  return planned ? { ...planned, words: maskActiveSecrets(planned.words) } : 'not-in-plan'
 }
 
 /** "step 4", or "the step" when the line names none. */

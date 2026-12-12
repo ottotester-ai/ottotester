@@ -507,3 +507,22 @@ describe("a test's step, its plan found but empty", () => {
     }
   })
 })
+
+describe('plan step words, masked once right after matching', () => {
+  it('show no part of a secret where their cut falls, in the line or its saved words', async () => {
+    const { lineStepOf, runLogLine, runLogWordsFor, testStepParts } = await import('../runLogLines.js')
+    const { registerActiveBearers } = await import('@server/infrastructure/observability/redaction.js')
+    // Joined at run time, so the secret scan never sees a value shaped like one.
+    const secret = ['Shelf', 'Key', 'not', 'real'].join('-')
+    const words = `Type ${'x'.repeat(110)}${secret} into the field`
+    const dispose = registerActiveBearers([secret])
+    try {
+      expect(lineStepOf(words, [{ perform: words, expect: [] }])).toEqual({ number: 1, words: `Type ${'x'.repeat(110)}*** into the field` })
+      const parts = testStepParts('run', 'T', { title: words, passed: true, durationMs: 1 }, [{ perform: words, expect: [] }])
+      expect(runLogLine(parts)).not.toContain(secret.slice(0, 3))
+      expect(runLogWordsFor(parts).stepWords).not.toContain(secret.slice(0, 3))
+    } finally {
+      dispose()
+    }
+  })
+})

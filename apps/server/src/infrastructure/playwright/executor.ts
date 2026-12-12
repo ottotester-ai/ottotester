@@ -200,8 +200,12 @@ class StreamingReporter {
         // and a title cut first could leave part of a secret unmasked.
         title: String(step.title || '').slice(0, ${STREAMED_ERROR_CAP}),
         duration: step.duration,
-        // Capped as a test's error is, with room for the color codes.
-        error: step.error && step.error.message ? String(step.error.message).slice(0, ${STREAMED_ERROR_CAP}) : undefined,
+        // How it ended, on its own: a step can fail with an error that has
+        // no message, such as a thrown string.
+        failed: !!step.error,
+        // Its error's message, else the value thrown, else the stack, capped
+        // as a test's error is, with room for the color codes.
+        error: step.error ? String(step.error.message || step.error.value || step.error.stack || '').slice(0, ${STREAMED_ERROR_CAP}) || undefined : undefined,
       });
       process.stdout.write('TEST_STEP:' + line + '\\n');
     } catch (e) {
@@ -220,10 +224,16 @@ export interface StreamedStep {
   copy?: string
   title: string
   duration?: number
-  /** The step's error message, as Playwright wrote it, capped at
-   * `STREAMED_ERROR_CAP`. Absent when it passed. */
+  /** Whether the step failed, sent apart from its error text, which can be
+   * missing even when it did. Absent from an older reporter. */
+  failed?: boolean
+  /** The step's error message (else the value thrown, else the stack), as
+   * Playwright wrote it, capped at `STREAMED_ERROR_CAP`. */
   error?: string
 }
+
+/** A failed step's text when its error said nothing. */
+export const STEP_FAILED_WITHOUT_MESSAGE = 'The step failed without an error message.'
 
 /** A test step that just ended, as the run reads it. */
 export interface TestStepDone {
@@ -243,14 +253,17 @@ export interface TestStepDone {
 /** A streamed step as the run reads it: the error masked before it is cut,
  * as a test's error is (`streamedResultToTestResult`). */
 export function streamedStepToTestStep(data: StreamedStep, runDir: string): TestStepDone {
+  // The reporter's own outcome; an older one sends only the error.
+  const failed = data.failed ?? !!data.error
+  const error = data.error || (failed ? STEP_FAILED_WITHOUT_MESSAGE : undefined)
   return {
     testTitle: data.testTitle,
     ...(data.file ? { file: data.file } : {}),
     ...(typeof data.copy === 'string' && data.copy ? { copy: data.copy } : {}),
     title: data.title,
-    passed: !data.error,
+    passed: !failed,
     durationMs: data.duration || 0,
-    ...(data.error ? { error: truncateString(maskActiveSecrets(stripVTControlCharacters(data.error)), MAX_ERROR_MESSAGE_BYTES) } : {}),
+    ...(error ? { error: truncateString(maskActiveSecrets(stripVTControlCharacters(error)), MAX_ERROR_MESSAGE_BYTES) } : {}),
     ...(isSetupTestFile(data.file, runDir) ? { setupStep: true } : {}),
   }
 }
