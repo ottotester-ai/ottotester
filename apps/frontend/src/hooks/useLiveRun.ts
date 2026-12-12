@@ -94,7 +94,10 @@ function toResults(progress: TestRunProgress): TestRun['results'] {
  * starts at, counted over the run's whole log. The page keeps its first
  * `logsFrom` lines and puts the new ones after: a line it already has is
  * replaced, never shown twice. A message with no `logsFrom` (the run read
- * whole, or an older server) is the whole log.
+ * whole, or an older server) is the whole log, unless it holds fewer lines
+ * than the page: a run's log never shrinks, so a shorter whole read is a run
+ * that has left the server's memory, which reads back with no lines. The
+ * page keeps what it has rather than show an empty log.
  *
  * Lines are numbered by place because the server only ever adds to a run's
  * log. A line the page added itself, such as its own note that the run was
@@ -103,7 +106,7 @@ function toResults(progress: TestRunProgress): TestRun['results'] {
  */
 export function mergeLiveLogs(prev: TestRun['logs'], progress: TestRunProgress): TestRun['logs'] | null {
   const from = progress.logsFrom
-  if (from === undefined) return toLogs(progress)
+  if (from === undefined) return progress.logs.length < prev.length ? prev : toLogs(progress)
   if (from > prev.length) return null
   return [...prev.slice(0, from), ...toLogs(progress)]
 }
@@ -259,7 +262,11 @@ export function useLiveRun(): LiveRun {
     setPhase(progress.phase ?? null)
     setCurrentTest(progress.currentTest ?? null)
     setBackendProgressPct(progress.progress ?? 0)
-    serverLogCountRef.current = (progress.logsFrom ?? 0) + progress.logs.length
+    // A whole read never lowers the count: a shorter one is a run that left
+    // the server's memory, and the page keeps its lines (`mergeLiveLogs`).
+    serverLogCountRef.current = progress.logsFrom === undefined
+      ? Math.max(serverLogCountRef.current, progress.logs.length)
+      : progress.logsFrom + progress.logs.length
     setRun((prev) => {
       // Ignore a message for a run this hook is not watching — the socket can
       // outlive a switch between runs.

@@ -566,8 +566,28 @@ describe('useLiveRun — only new log lines arrive live', () => {
     act(() => { onProgress(progress({ logs: lines(5, 7), logsFrom: 5 })) })
     expect(messages(result.current.run)).toEqual(['line 0', 'line 1', 'line 2', 'line 3', 'line 4', 'line 5', 'line 6'])
     // A message with no logsFrom is the whole log.
-    act(() => { onProgress(progress({ logs: lines(0, 2) })) })
-    expect(messages(result.current.run)).toEqual(['line 0', 'line 1'])
+    act(() => { onProgress(progress({ logs: lines(0, 8) })) })
+    expect(messages(result.current.run)).toHaveLength(8)
+  })
+
+  it("keeps its lines when the run, read whole, comes back with fewer, as a run that left the server's memory does", async () => {
+    vi.useFakeTimers()
+    try {
+      api.getActiveRuns.mockResolvedValue(['run-9'])
+      api.getTestRunStatus.mockResolvedValue(progress({ logs: lines(0, 3) }))
+      const { result } = renderHook(() => useLiveRun())
+      await act(async () => { await result.current.resume('app-1', 'v-1') })
+      const onProgress = api.createWebSocketConnection.mock.calls[0][1] as (p: unknown) => void
+      // A gap makes the page read the run whole, but the run has left memory:
+      // it reads back finished, with no lines.
+      api.getTestRunStatus.mockResolvedValue(progress({ status: 'completed', logs: [] }))
+      act(() => { onProgress(progress({ logs: lines(5, 6), logsFrom: 5 })) })
+      await act(async () => { await vi.runOnlyPendingTimersAsync() })
+      expect(messages(result.current.run)).toEqual(['line 0', 'line 1', 'line 2'])
+      expect(result.current.run?.status).toBe('completed')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('drops the socket and reads the run whole again when lines were missed', async () => {
