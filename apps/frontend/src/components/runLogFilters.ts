@@ -11,7 +11,7 @@
 import type { RunLogResult } from '@ottotester/shared-types'
 import type { TestLog } from '@/types'
 
-export type RunLogFilterId = 'all' | 'problems' | 'not-created' | 'not-seen' | 'failed' | 'repairs' | 'errors'
+export type RunLogFilterId = 'all' | 'problems' | 'not-created' | 'not-seen' | 'failed' | 'repairs' | 'errors' | 'agent-steps'
 
 type Line = Pick<TestLog, 'level' | 'words'>
 
@@ -62,6 +62,13 @@ export const RUN_LOG_FILTERS: readonly RunLogFilter[] = [
     id: 'errors', label: 'Errors', empty: 'No errors in this run.',
     keeps: line => bareError(line) || (!!line.words && ERROR_RESULTS.has(line.words.result)),
   },
+  {
+    // What the agents did in the browser and what the AI wrote, step by
+    // step. A step that failed isn't a problem of the run: an agent tries
+    // things while it explores.
+    id: 'agent-steps', label: 'Agent steps', empty: 'No agent worked in the browser in this run.',
+    keeps: line => line.words?.result === 'did' || line.words?.result === 'said',
+  },
 ]
 
 /** The tests a run's lines say ended not written. */
@@ -92,4 +99,6 @@ export const RESULT_BADGE: Readonly<Record<RunLogResult, { label: string; tone: 
   stopped: { label: 'Stopped', tone: 'statusBad' },
   'app-down': { label: "App couldn't be reached", tone: 'statusBad' },
   limit: { label: 'Limit reached', tone: 'statusBad' },
+  did: { label: 'Step', tone: 'statusOff' },
+  said: { label: 'AI said', tone: 'statusOff' },
 }

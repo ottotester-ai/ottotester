@@ -69,3 +69,12 @@ describe('RESULT_BADGE', () => {
     for (const r of RUN_LOG_RESULTS) expect(RESULT_BADGE[r].label).toBeTruthy()
   })
 })
+
+describe('the Agent steps filter', () => {
+  it("keeps what the agents did in the browser and what the AI wrote, and a failed step isn't a problem", () => {
+    const failedStep: Line = { ...w('write', 'did', 'Sort loans (signed in)'), level: 'warn', message: 'write · did · failed step' }
+    const lines = [...SAMPLE, w('plan', 'said'), w('plan', 'did'), failedStep, w('repair', 'did', 'Filter loans by date')]
+    expect(kept('agent-steps', lines)).toEqual(['plan · said', 'plan · did', 'write · did · failed step', 'repair · did'])
+    expect(kept('problems', lines)).not.toContain('write · did · failed step')
+  })
+})

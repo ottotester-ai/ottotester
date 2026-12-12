@@ -385,3 +385,53 @@ describe('the lines for runs that stop early and steps that are skipped', () => 
     expect(other).toHaveLength(1)
   })
 })
+
+describe('what an agent does and says', () => {
+  it('says each browser step in plain words, with the agent\'s reason after it', async () => {
+    const { agentStepParts, browserStepSaid, runLogLine } = await import('../runLogLines.js')
+    const line = (tool: string, args: Record<string, unknown>, failed = false) => runLogLine(agentStepParts('write', 'Sign in', tool, args, failed)!)
+    expect(line('browser_click', { element: 'Save button', target: 'e45', intent: 'Save the loan' })).toBe('write · did · test: Sign in · clicked "Save button" — Save the loan')
+    expect(line('browser_type', { element: 'Borrower', target: 'e4', text: 'Grace', submit: true })).toBe('write · did · test: Sign in · typed "Grace" into "Borrower" and pressed Enter')
+    // A page's path only: its query can carry a token.
+    expect(line('browser_navigate', { url: 'https://app.test/loans?token=abc#x' })).toBe('write · did · test: Sign in · opened /loans')
+    expect(line('browser_click', { element: 'Delete' }, true)).toBe('write · did · test: Sign in · clicked "Delete" · it failed')
+    expect(line('browser_verify_text_visible', { text: 'Welcome' })).toBe('write · did · test: Sign in · checked that "Welcome" is shown · it held')
+    expect(line('browser_verify_element_visible', { role: 'button', accessibleName: 'Save' }, true)).toBe('write · did · test: Sign in · checked that the button "Save" is shown · it didn\'t hold')
+    expect(line('browser_wait_for', { text: 'Loans' })).toBe('write · did · test: Sign in · waited for "Loans" to appear')
+    expect(browserStepSaid('browser_select_option', { element: 'Status', values: ['Returned', 'Open'] })).toBe('picked "Returned", "Open" in "Status"')
+    expect(browserStepSaid('browser_fill_form', { fields: [{ name: 'Email', type: 'textbox', ref: 'e1', value: 'a@b.test' }] })).toBe('filled "a@b.test" into "Email"')
+    // A file by its name only: its folder is the server's.
+    expect(browserStepSaid('browser_file_upload', { paths: ['/srv/data/runs/r1/files/receipt.pdf'] })).toBe('chose the file "receipt.pdf"')
+    expect(browserStepSaid('browser_handle_dialog', { accept: false })).toBe('dismissed a dialog')
+  })
+
+  it('gives no line for a step that only looks', async () => {
+    const { agentStepParts } = await import('../runLogLines.js')
+    for (const tool of ['browser_snapshot', 'browser_console_messages', 'browser_network_requests', 'browser_evaluate', 'browser_generate_locator', 'browser_take_screenshot', 'done', 'generator_write_test']) {
+      expect(agentStepParts('plan', undefined, tool, {}, false)).toBeUndefined()
+    }
+  })
+
+  it('masks key shapes in what a step quotes, and cuts a long value after masking', async () => {
+    const { browserStepSaid } = await import('../runLogLines.js')
+    const { registerActiveBearers } = await import('@server/infrastructure/observability/redaction.js')
+    // Made-up values, joined at run time so the secret scan never sees a key shape.
+    const fakeKey = ['sk', 'proj', 'fake'.repeat(4)].join('-')
+    expect(browserStepSaid('browser_type', { element: 'Key', text: fakeKey })).toBe('typed "sk-***" into "Key"')
+    const secret = ['Shelf', 'Key', 'not', 'real'].join('-')
+    const dispose = registerActiveBearers([secret])
+    try {
+      const said = browserStepSaid('browser_type', { element: 'Notes', text: `${'x'.repeat(296)}${secret}` })!
+      expect(said).not.toContain(secret.slice(0, 3))
+    } finally {
+      dispose()
+    }
+  })
+
+  it("puts what the AI wrote under the stage's words, as written, and nothing for a turn with no text", async () => {
+    const { agentSaidParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(agentSaidParts('plan', undefined, 'I will open Loans,\nthen sort by date.')!)).toBe('plan · said\nI will open Loans,\nthen sort by date.')
+    expect(runLogLine(agentSaidParts('repair', 'Sort loans', 'Fixing the locator.')!)).toBe('repair · said · test: Sort loans\nFixing the locator.')
+    expect(agentSaidParts('plan', undefined, '  \n')).toBeUndefined()
+  })
+})

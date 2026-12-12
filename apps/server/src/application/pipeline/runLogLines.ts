@@ -1022,3 +1022,118 @@ export function pathOnly(address: string | undefined | null): string {
     return cut.startsWith('/') ? cut : 'an unknown page'
   }
 }
+
+/* ── What an agent does and says ────────────────────────────────────── */
+
+/** The longest value a step quotes, such as typed text or a link. */
+const QUOTED_LIMIT = 300
+
+/** A value a step names, in quotes, on one line, cut to `QUOTED_LIMIT`,
+ * with the running runs' secrets and anything shaped like a key masked
+ * first. The run log masks the run's own secrets again when it logs the
+ * line (`maskForRunLog`). */
+function quoted(value: unknown): string {
+  // Masked before it is cut, so a cut never leaves part of a secret.
+  const text = maskKeyShapes(maskActiveSecrets(oneLine(String(value ?? ''))))
+  return `"${text.length > QUOTED_LIMIT ? `${text.slice(0, QUOTED_LIMIT - 1)}…` : text}"`
+}
+
+/** The first of `keys` that `args` holds as non-empty text. */
+function argText(args: Record<string, unknown>, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const v = args[key]
+    if (typeof v === 'string' && v.trim()) return v
+  }
+  return undefined
+}
+
+/** What a browser step was on, in words: `element`, the agent's own
+ * description of it, or else the target it named. */
+function onWhat(args: Record<string, unknown>): string {
+  const what = argText(args, 'element', 'target', 'ref')
+  return what ? quoted(what) : 'an element'
+}
+
+/**
+ * What a browser step did, in words a tester reads, or undefined for a
+ * step that only looks (a snapshot, the console, a screenshot), which the
+ * run log leaves out. The one place a tool's name becomes words, so every
+ * agent says a step the same way. A check (`browser_verify_*`) and a wait
+ * are steps a tester cares about, so they get words too.
+ */
+export function browserStepSaid(tool: string, args: Record<string, unknown>): string | undefined {
+  switch (tool) {
+    case 'browser_navigate': return `opened ${pathOnly(argText(args, 'url'))}`
+    case 'browser_navigate_back': return 'went back a page'
+    case 'browser_click': return `${args.doubleClick === true ? 'double-clicked' : 'clicked'} ${onWhat(args)}`
+    case 'browser_hover': return `pointed at ${onWhat(args)}`
+    case 'browser_type': return `typed ${quoted(args.text)} into ${onWhat(args)}${args.submit === true ? ' and pressed Enter' : ''}`
+    case 'browser_select_option': {
+      const values = Array.isArray(args.values) ? args.values.map(quoted).join(', ') : quoted(args.values)
+      return `picked ${values} in ${onWhat(args)}`
+    }
+    case 'browser_fill_form': {
+      const fields = Array.isArray(args.fields) ? args.fields as Array<Record<string, unknown>> : []
+      const filled = fields.map(f => `${quoted(f.value)} into ${quoted(f.name ?? f.element ?? 'a field')}`)
+      return filled.length ? `filled ${filled.join(', ')}` : 'filled a form'
+    }
+    case 'browser_press_key': return `pressed ${quoted(args.key)}`
+    case 'browser_drag': return `dragged ${quoted(args.startElement ?? 'an element')} onto ${quoted(args.endElement ?? 'an element')}`
+    case 'browser_file_upload': {
+      // A file is named by its file name only: its folder is the server's.
+      const names = Array.isArray(args.paths) ? args.paths.map(p => quoted(String(p).split(/[\\/]/).pop())) : []
+      return names.length ? `chose the file ${names.join(', ')}` : 'closed the file picker'
+    }
+    case 'browser_handle_dialog': return args.accept === false ? 'dismissed a dialog' : `accepted a dialog${typeof args.promptText === 'string' ? ` with ${quoted(args.promptText)}` : ''}`
+    case 'browser_wait_for': {
+      if (argText(args, 'text')) return `waited for ${quoted(args.text)} to appear`
+      if (argText(args, 'textGone')) return `waited for ${quoted(args.textGone)} to go away`
+      return typeof args.time === 'number' ? `waited ${args.time} seconds` : 'waited'
+    }
+    case 'browser_verify_text_visible': return `checked that ${quoted(args.text)} is shown`
+    case 'browser_verify_element_visible': return `checked that the ${oneLine(String(args.role ?? 'element'))} ${quoted(args.accessibleName)} is shown`
+    case 'browser_verify_list_visible': {
+      const items = Array.isArray(args.items) ? args.items.map(quoted).join(', ') : ''
+      return `checked that ${onWhat(args)} lists ${items || 'its items'}`
+    }
+    case 'browser_verify_value': return `checked that ${onWhat(args)} holds ${quoted(args.value)}`
+    default: return undefined
+  }
+}
+
+/** Whether a browser step is a check, whose failure means it didn't hold. */
+function isCheck(tool: string): boolean {
+  return tool.startsWith('browser_verify_')
+}
+
+/**
+ * The line for one browser step an agent took, as it finished, or
+ * undefined for a step the log leaves out (`browserStepSaid`). The
+ * agent's own reason for it (`intent`), when it gave one, follows. A
+ * failed step, or a check that didn't hold, says so.
+ */
+export function agentStepParts(
+  stage: RunLogStage, test: string | undefined, tool: string, args: Record<string, unknown>, failed: boolean,
+): RunLogParts | undefined {
+  const did = browserStepSaid(tool, args)
+  if (!did) return undefined
+  const why = argText(args, 'intent')
+  const outcome = isCheck(tool) ? (failed ? "it didn't hold" : 'it held') : failed ? 'it failed' : undefined
+  return {
+    stage, result: 'did', ...(test ? { test } : {}),
+    said: [why ? `${did} — ${maskKeyShapes(oneLine(why))}` : did, ...(outcome ? [outcome] : [])],
+  }
+}
+
+/**
+ * The line for what the AI wrote in one turn, as written, under the
+ * stage's words: its explanation of what it is doing and why. Not its
+ * hidden thinking, which is not words it wrote to anyone. The text goes
+ * through `errorText`, so it is masked and cut like any quoted text.
+ * Undefined for a turn with no text.
+ */
+export function agentSaidParts(stage: RunLogStage, test: string | undefined, text: string): RunLogParts | undefined {
+  const shown = errorText(text, false)
+  if (!shown) return undefined
+  return { stage, result: 'said', ...(test ? { test } : {}), text: shown }
+}
