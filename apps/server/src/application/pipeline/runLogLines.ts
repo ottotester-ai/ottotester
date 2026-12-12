@@ -1060,11 +1060,15 @@ function onWhat(args: Record<string, unknown>): string {
  * run log leaves out. The one place a tool's name becomes words, so every
  * agent says a step the same way. A check (`browser_verify_*`) and a wait
  * are steps a tester cares about, so they get words too, and so does code
- * the agent runs on the page, which can change it.
+ * the agent runs on the page, which can change it. So do our own tools that
+ * work the page through the browser (typing a Test Data value, signing in
+ * or out): one line for the tool, never its values or its inner calls.
  */
 export function browserStepSaid(tool: string, args: Record<string, unknown>): string | undefined {
   switch (tool) {
-    case 'browser_navigate': return `opened ${pathOnly(argText(args, 'url'))}`
+    // The path only, its query dropped, then masked for the running runs'
+    // secrets and key shapes, as a quoted value is: a path can carry a key.
+    case 'browser_navigate': return `opened ${maskKeyShapes(maskActiveSecrets(pathOnly(argText(args, 'url'))))}`
     case 'browser_navigate_back': return 'went back a page'
     case 'browser_click': return `${args.doubleClick === true ? 'double-clicked' : 'clicked'} ${onWhat(args)}`
     case 'browser_hover': return `pointed at ${onWhat(args)}`
@@ -1102,6 +1106,13 @@ export function browserStepSaid(tool: string, args: Record<string, unknown>): st
     // writes, so it gets a line. The code itself stays out: it can be
     // long, and the agent's reason after it says what it was for.
     case 'browser_run_code_unsafe': return 'ran its own code on the page'
+    // Our own tools that work the page through the browser. One line for
+    // the whole tool, never for the browser calls inside it, and never the
+    // value typed: a Test Data value or a sign-in can be secret.
+    case 'fill_from_test_data': return `typed the Test Data value of ${quoted(args.column)} into ${quoted(args.selector)}`
+    case 'fill_login_step': return `filled the sign-in form as ${quoted(args.role)}${typeof args.submit === 'string' && args.submit ? ' and sent it' : ''}`
+    case 'sign_in_resolver': return `signed in as ${quoted(args.role)} with its sign-in helper`
+    case 'logout': return 'signed out'
     default: return undefined
   }
 }
@@ -1122,11 +1133,13 @@ export function agentStepParts(
 ): RunLogParts | undefined {
   const did = browserStepSaid(tool, args)
   if (!did) return undefined
+  // The reason is free text: masked for key shapes, and a server path in
+  // it cut to its file name, as error text is (`toFileNames`).
   const why = argText(args, 'intent')
   const outcome = isCheck(tool) ? (failed ? "it didn't hold" : 'it held') : failed ? 'it failed' : undefined
   return {
     stage, result: 'did', ...(test ? { test } : {}),
-    said: [why ? `${did} — ${maskKeyShapes(oneLine(why))}` : did, ...(outcome ? [outcome] : [])],
+    said: [why ? `${did} — ${toFileNames(maskKeyShapes(maskActiveSecrets(oneLine(why))))}` : did, ...(outcome ? [outcome] : [])],
   }
 }
 

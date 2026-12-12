@@ -145,3 +145,21 @@ describe('a step that runs out of time or throws', () => {
     expect(threw[0]).toEqual({ level: 'warn', message: 'write · did · test: Save a loan · clicked "Save button" · it failed' })
   })
 })
+
+describe('one of our own tools that runs out of time in the browser', () => {
+  it('gets its own failed line, never its inner calls', async () => {
+    const lines: Array<{ level: string; message: string }> = []
+    http.replies.push(reply(null, 'sign_in_resolver', { role: 'admin' }), toolReply('done'))
+    const runner = new AgentRunner({
+      tokenTracker: new TokenTracker(), systemPrompt: 'sys', agentName: 'planner', orgId: 'org-test', runDir,
+      model: 'openrouter:qwen/qwen3-coder', maxIterations: 10,
+      log: (level, message) => { if (level !== 'debug') lines.push({ level, message }) },
+      mcpClient: { ...fakeBrowser(), takeTimedOutCall: vi.fn(() => 'browser_click') } as never,
+      additionalTools: [DONE, { type: 'function', function: { name: 'sign_in_resolver', description: 'Sign in.', parameters: { type: 'object', properties: {} } } }],
+      additionalToolHandler: async () => 'ok',
+    })
+    await runner.run('go').catch(() => undefined)
+    expect(lines[0]).toEqual({ level: 'warn', message: 'plan · did · signed in as "admin" with its sign-in helper · it failed' })
+    expect(lines.some((l) => l.message.includes('clicked'))).toBe(false)
+  })
+})

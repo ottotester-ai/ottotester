@@ -1868,7 +1868,11 @@ export class AgentRunner {
           // call that ran past its limit into its own result, so ask the
           // client: a slow action stops the agent whichever tool made it.
           const timedOut = mcpClient?.takeTimedOutCall?.()
-          if (timedOut) return this.browserTimeoutResult(`${name} (${timedOut})`, `MCP tool timed out: ${timedOut}`)
+          if (timedOut) {
+            // The tool's own failed line, before the agent stops.
+            this.sayFailedStep(name, args)
+            return this.browserTimeoutResult(`${name} (${timedOut})`, `MCP tool timed out: ${timedOut}`)
+          }
 
           // Check for special 'done' result
           if (name === 'done' || name === 'submit_plan') {
@@ -1886,7 +1890,11 @@ export class AgentRunner {
         } catch (err: any) {
           // Same check when the wrapper threw rather than returned.
           const timedOut = mcpClient?.takeTimedOutCall?.()
-          if (timedOut) return this.browserTimeoutResult(`${name} (${timedOut})`, `MCP tool timed out: ${timedOut}`)
+          if (timedOut) {
+            // The tool's own failed line, before the agent stops.
+            this.sayFailedStep(name, args)
+            return this.browserTimeoutResult(`${name} (${timedOut})`, `MCP tool timed out: ${timedOut}`)
+          }
           result = `Error: ${err.message}`
           isError = true
         }

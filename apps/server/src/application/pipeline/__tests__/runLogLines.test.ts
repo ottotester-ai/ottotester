@@ -444,3 +444,22 @@ describe("code an agent runs on the page", () => {
     expect(line).not.toContain('page.request')
   })
 })
+
+describe("our own tools that work the page, and what a step's line may show", () => {
+  it('gives each tool one line, never the value it typed', async () => {
+    const { browserStepSaid } = await import('../runLogLines.js')
+    expect(browserStepSaid('fill_from_test_data', { testDataSetId: 's1', column: 'Card number', selector: '#card' })).toBe('typed the Test Data value of "Card number" into "#card"')
+    expect(browserStepSaid('fill_login_step', { role: 'admin', selectors: { password: '#pw' }, submit: 'text=Sign in' })).toBe('filled the sign-in form as "admin" and sent it')
+    expect(browserStepSaid('sign_in_resolver', { role: 'applicant' })).toBe('signed in as "applicant" with its sign-in helper')
+    expect(browserStepSaid('logout', {})).toBe('signed out')
+  })
+
+  it("masks a key shape in a page's path, and cuts a server path in the reason to its file name", async () => {
+    const { agentStepParts, browserStepSaid, runLogLine } = await import('../runLogLines.js')
+    // Made up, joined at run time so the secret scan never sees a key shape.
+    const fakeKey = ['sk', 'proj', 'fake'.repeat(4)].join('-')
+    expect(browserStepSaid('browser_navigate', { url: `https://app.test/keys/${fakeKey}/edit?x=1` })).toBe('opened /keys/sk-***/edit')
+    expect(runLogLine(agentStepParts('write', undefined, 'browser_file_upload', { paths: ['/opt/files/receipt.pdf'], intent: 'Attach /opt/files/receipt.pdf to the loan' }, false)!))
+      .toBe('write · did · chose the file "receipt.pdf" — Attach receipt.pdf to the loan')
+  })
+})
