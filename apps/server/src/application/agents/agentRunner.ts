@@ -839,6 +839,13 @@ export class AgentRunner {
     if (parts) logRunLine(this.options.log, failed ? 'warn' : 'info', this.forLogParts(parts))
   }
 
+  /** The line for a step that never got to `logToolCall`: it ran out of
+   * time or threw. Not for a tool whose arguments are kept out of logs. */
+  private sayFailedStep(toolName: string, args: Record<string, unknown>): void {
+    if (this.options.unloggedToolArgs?.includes(toolName)) return
+    this.sayStep(toolName, args, true)
+  }
+
   /** The run log line for what the AI wrote in one turn, as written
    * (`agentSaidParts`). Nothing for a turn with no text. */
   private sayWords(text: string): void {
@@ -1837,12 +1844,16 @@ export class AgentRunner {
           isError = toolResult.isError
           if (toolResult.isTimeout) {
             mcpClient.takeTimedOutCall?.()
+            // The step's own line, before the agent stops on the time-out.
+            this.sayFailedStep(name, args)
             return this.browserTimeoutResult(name, result)
           }
         } catch (err) {
           const error = err instanceof Error ? err : new Error(String(err))
           span.recordException(error)
           span.setStatus({ code: SpanStatusCode.ERROR, message: error.message })
+          // The step's own line, before the error goes up.
+          this.sayFailedStep(name, args)
           throw err
         } finally {
           span.end()

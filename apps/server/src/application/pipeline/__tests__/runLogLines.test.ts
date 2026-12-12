@@ -435,3 +435,12 @@ describe('what an agent does and says', () => {
     expect(agentSaidParts('plan', undefined, '  \n')).toBeUndefined()
   })
 })
+
+describe("code an agent runs on the page", () => {
+  it('gets a line with its reason, and the code itself stays out', async () => {
+    const { agentStepParts, runLogLine } = await import('../runLogLines.js')
+    const line = runLogLine(agentStepParts('write', 'Add a loan', 'browser_run_code_unsafe', { code: 'await page.request.delete("/api/loans/7")', intent: 'Remove the loan this test made' }, false)!)
+    expect(line).toBe('write · did · test: Add a loan · ran its own code on the page — Remove the loan this test made')
+    expect(line).not.toContain('page.request')
+  })
+})

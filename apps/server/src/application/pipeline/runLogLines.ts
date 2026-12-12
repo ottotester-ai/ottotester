@@ -1059,7 +1059,8 @@ function onWhat(args: Record<string, unknown>): string {
  * step that only looks (a snapshot, the console, a screenshot), which the
  * run log leaves out. The one place a tool's name becomes words, so every
  * agent says a step the same way. A check (`browser_verify_*`) and a wait
- * are steps a tester cares about, so they get words too.
+ * are steps a tester cares about, so they get words too, and so does code
+ * the agent runs on the page, which can change it.
  */
 export function browserStepSaid(tool: string, args: Record<string, unknown>): string | undefined {
   switch (tool) {
@@ -1097,6 +1098,10 @@ export function browserStepSaid(tool: string, args: Record<string, unknown>): st
       return `checked that ${onWhat(args)} lists ${items || 'its items'}`
     }
     case 'browser_verify_value': return `checked that ${onWhat(args)} holds ${quoted(args.value)}`
+    // Its own code can change the page, such as the cleanup steps a test
+    // writes, so it gets a line. The code itself stays out: it can be
+    // long, and the agent's reason after it says what it was for.
+    case 'browser_run_code_unsafe': return 'ran its own code on the page'
     default: return undefined
   }
 }

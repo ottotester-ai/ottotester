@@ -121,3 +121,27 @@ describe('the agents that work on one test name it', () => {
     expect(source('healer.ts')).toMatch(/new AgentRunner\(\{[\s\S]{0,300}testName: failure\.testName,/)
   })
 })
+
+describe('a step that runs out of time or throws', () => {
+  async function runOne(callTool: () => Promise<unknown>) {
+    const lines: Array<{ level: string; message: string }> = []
+    http.replies.push(reply(null, 'browser_click', { element: 'Save button', target: 'e1' }), toolReply('done'))
+    const runner = new AgentRunner({
+      tokenTracker: new TokenTracker(), systemPrompt: 'sys', agentName: 'generator', orgId: 'org-test', runDir,
+      model: 'openrouter:qwen/qwen3-coder', maxIterations: 10,
+      log: (level, message) => { if (level !== 'debug') lines.push({ level, message }) },
+      mcpClient: { ...fakeBrowser(), callTool: vi.fn(callTool), takeTimedOutCall: vi.fn() } as never,
+      additionalTools: [DONE], additionalToolHandler: async () => 'ok', testName: 'Save a loan',
+    })
+    await runner.run('go').catch(() => undefined)
+    return lines
+  }
+
+  it('still gets its own failed line, before the agent stops', async () => {
+    const timedOut = await runOne(async () => ({ content: 'MCP tool timed out', isError: true, isTimeout: true }))
+    expect(timedOut[0]).toEqual({ level: 'warn', message: 'write · did · test: Save a loan · clicked "Save button" · it failed' })
+    resetFakeModel()
+    const threw = await runOne(async () => { throw new Error('browser closed') })
+    expect(threw[0]).toEqual({ level: 'warn', message: 'write · did · test: Save a loan · clicked "Save button" · it failed' })
+  })
+})
