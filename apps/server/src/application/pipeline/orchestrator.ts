@@ -548,6 +548,12 @@ function log(
     ...(modelSpec ? { modelSpec } : {}),
     ...(sanitizedWords ? { words: sanitizedWords } : {}),
   }
+  // The one place a run's log grows, and it only ever grows: never assign,
+  // splice, trim or reorder `progress.logs`. A line's place in it is its
+  // number, which the live view sends each socket from
+  // (`liveProgressFrom`) and the page merges by (`mergeLiveLogs`).
+  // Changing a line's place would make a page miss or repeat lines.
+  // `runLogAppendOnly.test.ts` fails on any other write.
   progress.logs.push(entry)
   // Skip Mongo persistence when workspaceId is missing rather than
   // passing '' — TestRunLog.workspaceId is `required: true` so the

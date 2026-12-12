@@ -23,7 +23,7 @@ import {
 } from '@/components/ui'
 import type { RunLogWords } from '@ottotester/shared-types'
 import { RESULT_BADGE, RUN_LOG_FILTERS, testsNotCreated, type RunLogFilterId } from './runLogFilters'
-import { testRunsAPI } from '@/lib/api'
+import { allRunLogs } from '@/lib/runLogs'
 import type { TestRunPhase } from '@/lib/api'
 import { formatTime } from '@/lib/utils'
 import { useUserTimezone } from '@/hooks/useUserTimezone'
@@ -375,8 +375,6 @@ function LogRow({
   )
 }
 
-/** Most lines one request reads; the server's own most. */
-const LOG_PAGE = 5000
 
 /**
  * Most lines drawn at first, and how many more "Show earlier lines" adds.
@@ -385,19 +383,6 @@ const LOG_PAGE = 5000
  */
 export const RUN_LOG_ROWS = 300
 
-/**
- * Every line of a saved run, read a page at a time, so a line past the
- * first page is counted and shown too. Stops at the total the server
- * gives, or at a page that comes back empty.
- */
-async function allLogsOf(runId: string) {
-  const rows: Awaited<ReturnType<typeof testRunsAPI.getLogs>>['logs'] = []
-  for (;;) {
-    const page = await testRunsAPI.getLogs(runId, { offset: rows.length, limit: LOG_PAGE })
-    rows.push(...page.logs)
-    if (page.logs.length === 0 || rows.length >= page.total) return rows
-  }
-}
 
 export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = true }: ActivityLogProps) {
   const [expanded, setExpanded] = useState(defaultExpanded)
@@ -442,7 +427,7 @@ export function ActivityLog({ logs, runId, isRunning, phase, defaultExpanded = t
       return
     }
     let cancelled = false
-    allLogsOf(runId)
+    allRunLogs(runId)
       .then((rows) => {
         if (cancelled) return
         setFetched({ runId, rows: rows.map((l) => ({

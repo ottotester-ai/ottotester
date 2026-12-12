@@ -101,7 +101,9 @@ describe("the run's forwarders to log()", () => {
 
   it('hands the words from log() to the saved row and the live view', () => {
     expect(orchestrator).toMatch(/const sanitizedWords = maskWordsForRunLog\(words, runningTest\)/)
-    expect(orchestrator).toMatch(/\.\.\.\(sanitizedWords \? \{ words: sanitizedWords \} : \{\}\),\n  \}\n  progress\.logs\.push\(entry\)/)
+    // Comment lines may sit between the entry and its push (the push says why
+    // the log only grows).
+    expect(orchestrator).toMatch(/\.\.\.\(sanitizedWords \? \{ words: sanitizedWords \} : \{\}\),\n  \}\n(?:  \/\/.*\n)*  progress\.logs\.push\(entry\)/)
     expect(orchestrator).toMatch(/\.append\(progress\.runId, workspaceId, level, sanitizedMessage, sanitizedDetails, agent, modelSpec, sanitizedWords\)/)
   })
 })

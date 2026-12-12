@@ -40,6 +40,7 @@ import {
   type TestRunPhase,
   type CurrentTest,
 } from '@/lib/api'
+import { allRunLogs } from '@/lib/runLogs'
 import type { TestRun, PlanCategoryName } from '@/types'
 
 /** The run's status as the UI models it.
@@ -85,6 +86,50 @@ function toResults(progress: TestRunProgress): TestRun['results'] {
     ...(r.copies ? { copies: r.copies.map(({ copy, copyFor, status, duration }) => ({ copy, copyFor, status, duration })) } : {}),
     ...(r.cleanup ? { cleanup: r.cleanup } : {}),
   }))
+}
+
+/**
+ * The run's log lines after a live message, or null when the message starts
+ * past the lines the page has, so some were missed. A live message carries
+ * only the lines its socket hasn't had, and `logsFrom` says which line it
+ * starts at, counted over the run's whole log. The page keeps its first
+ * `logsFrom` lines and puts the new ones after: a line it already has is
+ * replaced, never shown twice. A message with no `logsFrom` (the run read
+ * whole, or an older server) is the whole log, unless it holds fewer lines
+ * than the page: a run's log never shrinks, so a shorter whole read is a run
+ * that has left the server's memory, which reads back with no lines. The
+ * page keeps what it has rather than show an empty log.
+ *
+ * Lines are numbered by place because the server only ever adds to a run's
+ * log. A line the page added itself, such as its own note that the run was
+ * canceled, is replaced by the server's lines from that place on: the
+ * server's log is the record.
+ */
+export function mergeLiveLogs(prev: TestRun['logs'], progress: TestRunProgress): TestRun['logs'] | null {
+  const from = progress.logsFrom
+  if (from === undefined) return progress.logs.length < prev.length ? prev : toLogs(progress)
+  if (from > prev.length) return null
+  return [...prev.slice(0, from), ...toLogs(progress)]
+}
+
+/**
+ * A run read whole, its log included. A run still in the server's memory
+ * comes back with every line. A finished run that has left it comes back
+ * with no lines (its lines are saved apart), so they are read through the
+ * saved log reader (`allRunLogs`). That way a run that ended while the page
+ * was disconnected still ends with its whole log. If that read fails, the
+ * run comes back as the server gave it, and the page keeps what it has
+ * (`mergeLiveLogs`).
+ */
+async function readRunWhole(runId: string): Promise<TestRunProgress | null> {
+  const progress = await getTestRunStatus(runId)
+  if (!progress || toStatus(progress) === 'running' || progress.logs.length > 0) return progress
+  try {
+    const saved = await allRunLogs(runId)
+    return { ...progress, logs: saved as TestRunProgress['logs'] }
+  } catch {
+    return progress
+  }
 }
 
 /** Progress logs → local logs. Same duplication as above. */
@@ -206,12 +251,17 @@ export function useLiveRun(): LiveRun {
   const liveRunIdRef = useRef<string | null>(null)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reconnectAttemptRef = useRef(0)
+  /** How many of the run's log lines the page has from the server, so a live
+   * message that starts past them is caught before it is used. Reset by
+   * every whole read of the run and by a new run. */
+  const serverLogCountRef = useRef(0)
 
   /** Drop the socket and any pending reconnect, and make every attach in
    * flight stale. The socket is detached before it is closed, so its own
    * close event finds it is no longer current and does nothing. */
   const detach = useCallback(() => {
     attachRef.current += 1
+    serverLogCountRef.current = 0
     pendingResumeRef.current = null
     liveRunIdRef.current = null
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
@@ -233,6 +283,11 @@ export function useLiveRun(): LiveRun {
     setPhase(progress.phase ?? null)
     setCurrentTest(progress.currentTest ?? null)
     setBackendProgressPct(progress.progress ?? 0)
+    // A whole read never lowers the count: a shorter one is a run that left
+    // the server's memory, and the page keeps its lines (`mergeLiveLogs`).
+    serverLogCountRef.current = progress.logsFrom === undefined
+      ? Math.max(serverLogCountRef.current, progress.logs.length)
+      : progress.logsFrom + progress.logs.length
     setRun((prev) => {
       // Ignore a message for a run this hook is not watching — the socket can
       // outlive a switch between runs.
@@ -241,7 +296,9 @@ export function useLiveRun(): LiveRun {
         ...prev,
         status: toStatus(progress),
         results: toResults(progress),
-        logs: toLogs(progress),
+        // Checked before this runs (`subscribe`), so null means a run the
+        // page switched away from: keep what it shows.
+        logs: mergeLiveLogs(prev.logs, progress) ?? prev.logs,
         summary: progress.summary,
         // Carry the phases + planned/generated counts so the live
         // summary can swap to Planned/Generated for a non-execution run.
@@ -276,6 +333,12 @@ export function useLiveRun(): LiveRun {
       (p: TestRunProgress) => {
         if (wsRef.current !== ws) return
         reconnectAttemptRef.current = 0
+        // Lines were missed: drop this socket. The reconnect reads the run
+        // whole, then opens a new socket, whose first message has every line.
+        if (p.logsFrom !== undefined && p.logsFrom > serverLogCountRef.current) {
+          onDrop()
+          return
+        }
         handleProgress(runId, p)
       },
       onDrop,
@@ -298,7 +361,7 @@ export function useLiveRun(): LiveRun {
         if (attachRef.current !== token) return
         let progress: TestRunProgress | null
         try {
-          progress = await getTestRunStatus(runId)
+          progress = await readRunWhole(runId)
         } catch {
           if (attachRef.current === token) reconnect(runId, token)
           return
@@ -340,10 +403,11 @@ export function useLiveRun(): LiveRun {
         if (attachRef.current !== token || activeRunIds.length === 0) return
         runId = activeRunIds[0]
       }
-      const progress = await getTestRunStatus(runId)
+      const progress = await readRunWhole(runId)
       if (attachRef.current !== token || !progress) return
       if (!wantedRunId && progress.status !== 'running') return
 
+      serverLogCountRef.current = progress.logs.length
       setRun({
         id: runId,
         applicationId,

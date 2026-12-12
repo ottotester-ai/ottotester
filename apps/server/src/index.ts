@@ -20,7 +20,7 @@ import {
   type TriggerInput,
 } from '@server/application/runs/buildRunRequest.js'
 import { launchRun } from '@server/application/runs/launchRun.js'
-import { toCustomerRunProgress } from '@server/application/runs/customerRunView.js'
+import { createLiveProgressSender, toCustomerRunProgress } from '@server/application/runs/customerRunView.js'
 import { warnRetiredRunBudgetSettings } from '@server/application/budgets/index.js'
 import { warnRetiredAddressSetting } from '@server/infrastructure/web/frontendUrl.js'
 import { createTrailingThrottle } from '@server/infrastructure/web/trailingThrottle.js'
@@ -597,6 +597,7 @@ wss.on('connection', (ws, req) => {
       return
     }
 
+    if (url.searchParams.get('logs') === 'new') newLinesOnly.add(ws)
     if (!wsConnections.has(runId)) {
       wsConnections.set(runId, new Set())
     }
@@ -640,6 +641,16 @@ wss.on('connection', (ws, req) => {
 const BROADCAST_THROTTLE_MS = 500
 const progressThrottle = createTrailingThrottle<TestRunProgress>(BROADCAST_THROTTLE_MS, sendProgress)
 
+/** Sends each open socket the log lines it hasn't had yet, cut from the
+ * run's whole log at send time (`createLiveProgressSender`). A socket's
+ * first message carries every line, so a page that connects or reconnects
+ * catches up; then only new lines go. */
+/** The sockets whose page asked for new log lines only (`logs=new` on the
+ * address it connected to). Any other socket gets the whole log each time,
+ * so a tab left open across an upgrade keeps its lines. */
+const newLinesOnly = new WeakSet<WebSocket>()
+const sendLiveProgress = createLiveProgressSender<WebSocket>((ws, text) => ws.send(text), (ws) => newLinesOnly.has(ws))
+
 function sendProgress(runId: string, progress: TestRunProgress) {
   const connections = wsConnections.get(runId)
   if (!connections) return
@@ -647,12 +658,9 @@ function sendProgress(runId: string, progress: TestRunProgress) {
   // Only the terminal update carries costCents, so skip the copy on the many
   // mid-run updates that have nothing to strip.
   const data = progress.costCents === undefined ? progress : toCustomerRunProgress(progress)
-  const message = JSON.stringify({ type: 'progress', data })
-  connections.forEach((ws) => {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(message)
-    }
-  })
+  // Each socket gets the lines it hasn't had, cut from the whole log now,
+  // so a message the throttle held back loses no line.
+  sendLiveProgress([...connections].filter((ws) => ws.readyState === WebSocket.OPEN), data)
 }
 
 function broadcastProgress(runId: string, progress: TestRunProgress) {
