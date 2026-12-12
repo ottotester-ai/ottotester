@@ -114,7 +114,7 @@ import type { LoadError } from './runLogLines.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
-import { countSaid as count, rateLimitedParts, type RunLog, failedRunParts, FINALIZE_FAILED_REASON, RESULTS_NOT_SAVED_REASON, testRanParts, testSkippedParts, unreadPrerequisiteParts, finishDoneParts, finishStartedParts, learningSkippedParts, loadErrorParts, logRunLine, repairDoneParts, trimServerPaths, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
+import { countSaid as count, rateLimitedParts, type RunLog, failedRunParts, FINALIZE_FAILED_REASON, RESULTS_NOT_SAVED_REASON, testRanParts, testSkippedParts, unreadPrerequisiteParts, finishDoneParts, finishStartedParts, learningSkippedParts, loadErrorParts, logRunLine, planStepsForResult, testStepParts, repairDoneParts, trimServerPaths, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
 import { runMultiRowExecution, type SetupLines } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -3058,6 +3058,13 @@ async function executeTestRun(
           else if (result.status === 'skipped') logRunLine(sayLine, 'info', testSkippedParts('run', result.name, "it didn't run"))
           else logRunLine(sayLine, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000, result.error))
         }
+        onProgress(progress)
+      },
+      // Each test step as it ends, named by its test's plan as the test's
+      // own line is. A sign-in helper's steps stay out: its setup lines say it.
+      onStepComplete: (step) => {
+        if (step.setupStep) return
+        logRunLine(sayLine, step.passed ? 'info' : 'warn', testStepParts('run', step.testTitle, step, planStepsForResult({ name: step.testTitle, file: step.file }, testsForLines, lineMaps)))
         onProgress(progress)
       },
       // What the live run card names, set as each test actually starts.

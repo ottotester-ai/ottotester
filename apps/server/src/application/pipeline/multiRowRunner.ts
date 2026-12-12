@@ -30,6 +30,7 @@ import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { LogFn } from '@server/application/agents/types.js'
 import { recordResult, summarizeResults } from './resultDedup.js'
 import { parseLoadErrorsFromResultsJson } from './resultParser.js'
+import { testStepParts } from './runLogLines.js'
 import { runOutputDir } from '@server/infrastructure/playwright/runFolderNames.js'
 import { failedTestParts, logRunLine, type LoadError, runDoneParts, runStartedParts, setupEndedParts, setupStartedParts, testRanParts, testSkippedParts, testForResult } from './runLogLines.js'
 import { finishPassCleanups, type RunCleanups } from './cleanupEvidence.js'
@@ -342,6 +343,17 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
         else if (failedLine) logRunLine(log, 'warn', failedLine)
         else if (result.status === 'skipped') logRunLine(log, 'info', testSkippedParts('run', result.name, "it didn't run"))
         else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000, result.error))
+        onProgress(progress)
+      },
+      // Each test step as it ends, named and tagged with the row as the
+      // test's own line is. A sign-in helper's steps stay out.
+      onStepComplete: (step) => {
+        if (step.setupStep) return
+        const tcId = testCaseIdByName.get(step.testTitle)
+        const test = testForResult({ name: step.testTitle, file: step.file }, testCasesForFiles, {
+          replayScriptIdByName: ctx.replayScriptIdByName, testNameToId: testCaseIdByName, runDir: ctx.runDir,
+        })
+        logRunLine(log, step.passed ? 'info' : 'warn', testStepParts('run', `${step.testTitle} [${rowTag(tcId, rowIdx)}]`, step, test?.mcpSteps ?? undefined))
         onProgress(progress)
       },
       // Counted within this row's pass, like the run step it stands in for.

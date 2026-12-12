@@ -463,3 +463,25 @@ describe("our own tools that work the page, and what a step's line may show", ()
       .toBe('write · did · chose the file "receipt.pdf" — Attach receipt.pdf to the loan')
   })
 })
+
+describe("a test's step, as it ends", () => {
+  const plan = [{ perform: 'Open the loans page', expect: [] }, { perform: 'Click Search', expect: [] }]
+
+  it('names its plan step, says how it ended and how long it took, with a failed step\'s error under it', async () => {
+    const { testStepParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(testStepParts('run', 'Sort loans', { title: 'Click Search', passed: true, durationMs: 1400 }, plan)))
+      .toBe('run · passed · test: Sort loans · step 2: Click Search · passed (1.4s)')
+    expect(runLogLine(testStepParts('repair', 'Sort loans', { title: 'Click Search', passed: false, durationMs: 5000, error: 'Error: expect(received).toBe(expected)\n\nExpected: "Returned"' }, plan)))
+      .toBe('repair · failed · test: Sort loans · step 2: Click Search · failed (5.0s)\nError: expect(received).toBe(expected)\n\nExpected: "Returned"')
+  })
+
+  it("names a step the plan doesn't have by its own title, quoted, masked and marked", async () => {
+    const { testStepParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(testStepParts('run', 'Sort loans', { title: 'Open the menu', passed: true, durationMs: 300 }, plan)))
+      .toBe('run · passed · test: Sort loans · step "Open the menu" (not in the plan) · passed (0.3s)')
+    // A made-up key, joined at run time so the secret scan never sees a key shape.
+    const fakeKey = ['sk', 'proj', 'fake'.repeat(4)].join('-')
+    expect(runLogLine(testStepParts('run', 'Sort loans', { title: `Use ${fakeKey}`, passed: true, durationMs: 300 }, undefined)))
+      .toBe('run · passed · test: Sort loans · step "Use sk-***" (its plan wasn\'t found) · passed (0.3s)')
+  })
+})

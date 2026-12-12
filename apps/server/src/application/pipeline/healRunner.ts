@@ -71,7 +71,7 @@ import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanup
 import type { ITestCleanupUnconfirmed, TestCleanupOutcome } from '@server/db/models/testCleanup.js'
 import { scriptCheckContextOf, type ScriptCheckContext } from '@server/application/scriptProcessing/index.js'
 import { failedTestParts, logRunLine, notRepairedParts, repairDoneParts, repairStartedParts, repairDeclinedParts, repairedParts, scriptChangeSaid, type RepairDeclinedFor } from './runLogLines.js'
-import { countSaid, setupEndedParts, testRanParts, testSkippedParts } from './runLogLines.js'
+import { countSaid, setupEndedParts, testRanParts, testSkippedParts, testStepParts } from './runLogLines.js'
 
 /** Which fixed reason a declined repair gets in the run log. The healer
  * sets a code for the declines it decides itself; any other reason is the
@@ -538,7 +538,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
     const caseOf = (a: HealAttempt) => (a.file ? caseByTest.get(keyOf(a)) : undefined)
     /** A re-run result's test: by its file and title, or else by its title
      * when one failing test alone has it. */
-    const caseOfResult = (r: TestResult) => {
+    const caseOfResult = (r: Pick<TestResult, 'name' | 'file'>) => {
       const byKey = r.file ? caseByTest.get(keyOf(r)) : undefined
       if (byKey) return byKey
       const named = failuresWithCases.filter(fwc => fwc.failure.testName === r.name && fwc.testCase)
@@ -858,6 +858,13 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             else if (failedLine) logRunLine(log, 'warn', failedLine)
             else if (result.status === 'skipped') logRunLine(log, 'info', testSkippedParts('repair', result.name, "it didn't run"))
             else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('repair', result.name, result.status === 'passed', result.duration / 1000, result.error))
+            onProgress(progress)
+          },
+          // Each test step of the re-run as it ends, named by its test's plan
+          // as the test's own line is. A sign-in helper's steps stay out.
+          onStepComplete: (step) => {
+            if (step.setupStep) return
+            logRunLine(log, step.passed ? 'info' : 'warn', testStepParts('repair', step.testTitle, step, caseOfResult({ name: step.testTitle, file: step.file })?.mcpSteps ?? undefined))
             onProgress(progress)
           },
           onTestBegin: (test) => {
