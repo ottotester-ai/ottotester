@@ -32,6 +32,8 @@
  *   4. **Stable seam for tests.** Agent tests can mock at this layer
  *      (one wrapper) instead of at AI SDK's surface (many functions).
  */
+import { truncateString } from '@server/infrastructure/cutText.js'
+import { maskActiveSecrets } from '@server/infrastructure/observability/redaction.js'
 import { buildThinkingOptions, type ProviderOptions, type ThinkingLevel } from './thinkingBudget.js'
 import { generateText, Output, APICallError, NoObjectGeneratedError, RetryError, type ToolSet, type LanguageModel, type ModelMessage, type FilePart, type SystemModelMessage } from 'ai'
 import { toStrictOutputSchema } from './strictOutputSchema.js'
@@ -662,10 +664,11 @@ const SUPPLIER_MESSAGE_MAX = 2_000
 /**
  * What the supplier said when it refused a call, in its own words.
  *
- * The run log and the run's saved reason show this unredacted: suppliers
- * do not put personal data or keys in an error message, and someone fixing
- * a refusal needs the supplier's actual wording, not ours. Only the length
- * is limited.
+ * The run log shows it as the supplier wrote it, since someone fixing a
+ * refusal needs the supplier's actual wording, not ours. Two things are
+ * done to it: the secrets of running runs are masked (`maskActiveSecrets`)
+ * and then it is cut to `SUPPLIER_MESSAGE_MAX`, in that order, so a cut
+ * never leaves part of a secret. The run log masks key shapes on top.
  *
  * The SDK copies the supplier's message into `err.message` for some replies
  * and leaves a bare status line for others, with the message in the
@@ -680,7 +683,9 @@ export function supplierErrorText(err: unknown): string {
   if (RetryError.isInstance(err)) return supplierErrorText(err.lastError)
   const fromBody = APICallError.isInstance(err) ? messageFromBody(err.responseBody) : undefined
   const text = fromBody ?? (err instanceof Error ? err.message : String(err))
-  return text.length > SUPPLIER_MESSAGE_MAX ? `${text.slice(0, SUPPLIER_MESSAGE_MAX - 1)}…` : text
+  // Masked before it is cut, so a cut never leaves part of a secret; cut
+  // with the shared marker, so the run log can say it was cut.
+  return truncateString(maskActiveSecrets(text), SUPPLIER_MESSAGE_MAX)
 }
 
 function messageFromBody(body: string | undefined): string | undefined {

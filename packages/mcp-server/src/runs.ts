@@ -259,7 +259,8 @@ export function registerRunTools(server: McpServer, ctx: ToolContext): void {
       title: 'Check a run',
       description:
         "Shows a run's state (queued, running, passed, failed, errored or cancelled) and its counts. Once it has " +
-        "ended, also each test's result and, for a failed test, why it failed.",
+        "ended, also each test's result and, for a failed test, why it failed. When the run stopped or couldn't run " +
+        "its tests, why, such as a test file that won't compile, with its file, line and the compiler's message.",
       inputSchema: { runId },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -281,6 +282,9 @@ export function registerRunTools(server: McpServer, ctx: ToolContext): void {
           failed: num(summary.failed),
           skipped: num(summary.skipped),
         }),
+        // Why it stopped, as the run's page says it: for a test file that
+        // won't compile, the file, the line and the compiler's message.
+        whyItStopped: cleanOptional(run.errorReason, secrets),
       })
       if (!state || !ENDED.has(state)) return reply(out)
 

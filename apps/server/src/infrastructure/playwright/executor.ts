@@ -19,6 +19,7 @@ import { COPY_OF_PROJECT_METADATA_JS, narrowedCheckConfigSource } from './config
 import { CLEANUP_EVIDENCE_FILE_JS, CLEANUP_TIME_LIMIT_MS, passCleanupFromEvidence } from './cleanupOutcome.js'
 import { emailWaitAllowanceMs } from './emailWait.js'
 import { MAX_ERROR_MESSAGE_BYTES, truncateString } from './resultsReporter.js'
+import { maskActiveSecrets } from '@server/infrastructure/observability/redaction.js'
 import { linkFolder } from './folderLink.js'
 import { categorizeFailure } from './failureCategorizer.js'
 import { prepareTestLaunch, type RunUserLease, type TestLaunch } from './testUser.js'
@@ -283,7 +284,8 @@ export function streamedResultToTestResult(data: StreamingTestResult, runId: str
     duration: data.duration || 0,
     // The error without its color codes, cut to the limit the saved result
     // uses, so a later data row's line can say why it failed.
-    ...(data.error ? { error: truncateString(stripVTControlCharacters(data.error), MAX_ERROR_MESSAGE_BYTES) } : {}),
+    // Masked before it is cut, so a cut never leaves part of a secret.
+    ...(data.error ? { error: truncateString(maskActiveSecrets(stripVTControlCharacters(data.error)), MAX_ERROR_MESSAGE_BYTES) } : {}),
     // For the run log's line about a test that didn't pass: the step that
     // failed and the kind of failure, never the error's words. Not saved.
     ...(data.failedStep ? { failedStep: data.failedStep } : {}),

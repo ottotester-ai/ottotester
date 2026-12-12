@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as fs from 'fs'
 import * as path from 'path'
 import * as os from 'os'
-import { parseFailuresFromResultsJson, specPathOf } from '@server/application/pipeline/resultParser.js'
+import { parseFailuresFromResultsJson, parseLoadErrorsFromResultsJson, specPathOf } from '@server/application/pipeline/resultParser.js'
 import { runOutputDir } from '@server/infrastructure/playwright/runFolderNames.js'
 
 /** ESC — kept out of the literal source so editors / git don't mangle it. */
@@ -129,5 +129,49 @@ describe('when the failing execution started', () => {
     expect(parseFailuresFromResultsJson(runDir)[0]).not.toHaveProperty('startedAt')
     write({ startTime: 'not a time' })
     expect(parseFailuresFromResultsJson(runDir)[0]).not.toHaveProperty('startedAt')
+  })
+})
+
+describe('parseLoadErrorsFromResultsJson', () => {
+  /** A results.json whose top-level `errors` are as Playwright writes them
+   * for a file that won't compile: the file absolute, color codes in. */
+  function writeTopLevelErrors(errors: unknown[]) {
+    fs.writeFileSync(path.join(runOutputDir(runDir), 'results.json'), JSON.stringify({ suites: [], errors }))
+  }
+
+  it('reads each file that did not compile, from the test folder, with its line and message', () => {
+    const file = path.join(runDir, 'tests', 'login.spec.ts')
+    writeTopLevelErrors([{
+      message: `\u001b[31mSyntaxError: ${file}: Unexpected token (12:5)\u001b[39m`,
+      // Playwright keeps the code around the line apart from the message.
+      snippet: "   at login.spec.ts:12\n\n  11 | test('Sign in', async ({ page }) => {\n\u001b[31m> 12 |\u001b[39m   await page.goto('/login'\n     |   ^\n",
+      location: { file, line: 12, column: 5 },
+    }])
+    expect(parseLoadErrorsFromResultsJson(runDir)).toEqual([{
+      message: `SyntaxError: ${file}: Unexpected token (12:5)\n\n   at login.spec.ts:12\n\n  11 | test('Sign in', async ({ page }) => {\n> 12 |   await page.goto('/login'\n     |   ^`,
+      file: 'tests/login.spec.ts',
+      line: 12,
+      column: 5,
+    }])
+  })
+
+  it('names a file outside the run folder by its name alone, and keeps an error with no place', () => {
+    writeTopLevelErrors([
+      { message: 'Error: bad config', location: { file: '/somewhere/else/playwright.config.ts', line: 3 } },
+      { message: 'Error: worker crashed' },
+      { message: '' },
+    ])
+    expect(parseLoadErrorsFromResultsJson(runDir)).toEqual([
+      { message: 'Error: bad config', file: 'playwright.config.ts', line: 3 },
+      { message: 'Error: worker crashed' },
+    ])
+  })
+
+  it('is empty with no results.json, one that is not JSON, or one with no errors', () => {
+    expect(parseLoadErrorsFromResultsJson(runDir)).toEqual([])
+    fs.writeFileSync(path.join(runOutputDir(runDir), 'results.json'), '{not json')
+    expect(parseLoadErrorsFromResultsJson(runDir)).toEqual([])
+    writeTopLevelErrors([])
+    expect(parseLoadErrorsFromResultsJson(runDir)).toEqual([])
   })
 })

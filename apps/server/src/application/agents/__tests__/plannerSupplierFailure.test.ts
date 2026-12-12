@@ -69,17 +69,15 @@ function runner() {
 }
 
 describe('the supplier refuses the planning call', () => {
-  it("logs and returns the supplier's message from the response body", async () => {
+  it("shows the supplier's message from the response body under a fixed line, and returns the fixed line", async () => {
     const body = JSON.stringify({ error: { message: 'thinking blocks in the latest assistant message cannot be modified' } })
     calls.generateText.mockRejectedValue(supplierError({ body }))
     const result = await runner().run('plan')
     expect(result).toMatchObject({ success: false, stopReason: 'error', failure: 'supplierRefused' })
     expect(result.error).toBe(LLM_CALL_FAILED)
     expect(debugFile()).toContain('thinking blocks in the latest assistant message')
-    expect(logs.join('\n')).not.toContain('thinking blocks')
-    // The supplier's words at debug only; everyone sees a fixed line.
-    expect(shown).toContain(`plan · error · ${LLM_CALL_FAILED.replace(/\.$/, '')}`)
-    expect(shown.join('\n')).not.toContain('thinking blocks')
+    // Everyone sees the fixed line, with what the supplier said under it.
+    expect(shown).toContain(`plan · error · ${LLM_CALL_FAILED.replace(/\.$/, '')}\nThe AI supplier said: thinking blocks in the latest assistant message cannot be modified`)
   })
 
   it("adds the maker's own reply that an aggregator forwards", () => {
@@ -88,20 +86,25 @@ describe('the supplier refuses the planning call', () => {
     expect(supplierErrorText(supplierError({ body }))).toBe('Provider returned error: messages.1: thinking blocks cannot be modified')
   })
 
-  it('falls back to the error message when the body has none, or is not JSON, in the debug line', async () => {
+  it('falls back to the error message when the body has none, or is not JSON', async () => {
     calls.generateText.mockRejectedValue(supplierError({ message: 'Invalid model id', body: JSON.stringify({ other: 1 }) }))
     expect((await runner().run('plan')).error).toBe(LLM_CALL_FAILED)
     expect(debugFile()).toContain('Invalid model id')
     calls.generateText.mockRejectedValue(supplierError({ message: 'Bad gateway', body: '<html>oops</html>' }))
     expect((await runner().run('plan')).error).toBe(LLM_CALL_FAILED)
     expect(debugFile()).toContain('Bad gateway')
-    expect(logs.join('\n')).not.toMatch(/Invalid model id|Bad gateway/)
+    expect(shown.join('\n')).toContain('The AI supplier said: Invalid model id')
+    expect(shown.join('\n')).toContain('The AI supplier said: Bad gateway')
   })
 
-  it('keeps the message whole, only cutting a runaway reply', () => {
+  it('keeps the message whole, only cutting a runaway reply, with the shared cut marker', async () => {
+    const { CUT_MARKER } = await import('@server/infrastructure/cutText.js')
     const long = 'x'.repeat(5_000)
     const text = supplierErrorText(supplierError({ body: JSON.stringify({ error: { message: long } }) }))
-    expect(text.length).toBe(2_000)
+    expect(text).toBe(`${'x'.repeat(2_000)}${CUT_MARKER}`)
+    // The run log reads that marker and says the text was cut.
+    const { errorText, supplierSaid } = await import('@server/application/pipeline/runLogLines.js')
+    expect(errorText(supplierSaid(supplierError({ body: JSON.stringify({ error: { message: long } }) })), false)).toBe(`The AI supplier said: ${'x'.repeat(2_000)}… (cut)`)
     expect(supplierErrorText(supplierError({ body: JSON.stringify({ error: { message: 'short' } }) }))).toBe('short')
   })
 })

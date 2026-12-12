@@ -6,7 +6,7 @@
  * "split + join" which is hard to break.
  */
 import { describe, expect, it } from 'vitest'
-import { sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { maskKeyShapes, sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
 
 describe('sanitizeBearers', () => {
   it('replaces a single secret with ***', () => {
@@ -97,5 +97,26 @@ describe('signInValuesOf', () => {
 
   it("gives each sign-in step's secrets, and no username", () => {
     expect(signInValuesOf(credentials).sort()).toEqual(['JBSWY3DP', 'cs-999', 'hunter22', 'tok-abc123'])
+  })
+})
+
+describe('maskKeyShapes', () => {
+  it('masks each narrow key shape a supplier error can echo', () => {
+    // Made-up values, joined at run time so the secret scan never sees a
+    // key shape in this file.
+    const fake = 'fake'.repeat(6)
+    const key = (...parts: string[]) => parts.join('')
+    expect(maskKeyShapes(`Incorrect API key provided: ${key('sk-', 'proj-', fake)}`)).toBe('Incorrect API key provided: sk-***')
+    expect(maskKeyShapes(`key ${key('AI', 'za', fake)} is bad`)).toBe('key *** is bad')
+    expect(maskKeyShapes(`sent Authorization: ${key('Bear', 'er ', fake)}`)).toBe('sent Authorization: Bearer ***')
+    expect(maskKeyShapes(`{"${key('api', '_key')}": "${fake}"}`)).toBe('{"api_key": "***"}')
+    expect(maskKeyShapes(`${key('x-api', '-key')}=${fake} refused`)).toBe('x-api-key=*** refused')
+    expect(maskKeyShapes(`${key('access', '_token')}: ${fake}`)).toBe('access_token: ***')
+  })
+
+  it('leaves ordinary words, ids and a key the supplier already masked alone', () => {
+    const plain = 'The model is overloaded. Request id req_01234567, task-abcdefgh12, risk-free. Key sk-...abcd was refused.'
+    expect(maskKeyShapes(plain)).toBe(plain)
+    expect(maskKeyShapes('')).toBe('')
   })
 })

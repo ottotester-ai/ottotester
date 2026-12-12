@@ -94,6 +94,7 @@ import {
   type ErrorType,
 } from './failureCategorizer.js'
 import { isSetupTestFile } from './fixtureFilter.js'
+import { truncateString } from '../cutText.js'
 import { failedInCopyMessage, failuresBefore, inProjectOrder, isFailingCopyStatus, notStartedMessage, representativeCopy, type FailedRun } from './copyOutcomes.js'
 import { copyOfProjectMetadata, isSignInProjectMetadata } from './configGenerator.js'
 import { FIRST_PASS_NAME } from './runFolderNames.js'
@@ -114,8 +115,13 @@ export const STEP_TRUNCATION_TAIL = 100
 /** Truncation budgets for error strings persisted on TestExecution.
  * Mongo permits up to 16MB documents but the dashboard layer would
  * choke long before that — these caps keep a "long stack trace"
- * test from dominating the read budget on a list query. */
-export const MAX_ERROR_MESSAGE_BYTES = 2048
+ * test from dominating the read budget on a list query.
+ *
+ * The message's cap is 10,000 characters so a tester sees a Playwright
+ * error whole, call log included. The run log shows up to the same many
+ * (`LINE_TEXT_LIMIT` reads this), so a saved error is never cut again on
+ * its way to the log. */
+export const MAX_ERROR_MESSAGE_BYTES = 10_000
 export const MAX_ERROR_STACK_BYTES = 4096
 export const MAX_STEP_ERROR_BYTES = 1024
 
@@ -193,17 +199,9 @@ export function loadManifest(manifestPath: string): TestScriptManifest {
 
 // ── Pure helpers (exported for tests) ─────────────────────────────
 
-/**
- * Truncate a string by byte budget. UTF-8 codepoints aren't split
- * mid-character — we use UTF-16 length as a fast proxy (JavaScript
- * string length); a multi-byte tail might exceed the byte budget
- * by a few characters, which is acceptable for our purposes.
- */
-export function truncateString(s: string, maxLen: number): string {
-  if (!s) return s
-  if (s.length <= maxLen) return s
-  return s.slice(0, maxLen) + '... [truncated]'
-}
+/** Cut a saved text to its budget, with the one shared cut marker
+ * (`infrastructure/cutText.ts`), so the run log can tell it was cut. */
+export { truncateString }
 
 /**
  * Flatten a Playwright nested step tree into a flat array with

@@ -50,13 +50,13 @@ describe('a review whose model this install cannot use', () => {
 })
 
 describe('a review that fails with a supplier error', () => {
-  it("logs no word of the supplier's at any level, debug included", async () => {
+  it("logs the supplier's words under the skipped line, with a key masked by its shape", async () => {
     const lines: Array<{ level: string; message: string; details?: string }> = []
     sayReviewSkipped((level, message, details) => { lines.push({ level, message, details }) }, 'plan-quality', new Error('upstream said: key sk-live-123 rejected'))
     expect(JSON.stringify(lines)).not.toContain('sk-live-123')
     expect(lines).toEqual([
       { level: 'debug', message: 'A review failed (Error)', details: undefined },
-      { level: 'warn', message: "review · skipped · the plan review didn't run: its AI call failed · this run's plan wasn't reviewed", details: undefined },
+      { level: 'warn', message: "review · skipped · the plan review didn't run: its AI call failed · this run's plan wasn't reviewed\nThe AI supplier said: upstream said: key sk-*** rejected", details: undefined },
     ])
   })
 })

@@ -109,11 +109,12 @@ import {
 import { context as otelContext, trace as otelTrace } from '@opentelemetry/api'
 
 // Pipeline step modules
-import { parseFailuresFromResultsJson, testKeyOf } from './resultParser.js'
+import { parseFailuresFromResultsJson, parseLoadErrorsFromResultsJson, testKeyOf } from './resultParser.js'
+import type { LoadError } from './runLogLines.js'
 import { executionFailuresForHints } from '@server/application/agents/prerequisiteValueMissing.js'
 import { testCaseIdForResult, updateScriptHealthStatus } from './healthUpdater.js'
 import { healingTurnedOn, runHealLoop } from './healRunner.js'
-import { countSaid as count, rateLimitedParts, type RunLog, failedRunParts, FINALIZE_FAILED_REASON, RESULTS_NOT_SAVED_REASON, testRanParts, testSkippedParts, unreadPrerequisiteParts, finishDoneParts, finishStartedParts, learningSkippedParts, logRunLine, repairDoneParts, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
+import { countSaid as count, rateLimitedParts, type RunLog, failedRunParts, FINALIZE_FAILED_REASON, RESULTS_NOT_SAVED_REASON, testRanParts, testSkippedParts, unreadPrerequisiteParts, finishDoneParts, finishStartedParts, learningSkippedParts, loadErrorParts, logRunLine, repairDoneParts, trimServerPaths, repairStartedParts, reviewEdgeParts, reviewSkippedParts, runCanceledParts, runDoneParts, runStartedParts, runStoppedParts, setupEndedParts, setupStartedParts, skippedWhyOf } from './runLogLines.js'
 import { runMultiRowExecution, type SetupLines } from './multiRowRunner.js'
 import { RunCleanups, finishPassCleanups, loadTestsExpectingCleanup, needsCleanupRepair } from './cleanupEvidence.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -284,9 +285,9 @@ export function wordsOf(rest: readonly unknown[]): RunLogWords | undefined {
 }
 
 /**
- * A review stage that failed: one fixed line saying it was skipped, why and
- * what it means, with the error's own text at debug. Never throws: a review
- * never stops the run.
+ * A review stage that failed: one line saying it was skipped, why and what
+ * it means, with what the AI supplier said under it (`skippedWhyOf`).
+ * Never throws: a review never stops the run.
  */
 export function sayReviewSkipped(
   logTo: (level: 'info' | 'warn' | 'error' | 'debug', message: string, details?: string, agent?: undefined, modelSpec?: undefined, words?: RunLogWords) => void,
@@ -294,7 +295,6 @@ export function sayReviewSkipped(
   err: unknown,
 ): void {
   logTo('debug', `A review failed (${errorKindOf(err)})`)
-  keepErrorOffTheLog('review.failed', err)
   logRunLine(logTo, 'warn', reviewSkippedParts(kind, skippedWhyOf(err)))
 }
 
@@ -310,11 +310,10 @@ export function sayReviewEdge(
   logRunLine(logTo, 'info', reviewEdgeParts(kind, edge))
 }
 
-/** Learning from the run that didn't happen: one fixed line, and the
- * error's own text at debug. The run's results don't change. */
+/** Learning from the run that didn't happen: one line, with what the AI
+ * supplier said under it. The run's results don't change. */
 function logLearningSkipped(progress: TestRunProgress, err: unknown, partial = false): void {
   log(progress, 'debug', `Learning from the run failed (${errorKindOf(err)})`)
-  keepErrorOffTheLog('learning.failed', err)
   logRunLine((level, message, ...rest) => log(progress, level, message, ...rest), 'warn', learningSkippedParts(skippedWhyOf(err), partial))
 }
 
@@ -456,12 +455,14 @@ async function buildRunDataEnv(opts: {
 }
 
 /** `text` as the run log may hold it: the run's secrets as `***` wherever
- * they appear. Sign-in usernames are shown, since a test's result can
- * depend on which username signed in. The one rule `log()` applies to every
- * line, for the saved log and the live stream alike. */
-export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers'> | undefined): string {
-  if (!run) return text
-  return sanitizeBearers(text, run.bearers)
+ * they appear, and the server's own folders taken out of its paths
+ * (`trimServerPaths`), so a file reads from the run's folder. Sign-in
+ * usernames are shown, since a test's result can depend on which username
+ * signed in. The one rule `log()` applies to every line, for the saved log
+ * and the live stream alike, and the run's saved reason gets it too. */
+export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers' | 'runDir'> | undefined): string {
+  if (!run) return trimServerPaths(text, undefined)
+  return trimServerPaths(sanitizeBearers(text, run.bearers), run.runDir)
 }
 
 /** A line's words as the run log may hold them: its test and step words
@@ -469,7 +470,7 @@ export function maskForRunLog(text: string, run: Pick<RunningTest, 'bearers'> | 
  * result, which are fixed words, as they are. */
 export function maskWordsForRunLog(
   words: RunLogWords | undefined,
-  run: Pick<RunningTest, 'bearers'> | undefined,
+  run: Pick<RunningTest, 'bearers' | 'runDir'> | undefined,
 ): RunLogWords | undefined {
   if (!words) return undefined
   return {
@@ -1464,6 +1465,23 @@ async function executeTestRun(
     // and surface it loudly instead of a silent "0 tests, completed".
     let executeResult: PlaywrightRunResult | null = null
     let scriptCount = 0
+    // What Playwright said didn't compile or load, from every pass's report:
+    // the run step's, read when the run ends, and each later data row's,
+    // read as its pass ends. Each is logged once, when it is first found
+    // (`sayLoadErrors`), and all of them count when the run's end decides
+    // whether tests failed to load.
+    const loadErrorsFound: LoadError[] = []
+    const loadErrorKeys = new Set<string>()
+    const loadErrorKey = (e: LoadError) => `${e.file ?? ''}\u0000${e.line ?? ''}\u0000${e.message}`
+    const sayLoadErrors = (errors: readonly LoadError[]) => {
+      for (const loadError of errors) {
+        const key = loadErrorKey(loadError)
+        if (loadErrorKeys.has(key)) continue
+        loadErrorKeys.add(key)
+        loadErrorsFound.push(loadError)
+        logRunLine(sayLine, 'error', loadErrorParts(loadError))
+      }
+    }
     // The test cases whose scripts this run will EXECUTE. Populated
     // on the paths that skip generation (resume selects a subset of the
     // variant's scripts; suite/replay names its ids on the request), so the
@@ -3032,7 +3050,7 @@ async function executeTestRun(
           const failedLine = result.status === 'passed' ? undefined : failedRunParts(result, testsForLines, lineMaps)
           if (failedLine) logRunLine(sayLine, 'warn', failedLine)
           else if (result.status === 'skipped') logRunLine(sayLine, 'info', testSkippedParts('run', result.name, "it didn't run"))
-          else logRunLine(sayLine, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000))
+          else logRunLine(sayLine, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000, result.error))
         }
         onProgress(progress)
       },
@@ -3564,6 +3582,8 @@ async function executeTestRun(
           onProgress,
           onRowPassFinished: dataRowIndex => computeRunIssues(undefined, dataRowIndex),
           setupLines,
+          // A later row's file that didn't compile, said as its pass ends.
+          onLoadErrors: errors => { sayLoadErrors(errors); onProgress(progress) },
           log: (level, msg, details, agent, modelSpec, words) => { log(progress, level, msg, details, agent, modelSpec, words); onProgress(progress) },
         })
         // Each row's report, for the row picker on Detailed test results.
@@ -3929,10 +3949,16 @@ async function executeTestRun(
     // captured `executeResult` is best-effort enrichment (it covers the main
     // execute pass; a multi-row/healer re-run isn't captured) — the classifier
     // tolerates it being null or from an earlier pass.
+    // The run step's own report, read whatever the counts say: a run of
+    // several data rows can collect more results than scripts while one
+    // file never compiled. Later rows' errors were found as they ran.
+    const runStepLoadErrors = scriptCount > 0 ? parseLoadErrorsFromResultsJson(runDir) : []
     const loadFailure = classifyLoadFailure({
       prepared: scriptCount,
       collected: progress.results.length,
       result: executeResult,
+      // Each file once, though every pass that ran it reported it.
+      loadErrors: [...loadErrorsFound, ...runStepLoadErrors.filter(e => !loadErrorKeys.has(loadErrorKey(e)))],
     })
 
     progress.status = loadFailure ? 'failed' : 'completed'
@@ -3950,15 +3976,20 @@ async function executeTestRun(
       // errorReporter abstraction (no vendor name in this layer). Best-effort —
       // a reporting failure must never change the run outcome.
       log(progress, 'debug', `Run could not execute its tests — ${loadFailure.logDetail}`)
-      logRunLine(sayLine, 'error', { stage: 'run', result: 'error', said: [loadFailure.operatorMessage.trim().replace(/\.$/, '')] })
+      logRunLine(sayLine, 'error', { stage: 'run', result: 'error', said: [loadFailure.headline.trim().replace(/\.$/, '')] })
+      // Each file that didn't compile, once: a later row's is already said.
+      sayLoadErrors(runStepLoadErrors)
       // Persist directly on the run (top-level field; the caller's terminal
       // `summary` write doesn't touch it) so it survives across every
       // run-dispatch path — same approach as the `ranPhases` and count stamps.
       // A run over the connection limit keeps the limit's reason; the load
       // failure is still logged above and reported below.
       if (!connectionLimitFailed) {
-        progress.errorReason = loadFailure.operatorMessage
-        void runRepo.updateRunStatus(runningTest.id, { errorReason: loadFailure.operatorMessage }).catch((err) => {
+        // The reason can quote the compiler, which can quote a secret
+        // typed into a script, so it is masked as a log line is.
+        const errorReason = maskForRunLog(loadFailure.operatorMessage, runningTest)
+        progress.errorReason = errorReason
+        void runRepo.updateRunStatus(runningTest.id, { errorReason }).catch((err) => {
           log(progress, 'debug', `Failed to persist errorReason`, String((err as Error)?.message ?? String(err)))
         })
       }

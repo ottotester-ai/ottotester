@@ -81,14 +81,14 @@ function refusal() {
 }
 
 describe('the planning phase when the AI supplier fails the call', () => {
-  it("fails the run with a fixed reason when the call is refused, never the supplier's words", async () => {
+  it("fails the run with a fixed reason when the call is refused, and logs the supplier's words under the failed line", async () => {
     calls.generateText.mockRejectedValue(refusal())
     const err = await runPlannerPhase(context(), mcpClient).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(PlanningFailedError)
+    // The run's saved reason stays in fixed words.
     expect(runFailureReason(err)).toBe(PLANNING_CALL_REFUSED)
-    // At no level of the run log: the supplier's words are only in the
-    // planner's server-only debug file.
-    expect(logs.join('\n')).not.toContain('thinking blocks')
+    // The run log shows what the supplier said, under the failed call's line.
+    expect(logs.join('\n')).toMatch(/plan · error · [^\n]*\nThe AI supplier said: Provider returned error: thinking blocks cannot be modified/)
   })
 
   it('fails the run as a timeout when the supplier never answers', async () => {

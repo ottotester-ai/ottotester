@@ -87,12 +87,14 @@ describe("a review's skipped line keeps its words through the stage's logger", (
 })
 
 describe("an error's own text", () => {
-  it('stays off the run log at every level, kept on the trace span instead', () => {
+  it("goes under a skipped review's or learning's line, and stays off the log for a failed run", () => {
     for (const label of ['A review failed', 'Learning from the run failed', 'Test run failed']) {
       expect(orchestrator).toContain(`'${label} (\${errorKindOf(err)})'`.replace(/'/g, '`'))
     }
     expect(orchestrator).not.toMatch(/'debug', '(A review failed|Learning from the run failed|Test run failed)', err instanceof Error \? err\.message/)
-    expect(orchestrator.match(/keepErrorOffTheLog\('(review|learning|run)\.failed', err\)/g)).toHaveLength(3)
+    // A review's or learning's line carries what the supplier said
+    // (`skippedWhyOf`); a run that failed keeps its error on the trace.
+    expect(orchestrator.match(/keepErrorOffTheLog\('(review|learning|run)\.failed', err\)/g)).toEqual(["keepErrorOffTheLog('run.failed', err)"])
   })
 })
 

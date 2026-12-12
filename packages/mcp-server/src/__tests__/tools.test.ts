@@ -301,6 +301,16 @@ describe('what a reply may contain', () => {
     expect(data.tests[1].failureReason).toContain('password=[redacted]')
   })
 
+  it("get_run_status says why a run stopped, such as a file that won't compile, through the cleaner", async () => {
+    routes['GET /api/v1/runs/run-1'] = () => ({
+      body: { runId: 'run-1', status: 'errored', summary: { total: 0 }, failingTests: [], errorReason: `Couldn't run the tests.\n\ntests/login.spec.ts:5\n${leakyText}` },
+    })
+    routes['GET /api/runs/run-1/detail'] = () => ({ body: { tests: [] } })
+    const { data } = await call('get_run_status', { runId: 'run-1' })
+    expect(data.whyItStopped).toContain('tests/login.spec.ts:5')
+    expect(data.whyItStopped).toContain('password=[redacted]')
+  })
+
   it('get_run_status on a running run reports its state without reading the report', async () => {
     routes['GET /api/v1/runs/run-1'] = () => ({ body: { runId: 'run-1', status: 'running', summary: { total: 0 } } })
     const { data } = await call('get_run_status', { runId: 'run-1' })

@@ -25,7 +25,24 @@
  *     Phoenix has no SDK-level mask hook.
  */
 
+import { sanitizeBearers } from '@server/infrastructure/crypto/sanitizeBearers.js'
+
 const ACTIVE_BEARERS = new Map<string, number>()
+
+/**
+ * `text` with every secret of a running run masked as `***`, the run log's
+ * own mask (`sanitizeBearers`). For text that is cut to a length before
+ * the run log masks it, such as a test's error or a supplier's message:
+ * masking first means a cut can never leave the start of a secret showing.
+ * It masks every running run's secrets, not only the run the text came
+ * from, which can only mask more. Secrets shorter than 4 characters are
+ * not in the set (`registerActiveBearers`); the run log still masks them
+ * after the cut.
+ */
+export function maskActiveSecrets(text: string): string {
+  if (!text || ACTIVE_BEARERS.size === 0) return text
+  return sanitizeBearers(text, [...ACTIVE_BEARERS.keys()])
+}
 
 /**
  * Add `bearers` to the active redaction set and return a disposer.

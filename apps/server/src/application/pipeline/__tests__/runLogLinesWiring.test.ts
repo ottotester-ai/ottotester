@@ -105,3 +105,22 @@ describe("the run's forwarders to log()", () => {
     expect(orchestrator).toMatch(/\.append\(progress\.runId, workspaceId, level, sanitizedMessage, sanitizedDetails, agent, modelSpec, sanitizedWords\)/)
   })
 })
+
+describe("the run's lines for test files that didn't compile", () => {
+  it("reads every pass's report, logs each file once, and masks the saved reason", () => {
+    // The run step's report, whatever the counts say.
+    expect(orchestrator).toContain('const runStepLoadErrors = scriptCount > 0 ? parseLoadErrorsFromResultsJson(runDir) : []')
+    // A later row's, as its pass ends, said at once.
+    expect(orchestrator).toContain('onLoadErrors: errors => { sayLoadErrors(errors); onProgress(progress) },')
+    const block = orchestrator.slice(orchestrator.indexOf('const loadFailure = classifyLoadFailure({'))
+    // Each file once, in the reason and in the log.
+    expect(block).toContain('loadErrors: [...loadErrorsFound, ...runStepLoadErrors.filter(e => !loadErrorKeys.has(loadErrorKey(e)))],')
+    expect(block).toContain('sayLoadErrors(runStepLoadErrors)')
+    expect(block).toContain('const errorReason = maskForRunLog(loadFailure.operatorMessage, runningTest)')
+  })
+
+  it("passes a failed test's error to its line at every place the run logs one", () => {
+    const sources = ['orchestrator.ts', 'multiRowRunner.ts', 'healRunner.ts'].map(f => fs.readFileSync(path.resolve(here, '..', f), 'utf-8'))
+    for (const src of sources) expect(src).toMatch(/testRanParts\('(run|repair)', result\.name, result\.status === 'passed', result\.duration \/ 1000, result\.error\)/)
+  })
+})

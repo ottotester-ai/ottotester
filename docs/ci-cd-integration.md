@@ -102,6 +102,8 @@ Read the current state.
 
 On `failed`, `failingTests` contains an entry per failed test with name + category + error message + per-test duration so you can surface them in your CI build summary without parsing the HTML report.
 
+When the run stopped or couldn't run its tests, `errorReason` says why, as the run's page does. For a test file that won't compile, it ends with the file, the line and the compiler's message. It is absent for a run that ran normally.
+
 Artifact URLs are relative; resolve against the host you hit. They require the same workspace scope as everything else.
 
 ### `GET /api/v1/runs/:id/logs`

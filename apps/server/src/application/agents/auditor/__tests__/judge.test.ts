@@ -259,8 +259,8 @@ describe('runJudge — bounded retry on missing tool call', () => {
     const logs: Array<{ level: string; msg: string }> = []
     await expect(runJudge(req(), (level, msg) => logs.push({ level, msg }))).resolves.toBeNull()
     expect(hoisted.callLlmMock).toHaveBeenCalledTimes(1) // thrown error is not looped
-    // One fixed line, and none of the supplier's text.
-    expect(logs).toEqual([{ level: 'warn', msg: "review · skipped · the script review didn't run: its AI call failed · this run's new scripts weren't reviewed" }])
+    // One line, with what the supplier said under it.
+    expect(logs).toEqual([{ level: 'warn', msg: "review · skipped · the script review didn't run: its AI call failed · this run's new scripts weren't reviewed\nThe AI supplier said: boom" }])
   })
 
   it('says a review whose every call fails once', async () => {
@@ -270,7 +270,7 @@ describe('runJudge — bounded retry on missing tool call', () => {
     await runJudge(req(), log)
     await runJudge(req(), log)
     // Read by the error's type: a supplier's words about a time-out are a failed call.
-    expect(logs).toEqual([{ level: 'warn', msg: "review · skipped · the script review didn't run: its AI call failed · this run's new scripts weren't reviewed" }])
+    expect(logs).toEqual([{ level: 'warn', msg: "review · skipped · the script review didn't run: its AI call failed · this run's new scripts weren't reviewed\nThe AI supplier said: the request timed out" }])
   })
 
   it('says a review was skipped when every try came back without its answer', async () => {

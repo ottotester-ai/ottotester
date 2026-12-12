@@ -476,7 +476,7 @@ describe('runMultiRowExecution — two rows with the same label', () => {
 })
 
 describe('runMultiRowExecution — the line for a test that failed', () => {
-  it('names the plan step that failed and why, in fixed words', async () => {
+  it('names the plan step that failed and why in fixed words, with the error under them', async () => {
     hoisted.findByTestCaseIds.mockResolvedValue([{ testCaseId: 'tc-1', name: 'My Test', scriptCode: '//spec' }])
     hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', name: 'My Test', file: 'tests/my.spec.ts', mcpSteps: [{ perform: 'Open the page' }, { perform: 'Click Save' }] }])
     hoisted.resolveRowLabels.mockResolvedValue([undefined, undefined])
@@ -490,9 +490,33 @@ describe('runMultiRowExecution — the line for a test that failed', () => {
 
     const lines = log.mock.calls.map(c => c[1] as string)
     const at = lines.findIndex(l => l.startsWith('run · failed · test: My Test [row 2]'))
-    expect(lines[at]).toBe("run · failed · test: My Test [row 2] · step 2: Click Save · a check didn't hold · compare what step 2 checks with what the app shows")
-    expect(lines.join('\n')).not.toContain('s3cret')
+    // The run's own logger masks secrets in it (`maskForRunLog`).
+    expect(lines[at]).toBe("run · failed · test: My Test [row 2] · step 2: Click Save · a check didn't hold · compare what step 2 checks with what the app shows\nExpected 's3cret'")
     // With its words, as data, after the other arguments.
     expect(log.mock.calls[at]![5]).toEqual({ stage: 'run', result: 'failed', test: 'My Test [row 2]', stepNumber: 2, stepWords: 'Click Save' })
+  })
+})
+
+describe("runMultiRowExecution — a later row's file that didn't compile", () => {
+  it("reads each row's own report as its pass ends and hands the run what didn't compile", async () => {
+    hoisted.findByTestCaseIds.mockResolvedValue([{ testCaseId: 'tc-1', name: 'My Test', scriptCode: '//spec' }])
+    hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', name: 'My Test', file: 'tests/my.spec.ts' }])
+    hoisted.resolveRowLabels.mockResolvedValue([undefined, undefined, undefined])
+    // Each pass writes its report to its own row folder. Only the last
+    // row's report names a file that didn't compile.
+    hoisted.runPlaywright.mockImplementation(async (opts: unknown) => {
+      const { reportDir, extraEnv } = opts as { reportDir: string; extraEnv: Record<string, string> }
+      const dir = path.join(runDir, 'out', reportDir)
+      fs.mkdirSync(dir, { recursive: true })
+      const errors = extraEnv.OTTOTESTER_DATA_ROW_INDEX === '2'
+        ? [{ message: 'SyntaxError: Unexpected token', location: { file: path.join(runDir, 'tests', 'my.spec.ts'), line: 3, column: 1 } }]
+        : []
+      fs.writeFileSync(path.join(dir, 'results.json'), JSON.stringify({ suites: [], errors }))
+    })
+    const found: unknown[][] = []
+
+    await runMultiRowExecution(makeCtx({ onLoadErrors: (errors: unknown[]) => found.push(errors) }))
+
+    expect(found).toEqual([[{ message: 'SyntaxError: Unexpected token', file: 'tests/my.spec.ts', line: 3, column: 1 }]])
   })
 })

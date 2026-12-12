@@ -233,7 +233,10 @@ function saidAfterWords(message: string, words: RunLogWords): string {
     : words.stepWords ? [`the step "${words.stepWords}"`] : []
   const prefix = [words.stage, words.result, ...(words.test ? [`test: ${words.test}`] : []), ...step].join(' · ')
   if (message === prefix) return ''
-  return message.startsWith(`${prefix} · `) ? message.slice(prefix.length + 3) : message
+  if (message.startsWith(`${prefix} · `)) return message.slice(prefix.length + 3)
+  // A line with nothing said but an error's own text, which starts on the
+  // next line.
+  return message.startsWith(`${prefix}\n`) ? message.slice(prefix.length + 1) : message
 }
 
 function LogRow({
@@ -253,6 +256,12 @@ function LogRow({
   const words = log.words
   const badge = words ? RESULT_BADGE[words.result] : undefined
   const said = words ? saidAfterWords(log.message, words) : log.message
+  // An error's own text starts on the line after the line's words. It is
+  // shown in a fixed-width font with its line breaks, so a compiler's code
+  // frame lines up under the column it points at.
+  const breakAt = said.indexOf('\n')
+  const saidWords = breakAt === -1 ? said : said.slice(0, breakAt)
+  const saidText = breakAt === -1 ? '' : said.slice(breakAt + 1)
 
   const levelClass =
     log.level === 'error'
@@ -300,7 +309,12 @@ function LogRow({
             </span>
           )}
           <span className="flex items-baseline gap-2">
-            {said && <span className={`flex-1 break-words ${levelClass}`}>{said}</span>}
+            {said && (
+              <span className={`flex-1 break-words ${levelClass}`}>
+                {saidWords}
+                {saidText && <span className="mt-1 block whitespace-pre-wrap font-mono text-[11px]">{saidText}</span>}
+              </span>
+            )}
             {hasThinking && (
               <DisclosureTrigger
                 className="shrink-0 rounded px-1.5 py-px text-[10px] font-medium"

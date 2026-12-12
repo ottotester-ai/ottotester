@@ -55,6 +55,11 @@ export interface CiRunSummary {
   durationMs?: number
   summary: { passed: number; failed: number; skipped: number; total: number }
   failingTests: CiFailingTest[]
+  /** Why the run stopped or couldn't run its tests, when it says: the same
+   * reason the run's page shows in its red box. For a test file that won't
+   * compile it ends with the file, the line and the compiler's message.
+   * Saved masked, as the run log is. Absent for a run that ran normally. */
+  errorReason?: string
   // The raw per-run cost (formerly `costCents`) was removed from
   // this contract: OttoTester no longer exposes the underlying cent cost to
   // customers (the product measures usage in AI credits). Deliberately NOT
@@ -122,6 +127,7 @@ export function toCiSummary(run: ITestRun): CiRunSummary {
       total: summary.total,
     },
     failingTests,
+    ...(run.errorReason ? { errorReason: run.errorReason } : {}),
     artifacts: {
       // The report route (`/api/runs/:runId/report/*file` in index.ts)
       // needs a file name: a bare `report/` matches nothing there and

@@ -8,10 +8,14 @@
  *
  *   run · failed · test: Filter loans by date · step 2: Open the loans page · the page didn't load · check the page's address in step 2
  *
- * Nothing here quotes an error, a page, a value or the AI's own words. A
- * test's name and its plan step's words are the tester's own plan. The
- * other runners build their lines here, so the words stay the same
- * everywhere; Slice 1 adds the other stages' lines to this file.
+ * A line may also carry what happened in the words of whoever said it: a
+ * failed test's Playwright error, a compiler's message, the AI supplier's
+ * error. That text goes after the fixed words, on lines of its own, with
+ * its line breaks kept (`RunLogParts.text`), so a code frame still reads as
+ * one. The fixed words come first either way, so the filters keep working.
+ * The run log masks secrets and trims server paths out of every line in one
+ * place (`maskForRunLog`), this text included. The other runners build
+ * their lines here, so the words stay the same everywhere.
  *
  * What a line may hold: ADR 0048, docs/adrs/README.md#0048-what-the-run-log-records.
  */
@@ -21,7 +25,12 @@ import type { TestResult } from '@server/types/index.js'
 import { RUN_LOG_RESULTS, RUN_LOG_STAGES, type RunLogResult, type RunLogStage, type RunLogWords } from '@ottotester/shared-types'
 import { healthDestinationOf, type ResultScriptMaps } from './healthUpdater.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
-import { LlmGateTimeoutError } from '@server/infrastructure/llm/index.js'
+import { LlmGateTimeoutError, supplierErrorText } from '@server/infrastructure/llm/index.js'
+import { maskKeyShapes } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { CUT_MARKER, wasCut } from '@server/infrastructure/cutText.js'
+import { maskActiveSecrets } from '@server/infrastructure/observability/redaction.js'
+import { stripAnsi } from './ansi.js'
+import { MAX_ERROR_MESSAGE_BYTES } from '@server/infrastructure/playwright/resultsReporter.js'
 import { ExtractorNoAnswerError } from '@server/domain/hints/index.js'
 
 // The fixed lists, shared with the run log screen.
@@ -54,18 +63,126 @@ export type RunLogParts = {
   test?: string
   step?: LineStep
   said?: readonly string[]
+  /** What happened in the words of whoever said it (`errorText`), shown
+   * under the line's words with its line breaks kept. */
+  text?: string
 }
 
 /** One run log line: the stage and result words, then the test, the step,
- * and what is said, joined by " · ". */
+ * and what is said, joined by " · ". Its `text`, when there is one, goes on
+ * the lines after, as it was written. */
 export function runLogLine(parts: RunLogParts): string {
-  return [
+  const words = [
     parts.stage,
     parts.result,
     ...(parts.test ? [`test: ${oneLine(parts.test)}`] : []),
     ...(parts.step ? [stepSaid(parts.step)] : []),
     ...(parts.said ?? []).map(oneLine).filter(Boolean),
   ].join(' · ')
+  return parts.text ? `${words}\n${parts.text}` : words
+}
+
+/* ── Text in someone else's words ───────────────────────────────────── */
+
+/** The most characters of someone else's text one line shows: what a
+ * saved test result keeps of its error, so a saved error shows whole. */
+export const LINE_TEXT_LIMIT = MAX_ERROR_MESSAGE_BYTES
+
+
+/**
+ * An error's own text as a line shows it: without color codes, with its
+ * line breaks, anything shaped like a key masked (`maskKeyShapes`), and cut
+ * to `LINE_TEXT_LIMIT`. Every kind of error text the log or the run's saved
+ * reason shows comes through here: a test's, a compiler's, a supplier's.
+ * The key mask is a second layer under the exact match every line gets
+ * (`maskForRunLog`): an error can echo a key the run never held, and a
+ * key shown is worse than a token masked by mistake.
+ *
+ * A cut says where the rest is only when that is true:
+ * `fullTextInRunFiles` when the run's own files (its Playwright report)
+ * hold the whole text. A text already cut before it got here, with the
+ * shared marker (`wasCut`), is marked the same way. Undefined for an empty
+ * text.
+ */
+export function errorText(text: string | undefined | null, fullTextInRunFiles: boolean): string | undefined {
+  if (!text) return undefined
+  // Masked before it is cut (the run's secrets, then key shapes), so a cut
+  // never leaves the start of a secret showing.
+  let body = maskKeyShapes(maskActiveSecrets(stripAnsi(text))).replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '')
+  let cut = false
+  if (wasCut(body)) {
+    body = body.slice(0, -CUT_MARKER.length).trimEnd()
+    cut = true
+  }
+  if (body.length > LINE_TEXT_LIMIT) {
+    body = body.slice(0, LINE_TEXT_LIMIT).trimEnd()
+    cut = true
+  }
+  if (!body) return undefined
+  if (!cut) return body
+  return `${body}… ${fullTextInRunFiles ? "(cut: the full text is in the run's files)" : '(cut)'}`
+}
+
+/**
+ * What an AI supplier said about a failed call: the supplier's own text
+ * (`supplierErrorText`), cut with the shared marker when it is long. A
+ * line shows it through `errorText`, which masks key shapes and says
+ * "(cut)". Undefined when it said nothing.
+ */
+export function supplierSaid(err: unknown): string | undefined {
+  const said = supplierErrorText(err).trim()
+  return said ? `The AI supplier said: ${said}` : undefined
+}
+
+/**
+ * `text` with the server's folders taken out of its paths, so a path reads
+ * from the run's folder (`tests/login.spec.ts:12`) and the server's layout
+ * stays private. Pure: `maskForRunLog` calls it on every line.
+ *
+ * Two steps:
+ *   1. The run's folder and the server's working folder are cut from the
+ *      front of any path, everywhere in the text. The run's folder goes
+ *      first, since it can sit inside the working folder. A folder of one
+ *      character (`/`) is never cut.
+ *   2. Any other absolute path left in the error text under a line, which
+ *      starts on the line after the line's words, is cut to its file name,
+ *      such as a browser under `/ms-playwright`. A path is one of at least
+ *      two parts that ends in a file name with an extension, or one of at
+ *      least three parts. Only the error text is touched: a line's own
+ *      words can hold a page's path a tester wrote, such as `/loans/2`,
+ *      and that must read as written.
+ */
+export function trimServerPaths(text: string, runDir: string | undefined, serverDir: string = process.cwd()): string {
+  if (!text) return text
+  const roots = [...new Set([runDir, serverDir].filter((r): r is string => typeof r === 'string' && r.length > 1))]
+    .map(r => r.replace(/[\\/]+$/, ''))
+    .sort((a, b) => b.length - a.length)
+  let out = text
+  for (const root of roots) {
+    for (const sep of ['/', '\\']) {
+      const prefix = `${root}${sep}`
+      if (out.includes(prefix)) out = out.split(prefix).join('')
+    }
+  }
+  const breakAt = out.indexOf('\n')
+  if (breakAt === -1) return out
+  return out.slice(0, breakAt + 1) + toFileNames(out.slice(breakAt + 1))
+}
+
+/** An absolute path, Unix or Windows, standing on its own: at the start of
+ * a line or after a space, a quote, a bracket or `=`, never inside an
+ * address (`https://host/a/b.js`, where a letter comes before it). */
+const ABSOLUTE_PATH = /(^|[\s"'`(\[=])((?:\/[\w.@+~-]+){2,}|[A-Za-z]:\\(?:[^\\\s"'`:]+\\)*[^\\\s"'`:]+)/gm
+
+/** Every absolute path in `text` cut to its file name (`trimServerPaths`). */
+function toFileNames(text: string): string {
+  return text.replace(ABSOLUTE_PATH, (whole, before: string, full: string) => {
+    const parts = full.split(/[\\/]/).filter(Boolean)
+    const name = parts[parts.length - 1] ?? ''
+    const isWindows = /^[A-Za-z]:/.test(full)
+    const looksLikeFile = /\.[A-Za-z0-9]{1,8}$/.test(name) || parts.length >= 3 || isWindows
+    return looksLikeFile ? `${before}${name}` : whole
+  })
 }
 
 /* ── A line's words as data ─────────────────────────────────────────── */
@@ -121,13 +238,14 @@ export function logRunLineOnce(log: LogWithWords, level: 'info' | 'warn' | 'erro
 
 /* ── Runs that stop early, and steps that are skipped ──────────────── */
 
-/** Why a review or learning didn't run, in fixed words. The supplier's own
- * error text never goes in a line: it goes to debug. */
+/** Why a review or learning didn't run, in fixed words. A failed call also
+ * carries what the supplier said (`supplierSaid`), which the line shows
+ * under its words. */
 export type SkippedWhy =
   | { kind: 'model-unavailable'; model: string }
   | { kind: 'timed-out' }
   | { kind: 'no-answer' }
-  | { kind: 'call-failed' }
+  | { kind: 'call-failed'; supplierSaid?: string }
   | { kind: 'unexpected' }
 
 /** The reviews a run makes, by the judge's kind. */
@@ -157,7 +275,7 @@ function skippedSaid(why: SkippedWhy): { because: string; next?: string } {
 export function reviewSkippedParts(kind: string, why: SkippedWhy): RunLogParts {
   const review = REVIEW_NAMES[kind] ?? { name: 'a review', what: "part of this run wasn't reviewed" }
   const { because, next } = skippedSaid(why)
-  return { stage: 'review', result: 'skipped', said: [`${review.name} didn't run: ${because}`, review.what, ...(next ? [next] : [])] }
+  return { stage: 'review', result: 'skipped', said: [`${review.name} didn't run: ${because}`, review.what, ...(next ? [next] : [])], ...supplierTextOf(why) }
 }
 
 /** Learning from the run (finding hints for later runs) that didn't run.
@@ -170,16 +288,25 @@ export function learningSkippedParts(why: SkippedWhy, partial = false): RunLogPa
     said: partial
       ? [`part of learning from this run didn't run: ${because}`, 'hints from the rest were still kept; its results are unchanged', ...(next ? [next] : [])]
       : [`learning from this run didn't run: ${because}`, 'this run added no hints for later runs; its results are unchanged', ...(next ? [next] : [])],
+    ...supplierTextOf(why),
   }
 }
 
-/** Why a review or learning call failed, read from the error's type, never
- * its words: a supplier's message can say anything. */
+/** A skipped line's `text`: what the supplier said, when it said something. */
+function supplierTextOf(why: SkippedWhy): Pick<RunLogParts, 'text'> {
+  const text = why.kind === 'call-failed' ? errorText(why.supplierSaid, false) : undefined
+  return text ? { text } : {}
+}
+
+/** Why a review or learning call failed, read from the error's type. A
+ * call that failed for any other reason keeps what the supplier said
+ * (`supplierSaid`), for the line to show as it was sent. */
 export function skippedWhyOf(err: unknown): SkippedWhy {
   if (err instanceof ModelUnavailableError) return { kind: 'model-unavailable', model: err.modelSpec }
   if (err instanceof LlmGateTimeoutError) return { kind: 'timed-out' }
   if (err instanceof ExtractorNoAnswerError) return { kind: 'no-answer' }
-  return { kind: 'call-failed' }
+  const said = supplierSaid(err)
+  return said ? { kind: 'call-failed', supplierSaid: said } : { kind: 'call-failed' }
 }
 
 /** The stage a run was in, from its saved phase, as a line names it. */
@@ -267,23 +394,31 @@ const FAILURE_WORDS: Readonly<Record<ErrorType, { result: RunLogResult; did: str
  * undefined for one that passed or was skipped. */
 export function failedTestLine(
   stage: 'run' | 'repair',
-  result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType },
+  result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType; error?: string },
   planSteps: readonly PlanStepWords[] | undefined,
 ): string | undefined {
   const parts = failedTestParts(stage, result, planSteps)
   return parts && runLogLine(parts)
 }
 
-/** What `failedTestLine` is built from, for `logRunLine`. */
+/** What `failedTestLine` is built from, for `logRunLine`. The test's
+ * Playwright error goes under the fixed words (`errorText`). */
 export function failedTestParts(
   stage: 'run' | 'repair',
-  result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType },
+  result: { name: string; status: string; failedStep?: string; failureKind?: ErrorType; error?: string },
   planSteps: readonly PlanStepWords[] | undefined,
 ): RunLogParts | undefined {
   if (result.status !== 'failed') return undefined
   const words = FAILURE_WORDS[result.failureKind ?? 'unknown']
   const step = lineStepOf(result.failedStep, planSteps)
-  return { stage, result: words.result, test: result.name, step, said: [words.did, words.next(step)] }
+  const text = playwrightErrorText(result.error)
+  return { stage, result: words.result, test: result.name, step, said: [words.did, words.next(step)], ...(text ? { text } : {}) }
+}
+
+/** A test's Playwright error as a line shows it. The run's Playwright
+ * report keeps the whole error, so a cut says so. */
+function playwrightErrorText(error: string | undefined): string | undefined {
+  return errorText(error, true)
 }
 
 /** A test of the run, as the lines read it to find a result's plan. */
@@ -319,7 +454,7 @@ export function testForResult<T extends RunTestForLine>(
 /** The line for a test that failed in the run itself, with its own test's
  * plan (`planStepsForResult`), or undefined for one that passed. */
 export function failedRunLine(
-  result: Pick<TestResult, 'name' | 'status' | 'file' | 'failedStep' | 'failureKind'>,
+  result: Pick<TestResult, 'name' | 'status' | 'file' | 'failedStep' | 'failureKind' | 'error'>,
   tests: readonly RunTestForLine[],
   maps: ResultScriptMaps,
 ): string | undefined {
@@ -329,7 +464,7 @@ export function failedRunLine(
 
 /** What `failedRunLine` is built from, for `logRunLine`. */
 export function failedRunParts(
-  result: Pick<TestResult, 'name' | 'status' | 'file' | 'failedStep' | 'failureKind'>,
+  result: Pick<TestResult, 'name' | 'status' | 'file' | 'failedStep' | 'failureKind' | 'error'>,
   tests: readonly RunTestForLine[],
   maps: ResultScriptMaps,
 ): RunLogParts | undefined {
@@ -840,9 +975,33 @@ export function unreadPrerequisiteParts(tests: number, stage: 'write' | 'run'): 
 }
 
 /** One test's run ended: passed, or failed with no step the code can name
- * (a failure it can name gets `failedRunParts` instead). */
-export function testRanParts(stage: 'run' | 'repair', test: string, passed: boolean, seconds: number): RunLogParts {
-  return { stage, result: passed ? 'passed' : 'failed', test, said: [`${passed ? 'passed' : 'failed'} (${seconds.toFixed(1)}s)`] }
+ * (a failure it can name gets `failedRunParts` instead), such as a test
+ * that ran out of time. A failed one's Playwright error goes under it. */
+export function testRanParts(stage: 'run' | 'repair', test: string, passed: boolean, seconds: number, error?: string): RunLogParts {
+  const text = passed ? undefined : playwrightErrorText(error)
+  return { stage, result: passed ? 'passed' : 'failed', test, said: [`${passed ? 'passed' : 'failed'} (${seconds.toFixed(1)}s)`], ...(text ? { text } : {}) }
+}
+
+/** A test file that didn't compile or load, as Playwright reported it: where
+ * (relative to the run's folder), and the compiler's own message. */
+export type LoadError = { message: string; file?: string; line?: number; column?: number }
+
+/** Where a load error is, as `tests/login.spec.ts:12`, or undefined. */
+export function loadErrorPlace(err: Pick<LoadError, 'file' | 'line'>): string | undefined {
+  if (!err.file) return undefined
+  return err.line !== undefined ? `${err.file}:${err.line}` : err.file
+}
+
+/** The line for a test file that didn't compile or load: where, and the
+ * compiler's message under it. */
+export function loadErrorParts(err: LoadError): RunLogParts {
+  const place = loadErrorPlace(err)
+  const text = errorText(err.message, false)
+  return {
+    stage: 'run', result: 'error',
+    said: [place ? `${place} didn't compile or load` : "a test file didn't compile or load", 'fix the test at that line and run it again'],
+    ...(text ? { text } : {}),
+  }
 }
 
 /** A test skipped because something it needs didn't run, with the fixed

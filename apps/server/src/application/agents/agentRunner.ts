@@ -84,7 +84,7 @@ import { isFunctionTool } from './openaiToolCall.js'
 import type { Agent } from '@server/infrastructure/observability/index.js'
 import { readSetting, DEFAULT_MODEL_NAMES } from '@server/infrastructure/llm/supplierSettings.js'
 import { sanitizeBearers } from '@server/infrastructure/crypto/sanitizeBearers.js'
-import { logRunLine, type RunLogResult, type RunLogStage } from '@server/application/pipeline/runLogLines.js'
+import { errorText, logRunLine, supplierSaid, type RunLogResult, type RunLogStage } from '@server/application/pipeline/runLogLines.js'
 
 /** Hidden values shorter than this are left in what the model sees, the
  * same floor the trace redaction uses (`registerActiveBearers`). A two- or
@@ -811,13 +811,14 @@ export class AgentRunner {
   /** A line a tester reads, in the stage of the agent that says it (the
    * planner plans, the generator writes, the healer repairs). An agent no
    * stage runs, such as a background one, says it at debug. */
-  private sayLine(level: 'info' | 'warn' | 'error', result: RunLogResult, said: string[]): void {
+  private sayLine(level: 'info' | 'warn' | 'error', result: RunLogResult, said: string[], text?: string): void {
     const stage = AGENT_STAGE[this.options.agentName]
     if (!stage) {
       this.log('debug', said.join(' · '))
       return
     }
-    if (this.options.log) logRunLine(this.options.log, level, { stage, result, said: said.map(t => this.forLog(t).trim().replace(/\.$/, '')) })
+    const shown = text ? this.forLog(text) : undefined
+    if (this.options.log) logRunLine(this.options.log, level, { stage, result, said: said.map(t => this.forLog(t).trim().replace(/\.$/, '')), ...(shown ? { text: shown } : {}) })
   }
 
   /** Texts that reach the model but must not reach a log (`doNotLog`). */
@@ -1095,9 +1096,10 @@ export class AgentRunner {
         // The supplier's own message, as it sent it (see `supplierErrorText`),
         // beside our description of the reply's shape.
         const supplierMessage = supplierErrorText(err)
-        // A fixed line for everyone; the supplier's own text, which can
-        // quote the request, at debug only.
-        this.sayLine('error', 'error', [LLM_CALL_FAILED])
+        // A fixed line, with what the supplier said under it: keys masked
+        // (`supplierSaid`), texts kept out of logs left out (`forLog`), and
+        // the run's secrets masked as the run log takes every line.
+        this.sayLine('error', 'error', [LLM_CALL_FAILED], errorText(supplierSaid(err), false))
         this.debugLog('LLM ERROR', `${supplierMessage} [${describeLlmResponseError(err)}]`)
         // Capture explicitly — this catch block is exactly the
         // "Failed to process successful response" / planner-LLM-error

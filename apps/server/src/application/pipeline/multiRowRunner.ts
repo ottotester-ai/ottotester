@@ -29,7 +29,9 @@ import type { BrowserConfig } from '@server/infrastructure/playwright/index.js'
 import type { TestCaseRow } from '@server/db/models/TestCase.js'
 import type { LogFn } from '@server/application/agents/types.js'
 import { recordResult, summarizeResults } from './resultDedup.js'
-import { failedTestParts, logRunLine, runDoneParts, runStartedParts, setupEndedParts, setupStartedParts, testRanParts, testSkippedParts, testForResult } from './runLogLines.js'
+import { parseLoadErrorsFromResultsJson } from './resultParser.js'
+import { runOutputDir } from '@server/infrastructure/playwright/runFolderNames.js'
+import { failedTestParts, logRunLine, type LoadError, runDoneParts, runStartedParts, setupEndedParts, setupStartedParts, testRanParts, testSkippedParts, testForResult } from './runLogLines.js'
 import { finishPassCleanups, type RunCleanups } from './cleanupEvidence.js'
 import { writeRunStepConfig, type SignInUse } from './runArtifacts.js'
 import { cleanupPassKeyFromEnv } from '@server/infrastructure/playwright/cleanupOutcome.js'
@@ -96,6 +98,11 @@ export interface MultiRowContext {
   /** The run's setup lines (`SetupLines`). Without them, each row says its
    * own, with no time limit named. */
   setupLines?: SetupLines
+  /** Called as each row's pass ends with what its report says didn't
+   * compile or load (`parseLoadErrorsFromResultsJson`), so the run can say
+   * it at once and count it when it decides how the run ended. A row's
+   * report is its own, which the run's end never reads. */
+  onLoadErrors?: (errors: LoadError[]) => void
 }
 
 /** One data row's report in a run that used every row of its Set: the
@@ -334,7 +341,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
         if (result.setupStep) setupLines.ended(result)
         else if (failedLine) logRunLine(log, 'warn', failedLine)
         else if (result.status === 'skipped') logRunLine(log, 'info', testSkippedParts('run', result.name, "it didn't run"))
-        else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000))
+        else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000, result.error))
         onProgress(progress)
       },
       // Counted within this row's pass, like the run step it stands in for.
@@ -345,6 +352,10 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
       },
       onStderr: (line) => log('debug', `Playwright stderr: ${line}`),
     })
+    // What this row's report says didn't compile or load, read as the pass
+    // ends, so a file that broke after the first row is still reported.
+    const rowLoadErrors = parseLoadErrorsFromResultsJson(ctx.runDir, path.join(runOutputDir(ctx.runDir), dataRowReportDir(rowIdx + 1), 'results.json'))
+    if (rowLoadErrors.length > 0) ctx.onLoadErrors?.(rowLoadErrors)
     // Cleared after every pass, so the next one does not open on this
     // pass's last test while its sign-in helpers run.
     progress.currentTest = undefined
