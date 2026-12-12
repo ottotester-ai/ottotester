@@ -504,15 +504,15 @@ describe("ActivityLog — an error's own text under a line", () => {
   const at = (s: number) => new Date(Date.UTC(2026, 11, 11, 10, 0, s))
   const frame = "SyntaxError: Unexpected token (12:5)\n\n> 12 |   await page.goto('/login'\n     |     ^"
 
-  it('shows it as written, line breaks kept, after the fixed words', () => {
+  it('shows it as written under the fixed words, line breaks kept, in a fixed-width font', () => {
     const { container } = render(<ActivityLog logs={[{
       timestamp: at(1), level: 'error', agent: 'executor',
       message: `run · error · tests/login.spec.ts:12 didn't compile or load · fix the test at that line and run it again\n${frame}`,
       words: { stage: 'run', result: 'error' },
     }]} />)
-    // The span that holds what the line says keeps its line breaks.
-    const said = container.querySelector('span.whitespace-pre-wrap')
-    expect(said?.textContent).toBe(`tests/login.spec.ts:12 didn't compile or load · fix the test at that line and run it again\n${frame}`)
+    const block = container.querySelector('span.whitespace-pre-wrap.font-mono')
+    expect(block?.textContent).toBe(frame)
+    expect(block?.parentElement?.textContent).toBe(`tests/login.spec.ts:12 didn't compile or load · fix the test at that line and run it again${frame}`)
   })
 
   it('drops the repeated stage and result when the text comes straight after them', () => {
@@ -521,6 +521,7 @@ describe("ActivityLog — an error's own text under a line", () => {
       message: `run · failed\nError: the page closed`,
       words: { stage: 'run', result: 'failed' },
     }]} />)
-    expect(container.querySelector('span.whitespace-pre-wrap')?.textContent).toBe('Error: the page closed')
+    expect(container.querySelector('span.whitespace-pre-wrap')).toBeNull()
+    expect(screen.getByText('Error: the page closed')).toBeInTheDocument()
   })
 })

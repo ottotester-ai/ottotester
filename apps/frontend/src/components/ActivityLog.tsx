@@ -256,6 +256,12 @@ function LogRow({
   const words = log.words
   const badge = words ? RESULT_BADGE[words.result] : undefined
   const said = words ? saidAfterWords(log.message, words) : log.message
+  // An error's own text starts on the line after the line's words. It is
+  // shown in a fixed-width font with its line breaks, so a compiler's code
+  // frame lines up under the column it points at.
+  const breakAt = said.indexOf('\n')
+  const saidWords = breakAt === -1 ? said : said.slice(0, breakAt)
+  const saidText = breakAt === -1 ? '' : said.slice(breakAt + 1)
 
   const levelClass =
     log.level === 'error'
@@ -303,9 +309,12 @@ function LogRow({
             </span>
           )}
           <span className="flex items-baseline gap-2">
-            {/* Line breaks kept: an error's own text, such as a compiler's
-                code frame, goes under the line's words as it was written. */}
-            {said && <span className={`flex-1 whitespace-pre-wrap break-words ${levelClass}`}>{said}</span>}
+            {said && (
+              <span className={`flex-1 break-words ${levelClass}`}>
+                {saidWords}
+                {saidText && <span className="mt-1 block whitespace-pre-wrap font-mono text-[11px]">{saidText}</span>}
+              </span>
+            )}
             {hasThinking && (
               <DisclosureTrigger
                 className="shrink-0 rounded px-1.5 py-px text-[10px] font-medium"

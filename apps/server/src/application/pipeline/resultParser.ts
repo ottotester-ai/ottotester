@@ -229,7 +229,9 @@ export function parseFailuresFromResultsJson(runDir: string, resultsPath = path.
 /**
  * The test files that didn't compile or load, from results.json's top-level
  * `errors`, where Playwright puts an error that belongs to no one test. Each
- * keeps the compiler's message (without color codes) and where it is, with
+ * keeps the compiler's message with the code around the line under it
+ * (Playwright's `snippet`, kept apart from the message), without color
+ * codes, and where it is, with
  * the file relative to the run's folder (`tests/login.spec.ts`). Empty when
  * there is no results.json, it can't be read, or it holds no such errors:
  * the caller then says only that a test failed to load.
@@ -244,9 +246,11 @@ export function parseLoadErrorsFromResultsJson(runDir: string, resultsPath = pat
   }
   if (!Array.isArray(raw?.errors)) return []
   const errors: LoadError[] = []
-  for (const e of raw.errors as Array<{ message?: unknown; location?: { file?: unknown; line?: unknown; column?: unknown } }>) {
-    const message = typeof e?.message === 'string' ? stripAnsi(e.message) : ''
-    if (!message.trim()) continue
+  for (const e of raw.errors as Array<{ message?: unknown; snippet?: unknown; location?: { file?: unknown; line?: unknown; column?: unknown } }>) {
+    const said = typeof e?.message === 'string' ? stripAnsi(e.message) : ''
+    if (!said.trim()) continue
+    const snippet = typeof e.snippet === 'string' ? stripAnsi(e.snippet).replace(/\s+$/, '') : ''
+    const message = snippet.trim() ? `${said}\n\n${snippet}` : said
     const loc = e.location
     const file = typeof loc?.file === 'string' && loc.file ? runRelative(runDir, loc.file) : undefined
     errors.push({

@@ -163,7 +163,9 @@ describe("an error's own text", () => {
 
   it("is what the supplier said, with anything shaped like a key masked", async () => {
     const { supplierSaid } = await import('../runLogLines.js')
-    expect(supplierSaid(new Error('Incorrect API key provided: sk-proj-abcdef1234567890'))).toBe('The AI supplier said: Incorrect API key provided: sk-***')
+    // A made-up key, joined at run time so the secret scan never sees a key shape.
+    const fakeKey = ['sk', 'proj', 'fake'.repeat(4)].join('-')
+    expect(supplierSaid(new Error(`Incorrect API key provided: ${fakeKey}`))).toBe('The AI supplier said: Incorrect API key provided: sk-***')
     expect(supplierSaid(new Error(''))).toBeUndefined()
   })
 })

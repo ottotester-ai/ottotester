@@ -28,6 +28,7 @@ import { ModelUnavailableError } from '@server/application/modelVerification/ava
 import { LlmGateTimeoutError, supplierErrorText } from '@server/infrastructure/llm/index.js'
 import { maskKeyShapes } from '@server/infrastructure/crypto/sanitizeBearers.js'
 import { stripAnsi } from './ansi.js'
+import { MAX_ERROR_MESSAGE_BYTES } from '@server/infrastructure/playwright/resultsReporter.js'
 import { ExtractorNoAnswerError } from '@server/domain/hints/index.js'
 
 // The fixed lists, shared with the run log screen.
@@ -81,8 +82,9 @@ export function runLogLine(parts: RunLogParts): string {
 
 /* ── Text in someone else's words ───────────────────────────────────── */
 
-/** The most characters of someone else's text one line shows. */
-export const LINE_TEXT_LIMIT = 10_000
+/** The most characters of someone else's text one line shows: what a
+ * saved test result keeps of its error, so a saved error shows whole. */
+export const LINE_TEXT_LIMIT = MAX_ERROR_MESSAGE_BYTES
 
 /** The marker the saved test result ends a cut error with
  * (`truncateString` in the results reporter). */

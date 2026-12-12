@@ -56,6 +56,19 @@ import { useUserTimezone } from '@/hooks/useUserTimezone'
 import { runDidExecute, createdTestCount, phaseLabel } from '@/lib/runPhases'
 import type { TrendsRunEntry, TestRun } from '@/types'
 
+/** A run's saved reason: its sentence, then, after the first blank line,
+ * any compiler text it ends with, line breaks kept in a fixed-width font. */
+function RunReasonText({ reason }: { reason: string }) {
+  const breakAt = reason.indexOf('\n\n')
+  if (breakAt === -1) return <>{reason}</>
+  return (
+    <>
+      {reason.slice(0, breakAt)}
+      <span className="mt-3 block whitespace-pre-wrap font-mono text-xs">{reason.slice(breakAt + 2)}</span>
+    </>
+  )
+}
+
 export default function RunDetail() {
   const params = useParams<{
     workspaceId: string
@@ -144,17 +157,18 @@ export default function RunDetail() {
 
       {/* When a run failed to RUN its tests (a load/compile/runner
           error), say so plainly instead of letting the page read as a clean
-          empty run. Reuses the established destructive-notice style. Line
-          breaks are kept: the reason can end with a compiler's message and
-          its code frame, which only read as they were written. */}
+          empty run. Reuses the established destructive-notice style. A
+          reason can end, after a blank line, with a compiler's message and
+          its code frame: that part is shown with its line breaks in a
+          fixed-width font, so the frame lines up as it was written. */}
       {runMetaQuery.data?.errorReason && (
-        <div className="whitespace-pre-wrap break-words rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+        <div className="break-words rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
           {/* A connection limit reason belongs to a run that did finish,
               and already says the run failed, so it stands alone. */}
           {!reasonIsForAFinishedRun(runMetaQuery.data.errorReason) && (
             <><span className="font-semibold">This run didn't finish.</span>{' '}</>
           )}
-          {runMetaQuery.data.errorReason}
+          <RunReasonText reason={runMetaQuery.data.errorReason} />
         </div>
       )}
 

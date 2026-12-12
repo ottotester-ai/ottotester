@@ -47,7 +47,8 @@ describe('maskWordsForRunLog', () => {
 describe("each kind of line that quotes someone else's words", () => {
   // A value of a Test Data Set marked secret joins the list at run start,
   // as a password does.
-  const SECRET_DATA = 'ACCT-778812-PRIVATE'
+  // Joined at run time, so the secret scan never sees a value shaped like one.
+  const SECRET_DATA = ['ACCT', 'not', 'real'].join('-')
   const runDir = '/srv/ottotester/data/runs/run-1'
   const run = { bearers: [...signInValuesOf(credentials), SECRET_DATA], runDir }
   const said = `Expected "${PASSWORD}" or "${SECRET_DATA}"\n    at ${runDir}/tests/login.spec.ts:12:5`

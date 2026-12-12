@@ -142,11 +142,13 @@ describe('parseLoadErrorsFromResultsJson', () => {
   it('reads each file that did not compile, from the test folder, with its line and message', () => {
     const file = path.join(runDir, 'tests', 'login.spec.ts')
     writeTopLevelErrors([{
-      message: `\u001b[31mError: ${file}: Unexpected token (12:5)\u001b[39m\n\n> 12 |   await page.goto('/login'`,
+      message: `\u001b[31mSyntaxError: ${file}: Unexpected token (12:5)\u001b[39m`,
+      // Playwright keeps the code around the line apart from the message.
+      snippet: "   at login.spec.ts:12\n\n  11 | test('Sign in', async ({ page }) => {\n\u001b[31m> 12 |\u001b[39m   await page.goto('/login'\n     |   ^\n",
       location: { file, line: 12, column: 5 },
     }])
     expect(parseLoadErrorsFromResultsJson(runDir)).toEqual([{
-      message: `Error: ${file}: Unexpected token (12:5)\n\n> 12 |   await page.goto('/login'`,
+      message: `SyntaxError: ${file}: Unexpected token (12:5)\n\n   at login.spec.ts:12\n\n  11 | test('Sign in', async ({ page }) => {\n> 12 |   await page.goto('/login'\n     |   ^`,
       file: 'tests/login.spec.ts',
       line: 12,
       column: 5,

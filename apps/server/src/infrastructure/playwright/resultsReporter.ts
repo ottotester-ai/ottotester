@@ -114,8 +114,13 @@ export const STEP_TRUNCATION_TAIL = 100
 /** Truncation budgets for error strings persisted on TestExecution.
  * Mongo permits up to 16MB documents but the dashboard layer would
  * choke long before that — these caps keep a "long stack trace"
- * test from dominating the read budget on a list query. */
-export const MAX_ERROR_MESSAGE_BYTES = 2048
+ * test from dominating the read budget on a list query.
+ *
+ * The message's cap is 10,000 characters so a tester sees a Playwright
+ * error whole, call log included. The run log shows up to the same many
+ * (`LINE_TEXT_LIMIT` reads this), so a saved error is never cut again on
+ * its way to the log. */
+export const MAX_ERROR_MESSAGE_BYTES = 10_000
 export const MAX_ERROR_STACK_BYTES = 4096
 export const MAX_STEP_ERROR_BYTES = 1024
 
