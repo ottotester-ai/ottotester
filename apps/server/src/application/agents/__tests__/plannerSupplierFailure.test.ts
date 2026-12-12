@@ -97,10 +97,14 @@ describe('the supplier refuses the planning call', () => {
     expect(shown.join('\n')).toContain('The AI supplier said: Bad gateway')
   })
 
-  it('keeps the message whole, only cutting a runaway reply', () => {
+  it('keeps the message whole, only cutting a runaway reply, with the shared cut marker', async () => {
+    const { CUT_MARKER } = await import('@server/infrastructure/cutText.js')
     const long = 'x'.repeat(5_000)
     const text = supplierErrorText(supplierError({ body: JSON.stringify({ error: { message: long } }) }))
-    expect(text.length).toBe(2_000)
+    expect(text).toBe(`${'x'.repeat(2_000)}${CUT_MARKER}`)
+    // The run log reads that marker and says the text was cut.
+    const { errorText, supplierSaid } = await import('@server/application/pipeline/runLogLines.js')
+    expect(errorText(supplierSaid(supplierError({ body: JSON.stringify({ error: { message: long } }) })), false)).toBe(`The AI supplier said: ${'x'.repeat(2_000)}… (cut)`)
     expect(supplierErrorText(supplierError({ body: JSON.stringify({ error: { message: 'short' } }) }))).toBe('short')
   })
 })

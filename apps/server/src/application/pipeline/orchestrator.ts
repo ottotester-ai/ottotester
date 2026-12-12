@@ -3933,9 +3933,9 @@ async function executeTestRun(
       prepared: scriptCount,
       collected: progress.results.length,
       result: executeResult,
-      // Read only when something may have failed to load: the files
-      // Playwright couldn't compile, with the compiler's message.
-      loadErrors: scriptCount > 0 && progress.results.length < scriptCount ? parseLoadErrorsFromResultsJson(runDir) : [],
+      // Whatever the counts say: a run of several data rows can collect
+      // more results than scripts while one file never compiled.
+      loadErrors: scriptCount > 0 ? parseLoadErrorsFromResultsJson(runDir) : [],
     })
 
     progress.status = loadFailure ? 'failed' : 'completed'

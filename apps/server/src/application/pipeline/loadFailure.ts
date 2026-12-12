@@ -69,9 +69,11 @@ export function classifyLoadFailure(input: {
   prepared: number
   collected: number
   result: Pick<PlaywrightRunResult, 'exitCode' | 'signal' | 'spawnError' | 'stderrTail'> | null
-  /** The files Playwright reported as not compiling or loading
-   * (`parseLoadErrorsFromResultsJson`). They add to the reason; they never
-   * decide whether the run failed to load. */
+  /** What Playwright reported as not compiling or loading
+   * (`parseLoadErrorsFromResultsJson`). They add to the reason. One that
+   * names a file also marks the run as partly failed to load on its own,
+   * whatever the counts say: a run of several data rows can collect more
+   * results than it prepared scripts while one file never loaded. */
   loadErrors?: readonly LoadError[]
 }): LoadFailure | null {
   const { prepared, collected, result } = input
@@ -113,6 +115,20 @@ export function classifyLoadFailure(input: {
       operatorMessage: withLoadErrors(headline, loadErrors),
       headline,
       logDetail: `Prepared ${prepared} script(s) but Playwright collected 0 tests — load/collection failure (exit ${result?.exitCode ?? 'unknown'}).`,
+      loadErrors,
+    }
+  }
+
+  // A file Playwright names as not compiling or loading: some tests never
+  // ran, even when the counts look whole (each data row adds results).
+  // Only an error that names a file counts, so an error from elsewhere,
+  // such as a worker that stopped, doesn't mark a run that loaded.
+  if (loadErrors.some(e => e.file)) {
+    const headline = "Couldn't run all the tests — some of them failed to load."
+    return {
+      operatorMessage: withLoadErrors(headline, loadErrors),
+      headline,
+      logDetail: `Prepared ${prepared}, collected ${collected}; Playwright reported ${loadErrors.length} load error(s) (exit ${result?.exitCode ?? 'unknown'}).`,
       loadErrors,
     }
   }

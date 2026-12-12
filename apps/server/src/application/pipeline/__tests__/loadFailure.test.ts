@@ -94,11 +94,21 @@ describe("a load failure's reason names the files that didn't compile", () => {
     expect(failure.loadErrors).toEqual(loadErrors)
   })
 
-  it('adds them to a partial failure too, and never decides the failure by them', () => {
+  it('adds them to a partial failure too', () => {
     const partial = classifyLoadFailure({ prepared: 3, collected: 2, result: { exitCode: 1, signal: null, stderrTail: 'SyntaxError: x' }, loadErrors })!
     expect(partial.operatorMessage).toMatch(/^Couldn't run all the tests — some of them failed to load\.\n\ntests\/login\.spec\.ts:12\n/)
-    // Tests that all ran are not a load failure, whatever the errors say.
-    expect(classifyLoadFailure({ prepared: 2, collected: 2, result: cleanExit, loadErrors })).toBeNull()
+  })
+
+  it('marks a run of several data rows as partly failed when one file never compiled, though more results came back than scripts', () => {
+    // Two scripts, three data rows: the file that compiled ran three times.
+    const failure = classifyLoadFailure({ prepared: 2, collected: 3, result: cleanExit, loadErrors: [loadErrors[0]!] })!
+    expect(failure.headline).toBe("Couldn't run all the tests — some of them failed to load.")
+    expect(failure.operatorMessage).toContain("tests/login.spec.ts:12\nSyntaxError: Unexpected token (12:5)")
+    expect(failure.loadErrors).toEqual([loadErrors[0]])
+  })
+
+  it("doesn't mark a run that loaded for an error that names no file", () => {
+    expect(classifyLoadFailure({ prepared: 2, collected: 3, result: cleanExit, loadErrors: [{ message: 'Error: worker process exited unexpectedly' }] })).toBeNull()
   })
 
   it('keeps the old reason when Playwright named no file', () => {

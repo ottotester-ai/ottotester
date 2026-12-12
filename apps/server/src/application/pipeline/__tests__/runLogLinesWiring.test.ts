@@ -109,7 +109,8 @@ describe("the run's forwarders to log()", () => {
 describe("the run's lines for test files that didn't compile", () => {
   it('reads them from the results file, logs each on its own line, and masks the saved reason', () => {
     const block = orchestrator.slice(orchestrator.indexOf('const loadFailure = classifyLoadFailure({'))
-    expect(block).toMatch(/loadErrors: [^\n]*parseLoadErrorsFromResultsJson\(runDir\)/)
+    // Read whatever the counts say: not only when fewer results came back.
+    expect(block).toMatch(/loadErrors: scriptCount > 0 \? parseLoadErrorsFromResultsJson\(runDir\) : \[\]/)
     expect(block).toContain('for (const loadError of loadFailure.loadErrors) logRunLine(sayLine, \'error\', loadErrorParts(loadError))')
     expect(block).toContain('const errorReason = maskForRunLog(loadFailure.operatorMessage, runningTest)')
   })

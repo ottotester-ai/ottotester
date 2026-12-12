@@ -27,6 +27,7 @@ import { healthDestinationOf, type ResultScriptMaps } from './healthUpdater.js'
 import { ModelUnavailableError } from '@server/application/modelVerification/availability.js'
 import { LlmGateTimeoutError, supplierErrorText } from '@server/infrastructure/llm/index.js'
 import { maskKeyShapes } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { CUT_MARKER, wasCut } from '@server/infrastructure/cutText.js'
 import { stripAnsi } from './ansi.js'
 import { MAX_ERROR_MESSAGE_BYTES } from '@server/infrastructure/playwright/resultsReporter.js'
 import { ExtractorNoAnswerError } from '@server/domain/hints/index.js'
@@ -86,23 +87,28 @@ export function runLogLine(parts: RunLogParts): string {
  * saved test result keeps of its error, so a saved error shows whole. */
 export const LINE_TEXT_LIMIT = MAX_ERROR_MESSAGE_BYTES
 
-/** The marker the saved test result ends a cut error with
- * (`truncateString` in the results reporter). */
-const RESULT_CUT_MARKER = '... [truncated]'
 
 /**
  * An error's own text as a line shows it: without color codes, with its
- * line breaks, and cut to `LINE_TEXT_LIMIT`. A cut says where the rest is
- * only when that is true: `fullTextInRunFiles` when the run's own files
- * (its Playwright report) hold the whole text. A text already cut before
- * it got here is marked the same way. Undefined for an empty text.
+ * line breaks, anything shaped like a key masked (`maskKeyShapes`), and cut
+ * to `LINE_TEXT_LIMIT`. Every kind of error text the log or the run's saved
+ * reason shows comes through here: a test's, a compiler's, a supplier's.
+ * The key mask is a second layer under the exact match every line gets
+ * (`maskForRunLog`): an error can echo a key the run never held, and a
+ * key shown is worse than a token masked by mistake.
+ *
+ * A cut says where the rest is only when that is true:
+ * `fullTextInRunFiles` when the run's own files (its Playwright report)
+ * hold the whole text. A text already cut before it got here, with the
+ * shared marker (`wasCut`), is marked the same way. Undefined for an empty
+ * text.
  */
 export function errorText(text: string | undefined | null, fullTextInRunFiles: boolean): string | undefined {
   if (!text) return undefined
-  let body = stripAnsi(text).replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '')
+  let body = maskKeyShapes(stripAnsi(text)).replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '')
   let cut = false
-  if (body.endsWith(RESULT_CUT_MARKER)) {
-    body = body.slice(0, -RESULT_CUT_MARKER.length).trimEnd()
+  if (wasCut(body)) {
+    body = body.slice(0, -CUT_MARKER.length).trimEnd()
     cut = true
   }
   if (body.length > LINE_TEXT_LIMIT) {
@@ -115,15 +121,13 @@ export function errorText(text: string | undefined | null, fullTextInRunFiles: b
 }
 
 /**
- * What an AI supplier said about a failed call, as a line shows it: the
- * supplier's own text (`supplierErrorText`), with anything shaped like a
- * key masked (`maskKeyShapes`). A supplier's error can echo part of the
- * key it was sent; masking known values by exact match, which every line
- * gets, would miss a key this run never held. Undefined when it said
- * nothing.
+ * What an AI supplier said about a failed call: the supplier's own text
+ * (`supplierErrorText`), cut with the shared marker when it is long. A
+ * line shows it through `errorText`, which masks key shapes and says
+ * "(cut)". Undefined when it said nothing.
  */
 export function supplierSaid(err: unknown): string | undefined {
-  const said = maskKeyShapes(supplierErrorText(err)).trim()
+  const said = supplierErrorText(err).trim()
   return said ? `The AI supplier said: ${said}` : undefined
 }
 

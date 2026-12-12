@@ -161,11 +161,13 @@ describe("an error's own text", () => {
     expect(trimServerPaths('opened /login', undefined, '/')).toBe('opened /login')
   })
 
-  it("is what the supplier said, with anything shaped like a key masked", async () => {
-    const { supplierSaid } = await import('../runLogLines.js')
+  it("masks anything shaped like a key, in every kind of error text", async () => {
+    const { errorText, failedTestParts, loadErrorParts, runLogLine, supplierSaid } = await import('../runLogLines.js')
     // A made-up key, joined at run time so the secret scan never sees a key shape.
     const fakeKey = ['sk', 'proj', 'fake'.repeat(4)].join('-')
-    expect(supplierSaid(new Error(`Incorrect API key provided: ${fakeKey}`))).toBe('The AI supplier said: Incorrect API key provided: sk-***')
+    expect(errorText(supplierSaid(new Error(`Incorrect API key provided: ${fakeKey}`)), false)).toBe('The AI supplier said: Incorrect API key provided: sk-***')
+    expect(runLogLine(failedTestParts('run', { name: 'T', status: 'failed', error: `Error: got ${fakeKey}` }, undefined)!)).toMatch(/\nError: got sk-\*\*\*$/)
+    expect(runLogLine(loadErrorParts({ message: `const key = '${fakeKey}'` }))).toMatch(/\nconst key = 'sk-\*\*\*'$/)
     expect(supplierSaid(new Error(''))).toBeUndefined()
   })
 })
@@ -340,8 +342,8 @@ describe('the lines for runs that stop early and steps that are skipped', () => 
     expect(skippedWhyOf(new ExtractorNoAnswerError())).toEqual({ kind: 'no-answer' })
     // A supplier's words that only mention a time-out are a failed call.
     expect(skippedWhyOf(new Error('upstream said: timeout while ETIMEDOUT'))).toEqual({ kind: 'call-failed', supplierSaid: 'The AI supplier said: upstream said: timeout while ETIMEDOUT' })
-    // A key the supplier echoed is masked by its shape.
-    expect(skippedWhyOf(new Error('provider said: sk-secret-123 is invalid'))).toEqual({ kind: 'call-failed', supplierSaid: 'The AI supplier said: provider said: sk-*** is invalid' })
+    // A key the supplier echoed is masked by its shape when the line shows it (`errorText`).
+    expect(skippedWhyOf(new Error('provider said: sk-secret-123 is invalid'))).toEqual({ kind: 'call-failed', supplierSaid: 'The AI supplier said: provider said: sk-secret-123 is invalid' })
   })
 
   it("shows what the supplier said under a skipped review's or learning's fixed words", async () => {

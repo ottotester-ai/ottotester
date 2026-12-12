@@ -94,6 +94,7 @@ import {
   type ErrorType,
 } from './failureCategorizer.js'
 import { isSetupTestFile } from './fixtureFilter.js'
+import { truncateString } from '../cutText.js'
 import { failedInCopyMessage, failuresBefore, inProjectOrder, isFailingCopyStatus, notStartedMessage, representativeCopy, type FailedRun } from './copyOutcomes.js'
 import { copyOfProjectMetadata, isSignInProjectMetadata } from './configGenerator.js'
 import { FIRST_PASS_NAME } from './runFolderNames.js'
@@ -198,17 +199,9 @@ export function loadManifest(manifestPath: string): TestScriptManifest {
 
 // ── Pure helpers (exported for tests) ─────────────────────────────
 
-/**
- * Truncate a string by byte budget. UTF-8 codepoints aren't split
- * mid-character — we use UTF-16 length as a fast proxy (JavaScript
- * string length); a multi-byte tail might exceed the byte budget
- * by a few characters, which is acceptable for our purposes.
- */
-export function truncateString(s: string, maxLen: number): string {
-  if (!s) return s
-  if (s.length <= maxLen) return s
-  return s.slice(0, maxLen) + '... [truncated]'
-}
+/** Cut a saved text to its budget, with the one shared cut marker
+ * (`infrastructure/cutText.ts`), so the run log can tell it was cut. */
+export { truncateString }
 
 /**
  * Flatten a Playwright nested step tree into a flat array with

@@ -32,6 +32,7 @@
  *   4. **Stable seam for tests.** Agent tests can mock at this layer
  *      (one wrapper) instead of at AI SDK's surface (many functions).
  */
+import { truncateString } from '@server/infrastructure/cutText.js'
 import { buildThinkingOptions, type ProviderOptions, type ThinkingLevel } from './thinkingBudget.js'
 import { generateText, Output, APICallError, NoObjectGeneratedError, RetryError, type ToolSet, type LanguageModel, type ModelMessage, type FilePart, type SystemModelMessage } from 'ai'
 import { toStrictOutputSchema } from './strictOutputSchema.js'
@@ -680,7 +681,8 @@ export function supplierErrorText(err: unknown): string {
   if (RetryError.isInstance(err)) return supplierErrorText(err.lastError)
   const fromBody = APICallError.isInstance(err) ? messageFromBody(err.responseBody) : undefined
   const text = fromBody ?? (err instanceof Error ? err.message : String(err))
-  return text.length > SUPPLIER_MESSAGE_MAX ? `${text.slice(0, SUPPLIER_MESSAGE_MAX - 1)}…` : text
+  // Cut with the shared marker, so the run log can say it was cut.
+  return truncateString(text, SUPPLIER_MESSAGE_MAX)
 }
 
 function messageFromBody(body: string | undefined): string | undefined {
