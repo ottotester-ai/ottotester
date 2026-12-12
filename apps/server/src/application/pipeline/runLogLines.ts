@@ -1173,7 +1173,9 @@ export function testStepParts(
   step: Pick<TestStepDone, 'title' | 'passed' | 'durationMs' | 'error'>,
   planSteps: readonly PlanStepWords[] | undefined,
 ): RunLogParts {
-  const planned = lineStepOf(step.title, planSteps)
+  // No plan steps given (undefined) means the test's plan wasn't found; an
+  // empty list means it was, with no steps, so every step is not in it.
+  const planned = planSteps && planSteps.length === 0 ? 'not-in-plan' : lineStepOf(step.title, planSteps)
   const ended = `${step.passed ? 'passed' : 'failed'} (${(step.durationMs / 1000).toFixed(1)}s)`
   const own = planned === 'no-plan' ? `step ${quoted(step.title)} (its plan wasn't found)` : `step ${quoted(step.title)} (not in the plan)`
   // The run's Playwright report keeps the whole error, so a cut says so.

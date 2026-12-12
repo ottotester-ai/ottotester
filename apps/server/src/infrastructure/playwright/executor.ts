@@ -195,7 +195,10 @@ class StreamingReporter {
         testTitle: test.title,
         file: (test.location && test.location.file) || undefined,
         copy: copy,
-        title: String(step.title || '').slice(0, 500),
+        // Sent whole up to the same far limit as an error, never cut short
+        // here: the server masks a title before it cuts it to fit a line,
+        // and a title cut first could leave part of a secret unmasked.
+        title: String(step.title || '').slice(0, ${STREAMED_ERROR_CAP}),
         duration: step.duration,
         // Capped as a test's error is, with room for the color codes.
         error: step.error && step.error.message ? String(step.error.message).slice(0, ${STREAMED_ERROR_CAP}) : undefined,

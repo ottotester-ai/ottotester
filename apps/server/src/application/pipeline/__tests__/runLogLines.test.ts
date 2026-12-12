@@ -485,3 +485,25 @@ describe("a test's step, as it ends", () => {
       .toBe('run · passed · test: Sort loans · step "Use sk-***" (its plan wasn\'t found) · passed (0.3s)')
   })
 })
+
+describe("a test's step, its plan found but empty", () => {
+  it("is marked not in the plan, not as a plan that wasn't found", async () => {
+    const { testStepParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(testStepParts('run', 'Imported test', { title: 'Open the menu', passed: true, durationMs: 300 }, [])))
+      .toBe('run · passed · test: Imported test · step "Open the menu" (not in the plan) · passed (0.3s)')
+  })
+
+  it('masks a secret in a long title before cutting it, so no part of it shows', async () => {
+    const { testStepParts, runLogLine } = await import('../runLogLines.js')
+    const { registerActiveBearers } = await import('@server/infrastructure/observability/redaction.js')
+    // Joined at run time, so the secret scan never sees a value shaped like one.
+    const secret = ['Shelf', 'Key', 'not', 'real'].join('-')
+    const dispose = registerActiveBearers([secret])
+    try {
+      const line = runLogLine(testStepParts('run', 'T', { title: `${'x'.repeat(296)}${secret}${'y'.repeat(300)}`, passed: true, durationMs: 1 }, []))
+      expect(line).not.toContain(secret.slice(0, 3))
+    } finally {
+      dispose()
+    }
+  })
+})
