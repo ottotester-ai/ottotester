@@ -1,8 +1,8 @@
 /**
  * The run log's line for a test that didn't end well: the stage and
  * result words, the test, the plan step by its number and words, what the
- * app did and what to do next, all in fixed words, and never the error's
- * or the AI's own text.
+ * app did and what to do next, in fixed words. An error's own text, when
+ * there is one, goes on the lines under them, as it was written.
  */
 import { describe, it, expect } from 'vitest'
 import {
@@ -116,9 +116,55 @@ describe('failedTestLine', () => {
     expect(failedTestLine('run', { name: 'T', status: 'skipped' }, plan)).toBeUndefined()
   })
 
-  it('never says the error\'s own words', () => {
-    const line = failedTestLine('run', { ...failed, failureKind: 'assertion-failure', error: 'Expected "s3cret-value"' } as never, plan)
-    expect(line).not.toContain('s3cret-value')
+  it("puts the test's Playwright error under the fixed words, line breaks kept and color codes gone", () => {
+    const error = '\u001b[31mError: expect(locator).toHaveText(expected)\u001b[39m\n\nExpected: "Returned"\nReceived: "Open"'
+    expect(failedTestLine('run', { ...failed, failureKind: 'assertion-failure', error }, plan)).toBe(
+      'run · failed · test: Filter loans by date · step 3: Pick "Returned" in Status · ' +
+      "a check didn't hold · compare what step 3 checks with what the app shows\n" +
+      'Error: expect(locator).toHaveText(expected)\n\nExpected: "Returned"\nReceived: "Open"')
+  })
+
+  it("says where the rest is when the saved error was already cut, since the run's report keeps it", () => {
+    const line = failedTestLine('run', { name: 'T', status: 'failed', error: 'Error: a long call log... [truncated]' }, plan)
+    expect(line).toBe("run · error · test: T · it stopped with an error · open the test's result for the full error\n" +
+      "Error: a long call log… (cut: the full text is in the run's files)")
+  })
+})
+
+describe("an error's own text", () => {
+  it('is cut at 10,000 characters, saying where the rest is only when that is true', async () => {
+    const { errorText, LINE_TEXT_LIMIT } = await import('../runLogLines.js')
+    const long = 'x'.repeat(LINE_TEXT_LIMIT + 50)
+    expect(errorText(long, true)).toBe(`${'x'.repeat(LINE_TEXT_LIMIT)}… (cut: the full text is in the run's files)`)
+    expect(errorText(long, false)).toBe(`${'x'.repeat(LINE_TEXT_LIMIT)}… (cut)`)
+    expect(errorText('x'.repeat(LINE_TEXT_LIMIT), false)).toBe('x'.repeat(LINE_TEXT_LIMIT))
+    expect(errorText('', true)).toBeUndefined()
+    expect(errorText('  \n ', true)).toBeUndefined()
+  })
+
+  it('names a file that did not compile from the run folder, with the line, and the message under it', async () => {
+    const { loadErrorParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(loadErrorParts({ message: "SyntaxError: Unexpected token (12:5)\n\n> 12 |   await page.goto('/login'\n     |     ^", file: 'tests/login.spec.ts', line: 12 }))).toBe(
+      "run · error · tests/login.spec.ts:12 didn't compile or load · fix the test at that line and run it again\n" +
+      "SyntaxError: Unexpected token (12:5)\n\n> 12 |   await page.goto('/login'\n     |     ^")
+    expect(runLogLine(loadErrorParts({ message: 'Error: no such file' }))).toBe(
+      "run · error · a test file didn't compile or load · fix the test at that line and run it again\nError: no such file")
+  })
+
+  it("takes the server's folders out of paths, the run's folder first", async () => {
+    const { trimServerPaths } = await import('../runLogLines.js')
+    const runDir = '/srv/app/data/runs/r1'
+    expect(trimServerPaths(`at ${runDir}/tests/login.spec.ts:12:5`, runDir, '/srv/app')).toBe('at tests/login.spec.ts:12:5')
+    expect(trimServerPaths('at /srv/app/node_modules/x/index.js:3', runDir, '/srv/app')).toBe('at node_modules/x/index.js:3')
+    expect(trimServerPaths('C:\\runs\\r1\\tests\\a.spec.ts', 'C:\\runs\\r1', '/srv/app')).toBe('tests\\a.spec.ts')
+    // A root of one character is never trimmed, and a page path is left alone.
+    expect(trimServerPaths('opened /login', undefined, '/')).toBe('opened /login')
+  })
+
+  it("is what the supplier said, with anything shaped like a key masked", async () => {
+    const { supplierSaid } = await import('../runLogLines.js')
+    expect(supplierSaid(new Error('Incorrect API key provided: sk-proj-abcdef1234567890'))).toBe('The AI supplier said: Incorrect API key provided: sk-***')
+    expect(supplierSaid(new Error(''))).toBeUndefined()
   })
 })
 
@@ -282,7 +328,7 @@ describe('the lines for runs that stop early and steps that are skipped', () => 
       .toBe("finish · skipped · part of learning from this run didn't run: its AI call failed · hints from the rest were still kept; its results are unchanged")
   })
 
-  it('reads why from the error by kind, never by its words', async () => {
+  it('reads why from the error by kind, keeping what the supplier said for a failed call', async () => {
     const { skippedWhyOf } = await import('../runLogLines.js')
     const { ModelUnavailableError } = await import('@server/application/modelVerification/availability.js')
     expect(skippedWhyOf(new ModelUnavailableError('extractor', 'openrouter:gone/model', 'notListed'))).toEqual({ kind: 'model-unavailable', model: 'openrouter:gone/model' })
@@ -291,8 +337,18 @@ describe('the lines for runs that stop early and steps that are skipped', () => 
     expect(skippedWhyOf(new LlmGateTimeoutError(300_000))).toEqual({ kind: 'timed-out' })
     expect(skippedWhyOf(new ExtractorNoAnswerError())).toEqual({ kind: 'no-answer' })
     // A supplier's words that only mention a time-out are a failed call.
-    expect(skippedWhyOf(new Error('upstream said: timeout while ETIMEDOUT'))).toEqual({ kind: 'call-failed' })
-    expect(skippedWhyOf(new Error('provider said: sk-secret-123 is invalid'))).toEqual({ kind: 'call-failed' })
+    expect(skippedWhyOf(new Error('upstream said: timeout while ETIMEDOUT'))).toEqual({ kind: 'call-failed', supplierSaid: 'The AI supplier said: upstream said: timeout while ETIMEDOUT' })
+    // A key the supplier echoed is masked by its shape.
+    expect(skippedWhyOf(new Error('provider said: sk-secret-123 is invalid'))).toEqual({ kind: 'call-failed', supplierSaid: 'The AI supplier said: provider said: sk-*** is invalid' })
+  })
+
+  it("shows what the supplier said under a skipped review's or learning's fixed words", async () => {
+    const { learningSkippedParts, reviewSkippedParts, runLogLine } = await import('../runLogLines.js')
+    const why = { kind: 'call-failed' as const, supplierSaid: 'The AI supplier said: overloaded' }
+    expect(runLogLine(reviewSkippedParts('plan-quality', why))).toBe(
+      "review · skipped · the plan review didn't run: its AI call failed · this run's plan wasn't reviewed\nThe AI supplier said: overloaded")
+    expect(runLogLine(learningSkippedParts(why))).toMatch(/^finish · skipped · learning from this run didn't run: its AI call failed · .*\nThe AI supplier said: overloaded$/)
+    expect(runLogLine(reviewSkippedParts('plan-quality', { kind: 'call-failed' }))).not.toContain('\n')
   })
 
   it('says a run the restart cut off stopped, while it was doing what, and to run it again', async () => {

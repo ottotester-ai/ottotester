@@ -77,3 +77,33 @@ describe('classifyLoadFailure', () => {
     ).toBeNull()
   })
 })
+
+describe("a load failure's reason names the files that didn't compile", () => {
+  const loadErrors = [
+    { message: "SyntaxError: Unexpected token (12:5)\n\n> 12 |   await page.goto('/login'", file: 'tests/login.spec.ts', line: 12 },
+    { message: 'Error: Cannot find module ./helpers', file: 'tests/cart.spec.ts' },
+  ]
+
+  it('ends with each file, its line, and the compiler message, line breaks kept', () => {
+    const failure = classifyLoadFailure({ prepared: 2, collected: 0, result: cleanExit, loadErrors })!
+    expect(failure.headline).toBe("Couldn't run the tests — a test file didn't compile or load.")
+    expect(failure.operatorMessage).toBe(
+      "Couldn't run the tests — a test file didn't compile or load.\n\n" +
+      "tests/login.spec.ts:12\nSyntaxError: Unexpected token (12:5)\n\n> 12 |   await page.goto('/login'\n\n" +
+      'tests/cart.spec.ts\nError: Cannot find module ./helpers')
+    expect(failure.loadErrors).toEqual(loadErrors)
+  })
+
+  it('adds them to a partial failure too, and never decides the failure by them', () => {
+    const partial = classifyLoadFailure({ prepared: 3, collected: 2, result: { exitCode: 1, signal: null, stderrTail: 'SyntaxError: x' }, loadErrors })!
+    expect(partial.operatorMessage).toMatch(/^Couldn't run all the tests — some of them failed to load\.\n\ntests\/login\.spec\.ts:12\n/)
+    // Tests that all ran are not a load failure, whatever the errors say.
+    expect(classifyLoadFailure({ prepared: 2, collected: 2, result: cleanExit, loadErrors })).toBeNull()
+  })
+
+  it('keeps the old reason when Playwright named no file', () => {
+    const failure = classifyLoadFailure({ prepared: 1, collected: 0, result: cleanExit })!
+    expect(failure.operatorMessage).toBe("Couldn't run the tests — a test failed to load (usually a broken import or a script that won't compile).")
+    expect(failure.loadErrors).toEqual([])
+  })
+})

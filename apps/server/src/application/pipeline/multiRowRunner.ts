@@ -334,7 +334,7 @@ export async function runMultiRowExecution(ctx: MultiRowContext): Promise<RowRep
         if (result.setupStep) setupLines.ended(result)
         else if (failedLine) logRunLine(log, 'warn', failedLine)
         else if (result.status === 'skipped') logRunLine(log, 'info', testSkippedParts('run', result.name, "it didn't run"))
-        else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000))
+        else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('run', result.name, result.status === 'passed', result.duration / 1000, result.error))
         onProgress(progress)
       },
       // Counted within this row's pass, like the run step it stands in for.

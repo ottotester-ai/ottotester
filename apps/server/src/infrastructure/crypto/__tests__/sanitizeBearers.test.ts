@@ -6,7 +6,7 @@
  * "split + join" which is hard to break.
  */
 import { describe, expect, it } from 'vitest'
-import { sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
+import { maskKeyShapes, sanitizeBearers, signInValuesOf } from '@server/infrastructure/crypto/sanitizeBearers.js'
 
 describe('sanitizeBearers', () => {
   it('replaces a single secret with ***', () => {
@@ -97,5 +97,22 @@ describe('signInValuesOf', () => {
 
   it("gives each sign-in step's secrets, and no username", () => {
     expect(signInValuesOf(credentials).sort()).toEqual(['JBSWY3DP', 'cs-999', 'hunter22', 'tok-abc123'])
+  })
+})
+
+describe('maskKeyShapes', () => {
+  it('masks each narrow key shape a supplier error can echo', () => {
+    expect(maskKeyShapes('Incorrect API key provided: sk-proj-abc123def456ghi')).toBe('Incorrect API key provided: sk-***')
+    expect(maskKeyShapes('key AIzaSyA1234567890abcdefghijklmnop is bad')).toBe('key *** is bad')
+    expect(maskKeyShapes('sent Authorization: Bearer eyJhbGciOi.payload.sig')).toBe('sent Authorization: Bearer ***')
+    expect(maskKeyShapes('{"api_key": "abcd1234efgh5678"}')).toBe('{"api_key": "***"}')
+    expect(maskKeyShapes('x-api-key=abcd1234efgh5678 refused')).toBe('x-api-key=*** refused')
+    expect(maskKeyShapes('access_token: 0123456789abcdef')).toBe('access_token: ***')
+  })
+
+  it('leaves ordinary words, ids and a key the supplier already masked alone', () => {
+    const plain = 'The model is overloaded. Request id req_01234567, task-abcdefgh12, risk-free. Key sk-...abcd was refused.'
+    expect(maskKeyShapes(plain)).toBe(plain)
+    expect(maskKeyShapes('')).toBe('')
   })
 })

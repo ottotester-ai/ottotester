@@ -62,6 +62,31 @@ export function sanitizeBearers(text: string, secrets: ReadonlyArray<string>): s
   return out
 }
 
+/**
+ * Text shaped like a key or token, each in its own narrow pattern: a key
+ * that starts `sk-`, a key that starts `AIza`, the value after `Bearer`, and
+ * the value after a field named like a key (`api_key`, `x-api-key`,
+ * `access_token`). Kept narrow on purpose, as the exact-match rule above
+ * asks, so ordinary words and ids are left alone.
+ */
+const KEY_SHAPES: ReadonlyArray<[RegExp, string]> = [
+  [/\bsk-[A-Za-z0-9_-]{8,}/g, `sk-${REDACTION}`],
+  [/\bAIza[0-9A-Za-z_-]{20,}/g, REDACTION],
+  [/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, `$1${REDACTION}`],
+  [/\b((?:x-)?api[_-]?key|access[_-]?token)(["']?\s*[:=]\s*["']?)[^\s"',}]{8,}/gi, `$1$2${REDACTION}`],
+]
+
+/** `text` with anything shaped like a key masked (`KEY_SHAPES`). Not the
+ * main rule, which is exact match (`sanitizeBearers`): for text from
+ * outside, such as an AI supplier's error, which can echo part of a key
+ * this run never held. */
+export function maskKeyShapes(text: string): string {
+  if (!text) return text
+  let out = text
+  for (const [shape, replacement] of KEY_SHAPES) out = out.replace(shape, replacement)
+  return out
+}
+
 /** A sign-in step's fields, as far as masking needs them. */
 type SignInStep = { [K in EncryptedBearerField]?: string }
 

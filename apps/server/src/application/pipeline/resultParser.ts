@@ -14,6 +14,7 @@ import type { TestExecutionStatus } from '@server/db/models/TestExecution.js'
 import { copiesByProject, copyTestKey, testsWithCopies } from './postProcessor.js'
 import type { FailureArtifacts } from '@server/infrastructure/playwright/failureGrounding.js'
 import { stripAnsi } from './ansi.js'
+import type { LoadError } from './runLogLines.js'
 
 /**
  * Resolve a Playwright failure back to the test case it came from.
@@ -223,4 +224,47 @@ export function parseFailuresFromResultsJson(runDir: string, resultsPath = path.
     failures.push(inCopies ? { ...failure, artifacts: artifactsOf(lastResult, runOutputDir(runDir)) } : failure)
   }
   return failures
+}
+
+/**
+ * The test files that didn't compile or load, from results.json's top-level
+ * `errors`, where Playwright puts an error that belongs to no one test. Each
+ * keeps the compiler's message (without color codes) and where it is, with
+ * the file relative to the run's folder (`tests/login.spec.ts`). Empty when
+ * there is no results.json, it can't be read, or it holds no such errors:
+ * the caller then says only that a test failed to load.
+ */
+export function parseLoadErrorsFromResultsJson(runDir: string, resultsPath = path.join(runOutputDir(runDir), 'results.json')): LoadError[] {
+  let raw: { errors?: unknown }
+  try {
+    if (!fs.existsSync(resultsPath)) return []
+    raw = JSON.parse(readFileUnder(runOutputDir(runDir), resultsPath, PARSED_FILE_LIMIT_BYTES, 'utf-8'))
+  } catch {
+    return []
+  }
+  if (!Array.isArray(raw?.errors)) return []
+  const errors: LoadError[] = []
+  for (const e of raw.errors as Array<{ message?: unknown; location?: { file?: unknown; line?: unknown; column?: unknown } }>) {
+    const message = typeof e?.message === 'string' ? stripAnsi(e.message) : ''
+    if (!message.trim()) continue
+    const loc = e.location
+    const file = typeof loc?.file === 'string' && loc.file ? runRelative(runDir, loc.file) : undefined
+    errors.push({
+      message,
+      ...(file ? { file } : {}),
+      ...(typeof loc?.line === 'number' ? { line: loc.line } : {}),
+      ...(typeof loc?.column === 'number' ? { column: loc.column } : {}),
+    })
+  }
+  return errors
+}
+
+/** A file as a line names it: relative to the run's folder when it is
+ * inside it, with forward slashes; otherwise its name alone, so no other
+ * folder of the server shows. */
+function runRelative(runDir: string, file: string): string {
+  const full = path.resolve(runDir, file)
+  const rel = path.relative(runDir, full)
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return rel.split(path.sep).join('/')
+  return path.basename(full)
 }

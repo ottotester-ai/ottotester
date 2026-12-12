@@ -71,7 +71,8 @@ describe('a run over the connection limit', () => {
     const guarded = block.indexOf('if (!connectionLimitFailed) {')
     expect(logged).toBeGreaterThan(0)
     expect(guarded).toBeGreaterThan(logged)
-    expect(block.indexOf('progress.errorReason = loadFailure.operatorMessage')).toBeGreaterThan(guarded)
+    expect(block.indexOf('maskForRunLog(loadFailure.operatorMessage, runningTest)')).toBeGreaterThan(guarded)
+    expect(block.indexOf('progress.errorReason = errorReason')).toBeGreaterThan(guarded)
     expect(block.indexOf('getErrorReporter().captureException')).toBeGreaterThan(guarded)
   })
 

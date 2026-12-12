@@ -43,3 +43,54 @@ describe('maskWordsForRunLog', () => {
     expect(maskWordsForRunLog(undefined, runOf())).toBeUndefined()
   })
 })
+
+describe("each kind of line that quotes someone else's words", () => {
+  // A value of a Test Data Set marked secret joins the list at run start,
+  // as a password does.
+  const SECRET_DATA = 'ACCT-778812-PRIVATE'
+  const runDir = '/srv/ottotester/data/runs/run-1'
+  const run = { bearers: [...signInValuesOf(credentials), SECRET_DATA], runDir }
+  const said = `Expected "${PASSWORD}" or "${SECRET_DATA}"\n    at ${runDir}/tests/login.spec.ts:12:5`
+
+  /** What `log()` saves and streams for the line built from `parts`. */
+  async function shown(parts: import('../runLogLines.js').RunLogParts): Promise<string> {
+    const { runLogLine } = await import('../runLogLines.js')
+    return maskForRunLog(runLogLine(parts), run)
+  }
+
+  function expectMasked(line: string) {
+    expect(line).not.toContain(PASSWORD)
+    expect(line).not.toContain(SECRET_DATA)
+    expect(line).not.toContain(runDir)
+    expect(line).toContain('Expected "***" or "***"')
+    expect(line).toContain('at tests/login.spec.ts:12:5')
+  }
+
+  it("masks a failed test's Playwright error", async () => {
+    const { failedTestParts, testRanParts } = await import('../runLogLines.js')
+    expectMasked(await shown(failedTestParts('run', { name: 'Sign in', status: 'failed', error: said }, undefined)!))
+    expectMasked(await shown(testRanParts('repair', 'Sign in', false, 30, said)))
+  })
+
+  it("masks a compiler's message, and names the file from the test folder", async () => {
+    const { loadErrorParts } = await import('../runLogLines.js')
+    const line = await shown(loadErrorParts({ message: said, file: 'tests/login.spec.ts', line: 12 }))
+    expectMasked(line)
+    expect(line).toMatch(/^run · error · tests\/login\.spec\.ts:12 didn't compile or load/)
+  })
+
+  it("masks what the AI supplier said, under a skipped review and a failed agent call", async () => {
+    const { errorText, reviewSkippedParts, supplierSaid } = await import('../runLogLines.js')
+    const why = { kind: 'call-failed' as const, supplierSaid: supplierSaid(new Error(said)) }
+    expectMasked(await shown(reviewSkippedParts('plan-quality', why)))
+    expectMasked(await shown({ stage: 'plan', result: 'error', said: ["The AI model's call failed"], text: errorText(supplierSaid(new Error(said)), false) }))
+  })
+
+  it("masks the run's saved reason when a test file didn't compile", async () => {
+    const { classifyLoadFailure } = await import('../loadFailure.js')
+    const failure = classifyLoadFailure({ prepared: 1, collected: 0, result: null, loadErrors: [{ message: said, file: 'tests/login.spec.ts', line: 12 }] })!
+    const reason = maskForRunLog(failure.operatorMessage, run)
+    expectMasked(reason)
+    expect(reason).toContain('tests/login.spec.ts:12\n')
+  })
+})

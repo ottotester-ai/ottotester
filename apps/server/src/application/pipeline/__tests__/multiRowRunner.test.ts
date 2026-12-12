@@ -476,7 +476,7 @@ describe('runMultiRowExecution — two rows with the same label', () => {
 })
 
 describe('runMultiRowExecution — the line for a test that failed', () => {
-  it('names the plan step that failed and why, in fixed words', async () => {
+  it('names the plan step that failed and why in fixed words, with the error under them', async () => {
     hoisted.findByTestCaseIds.mockResolvedValue([{ testCaseId: 'tc-1', name: 'My Test', scriptCode: '//spec' }])
     hoisted.caseFindByIds.mockResolvedValue([{ _id: 'tc-1', name: 'My Test', file: 'tests/my.spec.ts', mcpSteps: [{ perform: 'Open the page' }, { perform: 'Click Save' }] }])
     hoisted.resolveRowLabels.mockResolvedValue([undefined, undefined])
@@ -490,8 +490,8 @@ describe('runMultiRowExecution — the line for a test that failed', () => {
 
     const lines = log.mock.calls.map(c => c[1] as string)
     const at = lines.findIndex(l => l.startsWith('run · failed · test: My Test [row 2]'))
-    expect(lines[at]).toBe("run · failed · test: My Test [row 2] · step 2: Click Save · a check didn't hold · compare what step 2 checks with what the app shows")
-    expect(lines.join('\n')).not.toContain('s3cret')
+    // The run's own logger masks secrets in it (`maskForRunLog`).
+    expect(lines[at]).toBe("run · failed · test: My Test [row 2] · step 2: Click Save · a check didn't hold · compare what step 2 checks with what the app shows\nExpected 's3cret'")
     // With its words, as data, after the other arguments.
     expect(log.mock.calls[at]![5]).toEqual({ stage: 'run', result: 'failed', test: 'My Test [row 2]', stepNumber: 2, stepWords: 'Click Save' })
   })

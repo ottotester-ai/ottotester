@@ -120,7 +120,7 @@ describe('the model\'s text in the run log', () => {
     expect(r.debugFile).toContain('Typing *** now.')
   })
 
-  it("logs a supplier's retried error and a failed call at debug, with a fixed line for the failure", async () => {
+  it("keeps a supplier's retried error at debug, and shows a failed call's text under its fixed line", async () => {
     const supplierError = (status: number) => () => new Response(
       JSON.stringify({ error: { message: `upstream said: user ${USERNAME} is over quota` } }),
       { status, headers: { 'content-type': 'application/json' } },
@@ -140,10 +140,8 @@ describe('the model\'s text in the run log', () => {
     resetFakeModel()
     const failed = await run({ replies: [supplierError(400)] })
     const errors = failed.lines.filter((l) => l.level === 'error').map((l) => l.message)
-    expect(errors).toContain(`write · error · ${LLM_CALL_FAILED.replace(/\.$/, '')}`)
-    expect(errors.join('\n')).not.toContain('upstream said')
-    // The supplier's words at no level of the run log: only the debug file.
-    expect(failed.lines.map((l) => `${l.message}\n${l.details ?? ''}`).join('\n')).not.toContain('upstream said')
+    // The fixed words first, then what the supplier said, as it said it.
+    expect(errors).toContain(`write · error · ${LLM_CALL_FAILED.replace(/\.$/, '')}\nThe AI supplier said: upstream said: user ${USERNAME} is over quota`)
     expect(failed.debugFile).toContain('upstream said')
   }, 20_000)
 })

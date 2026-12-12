@@ -233,7 +233,10 @@ function saidAfterWords(message: string, words: RunLogWords): string {
     : words.stepWords ? [`the step "${words.stepWords}"`] : []
   const prefix = [words.stage, words.result, ...(words.test ? [`test: ${words.test}`] : []), ...step].join(' · ')
   if (message === prefix) return ''
-  return message.startsWith(`${prefix} · `) ? message.slice(prefix.length + 3) : message
+  if (message.startsWith(`${prefix} · `)) return message.slice(prefix.length + 3)
+  // A line with nothing said but an error's own text, which starts on the
+  // next line.
+  return message.startsWith(`${prefix}\n`) ? message.slice(prefix.length + 1) : message
 }
 
 function LogRow({
@@ -300,7 +303,9 @@ function LogRow({
             </span>
           )}
           <span className="flex items-baseline gap-2">
-            {said && <span className={`flex-1 break-words ${levelClass}`}>{said}</span>}
+            {/* Line breaks kept: an error's own text, such as a compiler's
+                code frame, goes under the line's words as it was written. */}
+            {said && <span className={`flex-1 whitespace-pre-wrap break-words ${levelClass}`}>{said}</span>}
             {hasThinking && (
               <DisclosureTrigger
                 className="shrink-0 rounded px-1.5 py-px text-[10px] font-medium"

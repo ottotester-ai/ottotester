@@ -857,7 +857,7 @@ export async function runHealLoop(ctx: HealLoopContext): Promise<HealLoopResult>
             if (result.setupStep) logRunLine(log, result.status === 'passed' ? 'info' : 'warn', setupEndedParts(result.name, result.status === 'passed', result.duration / 1000))
             else if (failedLine) logRunLine(log, 'warn', failedLine)
             else if (result.status === 'skipped') logRunLine(log, 'info', testSkippedParts('repair', result.name, "it didn't run"))
-            else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('repair', result.name, result.status === 'passed', result.duration / 1000))
+            else logRunLine(log, result.status === 'passed' ? 'info' : 'warn', testRanParts('repair', result.name, result.status === 'passed', result.duration / 1000, result.error))
             onProgress(progress)
           },
           onTestBegin: (test) => {

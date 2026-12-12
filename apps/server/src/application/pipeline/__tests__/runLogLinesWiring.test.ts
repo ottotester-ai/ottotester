@@ -105,3 +105,17 @@ describe("the run's forwarders to log()", () => {
     expect(orchestrator).toMatch(/\.append\(progress\.runId, workspaceId, level, sanitizedMessage, sanitizedDetails, agent, modelSpec, sanitizedWords\)/)
   })
 })
+
+describe("the run's lines for test files that didn't compile", () => {
+  it('reads them from the results file, logs each on its own line, and masks the saved reason', () => {
+    const block = orchestrator.slice(orchestrator.indexOf('const loadFailure = classifyLoadFailure({'))
+    expect(block).toMatch(/loadErrors: [^\n]*parseLoadErrorsFromResultsJson\(runDir\)/)
+    expect(block).toContain('for (const loadError of loadFailure.loadErrors) logRunLine(sayLine, \'error\', loadErrorParts(loadError))')
+    expect(block).toContain('const errorReason = maskForRunLog(loadFailure.operatorMessage, runningTest)')
+  })
+
+  it("passes a failed test's error to its line at every place the run logs one", () => {
+    const sources = ['orchestrator.ts', 'multiRowRunner.ts', 'healRunner.ts'].map(f => fs.readFileSync(path.resolve(here, '..', f), 'utf-8'))
+    for (const src of sources) expect(src).toMatch(/testRanParts\('(run|repair)', result\.name, result\.status === 'passed', result\.duration \/ 1000, result\.error\)/)
+  })
+})

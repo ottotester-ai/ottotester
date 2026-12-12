@@ -144,9 +144,11 @@ export default function RunDetail() {
 
       {/* When a run failed to RUN its tests (a load/compile/runner
           error), say so plainly instead of letting the page read as a clean
-          empty run. Reuses the established destructive-notice style. */}
+          empty run. Reuses the established destructive-notice style. Line
+          breaks are kept: the reason can end with a compiler's message and
+          its code frame, which only read as they were written. */}
       {runMetaQuery.data?.errorReason && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+        <div className="whitespace-pre-wrap break-words rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
           {/* A connection limit reason belongs to a run that did finish,
               and already says the run failed, so it stands alone. */}
           {!reasonIsForAFinishedRun(runMetaQuery.data.errorReason) && (
