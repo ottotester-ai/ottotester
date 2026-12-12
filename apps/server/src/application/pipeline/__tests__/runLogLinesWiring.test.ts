@@ -126,3 +126,12 @@ describe("the run's lines for test files that didn't compile", () => {
     for (const src of sources) expect(src).toMatch(/testRanParts\('(run|repair)', result\.name, result\.status === 'passed', result\.duration \/ 1000, result\.error\)/)
   })
 })
+
+describe("each place that runs tests says each step as it ends", () => {
+  it('passes onStepComplete at the run step, each later data row and the repair, and leaves sign-in helpers to their setup lines', () => {
+    for (const file of ['orchestrator.ts', 'multiRowRunner.ts', 'healRunner.ts']) {
+      const src = fs.readFileSync(path.resolve(here, '..', file), 'utf-8')
+      expect(src).toMatch(/onStepComplete: \(step\) => \{\n\s*if \(step\.setupStep\) return\n[\s\S]{0,400}testStepParts\('(run|repair)'/)
+    }
+  })
+})

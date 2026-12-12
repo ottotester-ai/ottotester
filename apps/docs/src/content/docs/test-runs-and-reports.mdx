@@ -66,6 +66,8 @@ When something goes wrong, the line shows the error under it, as it was written,
 
 While OttoTester plans, writes or repairs a test, the log shows what it does as it happens. Each step it takes in your app gets its own line as soon as it's done, such as `clicked "Save button"` or `typed "Grace" into "Borrower"`, with the reason the AI gave for it. A check it makes, such as `checked that "Welcome" is shown`, says whether it held. Steps that only look at the page don't get a line. What the AI writes about what it's doing shows too, word for word, each time it answers. Passwords and Test Data marked secret show as `***` here as well. If the AI rewords a secret in its own words, OttoTester can't recognize it, so it isn't hidden.
 
+While tests run, each step of a test gets its own line as soon as it finishes, such as `step 2: Click Search · passed (1.4s)`. When a step fails, its error shows under the line. A step that isn't one of the plan's steps shows its own name, marked `(not in the plan)`. A test whose script has no named steps, such as one you imported, gets no step lines, only its own line when it ends. That's expected, not a missing line.
+
 A long log shows its latest 300 lines at first. **Show earlier lines** above them adds 300 more each time. The counts on the filters still cover every line, and picking another filter starts again from its latest lines.
 
 ## OttoTester's review of each test

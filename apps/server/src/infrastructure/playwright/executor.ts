@@ -176,9 +176,97 @@ class StreamingReporter {
     });
     process.stdout.write('TEST_RESULT:' + line + '\\n');
   }
+  // Each step the script wrote with test.step, at the top level, as it
+  // ends, for the run log's live line naming the plan step. Hooks,
+  // Playwright's own calls, checks and steps inside a step are left out,
+  // as they are for failedStep above.
+  onStepEnd(test, result, step) {
+    try {
+      if (!step || step.category !== 'test.step' || step.parent) return;
+      let copy;
+      try {
+        const project = test.parent && test.parent.project && test.parent.project();
+        const own = copyOfProjectMetadata(project && project.metadata);
+        if (own) copy = own.copy;
+      } catch (e) {
+        // Best-effort: the line then names no copy.
+      }
+      const line = JSON.stringify({
+        testTitle: test.title,
+        file: (test.location && test.location.file) || undefined,
+        copy: copy,
+        // Sent whole up to the same far limit as an error, never cut short
+        // here: the server masks a title before it cuts it to fit a line,
+        // and a title cut first could leave part of a secret unmasked.
+        title: String(step.title || '').slice(0, ${STREAMED_ERROR_CAP}),
+        duration: step.duration,
+        // How it ended, on its own: a step can fail with an error that has
+        // no message, such as a thrown string.
+        failed: !!step.error,
+        // Its error's message, else the value thrown, else the stack, capped
+        // as a test's error is, with room for the color codes.
+        error: step.error ? String(step.error.message || step.error.value || step.error.stack || '').slice(0, ${STREAMED_ERROR_CAP}) || undefined : undefined,
+      });
+      process.stdout.write('TEST_STEP:' + line + '\\n');
+    } catch (e) {
+      // Best-effort: a step that can't be written never breaks the run.
+    }
+  }
 }
 module.exports = StreamingReporter;
 `
+
+/** One step a test's script wrote with test.step, as the streaming reporter
+ * sends it when the step ends (`onStepEnd`). */
+export interface StreamedStep {
+  testTitle: string
+  file?: string
+  copy?: string
+  title: string
+  duration?: number
+  /** Whether the step failed, sent apart from its error text, which can be
+   * missing even when it did. Absent from an older reporter. */
+  failed?: boolean
+  /** The step's error message (else the value thrown, else the stack), as
+   * Playwright wrote it, capped at `STREAMED_ERROR_CAP`. */
+  error?: string
+}
+
+/** A failed step's text when its error said nothing. */
+export const STEP_FAILED_WITHOUT_MESSAGE = 'The step failed without an error message.'
+
+/** A test step that just ended, as the run reads it. */
+export interface TestStepDone {
+  testTitle: string
+  file?: string
+  copy?: string
+  /** The step's title as the script wrote it. */
+  title: string
+  passed: boolean
+  durationMs: number
+  /** Without color codes, masked, then cut to the limit a test's error is. */
+  error?: string
+  /** A sign-in helper's step: its run line comes from the setup lines. */
+  setupStep?: boolean
+}
+
+/** A streamed step as the run reads it: the error masked before it is cut,
+ * as a test's error is (`streamedResultToTestResult`). */
+export function streamedStepToTestStep(data: StreamedStep, runDir: string): TestStepDone {
+  // The reporter's own outcome; an older one sends only the error.
+  const failed = data.failed ?? !!data.error
+  const error = data.error || (failed ? STEP_FAILED_WITHOUT_MESSAGE : undefined)
+  return {
+    testTitle: data.testTitle,
+    ...(data.file ? { file: data.file } : {}),
+    ...(typeof data.copy === 'string' && data.copy ? { copy: data.copy } : {}),
+    title: data.title,
+    passed: !failed,
+    durationMs: data.duration || 0,
+    ...(error ? { error: truncateString(maskActiveSecrets(stripVTControlCharacters(error)), MAX_ERROR_MESSAGE_BYTES) } : {}),
+    ...(isSetupTestFile(data.file, runDir) ? { setupStep: true } : {}),
+  }
+}
 
 export interface StreamingTestResult {
   title: string
@@ -336,6 +424,9 @@ export interface ExecuteOptions {
   runId: string
   /** Called for each test as Playwright streams results */
   onTestComplete: (result: TestResult) => void
+  /** Each step a test's script wrote with test.step, as it ends, for the
+   * run log's live step line. */
+  onStepComplete?: (step: TestStepDone) => void
   /** Called as each test starts, sign-in helpers excluded. */
   onTestBegin?: (test: BegunTest) => void
   /** Called for any stderr line from Playwright */
@@ -454,7 +545,7 @@ export function ensureNodeModulesLink(runDir: string): void {
  * tail to classify a load/collection failure vs a normal test failure.
  */
 export async function runPlaywright(options: ExecuteOptions): Promise<PlaywrightRunResult> {
-  const { runDir, runId, totalTests, request, onTestComplete, onTestBegin, onStderr, configFile = 'playwright.config.ts', extraEnv = {} } = options
+  const { runDir, runId, totalTests, request, onTestComplete, onStepComplete, onTestBegin, onStderr, configFile = 'playwright.config.ts', extraEnv = {} } = options
 
   // Between-tests pacing. When the driving template configured a
   // pause, inject a per-test `afterEach` delay into each spec in this run
@@ -577,6 +668,13 @@ export async function runPlaywright(options: ExecuteOptions): Promise<Playwright
           try {
             const started = begun.begin(JSON.parse(line.slice('TEST_BEGIN:'.length)) as StreamedTest)
             if (started) onTestBegin?.(started)
+          } catch {
+            // Ignore malformed lines
+          }
+        } else if (line.startsWith('TEST_STEP:')) {
+          try {
+            const data = JSON.parse(line.slice('TEST_STEP:'.length)) as StreamedStep
+            onStepComplete?.(streamedStepToTestStep(data, runDir))
           } catch {
             // Ignore malformed lines
           }

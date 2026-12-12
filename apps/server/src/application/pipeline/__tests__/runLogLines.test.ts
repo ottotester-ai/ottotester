@@ -463,3 +463,66 @@ describe("our own tools that work the page, and what a step's line may show", ()
       .toBe('write · did · chose the file "receipt.pdf" — Attach receipt.pdf to the loan')
   })
 })
+
+describe("a test's step, as it ends", () => {
+  const plan = [{ perform: 'Open the loans page', expect: [] }, { perform: 'Click Search', expect: [] }]
+
+  it('names its plan step, says how it ended and how long it took, with a failed step\'s error under it', async () => {
+    const { testStepParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(testStepParts('run', 'Sort loans', { title: 'Click Search', passed: true, durationMs: 1400 }, plan)))
+      .toBe('run · passed · test: Sort loans · step 2: Click Search · passed (1.4s)')
+    expect(runLogLine(testStepParts('repair', 'Sort loans', { title: 'Click Search', passed: false, durationMs: 5000, error: 'Error: expect(received).toBe(expected)\n\nExpected: "Returned"' }, plan)))
+      .toBe('repair · failed · test: Sort loans · step 2: Click Search · failed (5.0s)\nError: expect(received).toBe(expected)\n\nExpected: "Returned"')
+  })
+
+  it("names a step the plan doesn't have by its own title, quoted, masked and marked", async () => {
+    const { testStepParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(testStepParts('run', 'Sort loans', { title: 'Open the menu', passed: true, durationMs: 300 }, plan)))
+      .toBe('run · passed · test: Sort loans · step "Open the menu" (not in the plan) · passed (0.3s)')
+    // A made-up key, joined at run time so the secret scan never sees a key shape.
+    const fakeKey = ['sk', 'proj', 'fake'.repeat(4)].join('-')
+    expect(runLogLine(testStepParts('run', 'Sort loans', { title: `Use ${fakeKey}`, passed: true, durationMs: 300 }, undefined)))
+      .toBe('run · passed · test: Sort loans · step "Use sk-***" (its plan wasn\'t found) · passed (0.3s)')
+  })
+})
+
+describe("a test's step, its plan found but empty", () => {
+  it("is marked not in the plan, not as a plan that wasn't found", async () => {
+    const { testStepParts, runLogLine } = await import('../runLogLines.js')
+    expect(runLogLine(testStepParts('run', 'Imported test', { title: 'Open the menu', passed: true, durationMs: 300 }, [])))
+      .toBe('run · passed · test: Imported test · step "Open the menu" (not in the plan) · passed (0.3s)')
+  })
+
+  it('masks a secret in a long title before cutting it, so no part of it shows', async () => {
+    const { testStepParts, runLogLine } = await import('../runLogLines.js')
+    const { registerActiveBearers } = await import('@server/infrastructure/observability/redaction.js')
+    // Joined at run time, so the secret scan never sees a value shaped like one.
+    const secret = ['Shelf', 'Key', 'not', 'real'].join('-')
+    const dispose = registerActiveBearers([secret])
+    try {
+      const line = runLogLine(testStepParts('run', 'T', { title: `${'x'.repeat(296)}${secret}${'y'.repeat(300)}`, passed: true, durationMs: 1 }, []))
+      expect(line).not.toContain(secret.slice(0, 3))
+    } finally {
+      dispose()
+    }
+  })
+})
+
+describe('plan step words, masked once right after matching', () => {
+  it('show no part of a secret where their cut falls, in the line or its saved words', async () => {
+    const { lineStepOf, runLogLine, runLogWordsFor, testStepParts } = await import('../runLogLines.js')
+    const { registerActiveBearers } = await import('@server/infrastructure/observability/redaction.js')
+    // Joined at run time, so the secret scan never sees a value shaped like one.
+    const secret = ['Shelf', 'Key', 'not', 'real'].join('-')
+    const words = `Type ${'x'.repeat(110)}${secret} into the field`
+    const dispose = registerActiveBearers([secret])
+    try {
+      expect(lineStepOf(words, [{ perform: words, expect: [] }])).toEqual({ number: 1, words: `Type ${'x'.repeat(110)}*** into the field` })
+      const parts = testStepParts('run', 'T', { title: words, passed: true, durationMs: 1 }, [{ perform: words, expect: [] }])
+      expect(runLogLine(parts)).not.toContain(secret.slice(0, 3))
+      expect(runLogWordsFor(parts).stepWords).not.toContain(secret.slice(0, 3))
+    } finally {
+      dispose()
+    }
+  })
+})

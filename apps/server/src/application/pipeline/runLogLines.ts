@@ -31,6 +31,7 @@ import { CUT_MARKER, wasCut } from '@server/infrastructure/cutText.js'
 import { maskActiveSecrets } from '@server/infrastructure/observability/redaction.js'
 import { stripAnsi } from './ansi.js'
 import { MAX_ERROR_MESSAGE_BYTES } from '@server/infrastructure/playwright/resultsReporter.js'
+import type { TestStepDone } from '@server/infrastructure/playwright/index.js'
 import { ExtractorNoAnswerError } from '@server/domain/hints/index.js'
 
 // The fixed lists, shared with the run log screen.
@@ -348,7 +349,12 @@ export function runCanceledParts(): RunLogParts {
 export function lineStepOf(failedStep: string | undefined, planSteps: readonly PlanStepWords[] | undefined): LineStep | undefined {
   if (!failedStep?.trim()) return undefined
   if (!planSteps || planSteps.length === 0) return 'no-plan'
-  return planStepOfTitle(planSteps, failedStep) ?? 'not-in-plan'
+  const planned = planStepOfTitle(planSteps, failedStep)
+  // Masked once, here, right after matching: a line's text and its saved
+  // step words both cut these words to fit (`stepSaid`, `runLogWordsFor`),
+  // and a cut before masking could leave part of a secret showing. Plan
+  // words get the exact-match masking only, as ADR 0048 says.
+  return planned ? { ...planned, words: maskActiveSecrets(planned.words) } : 'not-in-plan'
 }
 
 /** "step 4", or "the step" when the line names none. */
@@ -1154,4 +1160,34 @@ export function agentSaidParts(stage: RunLogStage, test: string | undefined, tex
   const shown = errorText(text, false)
   if (!shown) return undefined
   return { stage, result: 'said', ...(test ? { test } : {}), text: shown }
+}
+
+/* ── A test's steps as they end ─────────────────────────────────────── */
+
+/**
+ * The line for one step of a test, as it ends while the test runs: passed
+ * or failed, how long it took, and a failed step's error under it. The step
+ * is named by its plan step when its title matches one (`lineStepOf`). A
+ * step the plan doesn't have, or of a test whose plan wasn't found, is named
+ * by its own title, quoted, masked and cut, and marked as such. A test with
+ * no test.step in its script gets no step lines, only its own line.
+ */
+export function testStepParts(
+  stage: 'run' | 'repair',
+  test: string,
+  step: Pick<TestStepDone, 'title' | 'passed' | 'durationMs' | 'error'>,
+  planSteps: readonly PlanStepWords[] | undefined,
+): RunLogParts {
+  // No plan steps given (undefined) means the test's plan wasn't found; an
+  // empty list means it was, with no steps, so every step is not in it.
+  const planned = planSteps && planSteps.length === 0 ? 'not-in-plan' : lineStepOf(step.title, planSteps)
+  const ended = `${step.passed ? 'passed' : 'failed'} (${(step.durationMs / 1000).toFixed(1)}s)`
+  const own = planned === 'no-plan' ? `step ${quoted(step.title)} (its plan wasn't found)` : `step ${quoted(step.title)} (not in the plan)`
+  // The run's Playwright report keeps the whole error, so a cut says so.
+  const text = step.passed ? undefined : errorText(step.error, true)
+  return {
+    stage, result: step.passed ? 'passed' : 'failed', test,
+    ...(planned && typeof planned === 'object' ? { step: planned, said: [ended] } : { said: [own, ended] }),
+    ...(text ? { text } : {}),
+  }
 }

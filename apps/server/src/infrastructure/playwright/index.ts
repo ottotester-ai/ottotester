@@ -5,7 +5,7 @@ export {
   type PlaywrightMcpOptions,
   type NavigationObservation,
 } from './mcpClient.js'
-export { runPlaywright, ensureNodeModulesLink, isNarrowableSpecFile, STREAMING_REPORTER_CODE, type PlaywrightRunResult } from './executor.js'
+export { runPlaywright, ensureNodeModulesLink, isNarrowableSpecFile, STREAMING_REPORTER_CODE, type PlaywrightRunResult, type TestStepDone } from './executor.js'
 export { injectInterTestPause, applyInterTestPause, removeInterTestPause, INTER_TEST_PAUSE_MARKER } from './interTestPause.js'
 export { removeRunOnlyCode } from './runOnlyCode.js'
 export { generatePlaywrightConfig, resolveSlowMotionMs, BROWSER_TO_PROJECT_NAME, browserGroupProjectName, DEFAULT_VIEWPORT_WIDTH, DEFAULT_VIEWPORT_HEIGHT, mapCaptureSettings, type CaptureTrace, type CaptureScreenshot, type CaptureVideo, type PlaywrightRunGroup, CLEANUP_COPY_PREFIX, CLEANUP_CONFIG_FILE, cleanupConfigSource } from './configGenerator.js'
