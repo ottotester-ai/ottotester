@@ -113,3 +113,45 @@ export function toCustomerRun(run: ITestRun): Record<string, unknown> {
   void _omit
   return customerSafe
 }
+
+/**
+ * One socket's live message, and how many of the run's log lines it has had
+ * once this is sent. The message carries only the lines after `sent`, and
+ * `logsFrom` says which line it starts at, so the page adds them in place
+ * (`mergeLiveLogs` in the web app). A new socket starts at 0 and gets every
+ * line once.
+ *
+ * Cut at send time, from the run's whole in-memory log: a message the
+ * throttle held back loses nothing, since the next one carries every line
+ * since this socket's last. That works because the run's log is only ever
+ * added to, in one place (`log()` in the orchestrator), so a line's place
+ * in it is its number.
+ *
+ * Takes the message as the socket will get it (after
+ * `toCustomerRunProgress`), so the cut is the last change made to it.
+ */
+export function liveProgressFrom(progress: TestRunProgress, sent: number): { data: TestRunProgress; sent: number } {
+  // A count past the end can't come from this run's log: send it whole.
+  const from = sent >= 0 && sent <= progress.logs.length ? sent : 0
+  return { data: { ...progress, logs: progress.logs.slice(from), logsFrom: from }, sent: progress.logs.length }
+}
+
+/**
+ * Something that sends each of a run's sockets its own live message: the
+ * progress with only the log lines that socket hasn't had (`liveProgressFrom`).
+ * It remembers each socket's count by the socket itself, so a socket that
+ * closes takes its count with it, and a new one starts at 0. `sendTo`
+ * delivers the text; the caller decides which sockets are open.
+ */
+export function createLiveProgressSender<Socket extends object>(
+  sendTo: (socket: Socket, text: string) => void,
+): (sockets: Iterable<Socket>, progress: TestRunProgress) => void {
+  const sent = new WeakMap<Socket, number>()
+  return (sockets, progress) => {
+    for (const socket of sockets) {
+      const live = liveProgressFrom(progress, sent.get(socket) ?? 0)
+      sendTo(socket, JSON.stringify({ type: 'progress', data: live.data }))
+      sent.set(socket, live.sent)
+    }
+  }
+}

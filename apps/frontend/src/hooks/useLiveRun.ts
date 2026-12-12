@@ -87,6 +87,27 @@ function toResults(progress: TestRunProgress): TestRun['results'] {
   }))
 }
 
+/**
+ * The run's log lines after a live message, or null when the message starts
+ * past the lines the page has, so some were missed. A live message carries
+ * only the lines its socket hasn't had, and `logsFrom` says which line it
+ * starts at, counted over the run's whole log. The page keeps its first
+ * `logsFrom` lines and puts the new ones after: a line it already has is
+ * replaced, never shown twice. A message with no `logsFrom` (the run read
+ * whole, or an older server) is the whole log.
+ *
+ * Lines are numbered by place because the server only ever adds to a run's
+ * log. A line the page added itself, such as its own note that the run was
+ * canceled, is replaced by the server's lines from that place on: the
+ * server's log is the record.
+ */
+export function mergeLiveLogs(prev: TestRun['logs'], progress: TestRunProgress): TestRun['logs'] | null {
+  const from = progress.logsFrom
+  if (from === undefined) return toLogs(progress)
+  if (from > prev.length) return null
+  return [...prev.slice(0, from), ...toLogs(progress)]
+}
+
 /** Progress logs → local logs. Same duplication as above. */
 function toLogs(progress: TestRunProgress): TestRun['logs'] {
   return progress.logs.map((l) => ({
@@ -206,12 +227,17 @@ export function useLiveRun(): LiveRun {
   const liveRunIdRef = useRef<string | null>(null)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reconnectAttemptRef = useRef(0)
+  /** How many of the run's log lines the page has from the server, so a live
+   * message that starts past them is caught before it is used. Reset by
+   * every whole read of the run and by a new run. */
+  const serverLogCountRef = useRef(0)
 
   /** Drop the socket and any pending reconnect, and make every attach in
    * flight stale. The socket is detached before it is closed, so its own
    * close event finds it is no longer current and does nothing. */
   const detach = useCallback(() => {
     attachRef.current += 1
+    serverLogCountRef.current = 0
     pendingResumeRef.current = null
     liveRunIdRef.current = null
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
@@ -233,6 +259,7 @@ export function useLiveRun(): LiveRun {
     setPhase(progress.phase ?? null)
     setCurrentTest(progress.currentTest ?? null)
     setBackendProgressPct(progress.progress ?? 0)
+    serverLogCountRef.current = (progress.logsFrom ?? 0) + progress.logs.length
     setRun((prev) => {
       // Ignore a message for a run this hook is not watching — the socket can
       // outlive a switch between runs.
@@ -241,7 +268,9 @@ export function useLiveRun(): LiveRun {
         ...prev,
         status: toStatus(progress),
         results: toResults(progress),
-        logs: toLogs(progress),
+        // Checked before this runs (`subscribe`), so null means a run the
+        // page switched away from: keep what it shows.
+        logs: mergeLiveLogs(prev.logs, progress) ?? prev.logs,
         summary: progress.summary,
         // Carry the phases + planned/generated counts so the live
         // summary can swap to Planned/Generated for a non-execution run.
@@ -276,6 +305,12 @@ export function useLiveRun(): LiveRun {
       (p: TestRunProgress) => {
         if (wsRef.current !== ws) return
         reconnectAttemptRef.current = 0
+        // Lines were missed: drop this socket. The reconnect reads the run
+        // whole, then opens a new socket, whose first message has every line.
+        if (p.logsFrom !== undefined && p.logsFrom > serverLogCountRef.current) {
+          onDrop()
+          return
+        }
         handleProgress(runId, p)
       },
       onDrop,
@@ -344,6 +379,7 @@ export function useLiveRun(): LiveRun {
       if (attachRef.current !== token || !progress) return
       if (!wantedRunId && progress.status !== 'running') return
 
+      serverLogCountRef.current = progress.logs.length
       setRun({
         id: runId,
         applicationId,

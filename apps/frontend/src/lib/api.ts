@@ -362,6 +362,10 @@ export interface TestRunProgress {
     /** The line's stage and result words, when the server gave it them. */
     words?: RunLogWords
   }>
+  /** Set only on a live message: the number of the first line in `logs`,
+   * counted from 0 over the run's whole log. The page adds the lines at that
+   * number (`mergeLiveLogs`). Absent when the run is read whole. */
+  logsFrom?: number
   summary?: {
     total: number
     passed: number

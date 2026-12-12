@@ -543,3 +543,55 @@ describe("useLiveRun — a line's stage and result words", () => {
     expect(result.current.run?.logs[0]?.words).toEqual(words)
   })
 })
+
+describe('useLiveRun — only new log lines arrive live', () => {
+  const line = (n: number) => ({ timestamp: '2026-12-11T10:00:00.000Z', level: 'info', message: `line ${n}` })
+  const lines = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => line(from + i))
+  const messages = (run: { logs: Array<{ message: string }> } | null) => run?.logs.map(l => l.message) ?? []
+
+  it('adds new lines at their number, replaces an overlap, and takes a first full message after the run was loaded', async () => {
+    api.getActiveRuns.mockResolvedValue(['run-9'])
+    api.getTestRunStatus.mockResolvedValue(progress({ logs: lines(0, 3) }))
+    const { result } = renderHook(() => useLiveRun())
+    await act(async () => { await result.current.resume('app-1', 'v-1') })
+    expect(messages(result.current.run)).toEqual(['line 0', 'line 1', 'line 2'])
+
+    const onProgress = api.createWebSocketConnection.mock.calls[0][1] as (p: unknown) => void
+    // A new socket's first message has every line: the same three, plus one.
+    act(() => { onProgress(progress({ logs: lines(0, 4), logsFrom: 0 })) })
+    expect(messages(result.current.run)).toEqual(['line 0', 'line 1', 'line 2', 'line 3'])
+    // Then only new lines.
+    act(() => { onProgress(progress({ logs: lines(4, 6), logsFrom: 4 })) })
+    // An overlap replaces, never repeats.
+    act(() => { onProgress(progress({ logs: lines(5, 7), logsFrom: 5 })) })
+    expect(messages(result.current.run)).toEqual(['line 0', 'line 1', 'line 2', 'line 3', 'line 4', 'line 5', 'line 6'])
+    // A message with no logsFrom is the whole log.
+    act(() => { onProgress(progress({ logs: lines(0, 2) })) })
+    expect(messages(result.current.run)).toEqual(['line 0', 'line 1'])
+  })
+
+  it('drops the socket and reads the run whole again when lines were missed', async () => {
+    vi.useFakeTimers()
+    try {
+      api.getActiveRuns.mockResolvedValue(['run-9'])
+      api.getTestRunStatus.mockResolvedValue(progress({ logs: lines(0, 2) }))
+      const { result } = renderHook(() => useLiveRun())
+      await act(async () => { await result.current.resume('app-1', 'v-1') })
+      const first = api.createWebSocketConnection.mock.results[0]!.value as { close: ReturnType<typeof vi.fn> }
+      const onProgress = api.createWebSocketConnection.mock.calls[0][1] as (p: unknown) => void
+
+      // Starts at line 5, but the page has 2: lines 2 to 4 were missed.
+      api.getTestRunStatus.mockResolvedValue(progress({ logs: lines(0, 6) }))
+      act(() => { onProgress(progress({ logs: lines(5, 6), logsFrom: 5 })) })
+      expect(first.close).toHaveBeenCalled()
+      expect(messages(result.current.run)).toEqual(['line 0', 'line 1'])
+
+      // The reconnect reads the run whole, then opens a new socket.
+      await act(async () => { await vi.runOnlyPendingTimersAsync() })
+      expect(messages(result.current.run)).toEqual(lines(0, 6).map(l => l.message))
+      expect(api.createWebSocketConnection).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

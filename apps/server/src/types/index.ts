@@ -487,6 +487,11 @@ export interface TestRunProgress {
   progress: number
   results: TestResult[]
   logs: TestLog[]
+  /** Set only on a live message: the number of the first line in `logs`,
+   * counted from 0 over the run's whole log. A live message carries only
+   * the lines that socket hasn't had yet (`liveProgressFrom`). Absent from
+   * a progress read whole, whose `logs` start at line 0. */
+  logsFrom?: number
   summary?: {
     total: number
     passed: number
