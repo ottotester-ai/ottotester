@@ -1,6 +1,8 @@
 /**
- * What a run log endpoint reads back holds no AI reasoning, for new runs
- * and for runs saved before the reasoning left the run log.
+ * What a run log endpoint reads back for the AI's text. A new run saves what
+ * the AI wrote as its own line, as written, with the run's hidden values
+ * masked (ADR 0048). A run saved before that kept the AI's reasoning in a
+ * line's details, which are dropped when read.
  *
  * Real Mongo, read through `testRunLogRepo.getByRun`, the reader both log
  * endpoints use. A new run's lines come from a real agent loop pointed at a
@@ -74,7 +76,7 @@ const savedText = (rows: Array<{ message: string; details?: string }>) =>
   rows.map((r) => `${r.message}\n${r.details ?? ''}`).join('\n')
 
 describe.skipIf(!mongoReachable)('AI reasoning in a saved run log', () => {
-  it('is not in what a new run saved', async () => {
+  it("is saved for a new run as its own line, as written, with a hidden value masked", async () => {
     const runId = 'run-new'
     // One write at a time, so the lines keep their order.
     let writes: Promise<void> = Promise.resolve()
@@ -108,10 +110,11 @@ describe.skipIf(!mongoReachable)('AI reasoning in a saved run log', () => {
       ['debug', '[generator] Iteration 1 — 1 action', 'Actions:\n→ look'],
       ['debug', '[generator] Iteration 2 — 1 action', 'Actions:\n→ done'],
     ])
-    const saved = savedText(rows)
-    expect(saved).not.toContain(USERNAME)
-    expect(saved).not.toContain(PASSWORD)
-    expect(saved).not.toContain('open Loans')
+    // The AI's words, read back as saved: the username shown, the password masked.
+    expect(rows.filter((r) => r.message.startsWith('write · said')).map((r) => r.message)).toEqual([
+      `write · said\nSigning in as ${USERNAME} with ***, then open Loans.`,
+    ])
+    expect(savedText(rows)).not.toContain(PASSWORD)
   })
 
   it('is dropped from an older run\'s saved lines when read, keeping their Actions', async () => {
