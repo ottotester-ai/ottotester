@@ -40,6 +40,7 @@ import {
   type TestRunPhase,
   type CurrentTest,
 } from '@/lib/api'
+import { allRunLogs } from '@/lib/runLogs'
 import type { TestRun, PlanCategoryName } from '@/types'
 
 /** The run's status as the UI models it.
@@ -109,6 +110,26 @@ export function mergeLiveLogs(prev: TestRun['logs'], progress: TestRunProgress):
   if (from === undefined) return progress.logs.length < prev.length ? prev : toLogs(progress)
   if (from > prev.length) return null
   return [...prev.slice(0, from), ...toLogs(progress)]
+}
+
+/**
+ * A run read whole, its log included. A run still in the server's memory
+ * comes back with every line. A finished run that has left it comes back
+ * with no lines (its lines are saved apart), so they are read through the
+ * saved log reader (`allRunLogs`). That way a run that ended while the page
+ * was disconnected still ends with its whole log. If that read fails, the
+ * run comes back as the server gave it, and the page keeps what it has
+ * (`mergeLiveLogs`).
+ */
+async function readRunWhole(runId: string): Promise<TestRunProgress | null> {
+  const progress = await getTestRunStatus(runId)
+  if (!progress || toStatus(progress) === 'running' || progress.logs.length > 0) return progress
+  try {
+    const saved = await allRunLogs(runId)
+    return { ...progress, logs: saved as TestRunProgress['logs'] }
+  } catch {
+    return progress
+  }
 }
 
 /** Progress logs → local logs. Same duplication as above. */
@@ -340,7 +361,7 @@ export function useLiveRun(): LiveRun {
         if (attachRef.current !== token) return
         let progress: TestRunProgress | null
         try {
-          progress = await getTestRunStatus(runId)
+          progress = await readRunWhole(runId)
         } catch {
           if (attachRef.current === token) reconnect(runId, token)
           return
@@ -382,7 +403,7 @@ export function useLiveRun(): LiveRun {
         if (attachRef.current !== token || activeRunIds.length === 0) return
         runId = activeRunIds[0]
       }
-      const progress = await getTestRunStatus(runId)
+      const progress = await readRunWhole(runId)
       if (attachRef.current !== token || !progress) return
       if (!wantedRunId && progress.status !== 'running') return
 

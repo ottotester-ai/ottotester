@@ -30,6 +30,18 @@ class FakeSocket {
   }
 }
 
+/** A socket from a page opened before new-lines-only, which replaces its
+ * whole list with each message. */
+class OldSocket {
+  lines: string[] = []
+  withoutLogsFrom = 0
+  receive(text: string): void {
+    const { data } = JSON.parse(text) as { data: TestRunProgress }
+    if (data.logsFrom === undefined) this.withoutLogsFrom += 1
+    this.lines = data.logs.map((l) => l.message)
+  }
+}
+
 describe('liveProgressFrom', () => {
   it('cuts the lines after the count, says where they start, and gives the new count', () => {
     const { data, sent } = liveProgressFrom(progressWith(5), 3)
@@ -52,10 +64,11 @@ describe('the live view over a burst of lines', () => {
   it('gives every socket each line once, in order, in small held-back messages, and a socket that joins halfway its catch-up first', () => {
     // Real timers faked, so the throttle's held-back sends fire as time moves.
     vi.useFakeTimers()
-    const send = createLiveProgressSender<FakeSocket>((socket, text) => socket.receive(text))
+    const old = new OldSocket()
+    const send = createLiveProgressSender<FakeSocket | OldSocket>((socket, text) => socket.receive(text), (socket) => socket instanceof FakeSocket)
     const early = new FakeSocket()
     const late = new FakeSocket()
-    const sockets = new Set([early])
+    const sockets = new Set<FakeSocket | OldSocket>([early, old])
     const throttle = createTrailingThrottle<TestRunProgress>(500, (_key, progress) => send(sockets, progress), () => Date.now())
 
     // 1,000 lines, one every 3 ms: most pushes are held back by the throttle
@@ -84,5 +97,9 @@ describe('the live view over a burst of lines', () => {
     expect(late.received[0]).toMatchObject({ from: 0 })
     expect(late.received[0]!.logs).toBeGreaterThan(500)
     expect(late.received.slice(1).every(m => m.from > 0 && m.logs < 200)).toBe(true)
+    // A socket that didn't ask for new lines only gets the whole log each
+    // time, with no logsFrom, so it never loses its earlier lines.
+    expect(old.lines).toEqual(all)
+    expect(old.withoutLogsFrom).toBe(early.received.length)
   })
 })

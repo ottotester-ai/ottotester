@@ -137,18 +137,26 @@ export function liveProgressFrom(progress: TestRunProgress, sent: number): { dat
 }
 
 /**
- * Something that sends each of a run's sockets its own live message: the
- * progress with only the log lines that socket hasn't had (`liveProgressFrom`).
- * It remembers each socket's count by the socket itself, so a socket that
- * closes takes its count with it, and a new one starts at 0. `sendTo`
+ * Something that sends each of a run's sockets its own live message. A
+ * socket that asked for new lines only (`wantsNewLines`) gets the progress
+ * with only the log lines it hasn't had (`liveProgressFrom`); its count is
+ * kept by the socket itself, so a socket that closes takes it along, and a
+ * new one starts at 0. Any other socket gets the whole log each time, as
+ * before: a page opened before this change replaces its list with each
+ * message, so new lines alone would wipe its earlier ones. `sendTo`
  * delivers the text; the caller decides which sockets are open.
  */
 export function createLiveProgressSender<Socket extends object>(
   sendTo: (socket: Socket, text: string) => void,
+  wantsNewLines: (socket: Socket) => boolean,
 ): (sockets: Iterable<Socket>, progress: TestRunProgress) => void {
   const sent = new WeakMap<Socket, number>()
   return (sockets, progress) => {
     for (const socket of sockets) {
+      if (!wantsNewLines(socket)) {
+        sendTo(socket, JSON.stringify({ type: 'progress', data: progress }))
+        continue
+      }
       const live = liveProgressFrom(progress, sent.get(socket) ?? 0)
       sendTo(socket, JSON.stringify({ type: 'progress', data: live.data }))
       sent.set(socket, live.sent)

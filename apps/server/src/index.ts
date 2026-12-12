@@ -597,6 +597,7 @@ wss.on('connection', (ws, req) => {
       return
     }
 
+    if (url.searchParams.get('logs') === 'new') newLinesOnly.add(ws)
     if (!wsConnections.has(runId)) {
       wsConnections.set(runId, new Set())
     }
@@ -644,7 +645,11 @@ const progressThrottle = createTrailingThrottle<TestRunProgress>(BROADCAST_THROT
  * run's whole log at send time (`createLiveProgressSender`). A socket's
  * first message carries every line, so a page that connects or reconnects
  * catches up; then only new lines go. */
-const sendLiveProgress = createLiveProgressSender<WebSocket>((ws, text) => ws.send(text))
+/** The sockets whose page asked for new log lines only (`logs=new` on the
+ * address it connected to). Any other socket gets the whole log each time,
+ * so a tab left open across an upgrade keeps its lines. */
+const newLinesOnly = new WeakSet<WebSocket>()
+const sendLiveProgress = createLiveProgressSender<WebSocket>((ws, text) => ws.send(text), (ws) => newLinesOnly.has(ws))
 
 function sendProgress(runId: string, progress: TestRunProgress) {
   const connections = wsConnections.get(runId)

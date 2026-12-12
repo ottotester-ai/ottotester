@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   triggerRun: vi.fn(),
   getActiveRuns: vi.fn(),
   getTestRunStatus: vi.fn(),
+  allRunLogs: vi.fn(),
   createWebSocketConnection: vi.fn(),
   setStatus: vi.fn(),
   cancel: vi.fn(),
@@ -31,6 +32,8 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   testRunsAPI: { setStatus: api.setStatus },
 }))
 
+vi.mock('@/lib/runLogs', () => ({ allRunLogs: api.allRunLogs }))
+
 const { useLiveRun } = await import('../useLiveRun')
 
 /** A progress payload with only the fields the hook reads. */
@@ -42,6 +45,7 @@ beforeEach(() => {
   api.triggerRun.mockReset().mockResolvedValue({ runId: 'run-1' })
   api.getActiveRuns.mockReset().mockResolvedValue([])
   api.getTestRunStatus.mockReset().mockResolvedValue(null)
+  api.allRunLogs.mockReset().mockResolvedValue([])
   api.setStatus.mockReset().mockResolvedValue(undefined)
   api.cancel.mockReset().mockResolvedValue(undefined)
   api.createWebSocketConnection.mockReset().mockReturnValue({ close: vi.fn() })
@@ -570,19 +574,38 @@ describe('useLiveRun — only new log lines arrive live', () => {
     expect(messages(result.current.run)).toHaveLength(8)
   })
 
-  it("keeps its lines when the run, read whole, comes back with fewer, as a run that left the server's memory does", async () => {
+  /** Resume a run with lines 0–2, then lose lines 3–4 to a gap; the
+   * reread finds the run finished and out of the server's memory. */
+  async function finishWhileDisconnected(savedLines: () => Promise<unknown>) {
+    api.getActiveRuns.mockResolvedValue(['run-9'])
+    api.getTestRunStatus.mockResolvedValue(progress({ logs: lines(0, 3) }))
+    const { result } = renderHook(() => useLiveRun())
+    await act(async () => { await result.current.resume('app-1', 'v-1') })
+    const onProgress = api.createWebSocketConnection.mock.calls[0][1] as (p: unknown) => void
+    api.getTestRunStatus.mockResolvedValue(progress({ status: 'completed', logs: [] }))
+    api.allRunLogs.mockImplementation(savedLines)
+    act(() => { onProgress(progress({ logs: lines(5, 6), logsFrom: 5 })) })
+    await act(async () => { await vi.runOnlyPendingTimersAsync() })
+    return result
+  }
+
+  it('reads the saved log of a run that finished while it was disconnected, so the missing lines arrive', async () => {
     vi.useFakeTimers()
     try {
-      api.getActiveRuns.mockResolvedValue(['run-9'])
-      api.getTestRunStatus.mockResolvedValue(progress({ logs: lines(0, 3) }))
-      const { result } = renderHook(() => useLiveRun())
-      await act(async () => { await result.current.resume('app-1', 'v-1') })
-      const onProgress = api.createWebSocketConnection.mock.calls[0][1] as (p: unknown) => void
-      // A gap makes the page read the run whole, but the run has left memory:
-      // it reads back finished, with no lines.
-      api.getTestRunStatus.mockResolvedValue(progress({ status: 'completed', logs: [] }))
-      act(() => { onProgress(progress({ logs: lines(5, 6), logsFrom: 5 })) })
-      await act(async () => { await vi.runOnlyPendingTimersAsync() })
+      const result = await finishWhileDisconnected(async () => lines(0, 7))
+      expect(api.allRunLogs).toHaveBeenCalledWith('run-9')
+      // Lines 3 to 6 were missed while disconnected; the saved log brings them.
+      expect(messages(result.current.run)).toEqual(lines(0, 7).map(l => l.message))
+      expect(result.current.run?.status).toBe('completed')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("keeps its lines when the saved log can't be read", async () => {
+    vi.useFakeTimers()
+    try {
+      const result = await finishWhileDisconnected(async () => { throw new Error('offline') })
       expect(messages(result.current.run)).toEqual(['line 0', 'line 1', 'line 2'])
       expect(result.current.run?.status).toBe('completed')
     } finally {

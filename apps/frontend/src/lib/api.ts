@@ -520,7 +520,10 @@ export function createWebSocketConnection(
   onError?: (error: Error) => void,
   onClose?: () => void
 ): WebSocket {
-  const ws = new WebSocket(`${WS_BASE}?runId=${runId}`)
+  // `logs=new`: this page merges a live message's lines by number
+  // (`mergeLiveLogs`), so it asks for new lines only. A page without it
+  // gets the whole log each time.
+  const ws = new WebSocket(`${WS_BASE}?runId=${runId}&logs=new`)
 
   ws.onmessage = (event) => {
     try {
