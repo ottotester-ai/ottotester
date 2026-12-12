@@ -740,6 +740,8 @@ export async function runMcpHealer(
           })
       const healer = new AgentRunner({
         orgId: ctx.orgId,
+        // Its run log lines name the test it repairs.
+        testName: failure.testName,
         // This agent loops, so the loop already does the
         // deliberating. Per-call thinking largely repeats it and is
         // billed on every iteration. The answer reserve applies

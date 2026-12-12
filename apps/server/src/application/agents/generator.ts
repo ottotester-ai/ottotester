@@ -2458,6 +2458,8 @@ export async function runGeneratorPhase(
           // Set by now: before the loop, or by this attempt's setup.
           mcpClient: generatorMcpClient!,
           tokenTracker: ctx.tokenTracker, systemPrompt, agentName: 'generator', runDir,
+          // Its run log lines name the test it writes.
+          testName: testCase.name,
           model: generatorConfig.model,
           ...(generatorConfig.temperature !== undefined ? { temperature: generatorConfig.temperature } : {}),
           notifyContext: {

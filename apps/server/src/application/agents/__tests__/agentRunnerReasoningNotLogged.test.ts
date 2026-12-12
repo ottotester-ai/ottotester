@@ -1,9 +1,9 @@
 /**
- * The model's own text never reaches the run log. The run log is saved with
- * the run and shown to everyone who can open it, Reviewers included, and the
- * model can repeat a sign-in value, or reword one so masking can't match it.
- * Each turn gets a debug line with its number and the names of the tools it
- * called; the text goes only to the agent's debug file on the server's disk.
+ * The model's own text reaches the run log as written, in one line per turn,
+ * with the run's hidden values masked. A value the model rewords can't be
+ * caught by masking; the maintainer chose to show the AI's words anyway
+ * (ADR 0048). Each turn also gets a debug line with its number and the
+ * names of the tools it called, and its text goes to the agent's debug file.
  *
  * Everything is real but the HTTP endpoint, as in
  * `agentRunnerHiddenValues.test.ts`.
@@ -77,15 +77,14 @@ async function run(opts: { hidden?: string[]; replies?: Array<() => Response> } 
 }
 
 describe('the model\'s text in the run log', () => {
-  it('keeps the reasoning, and the sign-in values it repeats, out of every run log line', async () => {
+  it("shows what the AI wrote as written, in one line before its steps, with a hidden value masked", async () => {
     const r = await run()
     expect(r.result.stopReason).toBe('done_called')
+    const said = r.lines.filter((l) => l.message.startsWith('write · said'))
+    // The username is shown, the password masked; a reworded value can't be caught.
+    expect(said).toEqual([{ level: 'info', message: `write · said\nI'll sign in as ${USERNAME} with ***, or rather s-h-e-l-f key 2291, then open Loans.` }])
     const saved = r.lines.map((l) => `${l.message}\n${l.details ?? ''}`).join('\n')
-    expect(saved).not.toContain(USERNAME)
     expect(saved).not.toContain(PASSWORD)
-    expect(saved).not.toContain('s-h-e-l-f')
-    expect(saved).not.toContain('open Loans')
-    expect(saved).not.toContain('Reasoning')
   })
 
   it('logs each turn at debug level with its number and tool names only', async () => {

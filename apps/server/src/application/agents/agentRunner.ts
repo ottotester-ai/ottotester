@@ -84,7 +84,7 @@ import { isFunctionTool } from './openaiToolCall.js'
 import type { Agent } from '@server/infrastructure/observability/index.js'
 import { readSetting, DEFAULT_MODEL_NAMES } from '@server/infrastructure/llm/supplierSettings.js'
 import { sanitizeBearers } from '@server/infrastructure/crypto/sanitizeBearers.js'
-import { errorText, logRunLine, supplierSaid, type RunLogResult, type RunLogStage } from '@server/application/pipeline/runLogLines.js'
+import { agentSaidParts, agentStepParts, errorText, logRunLine, supplierSaid, type RunLogParts, type RunLogResult, type RunLogStage } from '@server/application/pipeline/runLogLines.js'
 
 /** Hidden values shorter than this are left in what the model sees, the
  * same floor the trace redaction uses (`registerActiveBearers`). A two- or
@@ -497,6 +497,9 @@ export interface AgentRunnerOptions {
    * summary, the trace, the debug file's iteration entry and its final
    * `done` dump. Its handler logs a cleaned copy itself where it needs one. */
   unloggedToolArgs?: readonly string[]
+  /** The test this agent works on, when it works on one (the writer and
+   * the repairer each run once per test). Its run log lines name it. */
+  testName?: string
   /** Values this agent must never see, read again for every tool result:
    * the run's sign-in passwords and tokens, and the secret values of the
    * Test Data Sets it reads, including any `fill_from_test_data` typed
@@ -821,6 +824,62 @@ export class AgentRunner {
     if (this.options.log) logRunLine(this.options.log, level, { stage, result, said: said.map(t => this.forLog(t).trim().replace(/\.$/, '')), ...(shown ? { text: shown } : {}) })
   }
 
+  /**
+   * The run log line for one browser step, as it finishes: what it did,
+   * the agent's own reason, and whether it failed (`agentStepParts`). A
+   * step that only looks (a snapshot, the console) has none. One line per
+   * step, never joined with another: the run's step limits bound how many
+   * there are, and the live view is sent at most twice a second.
+   */
+  private sayStep(toolName: string, args: Record<string, unknown>, failed: boolean): void {
+    const stage = AGENT_STAGE[this.options.agentName]
+    if (!stage || !this.options.log) return
+    // Its values masked before any is cut to fit the line.
+    const parts = agentStepParts(stage, this.options.testName, toolName, this.forLogArgs(args), failed)
+    if (parts) logRunLine(this.options.log, failed ? 'warn' : 'info', this.forLogParts(parts))
+  }
+
+  /** The line for a step that never got to `logToolCall`: it ran out of
+   * time or threw. Not for a tool whose arguments are kept out of logs. */
+  private sayFailedStep(toolName: string, args: Record<string, unknown>): void {
+    if (this.options.unloggedToolArgs?.includes(toolName)) return
+    this.sayStep(toolName, args, true)
+  }
+
+  /** The run log line for what the AI wrote in one turn, as written
+   * (`agentSaidParts`). Nothing for a turn with no text. */
+  private sayWords(text: string): void {
+    const stage = AGENT_STAGE[this.options.agentName]
+    if (!stage || !this.options.log) return
+    // Masked before it is cut to fit the line.
+    const parts = agentSaidParts(stage, this.options.testName, this.hide(this.forLog(text)))
+    if (parts) logRunLine(this.options.log, 'info', this.forLogParts(parts))
+  }
+
+  /** A line's parts with the texts this agent keeps out of every log taken
+   * out (`forLog`) and its hidden values masked (`hide`). The run masks its
+   * secrets again when it logs the line (`maskForRunLog`). */
+  private forLogParts(parts: RunLogParts): RunLogParts {
+    const clean = (t: string) => this.hide(this.forLog(t))
+    return {
+      ...parts,
+      ...(parts.test ? { test: clean(parts.test) } : {}),
+      ...(parts.said ? { said: parts.said.map(clean) } : {}),
+      ...(parts.text ? { text: clean(parts.text) } : {}),
+    }
+  }
+
+  /** A tool's arguments with every text in them cleaned as a line is
+   * (`forLog`, then `hide`), before a step's line quotes and cuts them. */
+  private forLogArgs(args: Record<string, unknown>): Record<string, unknown> {
+    const clean = (v: unknown): unknown =>
+      typeof v === 'string' ? this.hide(this.forLog(v))
+        : Array.isArray(v) ? v.map(clean)
+          : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)]))
+            : v
+    return clean(args) as Record<string, unknown>
+  }
+
   /** Texts that reach the model but must not reach a log (`doNotLog`). */
   private readonly notLogged: string[] = []
 
@@ -859,16 +918,16 @@ export class AgentRunner {
   }
 
   /**
-   * Log one AI turn. The model's own text goes only to this agent's debug
-   * file on the server's disk, never to the run log: the run log is saved
-   * with the run and shown to everyone who can open it, Reviewers included,
-   * and the model can reword a value the run hides, which masking can't
-   * catch. The run log gets a debug line with the turn number and the names
-   * of the tools it called, in `details` as the Activity Log's Actions list.
+   * Keep one AI turn in this agent's debug file: its text, and a debug line
+   * with the turn number and the names of the tools it called. A tester
+   * reads the turn in the run log already: its text as soon as the call
+   * returns (`sayWords`) and each step as it finishes (`sayStep`). The run
+   * log shows the text as the AI wrote it, with the run's secrets and key
+   * shapes masked. A secret the AI rewords can't be caught by masking: the
+   * maintainer chose to show the AI's words as written anyway (ADR 0048).
    *
-   * The one place the runner logs an AI turn. Text an agent hands back
-   * (a `done` summary, a repair's description) is logged by the agent that
-   * reads it, and is kept out of the run log there.
+   * Text an agent hands back (a `done` summary, a repair's description) is
+   * logged by the agent that reads it.
    */
   private logTurn(reasoning: string): void {
     const text = reasoning.trim()
@@ -923,6 +982,9 @@ export class AgentRunner {
   private logToolCall(toolName: string, args: Record<string, unknown>, result: string, isError: boolean): void {
     // Build concise tool summary
     const argsUnlogged = this.options.unloggedToolArgs?.includes(toolName) === true
+    // The step's own line, as it finishes. A tool whose arguments are kept
+    // out of the logs never gets one.
+    if (!argsUnlogged) this.sayStep(toolName, args, isError)
     const argSummary = argsUnlogged ? '' : summarizeToolArgs(toolName, args)
     const toolSummary = `${toolName}${argSummary}`
     this.iterationToolCalls.push(toolName)
@@ -1153,6 +1215,10 @@ export class AgentRunner {
           failure: 'supplierRefused',
         }
       }
+
+      // What the AI wrote this turn, shown as soon as its call returns,
+      // before any of its steps run, so the log keeps up with the agent.
+      this.sayWords(stepOutcome.text)
 
       // A reply whose every tool call was malformed did nothing. The model
       // is told and tries again on its next step, up to the same allowance
@@ -1778,12 +1844,16 @@ export class AgentRunner {
           isError = toolResult.isError
           if (toolResult.isTimeout) {
             mcpClient.takeTimedOutCall?.()
+            // The step's own line, before the agent stops on the time-out.
+            this.sayFailedStep(name, args)
             return this.browserTimeoutResult(name, result)
           }
         } catch (err) {
           const error = err instanceof Error ? err : new Error(String(err))
           span.recordException(error)
           span.setStatus({ code: SpanStatusCode.ERROR, message: error.message })
+          // The step's own line, before the error goes up.
+          this.sayFailedStep(name, args)
           throw err
         } finally {
           span.end()
@@ -1798,7 +1868,11 @@ export class AgentRunner {
           // call that ran past its limit into its own result, so ask the
           // client: a slow action stops the agent whichever tool made it.
           const timedOut = mcpClient?.takeTimedOutCall?.()
-          if (timedOut) return this.browserTimeoutResult(`${name} (${timedOut})`, `MCP tool timed out: ${timedOut}`)
+          if (timedOut) {
+            // The tool's own failed line, before the agent stops.
+            this.sayFailedStep(name, args)
+            return this.browserTimeoutResult(`${name} (${timedOut})`, `MCP tool timed out: ${timedOut}`)
+          }
 
           // Check for special 'done' result
           if (name === 'done' || name === 'submit_plan') {
@@ -1816,7 +1890,11 @@ export class AgentRunner {
         } catch (err: any) {
           // Same check when the wrapper threw rather than returned.
           const timedOut = mcpClient?.takeTimedOutCall?.()
-          if (timedOut) return this.browserTimeoutResult(`${name} (${timedOut})`, `MCP tool timed out: ${timedOut}`)
+          if (timedOut) {
+            // The tool's own failed line, before the agent stops.
+            this.sayFailedStep(name, args)
+            return this.browserTimeoutResult(`${name} (${timedOut})`, `MCP tool timed out: ${timedOut}`)
+          }
           result = `Error: ${err.message}`
           isError = true
         }

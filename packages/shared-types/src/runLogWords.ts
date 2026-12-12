@@ -12,10 +12,11 @@ export const RUN_LOG_STAGES = ['setup', 'plan', 'write', 'run', 'repair', 'revie
 export type RunLogStage = typeof RUN_LOG_STAGES[number]
 
 /** What happened. `failed` is a test's check that didn't hold; `error` is
- * something around the test that broke, such as a time limit. */
+ * something around the test that broke, such as a time limit. `did` is a
+ * step an agent took in the browser, and `said` is the AI's own words. */
 export const RUN_LOG_RESULTS = [
   'started', 'done', 'passed', 'failed', 'error', 'not-written', 'repaired', 'not-repaired',
-  'retried', 'skipped', 'not-seen', 'refused', 'stopped', 'app-down', 'limit',
+  'retried', 'skipped', 'not-seen', 'refused', 'stopped', 'app-down', 'limit', 'did', 'said',
 ] as const
 export type RunLogResult = typeof RUN_LOG_RESULTS[number]
 

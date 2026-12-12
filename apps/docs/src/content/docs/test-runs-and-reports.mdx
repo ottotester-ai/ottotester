@@ -58,10 +58,13 @@ A run's page has a **Run Log** with a line for each thing the run did. Filters a
 - **Failed tests** shows each test that failed when it ran.
 - **Repairs** shows each repair OttoTester tried, and how it went.
 - **Errors** shows what stopped OttoTester or your app, such as your app not answering, a time limit or the run stopping early.
+- **Agent steps** shows what OttoTester's agents did in your app and what the AI wrote while it worked.
 
 Each of these lines has a colored badge for how it went, with its stage and result words under it, such as `write · not-seen`. The line names the test and its step when it's about one. A line about a test that couldn't be written numbers the steps of its proposed test. The filters work together with the agent buttons and the search box. The run's own lines have a **System** button, like each agent. All counts leave out what the search box and the agent buttons hide. The count beside **Run Log** and the one on **All lines** show how many lines they keep. Each other filter shows how many of those it matches. The note under the lines says how many are drawn, such as **Showing 0 of 4 lines** when a filter matches none. A line from before a run's steps were named this way shows only under **All lines**, unless it's an error, which also shows under **Problems only** and **Errors**.
 
 When something goes wrong, the line shows the error under it, as it was written, with its line breaks kept: a failed test's Playwright error, the compiler's message for a test file that won't compile, or what the AI model's supplier said when a call failed. A file is named from the run's folder, such as `tests/login.spec.ts:12`. Passwords, Test Data marked secret, and anything in the error that looks like a key show as `***`. When a test file won't compile, the red box at the top of the run's page shows the compiler's message too.
+
+While OttoTester plans, writes or repairs a test, the log shows what it does as it happens. Each step it takes in your app gets its own line as soon as it's done, such as `clicked "Save button"` or `typed "Grace" into "Borrower"`, with the reason the AI gave for it. A check it makes, such as `checked that "Welcome" is shown`, says whether it held. Steps that only look at the page don't get a line. What the AI writes about what it's doing shows too, word for word, each time it answers. Passwords and Test Data marked secret show as `***` here as well. If the AI rewords a secret in its own words, OttoTester can't recognize it, so it isn't hidden.
 
 A long log shows its latest 300 lines at first. **Show earlier lines** above them adds 300 more each time. The counts on the filters still cover every line, and picking another filter starts again from its latest lines.
 
