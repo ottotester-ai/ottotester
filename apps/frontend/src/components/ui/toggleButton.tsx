@@ -19,6 +19,11 @@
  *
  * Focus shows as an outline, which a screen's picked style can't cover.
  * Where a parent clips what's outside the button, pass `insetFocus`.
+ *
+ * A button sits on a line of text by default. For a full-width row in a
+ * list, add `block` beside `w-full`: otherwise a browser can line a row up
+ * by text it cut off, such as with `line-clamp`, and leave a blank gap
+ * below it.
  */
 import * as React from 'react'
 import {

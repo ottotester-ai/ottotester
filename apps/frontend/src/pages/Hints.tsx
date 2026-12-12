@@ -390,7 +390,7 @@ export default function HintsPage() {
                       pressed={selectedId === hint.id}
                       insetFocus
                       onPressedChange={() => setSelectedId(hint.id)}
-                      className={`w-full p-3 text-left border-b border-border/50 transition-colors ${
+                      className={`block w-full p-3 text-left border-b border-border/50 transition-colors ${
                         selectedId === hint.id ? 'bg-primary/10 border-l-2 border-l-primary' : 'hover:bg-muted/50'
                       } ${!hint.active ? 'opacity-50' : ''}`}
                     >

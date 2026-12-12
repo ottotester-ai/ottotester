@@ -460,7 +460,7 @@ function WorkspaceResults() {
                       pressed={selectedRunId === run.id}
                       insetFocus
                       onPressedChange={() => setSelectedRunId(run.id)}
-                      className={`w-full p-3 text-left border-b border-border/50 transition-colors ${
+                      className={`block w-full p-3 text-left border-b border-border/50 transition-colors ${
                         selectedRunId === run.id ? 'bg-primary/10 border-l-2 border-l-primary' : 'hover:bg-muted/50'
                       }`}
                     >
